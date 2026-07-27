@@ -467,7 +467,7 @@ describe('RadioBridge', () => {
       frequency: 14123456,
       radioMode: 'USB',
       band: '20m',
-      description: '14.123 MHz 20m',
+      description: '14.123456 MHz 20m',
     });
     expect(updateLastSelectedFrequency).not.toHaveBeenCalled();
     expect(frequencyChanged).toHaveBeenCalledWith(expect.objectContaining({

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
 import { api, getDisplayMode } from '@tx5dr/core';
 import type { DigitalRadioEngineEvents, QSORecord } from '@tx5dr/contracts';
+import { formatFrequencyMHz } from '../../utils/frequencyMHz';
 
 const logger = createLogger('ModeRecentQSOList');
 
@@ -132,7 +133,7 @@ export const ModeRecentQSOList: React.FC<ModeRecentQSOListProps> = ({
   };
 
   const formatFreq = (freqHz: number): string => {
-    return (freqHz / 1000000).toFixed(3);
+    return formatFrequencyMHz(freqHz);
   };
 
   const getDateKey = (timestamp: number): string => {
