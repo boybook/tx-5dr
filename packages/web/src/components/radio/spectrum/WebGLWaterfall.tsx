@@ -4,6 +4,7 @@ import { Popover, Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
+import { formatFrequencyMHz } from '@tx5dr/core';
 import { createLogger } from '../../../utils/logger';
 import {
   cropSpectrumToRange,
@@ -4737,7 +4738,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                 <Popover.Dialog aria-label={marker.description} className="px-2 py-1">
                   <div className="text-sm font-semibold">{marker.description}</div>
                   <div className="text-xs text-muted/75">
-                    {`${(marker.frequency / 1_000_000).toFixed(3)} MHz`}
+                    {`${formatFrequencyMHz(marker.frequency)} MHz`}
                   </div>
                 </Popover.Dialog>
               </Popover.Content>

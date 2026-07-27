@@ -45,7 +45,7 @@ import {
 } from '../../../realtime/realtimeConnectivity';
 import { resetOperatorsForOperatingStateChange } from '../../../utils/operatorReset';
 import { setRadioFrequencyWithIntent } from '../../../utils/radioFrequencyIntent';
-import { formatFrequencyMHz } from '../../../utils/frequencyMHz';
+import { formatFrequencyMHz } from '@tx5dr/core';
 import {
   loadRealtimeAudioCodecPreference,
   saveRealtimeAudioCodecPreference,

@@ -22,6 +22,7 @@ import { useWSEvent } from '../../hooks/useWSEvent';
 import type { QSORecord } from '@tx5dr/contracts';
 import { openLogbookWindow } from '../../utils/windowManager';
 import type { QsoDraftStore } from '../../store/qsoDraftStore';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 const logger = createLogger('ModeQSOLogCard');
 
@@ -619,7 +620,7 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
 
         {/* Auto-filled info */}
         <div className="flex gap-4 text-xs text-muted/75">
-          <span>{t('frequency')}: <span className="font-mono">{((displayedFrequency || 0) / 1000000).toFixed(3)} MHz</span></span>
+          <span>{t('frequency')}: <span className="font-mono">{formatFrequencyMHz(displayedFrequency || 0)} MHz</span></span>
           <span>{t('mode')}: <span className="font-mono">{displayedMode}</span></span>
         </div>
 

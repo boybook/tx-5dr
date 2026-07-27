@@ -25,6 +25,7 @@ export * from './callsign/callsign.js';
 export * from './callsign/grid-location.js';
 export * from './utils/cycleUtils.js';
 export * from './utils/standardDigitalFrequency.js';
+export * from './utils/frequencyMHz.js';
 
 // 类型导出
 export * from './types/index.js';

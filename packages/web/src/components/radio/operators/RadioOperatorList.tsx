@@ -19,7 +19,7 @@ import {
   resolveOperatorPluginPageActions,
   type OperatorPluginPageActionEntry,
 } from './OperatorPluginPageActions';
-import { formatFrequencyMHz } from '../../../utils/frequencyMHz';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 interface RadioOperatorListProps {
   onCreateOperator?: () => void; // 创建操作员的回调
@@ -82,7 +82,7 @@ export const RadioOperatorList: React.FC<RadioOperatorListProps> = ({ onCreateOp
       hasRadioService: !!connection.state.radioService,
       operatorCount: radio.state.operators.length
     }); */
-    
+
     if (connection.state.isReady && connection.state.radioService) {
       // console.log('🔗 [RadioOperatorList] 连接成功，延迟500ms后请求操作员列表');
       // 延迟一下确保WebSocket完全就绪
@@ -90,7 +90,7 @@ export const RadioOperatorList: React.FC<RadioOperatorListProps> = ({ onCreateOp
         // console.log('📤 [RadioOperatorList] 正在请求操作员列表...');
         connection.state.radioService?.getOperators();
       }, 500);
-      
+
       return () => clearTimeout(timer);
     }
   }, [connection.state.isReady, connection.state.radioService]);
@@ -176,4 +176,4 @@ export const RadioOperatorList: React.FC<RadioOperatorListProps> = ({ onCreateOp
       ))}
     </div>
   );
-}; 
+};

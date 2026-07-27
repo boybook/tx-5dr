@@ -71,6 +71,7 @@ import { usePersistedGlobeLayer } from '../../utils/globeLayerPreferences';
 import type { AutoViewSubject } from '../livemap/autoView';
 import { useGlobeAutoView } from '../livemap/useGlobeAutoView';
 import { useSignalFlights } from '../livemap/useSignalFlights';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 const logger = createLogger('RecentQSOGlobeCard');
 
@@ -1286,7 +1287,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           t('globe.pointCount', { count: data.point.count }),
           ...(data.point.callsigns.length > 0 ? [data.point.callsigns.join(', ')] : []),
           ...(latest
-            ? [`${latest.mode} · ${(latest.frequency / 1_000_000).toFixed(3)} MHz · ${formatUtcTime(latest.startTime)} UTC`]
+            ? [`${latest.mode} · ${formatFrequencyMHz(latest.frequency)} MHz · ${formatUtcTime(latest.startTime)} UTC`]
             : []),
         ]);
       }

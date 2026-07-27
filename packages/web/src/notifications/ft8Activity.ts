@@ -1,5 +1,6 @@
 import type { OperatorStatus, PTTStatus, SlotPack } from '@tx5dr/contracts';
 import { getBandFromFrequency } from '@tx5dr/core';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 export interface Snapshot {
   phase: 'cq' | 'listen' | 'call' | 'wait' | 'reply' | 'report' | 'closing' | 'logged' | 'failed' | 'unknown';
@@ -29,7 +30,7 @@ export function projectFt8(op: OperatorStatus, ptt: PTTStatus, hz: number | null
   const target = op.context.targetCall.trim().toUpperCase();
   const band = hz ? getBandFromFrequency(hz) : 'Unknown';
   const call = target || (band === 'Unknown' ? op.context.myCall : band);
-  const frequency = hz ? `${(hz / 1e6).toFixed(3)} MHz` : '';
+  const frequency = hz ? `${formatFrequencyMHz(hz)} MHz` : '';
   const deadline = slotStart ? slotStart + 15000 : 0;
   const base = { call, frequency, deadline, tx: false, message: op.context.myCall };
   const owns = ptt.operatorIds.includes(op.id) || (!ptt.operatorIds.length && op.isInActivePTT === true);

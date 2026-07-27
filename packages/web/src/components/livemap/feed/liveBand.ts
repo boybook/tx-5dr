@@ -1,4 +1,5 @@
 import { getBandFromFrequency } from '@tx5dr/core';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 /**
  * The band the station is on, as the live map follows it. Bands are derived
@@ -18,7 +19,7 @@ export interface StationBand {
 export function toStationBand(frequency: number): StationBand {
   const resolved = getBandFromFrequency(frequency);
   const band = resolved && resolved !== 'Unknown' ? resolved : undefined;
-  const mhz = `${(frequency / 1_000_000).toFixed(3)} MHz`;
+  const mhz = `${formatFrequencyMHz(frequency)} MHz`;
   return {
     frequency,
     band,

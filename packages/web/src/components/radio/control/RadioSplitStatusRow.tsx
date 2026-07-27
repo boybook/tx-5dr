@@ -10,7 +10,7 @@ import {
 } from '../../../store/radioStore';
 import { useCapabilityWriter } from '../../../radio-capability/CapabilityRegistry';
 import { isCapabilityInteractive } from '../../../radio-capability/availability';
-import { formatFrequencyMHz } from '../../../utils/frequencyMHz';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 function resolveBand(frequencyHz?: number): string | null {
   if (frequencyHz === undefined) return null;
