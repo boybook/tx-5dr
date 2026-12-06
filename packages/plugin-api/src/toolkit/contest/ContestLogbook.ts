@@ -703,52 +703,72 @@ export function defaultContestLogbook<
   const session: ContestSessionModule<TContest, ContestLogbookPermissions> = {
     id: sessionBase.id,
     async setup(input) {
+      const operatorId = input.context.operator.id;
       const effectiveContest = options.resolveContest?.(input.context) ?? input.contest;
-      activeContests.set(input.context.operator.id, effectiveContest);
+      activeContests.set(operatorId, effectiveContest);
+      let disposed = false;
+      let initPromise: Promise<void> | undefined;
       let resolveReady!: () => void;
       let rejectReady!: (error: unknown) => void;
       const ready = new Promise<void>((resolve, reject) => {
         resolveReady = resolve;
         rejectReady = reject;
       });
-      sessionReady.set(input.context.operator.id, ready);
+      // Prevent unhandledRejection if deferred startup fails before a workbench caller awaits ready.
+      void ready.catch(() => undefined);
+      sessionReady.set(operatorId, ready);
       const initialize = async (signal?: AbortSignal): Promise<void> => {
-        if (signal?.aborted) {
+        if (disposed || signal?.aborted) {
           resolveReady();
           return;
         }
-        try {
-          const cleanup = await sessionBase.setup({ ...input, contest: effectiveContest });
-          sessionCleanups.set(input.context.operator.id, cleanup ?? undefined);
-          await refreshMessagePresentation(
-            input.context.operator.id,
-            input.context as unknown as PluginContextFor<Permissions>,
-            effectiveContest,
-          );
-          resolveReady();
-        } catch (error) {
-          rejectReady(error);
-          throw error;
-        }
+        const run = (async () => {
+          try {
+            const cleanup = await sessionBase.setup({ ...input, contest: effectiveContest });
+            if (disposed || signal?.aborted) {
+              await cleanup?.(input.context);
+              resolveReady();
+              return;
+            }
+            sessionCleanups.set(operatorId, cleanup ?? undefined);
+            await refreshMessagePresentation(
+              operatorId,
+              input.context as unknown as PluginContextFor<Permissions>,
+              effectiveContest,
+            );
+            resolveReady();
+          } catch (error) {
+            rejectReady(error);
+            throw error;
+          }
+        })();
+        initPromise = run;
+        return run;
       };
       let cancelDeferred: (() => void) | undefined;
       if (options.deferStartup && input.context.lifecycle) {
         cancelDeferred = input.context.lifecycle.scheduleAfterStartup(
-          `contest-logbook:${input.context.operator.id}`,
+          `contest-logbook:${operatorId}`,
           (signal) => initialize(signal),
         );
       } else {
         await initialize();
       }
       return async (context) => {
+        disposed = true;
         try {
           cancelDeferred?.();
-          resolveReady();
-          await ready.catch(() => undefined);
+          if (initPromise) {
+            await initPromise.catch(() => undefined);
+          } else {
+            resolveReady();
+          }
           await sessionCleanups.get(context.operator.id)?.(context);
         } finally {
           sessionCleanups.delete(context.operator.id);
-          sessionReady.delete(context.operator.id);
+          if (sessionReady.get(context.operator.id) === ready) {
+            sessionReady.delete(context.operator.id);
+          }
           activeContests.delete(context.operator.id);
           messagePresentations.delete(context.operator.id);
         }
@@ -784,6 +804,7 @@ export function defaultContestLogbook<
     decode: adapter.decode,
     handle: async (request, handlerContext) => {
       const effectiveContest = activeContests.get(handlerContext.context.operator.id) ?? handlerContext.contest;
+      await sessionReady.get(handlerContext.context.operator.id);
       const result = await adapter.handle(
         request,
         effectiveContest,

@@ -1605,4 +1605,77 @@ describe('contest toolkit', () => {
 
     await plugin.onUnload?.(ctx as never);
   });
+
+  it('cleans up deferred contest session when unloaded mid-open and avoids contest_session_already_open on reload', async () => {
+    const contest = createExampleContest();
+    const base = createMockLogbookAccess().forCallsign('W1AW');
+    const access: PluginLogbookSessionAccess = {
+      ...base,
+      id: 'contest-race-session',
+      title: 'Race test session',
+      async queryQSOs() { return []; },
+      async readQsoSnapshot() { return { revision: 'r1', records: [] }; },
+      async destroy() {},
+    };
+
+    let releaseFirstOpen!: () => void;
+    let openCalls = 0;
+    const scheduledTasks: Array<{ controller: AbortController; task: (signal: AbortSignal) => Promise<void> | void }> = [];
+
+    const createCtx = () => {
+      const ctx = createMockContext({
+        operator: { id: 'op-race', callsign: 'W1AW', grid: 'FN31' },
+        permissions: CONTEST_LOGBOOK_PERMISSIONS,
+        logbookSessions: {
+          open: async () => {
+            openCalls += 1;
+            if (openCalls === 1) {
+              await new Promise<void>((resolve) => { releaseFirstOpen = resolve; });
+            }
+            return access;
+          },
+          destroy: async () => {},
+        },
+      });
+      (ctx as unknown as {
+        lifecycle: {
+          scheduleAfterStartup: (id: string, task: (signal: AbortSignal) => Promise<void> | void) => () => void;
+        };
+      }).lifecycle = {
+        scheduleAfterStartup(_id, task) {
+          const controller = new AbortController();
+          scheduledTasks.push({ controller, task });
+          return () => controller.abort();
+        },
+      };
+      return ctx;
+    };
+
+    const plugin = composeFT8ContestPlugin({
+      name: 'contest-race-plugin',
+      version: '1.0.0',
+      permissions: CONTEST_LOGBOOK_PERMISSIONS,
+      contest,
+      logbook: standardFT8ContestLogbook({ contest }),
+      runtime: () => ({}) as StrategyRuntime,
+    });
+
+    const ctx1 = createCtx();
+    await plugin.onLoad?.(ctx1 as never);
+    expect(scheduledTasks).toHaveLength(1);
+
+    // Start deferred initialization so openHostSession is in-flight.
+    const firstRun = Promise.resolve(scheduledTasks[0]!.task(scheduledTasks[0]!.controller.signal));
+    // Unload while the first openHostSession is still pending.
+    const unloadPromise = plugin.onUnload?.(ctx1 as never);
+    releaseFirstOpen();
+    await Promise.all([firstRun, unloadPromise]);
+
+    // Re-activating the same operator must succeed cleanly without contest_session_already_open.
+    const ctx2 = createCtx();
+    await plugin.onLoad?.(ctx2 as never);
+    expect(scheduledTasks).toHaveLength(2);
+    await expect(scheduledTasks[1]!.task(scheduledTasks[1]!.controller.signal)).resolves.toBeUndefined();
+    await plugin.onUnload?.(ctx2 as never);
+  });
 });
