@@ -375,13 +375,19 @@ function parseADIFDateTime(dateStr: string, timeStr: string): number {
 }
 
 function generateADIFFile(records: readonly QSORecord[], options: { programId?: string; includeStationCallsign?: boolean }): string {
-  const lines = [`<adif_ver:3>3.1<EOR>`];
+  const lines = ['<adif_ver:3>3.1'];
   if (options.programId) lines.push(adifField('programid', options.programId));
   lines.push('<eoh>');
   for (const qso of records) {
     const fields: string[] = [];
+    const callsign = qso.callsign.trim().toUpperCase();
+    if (callsign) fields.push(adifField('call', callsign));
     fields.push(adifField('qso_date', formatADIFDate(qso.startTime)));
     fields.push(adifField('time_on', formatADIFTime(qso.startTime)));
+    if (typeof qso.endTime === 'number' && Number.isFinite(qso.endTime)) {
+      fields.push(adifField('qso_date_off', formatADIFDate(qso.endTime)));
+      fields.push(adifField('time_off', formatADIFTime(qso.endTime)));
+    }
     fields.push(adifField('freq', (qso.frequency / 1_000_000).toFixed(6)));
     const band = getBandFromFrequency(qso.frequency).toUpperCase();
     if (band && band !== 'UNKNOWN') fields.push(adifField('band', band));
@@ -542,6 +548,9 @@ export function parseContestAdifContent(content: string): QSORecord[] {
       mode: fields.mode?.trim().toUpperCase() ?? 'FT8',
       submode: fields.submode?.trim().toUpperCase(),
       startTime: parseADIFDateTime(date, time),
+      endTime: fields.qso_date_off && fields.time_off ? parseADIFDateTime(fields.qso_date_off, fields.time_off) : undefined,
+      reportSent: fields.rst_sent?.trim() || undefined,
+      reportReceived: fields.rst_rcvd?.trim() || undefined,
       messageHistory: [],
       comment: fields.comment,
       contestId: fields.contest_id,
@@ -899,6 +908,9 @@ function standardContestQso<TExchange, TQso extends FT8ContestQso<TExchange>>(
     receivedExchange: received.ok ? received.value : undefined,
     operatorCallsign: record.myCallsign?.trim().toUpperCase() ?? '',
     operatorGrid,
+    frequencyKhz: Number.isFinite(record.frequency) && record.frequency > 0
+      ? Math.round(record.frequency / 1000)
+      : undefined,
     distanceKm: operatorGrid && receivedGrid
       ? maidenheadDistanceKm(operatorGrid, receivedGrid)
       : undefined,

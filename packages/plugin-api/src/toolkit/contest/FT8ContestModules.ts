@@ -436,7 +436,14 @@ export function cabrilloSubmission<TQso = FT8ContestQso, TOptions = void>(
     format(records, formatOptions) {
       return buildCabrilloDocument({
         headers: options.headers(formatOptions),
-        qsoLines: records.map((record) => options.qsoLine(record, formatOptions)),
+        qsoLines: records.map((record) => {
+          const line = options.qsoLine(record, formatOptions);
+          const status = (record as { status?: string }).status;
+          if (status === 'x-qso' && /^QSO:\s*/i.test(line)) {
+            return line.replace(/^QSO:/i, 'X-QSO:');
+          }
+          return line;
+        }),
       });
     },
   });

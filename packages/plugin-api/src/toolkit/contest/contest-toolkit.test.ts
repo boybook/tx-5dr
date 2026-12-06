@@ -44,8 +44,10 @@ import { defaultContestWorkbench } from './DefaultContestWorkbench.js';
 import { CONTEST_WORKBENCH_ACTIONS } from './DefaultContestWorkbench.js';
 import { createContestQsoEnvelopeAdapter } from './ContestQsoEnvelopeAdapter.js';
 import {
+  adifContestExporter,
   CONTEST_LOGBOOK_PERMISSIONS,
   defaultContestLogbook,
+  parseContestAdifContent,
   standardFT8ContestLogbook,
   type ContestLogbookAdapter,
   type ContestLogbookReviewIssue,
@@ -1377,5 +1379,71 @@ describe('contest toolkit', () => {
       'plugin:unload',
       'session:cleanup',
     ]);
+  });
+
+  it('exports valid ADIF with remote callsign and Cabrillo with frequency and X-QSO lines', () => {
+    const exporter = adifContestExporter();
+    const startTime = Date.parse('2026-08-29T12:15:30Z');
+    const endTime = Date.parse('2026-08-29T12:16:00Z');
+    const adif = exporter.format([
+      {
+        id: 'qso-1',
+        callsign: 'ja1abc',
+        grid: 'PM95',
+        frequency: 14_090_000,
+        mode: 'FT8',
+        startTime,
+        endTime,
+        reportSent: '-05',
+        reportReceived: '-11',
+        myCallsign: 'K1ABC',
+        myGrid: 'FN42',
+        messageHistory: [],
+      },
+    ]);
+
+    expect(adif).not.toContain('<adif_ver:3>3.1<EOR>');
+    expect(adif).toContain('<adif_ver:3>3.1\r\n');
+    expect(adif).toContain('<call:6>JA1ABC');
+    expect(adif).toContain('<station_callsign:5>K1ABC');
+    expect(adif).toContain('<qso_date_off:8>20260829<time_off:6>121600');
+
+    const reparsed = parseContestAdifContent(adif);
+    expect(reparsed).toHaveLength(1);
+    expect(reparsed[0]).toMatchObject({
+      callsign: 'JA1ABC',
+      myCallsign: 'K1ABC',
+      grid: 'PM95',
+      myGrid: 'FN42',
+      reportSent: '-05',
+      reportReceived: '-11',
+      startTime,
+      endTime,
+    });
+
+    const submission = cabrilloSubmission<FT8ContestQso<GridExchange> & { frequencyKhz?: number }>({
+      headers: () => [['CONTEST', 'TEST-CONTEST']],
+      qsoLine: (qso) => `QSO: ${qso.frequencyKhz ?? 0} DG 2026-08-29 1215 K1ABC FN42 ${qso.callsign} PM95`,
+    });
+    const cabrillo = submission.format([
+      {
+        callsign: 'JA1ABC',
+        band: '20M',
+        mode: 'FT8',
+        startTime,
+        status: 'included',
+        frequencyKhz: 14090,
+      },
+      {
+        callsign: 'W2XYZ',
+        band: '20M',
+        mode: 'FT8',
+        startTime: startTime + 60_000,
+        status: 'x-qso',
+        frequencyKhz: 14090,
+      },
+    ]);
+    expect(cabrillo).toContain('QSO: 14090 DG 2026-08-29 1215 K1ABC FN42 JA1ABC PM95');
+    expect(cabrillo).toContain('X-QSO: 14090 DG 2026-08-29 1215 K1ABC FN42 W2XYZ PM95');
   });
 });
