@@ -5967,7 +5967,7 @@ __metadata:
     rasterwave-node: "npm:0.6.0"
     rubato-fft-node: "npm:^0.2.0"
     serialport: "npm:^13.0.0"
-    tci-client-node: "https://github.com/boybook/tci-client-node.git#commit=7359e718e4b0efe97ef7e2172754b397c36a6b16"
+    tci-client-node: "npm:0.5.5"
     tsx: "npm:^4.23.15"
     typescript: "npm:^5.8.3"
     vitest: "npm:^4.1.12"
@@ -13249,13 +13249,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tci-client-node@https://github.com/boybook/tci-client-node.git#commit=7359e718e4b0efe97ef7e2172754b397c36a6b16":
-  version: 0.5.4
-  resolution: "tci-client-node@https://github.com/boybook/tci-client-node.git#commit=7359e718e4b0efe97ef7e2172754b397c36a6b16"
+"tci-client-node@npm:0.5.5":
+  version: 0.5.5
+  resolution: "tci-client-node@npm:0.5.5"
   dependencies:
     eventemitter3: "npm:^5.0.1"
     ws: "npm:^8.18.3"
-  checksum: 10c0/2c5c7754a24a831cb4b7b26f5dc1a9904227e0600496672b484b0e4d37f523a626d9790d1e1788085b31c56d61c02644bf1eb4bedbd7aa71dd90a3f3e6c5c182
+  checksum: 10c0/ff23b2c51e1a92dd3ea1a25efa6ca925616643786eeb28323a20ba568c2662b7bffde5a1a8269a02a70632aa34cd75dabde05dd7b5f5a39f51165e6787c75f9a
   languageName: node
   linkType: hard
 
