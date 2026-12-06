@@ -872,6 +872,42 @@ export interface StandardFT8ContestLogbookOptions<
   stateKey?(contest: FT8ContestDefinition<TExchange, TQso, TSubmissionOptions>, context: ContestSessionContext): string;
 }
 
+function extractNumericReport(report: string | undefined): string | undefined {
+  if (!report) return undefined;
+  const trimmed = report.trim().replace(/^R(?=[+-]?\d)/i, '');
+  if (!/^[+-]?\d{1,3}$/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+function defaultExchangeFields(
+  grid: string | undefined,
+  report: string | undefined,
+): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const normalizedGrid = grid?.trim().toUpperCase().slice(0, 4);
+  if (normalizedGrid) fields.grid = normalizedGrid;
+  const normalizedReport = extractNumericReport(report);
+  if (normalizedReport) {
+    fields.snr = normalizedReport;
+    fields.report = normalizedReport;
+  }
+  return fields;
+}
+
+function mergeExchangeFields(
+  persisted: Readonly<Record<string, string>> | undefined,
+  fallback: Record<string, string>,
+): Record<string, string> {
+  if (!persisted) return fallback;
+  const merged: Record<string, string> = { ...fallback };
+  for (const [key, value] of Object.entries(persisted)) {
+    if (typeof value === 'string' && value.trim() !== '') {
+      merged[key] = value;
+    }
+  }
+  return merged;
+}
+
 function standardContestQso<TExchange, TQso extends FT8ContestQso<TExchange>>(
   contest: FT8ContestDefinition<TExchange, TQso, unknown>,
   record: QSORecord,
@@ -880,23 +916,30 @@ function standardContestQso<TExchange, TQso extends FT8ContestQso<TExchange>>(
   const mode = modeOf(record);
   if (!band || !mode) return null;
   const entry = record.contestEntry;
-  const sentFields = entry?.sent as Record<string, string> | undefined
-    ?? { grid: record.myGrid?.trim().toUpperCase() ?? '' };
-  const receivedFields = entry?.received as Record<string, string> | undefined
-    ?? { grid: record.grid?.trim().toUpperCase() ?? '' };
+  const sentFields = mergeExchangeFields(
+    entry?.sent as Readonly<Record<string, string>> | undefined,
+    defaultExchangeFields(record.myGrid, record.reportSent),
+  );
+  const receivedFields = mergeExchangeFields(
+    entry?.received as Readonly<Record<string, string>> | undefined,
+    defaultExchangeFields(record.grid, record.reportReceived),
+  );
   const sent = contest.exchange.decode(sentFields);
   const received = contest.exchange.decode(receivedFields);
   const operatorGrid = record.myGrid?.trim().toUpperCase().slice(0, 4);
   const receivedGrid = typeof receivedFields.grid === 'string'
     ? receivedFields.grid.trim().toUpperCase().slice(0, 4)
     : undefined;
-  const status = entry?.annotations?.status === 'excluded'
+  const explicitStatus = entry?.annotations?.status;
+  const status = explicitStatus === 'excluded'
     ? 'excluded'
-    : entry?.annotations?.status === 'x-qso'
+    : explicitStatus === 'x-qso'
       ? 'x-qso'
-      : entry?.annotations?.status === 'review' || !sent.ok || !received.ok
-        ? 'review'
-        : 'included';
+      : explicitStatus === 'included'
+        ? 'included'
+        : explicitStatus === 'review' || !sent.ok || !received.ok
+          ? 'review'
+          : 'included';
   return {
     qsoId: record.id,
     callsign: record.callsign.trim().toUpperCase(),
@@ -1202,11 +1245,34 @@ export function standardFT8ContestLogbook<
         await application.transact((snapshot) => {
           const current = snapshot.records.find((record) => record.id === payload.qsoId);
           if (!current) throw new Error('contest_logbook_qso_not_found');
-          const contestEntry = current.contestEntry ? {
-            ...current.contestEntry,
-            annotations: { ...current.contestEntry.annotations, status: payload.status },
-          } : undefined;
-          return [{ type: 'update', qsoId: current.id, updates: { ...(contestEntry ? { contestEntry } : {}), contestId: current.contestId ?? currentContest.id } }];
+          const contestEntry: NonNullable<QSORecord['contestEntry']> = current.contestEntry
+            ? {
+                ...current.contestEntry,
+                annotations: {
+                  ...current.contestEntry.annotations,
+                  status: payload.status,
+                },
+              }
+            : {
+                schemaVersion: 1,
+                contestId: currentContest.id,
+                editionId: currentContest.edition.id,
+                rulesetVersion: currentContest.rulesetVersion,
+                sent: defaultExchangeFields(current.myGrid, current.reportSent),
+                received: defaultExchangeFields(current.grid, current.reportReceived),
+                annotations: {
+                  status: payload.status,
+                  source: 'contest-logbook',
+                },
+              };
+          return [{
+            type: 'update',
+            qsoId: current.id,
+            updates: {
+              contestEntry,
+              contestId: current.contestId ?? currentContest.id,
+            },
+          }];
         }, { reason: 'review' });
         return { updated: true };
       }
@@ -1253,18 +1319,32 @@ export function standardFT8ContestLogbook<
       }
       throw new Error(`contest_logbook_unknown_action:${request.action}`);
     },
-    decorateRecord(record, _currentContest, context) {
+    decorateRecord(record, currentContest, context) {
       if (options.decorateRecord) return options.decorateRecord(record, context);
       const qso = project(record, context as ContestSessionContext);
-      if (!qso?.sentExchange || !qso.receivedExchange) return { ...record, contestId: contest.id };
+      if (qso?.sentExchange && qso.receivedExchange) {
+        return {
+          ...record,
+          contestId: currentContest.id,
+          contestEntry: envelope.create({
+            sent: qso.sentExchange,
+            received: qso.receivedExchange,
+            annotations: { status: qso.status ?? 'included', source: 'contest-logbook' },
+          }),
+        };
+      }
       return {
         ...record,
-        contestId: contest.id,
-        contestEntry: envelope.create({
-          sent: qso.sentExchange,
-          received: qso.receivedExchange,
-          annotations: { status: qso.status ?? 'included', source: 'contest-logbook' },
-        }),
+        contestId: currentContest.id,
+        contestEntry: {
+          schemaVersion: 1 as const,
+          contestId: currentContest.id,
+          editionId: currentContest.edition.id,
+          rulesetVersion: currentContest.rulesetVersion,
+          sent: defaultExchangeFields(record.myGrid, record.reportSent),
+          received: defaultExchangeFields(record.grid, record.reportReceived),
+          annotations: { status: qso?.status ?? 'review', source: 'contest-logbook' },
+        },
       };
     },
   };

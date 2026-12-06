@@ -1446,4 +1446,163 @@ describe('contest toolkit', () => {
     expect(cabrillo).toContain('QSO: 14090 DG 2026-08-29 1215 K1ABC FN42 JA1ABC PM95');
     expect(cabrillo).toContain('X-QSO: 14090 DG 2026-08-29 1215 K1ABC FN42 W2XYZ PM95');
   });
+
+  it('decodes grid+SNR exchanges from standard QSOs and persists set-qso-status even without contestEntry', async () => {
+    const contest = defineFT8Contest<
+      { grid: string; snr: number },
+      FT8ContestQso<{ grid: string; snr: number }> & { operatorCallsign?: string; frequencyKhz?: number }
+    >({
+      id: 'ft-challenge-test',
+      rulesetVersion: '2026.1',
+      edition: fixedWeekendEdition({
+        id: '2026',
+        startAt: '2026-12-05T18:00:00Z',
+        endAt: '2026-12-06T23:59:59Z',
+      }),
+      modes: ['FT8', 'FT4'],
+      bands: ['20M'],
+      exchange: gridAndSnrExchange({ missingGrid: 'ZZ00' }),
+      completion: requireExchangeAndFinalAck(),
+      scoring: distancePoints({ stepKm: 3000, missingDistancePoints: 1 }),
+      submission: cabrilloSubmission({
+        headers: () => [['CONTEST', 'FT-CHALLENGE']],
+        qsoLine: (qso) =>
+          `QSO: ${qso.frequencyKhz ?? 0} DG 2026-12-05 1810 ${qso.operatorCallsign ?? ''} ${qso.sentExchange?.snr ?? ''} ${qso.sentExchange?.grid ?? ''} ${qso.callsign} ${qso.receivedExchange?.snr ?? ''} ${qso.receivedExchange?.grid ?? ''}`,
+      }),
+    });
+
+    const records: QSORecord[] = [
+      {
+        id: 'qso-complete',
+        callsign: 'JA1ABC',
+        grid: 'PM95',
+        frequency: 14_090_000,
+        mode: 'FT8',
+        startTime: Date.parse('2026-12-05T18:10:00Z'),
+        reportSent: '-05',
+        reportReceived: '-11',
+        myCallsign: 'K1ABC',
+        myGrid: 'FN42',
+        messageHistory: [],
+      },
+      {
+        id: 'qso-no-grid',
+        callsign: 'DL1XYZ',
+        frequency: 14_090_000,
+        mode: 'FT8',
+        startTime: Date.parse('2026-12-05T18:12:00Z'),
+        reportSent: '-03',
+        reportReceived: 'R+02',
+        myCallsign: 'K1ABC',
+        myGrid: 'FN42',
+        messageHistory: [],
+      },
+      {
+        id: 'qso-missing-snr',
+        callsign: 'VK2TEST',
+        grid: 'QF56',
+        frequency: 14_090_000,
+        mode: 'FT8',
+        startTime: Date.parse('2026-12-05T18:15:00Z'),
+        myCallsign: 'K1ABC',
+        myGrid: 'FN42',
+        messageHistory: [],
+      },
+    ];
+
+    let revision = 1;
+    const base = createMockLogbookAccess().forCallsign('K1ABC');
+    const access: PluginLogbookSessionAccess = {
+      ...base,
+      id: 'ft-challenge-session',
+      title: 'FT Challenge session',
+      async queryQSOs() { return [...records]; },
+      async readQsoSnapshot() { return { revision: `r${revision}`, records: [...records] }; },
+      async applyQsoBatch(mutations) {
+        const outcomes = mutations.map((mutation, inputIndex) => {
+          if (mutation.type === 'update') {
+            const index = records.findIndex((item) => item.id === mutation.qsoId);
+            if (index >= 0) records[index] = { ...records[index]!, ...mutation.updates };
+            return {
+              inputIndex,
+              type: 'update' as const,
+              status: 'updated' as const,
+              qsoId: mutation.qsoId,
+              record: records[index]!,
+            };
+          }
+          records.push(mutation.record);
+          return {
+            inputIndex,
+            type: 'add' as const,
+            status: 'added' as const,
+            qsoId: mutation.record.id,
+            record: mutation.record,
+          };
+        });
+        revision += 1;
+        return { revision: `r${revision}`, outcomes };
+      },
+      async destroy() {},
+    };
+
+    const pageHandlers = new Map<string, PluginUIHandler>();
+    const ctx = createMockContext({
+      operator: { id: 'op-1', callsign: 'K1ABC', grid: 'FN42' },
+      permissions: CONTEST_LOGBOOK_PERMISSIONS,
+      logbookSessions: { open: async () => access, destroy: async () => {} },
+    });
+    ctx.ui.registerPageHandler = (handler, registration) => {
+      for (const pageId of registration?.pageIds ?? ['contest-log']) pageHandlers.set(pageId, handler);
+    };
+    const plugin = composeFT8ContestPlugin({
+      name: 'contest-ft-challenge',
+      version: '1.0.1',
+      permissions: CONTEST_LOGBOOK_PERMISSIONS,
+      contest,
+      logbook: standardFT8ContestLogbook({ contest }),
+      runtime: () => ({}) as StrategyRuntime,
+    });
+
+    await plugin.onLoad?.(ctx as never);
+    const handler = pageHandlers.get('contest-log')!;
+    const reqCtx = {} as PluginUIRequestContext;
+
+    const initial = await handler.onMessage('contest-log', 'get-state', undefined, reqCtx) as {
+      qsos: Array<{ id: string; status: string }>;
+      review: { pendingCount: number };
+      score: { claimedScore: number };
+    };
+    expect(initial.qsos.find((row) => row.id === 'qso-complete')?.status).toBe('included');
+    expect(initial.qsos.find((row) => row.id === 'qso-no-grid')?.status).toBe('included');
+    expect(initial.qsos.find((row) => row.id === 'qso-missing-snr')?.status).toBe('review');
+    expect(initial.review.pendingCount).toBe(1);
+    expect(initial.score.claimedScore).toBeGreaterThan(0);
+
+    // Operator explicitly approves a legacy record that had no contestEntry.
+    await handler.onMessage(
+      'contest-log',
+      CONTEST_WORKBENCH_ACTIONS.setQsoStatus,
+      { qsoId: 'qso-missing-snr', status: 'included' },
+      reqCtx,
+    );
+    const updated = await handler.onMessage('contest-log', 'get-state', undefined, reqCtx) as {
+      qsos: Array<{ id: string; status: string }>;
+      review: { pendingCount: number };
+    };
+    expect(updated.qsos.find((row) => row.id === 'qso-missing-snr')?.status).toBe('included');
+    expect(updated.review.pendingCount).toBe(0);
+    expect(records.find((item) => item.id === 'qso-missing-snr')?.contestEntry?.annotations?.status).toBe('included');
+
+    const exported = await handler.onMessage(
+      'contest-log',
+      CONTEST_WORKBENCH_ACTIONS.export,
+      { formatId: 'cabrillo-3' },
+      reqCtx,
+    ) as { text: string };
+    expect(exported.text).toContain('QSO: 14090 DG 2026-12-05 1810 K1ABC -5 FN42 JA1ABC -11 PM95');
+    expect(exported.text).toContain('QSO: 14090 DG 2026-12-05 1810 K1ABC -3 FN42 DL1XYZ 2 ZZ00');
+
+    await plugin.onUnload?.(ctx as never);
+  });
 });
