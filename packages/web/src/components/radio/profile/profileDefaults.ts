@@ -1,4 +1,4 @@
-import type { AudioDeviceSettings, HamlibConfig } from '@tx5dr/contracts';
+import type { AudioDeviceSettings, HamlibConfig, RadioProfile } from '@tx5dr/contracts';
 
 export const NEW_PROFILE_RADIO_DEFAULTS: HamlibConfig = {
   type: 'none',
@@ -8,3 +8,83 @@ export const NEW_PROFILE_RADIO_DEFAULTS: HamlibConfig = {
 export const NEW_PROFILE_AUDIO_DEFAULTS: AudioDeviceSettings = {
   outputSampleFormat: 'int16',
 };
+
+export const DEFAULT_NETWORK_RADIO_CONFIG: NonNullable<HamlibConfig['network']> = {
+  host: 'localhost',
+  port: 4532,
+};
+
+export const DEFAULT_ICOM_WLAN_RADIO_CONFIG: NonNullable<HamlibConfig['icomWlan']> = {
+  ip: '',
+  port: 50001,
+  dataMode: true,
+};
+
+export const DEFAULT_TCI_RADIO_CONFIG: NonNullable<HamlibConfig['tci']> = {
+  host: '127.0.0.1',
+  port: 40001,
+  dialect: 'auto',
+  autoDiscoverPorts: true,
+  receiver: 0,
+  trx: 0,
+  vfo: 0,
+  audioEnabled: true,
+  audioSampleRate: 12000,
+};
+
+export function buildRadioTypeSelectionPatch(
+  config: HamlibConfig,
+  type: HamlibConfig['type'],
+): Partial<HamlibConfig> {
+  if (type === 'network') {
+    return {
+      type,
+      network: config.network ?? { ...DEFAULT_NETWORK_RADIO_CONFIG },
+    };
+  }
+  if (type === 'icom-wlan') {
+    return {
+      type,
+      icomWlan: config.icomWlan ?? { ...DEFAULT_ICOM_WLAN_RADIO_CONFIG },
+    };
+  }
+  if (type === 'tci') {
+    return {
+      type,
+      tci: config.tci ?? { ...DEFAULT_TCI_RADIO_CONFIG },
+    };
+  }
+  return { type };
+}
+
+export function looksLikeRedactedProfile(profile: RadioProfile): boolean {
+  switch (profile.radio.type) {
+    case 'network':
+      return !profile.radio.network;
+    case 'serial':
+      return !profile.radio.serial;
+    case 'icom-wlan':
+      return !profile.radio.icomWlan;
+    case 'tci':
+      return !profile.radio.tci;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Determine whether a profile entry in ProfileModal is treated as redacted.
+ * Once an admin has fetched profiles from the authenticated admin endpoint,
+ * incomplete radio sub-configs (e.g. a saved `network` profile missing `network`)
+ * must remain editable so the user is never locked out of fixing or switching it back.
+ */
+export function isProfileRedactedForModal(
+  profile: RadioProfile,
+  canManageProfiles: boolean,
+  hasLoadedAdminProfiles: boolean,
+): boolean {
+  if (canManageProfiles && hasLoadedAdminProfiles) {
+    return false;
+  }
+  return looksLikeRedactedProfile(profile);
+}

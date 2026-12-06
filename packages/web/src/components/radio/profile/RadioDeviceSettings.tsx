@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Input, Select, SelectItem, Autocomplete, AutocompleteItem, Tabs, Tab, Card, CardBody, Divider, Button, Chip, Tooltip, Accordion, AccordionItem, Switch } from '@heroui/react';
 import { api, ApiError } from '@tx5dr/core';
 import type { CWKeyActiveLevel, DigitalModeRadioModePreference, HamlibConfig, HamlibConfigField, PttMethod, RigConfigSchemaResponse } from '@tx5dr/contracts';
+import { buildRadioTypeSelectionPatch } from './profileDefaults';
 
 interface RigInfo {
   rigModel: number;
@@ -922,22 +923,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     };
 
     const selectRadioType = (type: HamlibConfig['type']) => {
-      if (type === 'tci') {
-        updateConfig({
-          type,
-          tci: config.tci ?? {
-            host: '127.0.0.1',
-            port: 40001,
-            receiver: 0,
-            trx: 0,
-            vfo: 0,
-            audioEnabled: true,
-            audioSampleRate: 12000,
-          },
-        });
-        return;
-      }
-      updateConfig({ type });
+      updateConfig(buildRadioTypeSelectionPatch(config, type));
     };
 
     // 渲染配置内容

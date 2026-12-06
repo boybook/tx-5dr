@@ -27,7 +27,11 @@ import { RadioDeviceSettings, type RadioDeviceSettingsRef } from './RadioDeviceS
 import { AudioDeviceSettings, type AudioDeviceSettingsRef } from './AudioDeviceSettings';
 import { PowerControlButton } from './PowerControlButton';
 import { matchAudioDeviceForRig } from './radioAudioDeviceMapping';
-import { NEW_PROFILE_AUDIO_DEFAULTS, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
+import {
+  isProfileRedactedForModal,
+  NEW_PROFILE_AUDIO_DEFAULTS,
+  NEW_PROFILE_RADIO_DEFAULTS,
+} from './profileDefaults';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -35,21 +39,6 @@ interface ProfileModalProps {
 }
 
 type ModalMode = 'list' | 'create' | 'edit';
-
-function isRedactedProfile(profile: RadioProfile): boolean {
-  switch (profile.radio.type) {
-    case 'network':
-      return !profile.radio.network;
-    case 'serial':
-      return !profile.radio.serial;
-    case 'icom-wlan':
-      return !profile.radio.icomWlan;
-    case 'tci':
-      return !profile.radio.tci;
-    default:
-      return false;
-  }
-}
 
 export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   const { t } = useTranslation('radio');
@@ -73,6 +62,11 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
   // 本地排序状态（用于即时 UI 反馈）
   const [localProfiles, setLocalProfiles] = useState<RadioProfile[]>(profiles);
+  const [hasLoadedAdminProfiles, setHasLoadedAdminProfiles] = useState(false);
+  const isRedactedProfile = useCallback(
+    (profile: RadioProfile) => isProfileRedactedForModal(profile, canManageProfiles, hasLoadedAdminProfiles),
+    [canManageProfiles, hasLoadedAdminProfiles],
+  );
   const canReorderProfiles = canManageProfiles && localProfiles.every(profile => !isRedactedProfile(profile));
   const reorderTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -107,12 +101,18 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
   // 打开 Profile 管理时主动从后端刷新，避免只依赖握手或 WebSocket 事件缓存。
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setHasLoadedAdminProfiles(false);
+      return;
+    }
     let cancelled = false;
 
     void api.getProfiles()
       .then((response) => {
         if (cancelled) return;
+        if (canManageProfiles) {
+          setHasLoadedAdminProfiles(true);
+        }
         radioDispatch({
           type: 'setProfiles',
           payload: {
@@ -128,7 +128,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [isOpen, radioDispatch]);
+  }, [isOpen, canManageProfiles, radioDispatch]);
 
   // 如果运行时 fallback 在编辑页打开期间写回 Profile，且用户尚未手动改音频，
   // 同步最新后端音频配置到表单，避免继续显示旧的 48 kHz。
@@ -137,7 +137,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     const latestProfile = profiles.find(profile => profile.id === editingProfileId);
     if (!latestProfile || isRedactedProfile(latestProfile)) return;
     setEditAudioConfig(latestProfile.audio);
-  }, [profiles, mode, editingProfileId]);
+  }, [profiles, mode, editingProfileId, isRedactedProfile]);
 
   // 重置到列表模式
   useEffect(() => {
