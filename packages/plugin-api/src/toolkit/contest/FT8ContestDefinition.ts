@@ -67,6 +67,25 @@ export interface FT8OperatingPolicy {
   cycleRelation: 'single' | 'same' | 'opposite' | 'any';
 }
 
+export interface ContestOperatingTimeLimit {
+  /** Maximum cumulative active operating time that counts toward score, in minutes (e.g. 1440 for 24h). */
+  readonly maxOperatingMinutes: number;
+  /** Minimum consecutive quiet gap required to qualify as off-time, in minutes (e.g. 30 or 60). */
+  readonly minOffTimeMinutes: number;
+  /** Optional cap on the number of qualifying off-time breaks (e.g. 2 for ARRL Digital Single-Op). */
+  readonly maxOffTimePeriods?: number;
+}
+
+export interface ContestOperatingTimeSummary {
+  readonly activeMinutes: number;
+  readonly offTimeMinutes: number;
+  readonly offTimePeriods: number;
+  readonly maxOperatingMinutes: number;
+  readonly minOffTimeMinutes: number;
+  readonly maxOffTimePeriods?: number;
+  readonly overLimitCount: number;
+}
+
 export interface FT8ContestDefinition<
   TExchange,
   TQso extends FT8ContestQso<TExchange>,
@@ -83,6 +102,7 @@ export interface FT8ContestDefinition<
   readonly scoring: ScoringModule<TQso>;
   readonly submission: SubmissionModule<TQso, TSubmissionOptions>;
   readonly operating: Readonly<FT8OperatingPolicy>;
+  readonly operatingTimeLimit?: Readonly<ContestOperatingTimeLimit>;
   readonly presentation?: ContestRulePresentation;
 }
 
@@ -103,6 +123,7 @@ export interface FT8ContestDefinitionInput<
   scoring: ScoringModule<TQso>;
   submission: SubmissionModule<TQso, TSubmissionOptions>;
   operating?: Partial<FT8OperatingPolicy>;
+  operatingTimeLimit?: ContestOperatingTimeLimit;
   presentation?: ContestRulePresentation;
 }
 
@@ -190,6 +211,24 @@ export function defineFT8Contest<
     throw new Error('contest_operating_invalid_simultaneous_signals');
   }
 
+  const operatingTimeLimit = input.operatingTimeLimit
+    ? Object.freeze({ ...input.operatingTimeLimit })
+    : undefined;
+  if (operatingTimeLimit) {
+    if (!Number.isFinite(operatingTimeLimit.maxOperatingMinutes) || operatingTimeLimit.maxOperatingMinutes <= 0) {
+      throw new Error('contest_operating_time_invalid_max_minutes');
+    }
+    if (!Number.isFinite(operatingTimeLimit.minOffTimeMinutes) || operatingTimeLimit.minOffTimeMinutes <= 0) {
+      throw new Error('contest_operating_time_invalid_min_off_time');
+    }
+    if (
+      operatingTimeLimit.maxOffTimePeriods !== undefined
+      && (!Number.isInteger(operatingTimeLimit.maxOffTimePeriods) || operatingTimeLimit.maxOffTimePeriods < 1)
+    ) {
+      throw new Error('contest_operating_time_invalid_max_off_time_periods');
+    }
+  }
+
   return Object.freeze({
     ...input,
     id,
@@ -203,6 +242,7 @@ export function defineFT8Contest<
     scoring: snapshotScoringModule(input.scoring),
     submission: snapshotSubmissionModule(input.submission),
     operating: Object.freeze(operating),
+    ...(operatingTimeLimit ? { operatingTimeLimit } : {}),
   });
 }
 
@@ -219,7 +259,95 @@ export type FT8ContestProjectionIssue =
   | 'review'
   | 'excluded'
   | 'x_qso'
-  | 'dupe';
+  | 'dupe'
+  | 'over_operating_limit';
+
+function evaluateOperatingTimeLimit<TQso extends FT8ContestQso<unknown>>(
+  ordered: readonly { qso: TQso; baseEligible: boolean; status: string }[],
+  limit: Readonly<ContestOperatingTimeLimit>,
+): { overLimitIndices: Set<number>; summary: ContestOperatingTimeSummary } {
+  const activeIndices: number[] = [];
+  for (let i = 0; i < ordered.length; i += 1) {
+    const entry = ordered[i]!;
+    if (entry.baseEligible && entry.status !== 'excluded') {
+      activeIndices.push(i);
+    }
+  }
+  const minOffTimeMs = limit.minOffTimeMinutes * 60_000;
+  const maxOperatingMs = limit.maxOperatingMinutes * 60_000;
+  const candidateBreaks: Array<{ gapIndex: number; durationMs: number }> = [];
+  for (let k = 1; k < activeIndices.length; k += 1) {
+    const prev = ordered[activeIndices[k - 1]!]!.qso.startTime;
+    const next = ordered[activeIndices[k]!]!.qso.startTime;
+    const durationMs = Math.max(0, next - prev);
+    if (durationMs >= minOffTimeMs) {
+      candidateBreaks.push({ gapIndex: k, durationMs });
+    }
+  }
+  const selectedBreaks = limit.maxOffTimePeriods !== undefined
+    ? [...candidateBreaks]
+        .sort((left, right) => right.durationMs - left.durationMs || left.gapIndex - right.gapIndex)
+        .slice(0, limit.maxOffTimePeriods)
+    : candidateBreaks;
+  const offTimeGapSet = new Set(selectedBreaks.map((item) => item.gapIndex));
+
+  const overLimitIndices = new Set<number>();
+  let cumulativeActiveMs = 0;
+  let offTimeMs = 0;
+  for (let k = 1; k < activeIndices.length; k += 1) {
+    const prev = ordered[activeIndices[k - 1]!]!.qso.startTime;
+    const next = ordered[activeIndices[k]!]!.qso.startTime;
+    const deltaMs = Math.max(0, next - prev);
+    if (offTimeGapSet.has(k)) {
+      offTimeMs += deltaMs;
+    } else {
+      cumulativeActiveMs += deltaMs;
+    }
+    if (cumulativeActiveMs > maxOperatingMs) {
+      overLimitIndices.add(activeIndices[k]!);
+    }
+  }
+  return {
+    overLimitIndices,
+    summary: {
+      activeMinutes: Math.round(cumulativeActiveMs / 60_000),
+      offTimeMinutes: Math.round(offTimeMs / 60_000),
+      offTimePeriods: offTimeGapSet.size,
+      maxOperatingMinutes: limit.maxOperatingMinutes,
+      minOffTimeMinutes: limit.minOffTimeMinutes,
+      maxOffTimePeriods: limit.maxOffTimePeriods,
+      overLimitCount: overLimitIndices.size,
+    },
+  };
+}
+
+export function summarizeFT8ContestOperatingTime<
+  TExchange,
+  TQso extends FT8ContestQso<TExchange>,
+  TSubmissionOptions,
+>(
+  contest: FT8ContestDefinition<TExchange, TQso, TSubmissionOptions>,
+  records: readonly TQso[],
+): ContestOperatingTimeSummary | undefined {
+  if (!contest.operatingTimeLimit) return undefined;
+  const start = Date.parse(contest.edition.startAt);
+  const end = Date.parse(contest.edition.endAt);
+  const modes = new Set(contest.modes);
+  const bands = new Set(contest.bands.map((band) => band.toUpperCase()));
+  const ordered = records
+    .map((qso, index) => ({ qso, index }))
+    .sort((left, right) => left.qso.startTime - right.qso.startTime || left.index - right.index)
+    .map(({ qso }) => {
+      const band = qso.band.trim().toUpperCase();
+      const baseEligible = Number.isFinite(qso.startTime)
+        && qso.startTime >= start
+        && qso.startTime < end
+        && modes.has(qso.mode)
+        && bands.has(band);
+      return { qso, baseEligible, status: qso.status ?? 'included' };
+    });
+  return evaluateOperatingTimeLimit(ordered, contest.operatingTimeLimit).summary;
+}
 
 export interface FT8ContestProjectionRow<TQso> {
   qso: TQso;
@@ -245,38 +373,47 @@ export function projectFT8ContestQsos<
   const modes = new Set(contest.modes);
   const bands = new Set(contest.bands.map((band) => band.toUpperCase()));
   const worked = new Set<string>();
-  return records
+  const ordered = records
     .map((qso, index) => ({ qso, index }))
     .sort((left, right) => left.qso.startTime - right.qso.startTime || left.index - right.index)
     .map(({ qso }) => {
-      const issues: FT8ContestProjectionIssue[] = [];
       const band = qso.band.trim().toUpperCase();
       const baseEligible = Number.isFinite(qso.startTime)
         && qso.startTime >= start
         && qso.startTime < end
         && modes.has(qso.mode)
         && bands.has(band);
+      return { qso, band, baseEligible, status: qso.status ?? 'included' };
+    });
+  const overLimitIndices = contest.operatingTimeLimit
+    ? evaluateOperatingTimeLimit(ordered, contest.operatingTimeLimit).overLimitIndices
+    : new Set<number>();
+
+  return ordered.map(({ qso, band, baseEligible, status }, orderedIndex) => {
+      const issues: FT8ContestProjectionIssue[] = [];
       if (!Number.isFinite(qso.startTime) || qso.startTime < start || qso.startTime >= end) {
         issues.push('outside_edition');
       }
       if (!modes.has(qso.mode)) issues.push('unsupported_mode');
       if (!bands.has(band)) issues.push('unsupported_band');
-      const status = qso.status ?? 'included';
       if (status === 'review') issues.push('review');
       if (status === 'excluded') issues.push('excluded');
       if (status === 'x-qso') issues.push('x_qso');
+      const overOperatingLimit = overLimitIndices.has(orderedIndex);
+      if (overOperatingLimit) issues.push('over_operating_limit');
       const key = contest.dupe.key(qso);
-      const countsAsWorked = baseEligible && (status === 'included' || status === 'review');
+      const countsAsWorked = baseEligible && !overOperatingLimit && (status === 'included' || status === 'review');
       const dupe = countsAsWorked && worked.has(key);
       if (dupe) issues.push('dupe');
       if (countsAsWorked) worked.add(key);
-      const scoreEligible = baseEligible && status === 'included' && !dupe;
+      const scoreEligible = baseEligible && !overOperatingLimit && status === 'included' && !dupe;
       return {
         qso,
         dupe,
         issues,
         eligible: scoreEligible,
         scoreEligible,
+        // Per official rules (FT Challenge / ARRL Digital / FT Roundup), QSOs past the operating-time cap stay in the submitted log for robot evaluation.
         submissionEligible: baseEligible && (status === 'included' || status === 'x-qso'),
       };
     });

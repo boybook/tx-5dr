@@ -8,8 +8,13 @@ import { defaultContestSession, type ContestApplicationSessionFacade, type Conte
 import { defaultContestWorkbench, type ContestWorkbenchQsoRow, type ContestWorkbenchViewModel, type DefaultContestWorkbenchOptions, type ContestWorkbenchRequest } from './DefaultContestWorkbench.js';
 import type { ContestModuleCleanup, ContestSessionModule, ContestWorkbenchModule } from './FT8ContestPlugin.js';
 import type { ContestSessionHealth } from './DefaultContestSession.js';
-import type { FT8ContestDefinition } from './FT8ContestDefinition.js';
-import { formatFT8ContestSubmission, projectFT8ContestQsos, scoreFT8ContestQsos } from './FT8ContestDefinition.js';
+import type { ContestOperatingTimeSummary, FT8ContestDefinition } from './FT8ContestDefinition.js';
+import {
+  formatFT8ContestSubmission,
+  projectFT8ContestQsos,
+  scoreFT8ContestQsos,
+  summarizeFT8ContestOperatingTime,
+} from './FT8ContestDefinition.js';
 import type { FT8ContestQso } from './FT8ContestModules.js';
 import type { ContestQsoEnvelopeAdapter } from './ContestQsoEnvelopeAdapter.js';
 import { createContestQsoEnvelopeAdapter } from './ContestQsoEnvelopeAdapter.js';
@@ -72,6 +77,7 @@ export interface ContestLogbookContestView {
   readonly completionId?: string;
   readonly ruleSummary?: string;
   readonly scoringSummary?: string;
+  readonly operatingTimeLimit?: ContestOperatingTimeSummary;
 }
 
 export interface ContestLogbookScoreDetails {
@@ -1191,11 +1197,12 @@ export function standardFT8ContestLogbook<
         return standardContestRecordRow(item as unknown as Parameters<typeof standardContestRecordRow>[0], recordsById.get(qso.qsoId) ?? projected[0]!.record);
       });
       const score = scoreFT8ContestQsos(currentContest, projected.map(({ qso }) => qso as TQso));
+      const operatingTimeLimit = summarizeFT8ContestOperatingTime(currentContest, projected.map(({ qso }) => qso as TQso));
       const issues = projection.flatMap((item, index) => item.issues.map((code) => ({
         code,
         message: code,
         qsoId: projected[index]?.record.id,
-        severity: code === 'review' || code === 'dupe' ? 'warning' as const : 'info' as const,
+        severity: code === 'review' || code === 'dupe' || code === 'over_operating_limit' ? 'warning' as const : 'info' as const,
       })));
       return {
         schemaVersion: 1,
@@ -1214,6 +1221,7 @@ export function standardFT8ContestLogbook<
           completionId: currentContest.completion.id,
           ruleSummary: currentContest.presentation?.summary ?? `${currentContest.modes.join('/')} contest using ${currentContest.exchange.id} exchange`,
           scoringSummary: currentContest.presentation?.scoring ?? `Scoring module: ${currentContest.scoring.id}`,
+          ...(operatingTimeLimit ? { operatingTimeLimit } : {}),
         },
         health: { state: 'healthy' as const, readable: true, writable: true, updatedAt: Date.now() },
         settings: {

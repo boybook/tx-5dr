@@ -13,6 +13,7 @@ import {
   fixedWeekendEdition,
   formatFT8ContestSubmission,
   projectFT8ContestQsos,
+  summarizeFT8ContestOperatingTime,
 } from './FT8ContestDefinition.js';
 import {
   cabrilloSubmission,
@@ -1677,5 +1678,85 @@ describe('contest toolkit', () => {
     expect(scheduledTasks).toHaveLength(2);
     await expect(scheduledTasks[1]!.task(scheduledTasks[1]!.controller.signal)).resolves.toBeUndefined();
     await plugin.onUnload?.(ctx2 as never);
+  });
+
+  it('enforces official 24-hour scoring operating time with off-time breaks while keeping QSOs in submitted logs', () => {
+    const contest = defineFT8Contest<GridExchange, FT8ContestQso<GridExchange>>({
+      id: 'ft-challenge-operating-time',
+      rulesetVersion: '2026.1',
+      edition: fixedWeekendEdition({
+        id: '2026',
+        startAt: '2026-12-05T18:00:00Z',
+        endAt: '2026-12-06T23:59:59Z',
+      }),
+      modes: ['FT8', 'FT4'],
+      bands: ['20M'],
+      exchange: gridExchange(),
+      completion: requireExchangeAndFinalAck(),
+      scoring: fixedPoints(1),
+      operatingTimeLimit: {
+        maxOperatingMinutes: 24 * 60,
+        minOffTimeMinutes: 30,
+      },
+      submission: cabrilloSubmission({
+        headers: () => [['CONTEST', 'FT-CHALLENGE']],
+        qsoLine: (qso) => `QSO: 14090 DG 2026-12-05 1800 K1ABC FN42 ${qso.callsign} PM95`,
+      }),
+    });
+
+    const t0 = Date.parse('2026-12-05T18:00:00Z');
+    const min = 60_000;
+    // Active block 1: 0h -> 10h (25m cadence, < 30m off-time threshold -> 10h active)
+    // Off-time break: 10h -> 13h (3h >= 30m, excluded from active time)
+    // Active block 2: 13h -> 27h (+14h = 24h cumulative active time)
+    // Over-limit QSO: 27h + 10m (24h 10m cumulative active -> not scored, still submitted)
+    const denseRecords: FT8ContestQso<GridExchange>[] = [];
+    for (let m = 0; m <= 10 * 60; m += 25) {
+      denseRecords.push({
+        callsign: `K1A${m}`,
+        band: '20M',
+        mode: 'FT8',
+        startTime: t0 + m * min,
+        sentExchange: { grid: 'FN42' },
+        receivedExchange: { grid: 'PM95' },
+      });
+    }
+    for (let m = 13 * 60; m <= 27 * 60; m += 25) {
+      denseRecords.push({
+        callsign: `W2B${m}`,
+        band: '20M',
+        mode: 'FT8',
+        startTime: t0 + m * min,
+        sentExchange: { grid: 'FN42' },
+        receivedExchange: { grid: 'PM95' },
+      });
+    }
+    denseRecords.push({
+      callsign: 'W9OVER',
+      band: '20M',
+      mode: 'FT8',
+      startTime: t0 + (27 * 60 + 10) * min,
+      sentExchange: { grid: 'FN42' },
+      receivedExchange: { grid: 'PM95' },
+    });
+
+    const projected = projectFT8ContestQsos(contest, denseRecords);
+    const overRow = projected.find((row) => row.qso.callsign === 'W9OVER');
+    expect(overRow?.scoreEligible).toBe(false);
+    expect(overRow?.submissionEligible).toBe(true);
+    expect(overRow?.issues).toContain('over_operating_limit');
+
+    const summary = summarizeFT8ContestOperatingTime(contest, denseRecords);
+    expect(summary).toMatchObject({
+      activeMinutes: 24 * 60 + 10,
+      offTimeMinutes: 3 * 60,
+      offTimePeriods: 1,
+      maxOperatingMinutes: 24 * 60,
+      minOffTimeMinutes: 30,
+      overLimitCount: 1,
+    });
+
+    const cabrillo = formatFT8ContestSubmission(contest, denseRecords, undefined);
+    expect(cabrillo).toContain('W9OVER');
   });
 });
