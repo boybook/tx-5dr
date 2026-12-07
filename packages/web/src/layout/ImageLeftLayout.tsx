@@ -84,6 +84,7 @@ export function ImageLeftLayout() {
       )}
       <div
         className="flex flex-shrink-0 items-center justify-between gap-2 p-1 px-2 cursor-default select-none md:p-2 md:px-3"
+        data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
           ...(titlebarLeftInset !== null ? { paddingLeft: titlebarLeftInset } : {}),
@@ -108,6 +109,7 @@ export function ImageLeftLayout() {
           )}
           <div
             className={`min-w-0 ${stationInfoOffsetClassName}`}
+            data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
             <StationInfoPopover />
@@ -115,6 +117,7 @@ export function ImageLeftLayout() {
         </div>
         <div
           className="flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap md:gap-1"
+          data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
           {isAdmin && <RemoteAccessPopover clientCount={clientCount} />}

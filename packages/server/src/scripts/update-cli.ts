@@ -12,6 +12,39 @@ import { getUpdatePreferences, setUpdatePreferences } from '../services/UpdatePr
 import { tx5drPaths } from '../utils/app-paths.js';
 import { SERVER_BUILD_INFO } from '../generated/buildInfo.js';
 
+const DEFAULT_CLI_UPDATE_BACKUP_MAX_RETAINED = 3;
+const CLI_BACKUP_DIR_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d{3})?Z$/;
+
+async function pruneOldCliUpdateBackups(backupsRoot: string, keepName: string, maxRetained = DEFAULT_CLI_UPDATE_BACKUP_MAX_RETAINED): Promise<void> {
+  if (!Number.isFinite(maxRetained) || maxRetained <= 0) return;
+  let entries;
+  try {
+    entries = await fs.readdir(backupsRoot, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const completed: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !CLI_BACKUP_DIR_PATTERN.test(entry.name)) continue;
+    try {
+      await fs.access(path.join(backupsRoot, entry.name, 'backup.json'));
+      completed.push(entry.name);
+    } catch {
+      // Skip incomplete or unrelated directories.
+    }
+  }
+  completed.sort((a, b) => b.localeCompare(a));
+  const keep = new Set<string>([keepName]);
+  for (const name of completed) {
+    if (keep.size >= maxRetained) break;
+    keep.add(name);
+  }
+  for (const name of completed) {
+    if (keep.has(name)) continue;
+    await fs.rm(path.join(backupsRoot, name), { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const option = (name: string) => { const i = args.indexOf(name); if (i < 0) return undefined; if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Error(`Missing ${name} value`); return args[i + 1]; };
@@ -89,6 +122,7 @@ sudo tar -xpf '${path.join(backup, 'data.tar').replaceAll("'", "'\\''")}' -C /
 sudo systemctl start tx5dr
 Verify service health and the installed version before resuming operation.
 `);
+      await pruneOldCliUpdateBackups(path.dirname(backup), path.basename(backup));
       // Keep the config directory owner when invoked through sudo.
       const owner = await fs.stat(config);
       await setUpdatePreferences({ channel });

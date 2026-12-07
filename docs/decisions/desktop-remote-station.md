@@ -23,14 +23,17 @@ A station advertises the lowest bridge version its UI requires
 
 The trust boundary is the station the user chose. Its pages and plugins (plugin
 iframes are same-origin with the station page) receive only capabilities that are
-safe to grant to that station. `packages/electron-main/src/bridgePolicy.ts` owns
-the channel-to-capability table and classifies every IPC sender from its frame,
-origin and session before a handler runs; the preload exposure is a convenience,
-not the enforcement point.
+safe to grant to that station. `packages/tauri-app/src-tauri/src/bridge_policy.rs`
+(mirrored by `packages/desktop-supervisor/src/bridgePolicy.ts`) owns the
+command-to-capability table and classifies every Tauri IPC caller from its window
+label, current URL origin, and registered station role before a handler runs; the
+injected `window.electronAPI` bridge shim (`packages/tauri-app/src-tauri/assets/bridge-shim.js`)
+is a convenience keeping `DESKTOP_BRIDGE_VERSION = 1` wire compatibility, not the
+enforcement point.
 
 | Sender | Capabilities |
 | --- | --- |
-| Shell page (`file:` pages shipped with the app) | app info, startup logs, open and manage stations |
+| Shell page (`tauri://` / `http://tauri.localhost` shell assets `loading.html` and `station-manager.html`) | app info, startup logs, open and manage stations |
 | Embedded station | windows, external links, save/select files, open app directories, app info and lifecycle, close behavior, shortcuts, shortcut settings, desktop updates, desktop HTTPS, desktop remote access, open station manager |
 | Remote station | windows, external links, save file, app info, close behavior, shortcuts (read and receive commands), open station manager |
 
@@ -73,7 +76,7 @@ separate from this contract.
 
 ## Stations and windows
 
-`packages/electron-main/src/stationProfiles.ts` owns the persisted station list:
+`packages/desktop-supervisor/src/stationProfiles.ts` owns the persisted station list:
 the embedded station always exists and is not stored; each remote profile keeps
 its normalized origin, a fixed loopback gateway port, an optional pinned
 certificate and the last identity seen. The last opened or focused station is
@@ -81,12 +84,12 @@ opened first on the next launch.
 
 Each station has at most one station window, and stations can be open side by
 side. Opening a station focuses its window or creates one; it never closes another
-station. A remote station renders in its own persistent partition
-(`persist:station-<id>`) with web security and the sandbox on. Renderer-initiated
-navigation stays on the gateway origin, other web links open in the system browser,
-and only the permissions the station UI needs (audio capture, notifications,
-clipboard, fullscreen) are granted to that origin. A remote gateway runs while any
-window of that station is open and stops when its last window closes.
+station. A remote station renders in its own isolated persistent webview data store
+(deterministic UUID `data_store_identifier` on macOS WKWebView, per-station
+`data_directory` under app cache on Windows WebView2 / Linux WebKitGTK).
+Navigation stays on the gateway origin, other web links open in the system browser,
+and a remote gateway runs while any window of that station is open and stops when
+its last window closes.
 
 Closing a station window while another station window stays open only closes
 that window; the embedded server keeps running as in background mode. Closing the
@@ -118,6 +121,7 @@ name derived from the instance ID.
 
 macOS requires Local Network permission for multicast DNS. The packaged app
 declares `NSLocalNetworkUsageDescription` and `NSBonjourServices`
-(`_tx5dr._tcp`); without them, both browsing and the embedded server's
-announcement are silently blocked. A development Electron binary has its own
-permission entry under System Settings > Privacy & Security > Local Network.
+(`_tx5dr._tcp`) in `packages/tauri-app/src-tauri/Info.plist`; without them, both
+browsing and the embedded server's announcement are silently blocked. A development
+Tauri binary has its own permission entry under System Settings > Privacy & Security
+> Local Network.

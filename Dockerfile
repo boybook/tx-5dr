@@ -67,12 +67,12 @@ COPY --parents \
     packages/contracts/package.json \
     packages/core/package.json \
     packages/create-tx5dr-plugin/package.json \
-    packages/electron-main/package.json \
-    packages/electron-preload/package.json \
+    packages/desktop-supervisor/package.json \
     packages/plugin-api/package.json \
     packages/rigctld-server/package.json \
     packages/server/package.json \
     packages/shared-config/package.json \
+    packages/tauri-app/package.json \
     packages/web/package.json \
     ./
 
@@ -80,11 +80,9 @@ COPY --parents \
 RUN echo "Installing dependencies for $(uname -m)..." && \
     if [ -n "$HTTP_PROXY" ]; then \
         export YARN_HTTP_PROXY="$HTTP_PROXY"; \
-        export ELECTRON_GET_USE_PROXY=1; \
     fi && \
     if [ -n "$HTTPS_PROXY" ]; then \
         export YARN_HTTPS_PROXY="$HTTPS_PROXY"; \
-        export ELECTRON_GET_USE_PROXY=1; \
     fi && \
     YARN_HTTP_TIMEOUT=300000 yarn install --immutable
 
@@ -100,8 +98,8 @@ RUN node -e "const a=require('audify'); const e=new a.OpusEncoder(48000,1,a.Opus
 FROM builder-base AS builder
 
 # 复制源代码
-COPY --exclude=packages/electron-main --exclude=packages/electron-preload --exclude=packages/create-tx5dr-plugin . .
-COPY --parents packages/electron-main/assets/AppIcon.* .
+COPY --exclude=packages/desktop-supervisor --exclude=packages/tauri-app --exclude=packages/create-tx5dr-plugin . .
+COPY --parents packages/tauri-app/src-tauri/icons/icon.* .
 
 # 生成ICO文件（如果需要）
 RUN node scripts/generate-ico.js || true
@@ -168,8 +166,8 @@ WORKDIR /app
 
 # 从构建阶段复制构建产物和必要文件
 COPY --from=builder --parents \
-    --exclude=packages/electron-main \
-    --exclude=packages/electron-preload \
+    --exclude=packages/desktop-supervisor \
+    --exclude=packages/tauri-app \
     --exclude=packages/create-tx5dr-plugin \
     --exclude=packages/*/src \
     --exclude=packages/*/test \

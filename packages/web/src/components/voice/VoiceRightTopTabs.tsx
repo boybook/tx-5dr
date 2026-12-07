@@ -81,11 +81,13 @@ export const VoiceRightTopTabs: React.FC<VoiceRightTopTabsProps> = ({
     <div className="h-full flex flex-col">
       <div
         className="flex-shrink-0 flex items-center gap-2 p-1 px-2 md:p-2 md:px-3 select-none"
+        data-tauri-drag-region="deep"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties & { WebkitAppRegion: string }}
       >
         {showTabBar ? (
           <div
             className="min-w-0 flex-shrink overflow-hidden"
+            data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
             <div className="flex flex-wrap items-center gap-1">
@@ -113,6 +115,7 @@ export const VoiceRightTopTabs: React.FC<VoiceRightTopTabsProps> = ({
         <div className="min-w-0 flex-1 self-stretch" aria-hidden="true" />
         <div
           className="flex flex-shrink-0 items-center gap-2"
+          data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
           {toolbarRight}

@@ -13,7 +13,7 @@ import { createLogger } from '../utils/logger.js';
 const logger = createLogger('UpdateStatusService');
 const WEBSITE_URL = 'https://tx5dr.com';
 type UpdateChannel = 'release' | 'nightly';
-type UpdateTarget = 'linux-server' | 'docker' | 'android-runtime';
+type UpdateTarget = 'app' | 'linux-server' | 'docker' | 'android-runtime';
 
 interface LocalBuildInfo {
   channel: UpdateChannel;
@@ -77,6 +77,7 @@ async function getLocalBuildInfo(_distribution: PluginDistribution): Promise<Loc
 }
 
 function resolveTarget(distribution: PluginDistribution): UpdateTarget {
+  if (distribution === 'app') return 'app';
   if (distribution === 'docker') return 'docker';
   if (distribution === 'android-bridge') return 'android-runtime';
   return 'linux-server';
@@ -95,7 +96,7 @@ export async function getSystemUpdateStatus(): Promise<SystemUpdateStatus> {
         const projection = UpdatePreferencesSchema.parse(JSON.parse(await readFile(path.join(await tx5drPaths.getDataDir(), 'android-update-state.json'), 'utf8')));
         targetChannel = projection.channel;
       } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-    } else if (distribution !== 'electron') {
+    } else if (distribution !== 'app') {
       targetChannel = (await getUpdatePreferences()).channel;
     }
     const product = target === 'linux-server' ? 'server' : target;
@@ -131,7 +132,7 @@ export async function getSystemUpdateStatus(): Promise<SystemUpdateStatus> {
       stableAvailable,
       currentChannel: local.channel, targetChannel, operation,
       availability: operation === 'none' ? 'up-to-date' : 'available',
-      channelEditable: distribution !== 'android-bridge' && distribution !== 'electron',
+      channelEditable: distribution !== 'android-bridge' && distribution !== 'app',
       installCommand,
       compatibilityWarnings: operation === 'downgrade' ? ['downgrade_data_compatibility'] : [],
       identity,
@@ -152,7 +153,7 @@ export async function getSystemUpdateStatus(): Promise<SystemUpdateStatus> {
       currentPublishedAt: local.publishedAt,
       currentDigest: local.digest,
       currentChannel: local.channel, targetChannel,
-      channelEditable: distribution !== 'android-bridge' && distribution !== 'electron',
+      channelEditable: distribution !== 'android-bridge' && distribution !== 'app',
       availability: error instanceof EmptyReleaseChannelError ? 'empty' : 'error',
       operation: 'none',
       latestVersion: null,

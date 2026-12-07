@@ -147,25 +147,11 @@
     "category": "backend"
   },
   {
-    "name": "electron",
-    "version": "36.x",
-    "license": "MIT",
-    "url": "https://www.electronjs.org",
-    "category": "electron"
-  },
-  {
-    "name": "electron-log",
-    "version": "5.x",
-    "license": "MIT",
-    "url": "https://github.com/megahertz/electron-log",
-    "category": "electron"
-  },
-  {
-    "name": "electron-builder",
-    "version": "26.x",
-    "license": "MIT",
-    "url": "https://www.electron.build",
-    "category": "electron"
+    "name": "Tauri",
+    "version": "2.x",
+    "license": "MIT / Apache-2.0",
+    "url": "https://v2.tauri.app",
+    "category": "desktop"
   },
   {
     "name": "WSJT-X",

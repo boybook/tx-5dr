@@ -11,7 +11,7 @@ describe('plugin runtime info', () => {
     expect(resolvePluginDistribution('/Users/demo/Library/Application Support/TX-5DR', {
       env: { APP_RESOURCES: '/Applications/TX-5DR.app/Contents/Resources' } as NodeJS.ProcessEnv,
       hasDockerEnvFile: false,
-    })).toBe('electron');
+    })).toBe('app');
   });
 
   it('detects docker from the canonical data directory', () => {

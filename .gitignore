@@ -118,10 +118,13 @@ temp/
 ehthumbs.db
 Thumbs.db
 
-# Electron
+# Desktop build outputs
 out/
 .tools/
 .dev/
+packages/tauri-app/src-tauri/target/
+packages/tauri-app/src-tauri/gen/
+packages/tauri-app/src-tauri/staged-resources/
 
 # macOS Code Signing (NEVER commit these!)
 *.p12

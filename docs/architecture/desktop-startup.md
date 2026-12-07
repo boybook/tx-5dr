@@ -1,9 +1,15 @@
 # Desktop startup readiness
 
-Electron owns the browser gateway and its startup readiness checks. In development,
-`scripts/dev-runtime.js` starts the backend and Vite; Electron waits for the backend
-ready file and frontend availability before launching its gateway on a separate
-port. Packaged Electron owns both child processes. Backend identity and negotiated
+The desktop application splits into a thin Tauri v2 native shell (`packages/tauri-app`)
+and a pure-Node desktop supervisor (`packages/desktop-supervisor`) connected over a
+loopback HTTP+SSE Control RPC secured with a per-launch random Bearer token and a
+parent-PID watchdog. The supervisor owns the browser gateway (`client-tools`) and its
+startup readiness checks. In development (`yarn dev:app`), `scripts/dev-runtime.js`
+starts the backend (`tsx watch`), Vite HMR, `desktop-supervisor` (`tsc --watch`), and
+`tauri dev`; the supervisor attaches to the external backend ready file and Vite dev
+server before launching `client-tools/src/proxy.js` on a dedicated gateway port
+(`TX5DR_APP_GATEWAY_PORT`) with `DEV_WEB_TARGET`. Packaged `TX-5DR` owns both child
+processes using the bundled portable Node runtime. Backend identity and negotiated
 ports remain governed by `backendPortNegotiation.ts` and the ready files.
 
 `httpReadiness.ts` owns the lifetime of each frontend/gateway HTTP availability
@@ -18,12 +24,12 @@ the check to release its connection. Local HTTPS gateway checks retain support
 for the configured self-signed certificate. These checks do not replace backend
 identity verification or change browser authentication and origin policies.
 
-`packages/electron-main/src/__tests__/httpReadiness.test.ts` guards retry counts,
+`packages/desktop-supervisor/src/__tests__/httpReadiness.test.ts` guards retry counts,
 deadlines, late socket events, HTTPS options and cleanup with real local sockets.
 
 ## Station startup order
 
-The embedded station's startup (`createWindow`) can run with or without owning a
+The embedded station's startup (`ensureEmbeddedStarted`) can run with or without owning a
 window. When the last used station is remote, its window and gateway start first
 and the embedded station starts in the background; embedded startup failures (VC
 runtime, native modules, ports) are then recorded for the station manager instead

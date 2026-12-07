@@ -9,7 +9,7 @@ import { resolveRuntimeDistribution } from '../utils/runtime-distribution.js';
 
 export async function canEditUpdateChannel(): Promise<boolean> {
   const distribution = resolveRuntimeDistribution(await tx5drPaths.getDataDir());
-  return distribution !== 'electron' && distribution !== 'android-bridge';
+  return distribution !== 'app' && distribution !== 'android-bridge';
 }
 
 const writer = new SafeFileWriter({ mode: 0o600, backups: 3 });

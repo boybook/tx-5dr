@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for local shell pages and loopback stations",
+  "windows": ["*"],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:*/*",
+      "http://localhost:*/*",
+      "https://127.0.0.1:*/*",
+      "https://localhost:*/*"
+    ]
+  },
+  "permissions": [
+    "allow-bridge-all",
+    "core:default",
+    "core:event:default",
+    "core:window:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-toggle-maximize",
+    "dialog:default"
+  ]
+}

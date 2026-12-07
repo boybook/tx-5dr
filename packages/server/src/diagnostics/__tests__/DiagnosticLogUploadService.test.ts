@@ -31,7 +31,7 @@ const gatewayContext = {
     version: '1.2.3',
     build_channel: 'release' as const,
     build_commit: 'abcdef0',
-    distribution: 'electron' as const,
+    distribution: 'app' as const,
     os_family: 'darwin' as const,
     arch: 'arm64' as const,
   },

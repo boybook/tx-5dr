@@ -1,0 +1,99 @@
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DesktopUpdateFeed } from '../updateFeed.js';
+
+const servers: http.Server[] = [];
+const dirs: string[] = [];
+
+afterEach(async () => {
+  while (servers.length > 0) {
+    const srv = servers.pop()!;
+    await new Promise<void>(resolve => srv.close(() => resolve()));
+  }
+  while (dirs.length > 0) {
+    const dir = dirs.pop()!;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function startMockUpdateServer(manifest: Record<string, unknown>): Promise<string> {
+  const server = http.createServer((req, res) => {
+    if (req.url?.includes('/latest.json')) {
+      const body = JSON.stringify(manifest);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(body);
+      return;
+    }
+    res.writeHead(404);
+    res.end('not found');
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+  servers.push(server);
+  const addr = server.address();
+  const port = typeof addr === 'object' && addr ? addr.port : 0;
+  return `http://127.0.0.1:${port}`;
+}
+
+describe('DesktopUpdateFeed', () => {
+  it('checks manifest with canonical app target/distribution and validates install requests', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tx5dr-update-feed-'));
+    dirs.push(dir);
+    let savedChannel: 'release' | 'nightly' = 'release';
+
+    const baseUrl = await startMockUpdateServer({
+      schema_version: 1,
+      product: 'app',
+      channel: 'release',
+      tag: 'v9.9.9',
+      version: '9.9.9',
+      commit: 'a'.repeat(40),
+      published_at: '2026-12-07T00:00:00Z',
+      release_notes: 'Test release notes',
+      assets: [
+        {
+          name: 'TX-5DR-9.9.9-macos-arm64.app.tar.gz',
+          url: 'https://dl.tx5dr.com/tx-5dr/app/builds/9.9.9/TX-5DR-9.9.9-macos-arm64.app.tar.gz',
+          size: 1024,
+          sha256: 'b'.repeat(64),
+          platform: 'macos',
+          arch: 'arm64',
+          package_type: 'tar.gz',
+          tauri_update: {
+            supported: true,
+            target: 'tauri-macos',
+            installerFamily: 'mac-tar',
+            signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWdu',
+          },
+        },
+      ],
+    });
+
+    const feed = new DesktopUpdateFeed({
+      getChannel: () => savedChannel,
+      saveChannel: (ch) => { savedChannel = ch; },
+      isPackaged: true,
+      configDir: dir,
+      baseUrl,
+      platform: 'darwin',
+      arch: 'arm64',
+    });
+
+    const status = await feed.checkForUpdates();
+    expect(status.target).toBe('app');
+    expect(status.distribution).toBe('app');
+    expect(status.updateAvailable).toBe(true);
+    expect(status.latestVersion).toBe('9.9.9');
+    expect(status.autoUpdateSupported).toBe(true);
+    expect(status.identity).toBeTruthy();
+
+    expect(() => feed.resolveInstallPayload({ identity: status.identity!, allowDowngrade: false }))
+      .toThrow('downgrade_confirmation_required');
+
+    const payload = feed.resolveInstallPayload({ identity: status.identity!, allowDowngrade: true });
+    expect(payload.version).toBe('9.9.9');
+    expect(payload.signature).toBe('dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWdu');
+  });
+});

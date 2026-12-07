@@ -254,7 +254,7 @@ export function DesktopUpdateCard() {
     && desktopUpdatePhase !== 'installing',
   );
   const canInstallDownloadedDesktopUpdate = Boolean(isElectron && (desktopUpdateStatus?.downloaded || desktopUpdatePhase === 'downloaded'));
-  const isElectronUpdateTarget = isElectron || desktopUpdateStatus?.target === 'electron-app';
+  const isElectronUpdateTarget = isElectron || desktopUpdateStatus?.target === 'app';
   const updateTargetLabel = isElectronUpdateTarget
     ? t('system.updateTargetElectron', 'Electron')
     : desktopUpdateStatus?.target === 'docker'

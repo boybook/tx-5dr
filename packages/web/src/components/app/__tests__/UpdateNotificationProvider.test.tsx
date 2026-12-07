@@ -17,7 +17,7 @@ vi.mock('../../../store/radioStore', () => ({
 
 function status(overrides: Partial<SystemUpdateStatus> = {}): SystemUpdateStatus {
   return {
-    target: 'electron-app', distribution: 'electron', channel: 'nightly',
+    target: 'app', distribution: 'app', channel: 'nightly',
     currentChannel: 'nightly', targetChannel: 'nightly',
     currentVersion: '1.0.1-nightly.1', currentCommit: 'aaaaaaa', currentPublishedAt: null,
     latestVersion: '1.0.1-nightly.1', latestCommit: 'aaaaaaa', latestCommitTitle: null,

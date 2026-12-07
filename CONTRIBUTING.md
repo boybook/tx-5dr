@@ -54,7 +54,7 @@ rewrite architecture documents for ordinary local implementation details.
 yarn dev
 
 # Server + Web + Electron host
-yarn dev:electron
+yarn dev:app
 
 # Detailed server logging
 LOG_LEVEL=debug yarn dev

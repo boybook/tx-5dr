@@ -203,10 +203,10 @@ yarn dev
 # → http://localhost:8076 (or the next free port)
 
 # Electron mode
-yarn dev:electron
+yarn dev:app
 ```
 
-- `yarn dev` / `yarn dev:electron` start the embedded server realtime stack directly; signaling is same-origin at `/api/realtime/rtc-data-audio`
+- `yarn dev` / `yarn dev:app` start the embedded server realtime stack directly; signaling is same-origin at `/api/realtime/rtc-data-audio`
 - Development uses fixed UDP `50110` by default (`RTC_DATA_AUDIO_UDP_PORT` can override it)
 - If `node-datachannel` cannot load on the current platform, the backend still starts and offers `ws-compat` only
 

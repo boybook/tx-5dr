@@ -29,6 +29,7 @@ import { StationRow } from '../components/stations/StationRow';
 import { StationConnectFlow } from '../components/stations/StationConnectFlow';
 import { StationEditorModal, type StationEditorValue } from '../components/stations/StationEditorModal';
 import { describeConnectError, displayHost } from '../components/stations/stationText';
+import { isMacOS } from '../utils/config';
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const listItem = {
@@ -40,7 +41,13 @@ const listItem = {
 
 /** Keeps the macOS traffic lights and the window drag area clear of controls. */
 const TitlebarDragRegion: React.FC = () => (
-  <div className="h-10 w-full flex-shrink-0" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />
+  isMacOS() ? (
+    <div
+      className="h-10 w-full flex-shrink-0"
+      data-tauri-drag-region="deep"
+      style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+    />
+  ) : null
 );
 
 function useStationActions() {

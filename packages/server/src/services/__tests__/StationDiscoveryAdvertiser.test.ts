@@ -24,17 +24,17 @@ describe('resolveStationAdvertisement', () => {
       host: 'tx5dr-6f1c2c1e.local',
       txt: { v: '1', id: ID, proto: 'http' },
     });
-    expect(decide('electron', 'lan', { WEB_PORT: '8077' })?.port).toBe(8077);
+    expect(decide('app', 'lan', { WEB_PORT: '8077' })?.port).toBe(8077);
     expect(decide('generic-server', 'lan', { TX5DR_DISCOVERY_PORT: '9000', WEB_PORT: '8076' })?.port).toBe(9000);
   });
 
   it('never announces a station limited to its own machine', () => {
-    expect(decide('electron', 'local', { WEB_PORT: '8076', TX5DR_DISCOVERY: '1' })).toBeNull();
+    expect(decide('app', 'local', { WEB_PORT: '8076', TX5DR_DISCOVERY: '1' })).toBeNull();
   });
 
   it('keeps a public station quiet unless discovery is asked for', () => {
     expect(decide('linux-service', 'public', { TX5DR_HTTP_PORT: '8076' })).toBeNull();
-    expect(decide('electron', 'public', { WEB_PORT: '8076' })).toBeNull();
+    expect(decide('app', 'public', { WEB_PORT: '8076' })).toBeNull();
     expect(decide('linux-service', 'public', { TX5DR_HTTP_PORT: '8076', TX5DR_DISCOVERY: '1' })?.port).toBe(8076);
   });
 
@@ -52,7 +52,7 @@ describe('resolveStationAdvertisement', () => {
   });
 
   it('prefers the HTTPS entrypoint when one is configured', () => {
-    expect(decide('electron', 'lan', { WEB_PORT: '8076', TX5DR_DISCOVERY_HTTPS_PORT: '8443' })).toMatchObject({
+    expect(decide('app', 'lan', { WEB_PORT: '8076', TX5DR_DISCOVERY_HTTPS_PORT: '8443' })).toMatchObject({
       port: 8443,
       txt: { proto: 'https' },
     });

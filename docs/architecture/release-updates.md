@@ -5,8 +5,9 @@
 Root `package.json` is the Host base version source. Internal Host packages
 follow it; Plugin SDK and Android APK versions are independent. Runtime build
 identity is generated from `packages/server/src/generated/buildInfo.json` and
-consumed by Server, Electron and Web. A formal release uses an immutable
-`vX.Y.Z` tag matching the committed base version and full source SHA.
+consumed by Server, Desktop App (`packages/desktop-supervisor` / `packages/tauri-app`)
+and Web. A formal release uses an immutable `vX.Y.Z` tag matching the committed
+base version and full source SHA.
 
 The public SDK train publishes contracts, core, plugin-api and the scaffold in
 dependency order. Publication waits for each exact dependency version and its
@@ -48,7 +49,7 @@ compatibility of Host data or third-party plugin data.
 
 | Distribution | Owner | Installation boundary |
 | --- | --- | --- |
-| Electron | Main process; one local preference/status owner | Supported updater or explicit package download; embedded Server does not keep a second preference |
+| Desktop App (`app`) | Desktop supervisor (`@tx5dr/desktop-supervisor`) + Tauri native Minisign updater (`@tx5dr/tauri-app`) | Minisign-verified Tauri updater or explicit package download; embedded Server does not keep a second preference |
 | Linux Server | Shared server/CLI preference logic | Admin webpage selects; terminal CLI downloads, verifies and installs |
 | Android Runtime | Native shell; Server consumes its read-only state projection | Trusted local WebView can open native updates; LAN browsers cannot install |
 | Docker | Server preference projects the chosen target | Operator recreates container using image/digest and preserved volume; no Docker socket service |
@@ -74,14 +75,19 @@ build so different channel results do not suppress one another.
 
 Updates stop RF and drain persistence through the owning lifecycle before
 replacing executable files. Backups are outside the installation directory.
-Electron backs up station config/data only after the embedded Server exits.
-These roots may overlap Chromium's `sessionData` directory. Browser-owned
-storage/cache entries at that exact root are excluded: Electron is still alive
-and can hold its Cookies/LevelDB files locked, especially on Windows. The same
-names inside plugin/station subdirectories remain included. Exclusions are
-recorded in the backup manifest; restoration overlays the backed-up files and
-does not remove excluded browser state. Browser cookies/preferences are not part
-of this station snapshot and remain in place during an ordinary binary update.
+The desktop supervisor backs up station config/data only after the embedded Server
+exits (`prepareForUpdateInstall`), and records a pending install marker before
+handing off to `tauri-plugin-updater`. Browser-owned storage/cache entries at that
+exact root (including legacy Chromium/Electron session files from earlier installs)
+plus nested app `logs/`, `cache/`, and WebView profile directories are excluded
+from the station snapshot so locked or high-churn files cannot fail or bloat the
+backup. The same names inside plugin/station subdirectories remain included.
+Exclusions are recorded in the backup manifest; restoration overlays the backed-up
+files and does not remove excluded browser state.
+After a new update snapshot is atomically committed, both the Desktop App and
+Linux Server CLI retain the latest 3 completed update backups and prune older
+completed snapshots best-effort (never touching unrelated directories, partial
+backups, or existing snapshots when a backup fails).
 Station-file copy failures still abort installation; failed staging is removed
 best-effort and never published as a complete backup.
 Download or backup failure must not proceed into destructive replacement.

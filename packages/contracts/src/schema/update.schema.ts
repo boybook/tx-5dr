@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { PluginDistributionSchema } from './plugin.schema.js';
 
-export const SystemUpdateTargetSchema = z.enum([
-  'electron-app',
-  'linux-server',
-  'docker',
-  'android-runtime',
-]);
+export const SystemUpdateTargetSchema = z.preprocess(
+  (value) => (value === 'electron-app' ? 'app' : value),
+  z.enum([
+    'app',
+    'linux-server',
+    'docker',
+    'android-runtime',
+  ]),
+);
 export type SystemUpdateTarget = z.infer<typeof SystemUpdateTargetSchema>;
 
 export const SystemUpdateChannelSchema = z.enum(['release', 'nightly']);
@@ -47,6 +50,12 @@ export const ReleaseAssetSchema = z.object({
     supported: z.boolean(), target: z.string().optional(), installerFamily: z.string().optional(),
     sha512: z.string().optional(), blockMapSize: z.number().optional(), minimumSystemVersion: z.string().optional(),
     files: z.array(z.object({ url: z.string().optional(), path: z.string().optional(), sha512: z.string(), size: z.number().optional(), blockMapSize: z.number().optional() }).passthrough()).optional(),
+  }).passthrough().optional(),
+  tauri_update: z.object({
+    supported: z.boolean(),
+    target: z.string(),
+    installerFamily: z.string().optional(),
+    signature: z.string().min(1),
   }).passthrough().optional(),
 }).passthrough();
 

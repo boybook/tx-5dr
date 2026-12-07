@@ -6,9 +6,9 @@ import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 
 const RECENT_COMMITS_LIMIT = 10;
 const AUTO_UPDATE_TARGETS = new Map([
-  ['windows:exe', { target: 'nsis', installerFamily: 'nsis' }],
-  ['macos:zip', { target: 'mac-zip', installerFamily: 'mac-zip' }],
-  ['linux:AppImage', { target: 'appimage', installerFamily: 'appimage' }],
+  ['windows:exe', { target: 'tauri-windows', installerFamily: 'nsis' }],
+  ['macos:tar.gz', { target: 'tauri-macos', installerFamily: 'mac-tar' }],
+  ['linux:AppImage', { target: 'tauri-linux', installerFamily: 'appimage' }],
 ]);
 
 function parseArgs(argv) {
@@ -98,10 +98,13 @@ function detectAppAssetMetadata(fileName) {
         ? 'linux'
         : 'unknown';
 
+  const packageType = fileName.endsWith('.tar.gz')
+    ? 'tar.gz'
+    : path.extname(fileName).replace(/^\./, '') || 'unknown';
   return {
     platform,
     arch: normalizedArch,
-    package_type: path.extname(fileName).replace(/^\./, '') || 'unknown',
+    package_type: packageType,
   };
 }
 
@@ -143,15 +146,12 @@ async function buildAssetEntry({
 
   const autoUpdateKey = `${metadata.platform}:${metadata.package_type}`;
   const autoUpdateTarget = product === 'app' ? AUTO_UPDATE_TARGETS.get(autoUpdateKey) : null;
-  const blockMapPath = `${filePath}.blockmap`;
-  let blockMapSize;
+  const sigPath = `${filePath}.sig`;
+  let signature;
   try {
-    blockMapSize = (await stat(blockMapPath)).size;
+    signature = (await readFile(sigPath, 'utf8')).trim();
   } catch {
-    blockMapSize = undefined;
-  }
-  if (autoUpdateTarget && !blockMapSize) {
-    throw new Error(`Auto-update asset is missing blockmap: ${blockMapPath}`);
+    signature = undefined;
   }
 
   return {
@@ -165,19 +165,16 @@ async function buildAssetEntry({
     sha512,
     size: fileStats.size,
     ...metadata,
-    ...(autoUpdateTarget ? {
-      auto_update: {
+    ...(autoUpdateTarget && signature ? {
+      // Emit Tauri Minisign metadata under `tauri_update` rather than legacy
+      // `auto_update` so already-installed Electron (<= 1.0.2) clients still
+      // discover 1.0.3+ releases and offer manual installer downloads without
+      // feeding incompatible Tauri bundles to `electron-updater`.
+      tauri_update: {
         supported: true,
         target: autoUpdateTarget.target,
         installerFamily: autoUpdateTarget.installerFamily,
-        sha512,
-        blockMapSize,
-        files: [{
-          url: fileName,
-          sha512,
-          size: fileStats.size,
-          blockMapSize,
-        }],
+        signature,
       },
     } : {}),
   };
@@ -191,7 +188,7 @@ async function listFiles(dirPath) {
   const entries = await readdir(dirPath, { withFileTypes: true });
   return entries
     .filter((entry) => entry.isFile())
-    .filter((entry) => !entry.name.endsWith('.blockmap') && !/^latest.*\.ya?ml$/i.test(entry.name))
+    .filter((entry) => !entry.name.endsWith('.sig') && !entry.name.endsWith('.blockmap') && !/^latest.*\.ya?ml$/i.test(entry.name))
     .map((entry) => path.join(dirPath, entry.name))
     .sort((left, right) => left.localeCompare(right));
 }

@@ -1,4 +1,6 @@
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Native module diagnostic script — runs as an isolated child process.
@@ -75,9 +77,16 @@ export async function main(): Promise<number> {
   return allOk ? 0 : 1;
 }
 
-const isDirectRun = process.argv[1] ? import.meta.url === pathToFileURL(process.argv[1]).href : false;
+function isDirectEntryRun(): boolean {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(path.resolve(process.argv[1]));
+  } catch {
+    return false;
+  }
+}
 
-if (isDirectRun) {
+if (isDirectEntryRun()) {
   main().then((exitCode) => {
     process.exitCode = exitCode;
   }).catch((err) => {

@@ -37,9 +37,9 @@ const SOURCE_DEFINITIONS: SourceDefinition[] = [
     matches: (name) => /^tx5dr-server(?:_\d{8}T\d{6})?\.log$/.test(name),
   },
   {
-    id: 'electron-main',
-    fileName: 'electron-main.log',
-    matches: (name) => /^electron-main(?:\.old)?\.log$/.test(name),
+    id: 'app',
+    fileName: 'app.log',
+    matches: (name) => /^(?:app|electron-main)(?:\.old)?\.log$/.test(name),
   },
   {
     id: 'client-tools',

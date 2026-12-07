@@ -60,7 +60,15 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-node-yarn
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libpulse-dev libudev-dev libusb-1.0-0-dev portaudio19-dev
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: packages/tauri-app/src-tauri -> target
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev libpulse-dev libudev-dev libusb-1.0-0-dev portaudio19-dev
       - run: yarn install --immutable
       - run: yarn check:versions && yarn check:i18n
       - run: yarn build
@@ -69,11 +77,11 @@ jobs:
         run: yarn test --concurrency=1 --filter='!@tx5dr/server'
       - name: Test native server directly
         run: yarn workspace @tx5dr/server test
-      - run: node --test scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/plugin-market-gate.test.mjs
-  electron:
+      - run: node --test scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/plugin-market-gate.test.mjs scripts/tests/app-packaging-audit.test.mjs
+  app:
     needs: [plan, verify]
     if: needs.plan.outputs.build == 'true'
-    uses: ./.github/workflows/electron-release.yml
+    uses: ./.github/workflows/app-release.yml
     with:
       version: ${{ needs.plan.outputs.version }}
       source_ref: ${{ needs.plan.outputs.sha }}
@@ -107,7 +115,7 @@ jobs:
       verify_only: ${{ needs.plan.outputs.publish != 'true' }}
     secrets: inherit
   publish:
-    needs: [plan, verify, electron, server, android, docker]
+    needs: [plan, verify, app, server, android, docker]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:

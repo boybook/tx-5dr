@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>TX-5DR finds TX-5DR stations on your local network and lets other computers find this station.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_tx5dr._tcp</string>
+  </array>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>TX-5DR needs microphone access for voice mode transmission and audio device capture.</string>
+</dict>
+</plist>

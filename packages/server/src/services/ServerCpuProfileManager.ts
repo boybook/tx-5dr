@@ -85,7 +85,7 @@ function buildProfileFileName(captureId: string): string {
 
 function buildRecommendedStartAction(distribution: PluginDistribution): string {
   switch (distribution) {
-    case 'electron':
+    case 'app':
       return 'Restart app to start capture';
     case 'docker':
       return 'docker restart tx5dr';
@@ -100,7 +100,7 @@ function buildRecommendedStartAction(distribution: PluginDistribution): string {
 
 function buildRecommendedFinishAction(distribution: PluginDistribution): string {
   switch (distribution) {
-    case 'electron':
+    case 'app':
       return 'Restart app to finish capture';
     case 'docker':
       return 'docker restart tx5dr';

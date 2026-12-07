@@ -92,7 +92,7 @@
       "serviceUnavailable": "原因：后端服务未启动或不可达",
       "devCheck": "排查：请先启动后端服务：yarn workspace @tx5dr/server dev",
       "devLog": "查看：终端窗口中的后端日志，确认4000端口是否监听",
-      "electronCheck": "排查：请重启应用；若仍失败，请在系统日志/控制台查看 Electron 主进程与后端日志",
+      "electronCheck": "排查：请重启应用；若仍失败，请在系统日志/控制台查看桌面应用与后端日志",
       "prodCheck": "排查：确认部署环境中的后端服务进程已运行并监听 /api",
       "dockerCheck": "Docker：使用 docker-compose logs -f 查看容器日志"
     }
@@ -436,7 +436,7 @@
     "realtimePortHintCompat": "ws-compat 不需要额外 UDP 端口，只复用当前站点 WebSocket 入口，并作为 TCP 回退路径。",
     "realtimePortHintFallback": "若 UDP 映射不可用或填写错误，客户端会尝试 rtc-data-audio 后自动回退 ws-compat；保存外部 UDP 配置后，仅新连接或重新连接生效。",
     "desktopHttpsTitle": "浏览器访问 HTTPS",
-    "desktopHttpsDesc": "为 Electron 桌面版额外提供一个浏览器/LAN 访问入口。桌面窗口本身不依赖这里，但浏览器访问并使用实时语音时，通常需要 HTTPS。",
+    "desktopHttpsDesc": "为桌面版额外提供一个浏览器/LAN 访问入口。桌面窗口本身不依赖这里，但浏览器访问并使用实时语音时，通常需要 HTTPS。",
     "desktopHttpsPurpose": "什么时候需要配置：当你想让手机、平板或另一台电脑通过浏览器访问这台桌面应用，并使用实时语音/麦克风功能时，建议开启 HTTPS。",
     "desktopHttpsScenarioDesktopTitle": "只在本机桌面版使用",
     "desktopHttpsScenarioDesktopDesc": "通常不需要配置 HTTPS，桌面窗口可以继续直接工作。",
@@ -464,7 +464,7 @@
     "desktopHttpsImportSplitHint": "请分别选择证书文件（.pem/.crt/.cer）和与之匹配的私钥文件（.pem/.key）；两个文件都选择后会自动导入并验证。",
     "desktopHttpsImportPartial": "还差一个文件。请继续选择证书（.pem/.crt/.cer）或私钥（.pem/.key），完成后会自动验证。",
     "desktopHttpsImportVerified": "PEM 证书与私钥已导入并验证通过。",
-    "desktopHttpsSelfSignedAuto": "选择自签名时无需手动上传证书；Electron 启动 HTTPS 入口前会自动生成或刷新本机自签名证书。",
+    "desktopHttpsSelfSignedAuto": "选择自签名时无需手动上传证书；桌面端启动 HTTPS 入口前会自动生成或刷新本机自签名证书。",
     "desktopHttpsCopyUrl": "复制访问地址",
     "desktopHttpsCopied": "已复制",
     "desktopHttpsStatusTitle": "当前生效状态",
@@ -575,7 +575,7 @@
     "loggingLevelWarnDesc": "仅记录警告和错误。",
     "loggingLevelErrorDesc": "仅记录错误。",
     "loggingPathTitle": "日志目录",
-    "loggingPathDesc": "这是当前后端实际写入日志的位置；桌面版目录中也会包含 electron-main.log。",
+    "loggingPathDesc": "这是当前后端实际写入日志的位置；桌面版目录中也会包含 app.log。",
     "loggingCopyPath": "复制路径",
     "loggingCopied": "已复制",
     "loggingOpenFolder": "打开日志目录",
@@ -656,7 +656,7 @@
         "envOverride": "外部覆盖"
       },
       "runtime": {
-        "electron": "Electron",
+        "electron": "桌面应用",
         "docker": "Docker",
         "linuxService": "Linux Server",
         "dev": "开发环境",
@@ -703,7 +703,7 @@
     "updateTitle": "版本更新",
     "updateWebsiteOnlyDesc": "检查是否存在新版本。当前部署需要在 Web UI 外更新，请前往官网查看更新说明。",
     "updateOpenWebsite": "前往官网",
-    "updateTargetElectron": "Electron",
+    "updateTargetElectron": "桌面应用",
     "updateTargetLinuxServer": "Linux 服务器",
     "updateTargetDocker": "Docker",
     "desktopUpdateDownloading": "正在下载更新",

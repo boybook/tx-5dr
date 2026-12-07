@@ -70,3 +70,63 @@ CPU and allocation profiles. These replace the unmaintained Clinic toolchain;
 they write standard `.cpuprofile` and `.heapprofile` files on process exit for
 inspection in developer tools. They do not reproduce Clinic's HTML reports or
 Bubbleprof's async graph.
+
+## Desktop app bundling and isolated dependency audit
+
+Desktop App builds (`scripts/prepare-app-resources.mjs`) bundle pure-JS runtime
+code with `esbuild` and stage `app/node_modules` via a strict dependency-graph
+allowlist rather than copying and pruning the monorepo `node_modules` tree. This
+eliminates duplicate workspace copies and keeps the packaged file count low for
+cross-platform installers (especially Windows NSIS extraction and antivirus scans).
+
+- **Bundled runtime entrypoints**:
+  - `@tx5dr/server` (`packages/server/dist/index.js`, all auto-discovered
+    `*-worker-entry.js` files emitted flat in `packages/server/dist/` alongside
+    shared `chunk-*.js` files, standalone `scripts/check-native-modules.js`, and
+    copied `generated/buildInfo.json`).
+  - `@tx5dr/desktop-supervisor` (`dist/index.js` and `dist/nativeRuntime.js`, CJS).
+  - `@tx5dr/client-tools` (`src/proxy.js` and `src/remote-gateway.js`, ESM).
+  - Host plugin contracts live only in `app/node_modules/@tx5dr/{contracts,core,plugin-api,builtin-plugins}`
+    (single canonical copy; no duplicates under `app/packages/`). Each active
+    built-in plugin is bundled at `dist/<plugin>/index.js` with its `ui/`
+    directory preserved so `path.dirname(fileURLToPath(import.meta.url))` always
+    locates its own static UI assets.
+- **Automatic externalization**:
+  - `prepare-app-resources.mjs` walks `dependencies` and `optionalDependencies`
+    across the runtime workspaces and automatically marks any package external if
+    it (or any transitive dependency) contains native/binary files (`.node`,
+    `.dylib`, `.dll`, `.so*`, `.wasm`, `.onnx`, `prebuilds/`, or `binding.gyp`).
+  - Dynamic `import(moduleName)` preflight targets declared in `NATIVE_MODULES`
+    (`packages/server/src/scripts/check-native-modules.ts`) are read directly and
+    externalized automatically.
+  - Only the transitive closure of external packages (plus explicitly justified
+    shared test contracts such as `pngjs`) is copied into `app/node_modules`, with
+    foreign-platform prebuilds removed.
+- **Zero-ancestor-leakage verification**:
+  - `scripts/app-packaging-audit.mjs` runs at the end of `prepare-app-resources.mjs`
+    and again inside `scripts/smoke-packaged-server.mjs`. It parses emitted JS
+    bundles via `esbuild` AST scanning and asserts every non-builtin, non-optional
+    specifier resolves strictly inside `app/node_modules` (never escaping to an
+    ancestor `node_modules`).
+  - For Desktop App artifacts, `scripts/smoke-packaged-server.mjs` copies
+    `resources/{app,bin,models}` into an isolated `os.tmpdir()` directory outside
+    the repository tree (asserting no ancestor `node_modules` exists), then runs
+    the AST audit, boots the packaged server, verifies all built-in plugins and
+    UI routes, executes `check-native-modules.js`, checks Host contract ESM
+    imports, forks every `*-worker-entry.js`, verifies `client-tools` and
+    `desktop-supervisor` handshake/health, and runs `smoke-image-radio.cjs`.
+- **Adding new modules, workers, or disk assets**:
+  - Always declare new runtime dependencies in the owning workspace's
+    `dependencies` (never rely on hoisted transitive packages).
+  - Name any new forked server worker `*-worker-entry.ts` and resolve it as a
+    sibling of `import.meta.url` so bundling and unbundled development stay aligned.
+  - Run the local isolation check after dependency or packaging edits:
+
+```sh
+yarn build
+node scripts/prepare-app-resources.mjs
+node scripts/smoke-packaged-server.mjs \
+  packages/tauri-app/src-tauri/staged-resources/app \
+  packages/tauri-app/src-tauri/staged-resources/bin/<platform>-<arch>/node
+node --test scripts/tests/app-packaging-audit.test.mjs
+```

@@ -29,7 +29,7 @@ describe('getNetworkAccessInfo', () => {
     const info = getNetworkAccessInfo({
       env: {
         APP_RESOURCES: '/Applications/TX-5DR.app/Contents/Resources',
-        TX5DR_RUNTIME_MANAGEMENT: 'electron',
+        TX5DR_RUNTIME_MANAGEMENT: 'app',
         TX5DR_DATA_DIR: '/tmp/tx5dr-electron',
         HOST: '127.0.0.1',
       } as NodeJS.ProcessEnv,
@@ -37,7 +37,7 @@ describe('getNetworkAccessInfo', () => {
     });
 
     expect(info).toMatchObject({
-      distribution: 'electron',
+      distribution: 'app',
       exposure: 'local',
       supportsLocalOnly: true,
       supportedPresets: ['local', 'lan', 'public'],
@@ -128,7 +128,7 @@ describe('getNetworkAccessInfo', () => {
       const info = getNetworkAccessInfo({
         env: {
           TX5DR_NETWORK_ACCESS_FILE: file,
-          TX5DR_RUNTIME_MANAGEMENT: 'electron',
+          TX5DR_RUNTIME_MANAGEMENT: 'app',
         } as NodeJS.ProcessEnv,
       });
       expect(info).toMatchObject({
@@ -136,7 +136,7 @@ describe('getNetworkAccessInfo', () => {
         webPort: 8077,
         exposure: 'local',
         listenHost: '127.0.0.1',
-        runtimeManagement: 'electron',
+        runtimeManagement: 'app',
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });

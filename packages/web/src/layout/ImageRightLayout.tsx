@@ -43,10 +43,12 @@ export function ImageRightLayout() {
     <div className="image-right-layout flex h-full min-h-0 flex-col overflow-hidden">
       <div
         className="flex flex-shrink-0 items-center justify-between gap-2 p-1 px-2 md:p-2 md:px-3"
+        data-tauri-drag-region="deep"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties & { WebkitAppRegion: string }}
       >
         <div
           className="min-w-0"
+          data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
           <Tabs
@@ -68,6 +70,7 @@ export function ImageRightLayout() {
         </div>
         <div
           className="flex items-center"
+          data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
           <ServerHealthButton /><ThemeToggle variant="dropdown" size="sm" /><SettingsButton />

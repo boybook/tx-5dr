@@ -111,7 +111,7 @@ export async function realtimeRoutes(fastify: FastifyInstance): Promise<void> {
       tokenId,
       operatorIds,
       label,
-      clientKind: request.headers['user-agent']?.includes('Electron') ? 'electron' : 'web',
+      clientKind: request.headers['user-agent']?.includes('TX-5DR') ? 'app' : 'web',
       previewSessionId: body.previewSessionId,
       requestHeaders: request.headers,
       requestProtocol: request.protocol,

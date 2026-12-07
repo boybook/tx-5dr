@@ -49,7 +49,7 @@ interface AppMetadata {
   version: string;
   build_channel: 'release' | 'nightly';
   build_commit: string;
-  distribution: 'electron' | 'docker' | 'android-bridge' | 'linux-service' | 'generic-server' | 'web-dev';
+  distribution: 'app' | 'docker' | 'android-bridge' | 'linux-service' | 'generic-server' | 'web-dev';
   os_family: 'win32' | 'darwin' | 'linux' | 'android' | 'other';
   arch: 'x64' | 'arm64' | 'arm' | 'other';
 }

@@ -5,27 +5,33 @@ the four reusable product workflows below; they build candidates, while the
 coordinator publishes channels. A single successful product is not a successful
 Host release. See [Host procedure](host-release.md) for triggering and recovery.
 
-## Electron
+## Desktop App (`app`)
 
-- Workflow: `.github/workflows/electron-release.yml`.
-- Outputs: Windows x64 NSIS/ZIP/7z; macOS arm64/x64 DMG/ZIP; Linux arm64/x64
-  DEB/RPM/AppImage/ZIP, with updater blockmaps where generated.
-- Check canonical build identity in main, preload, Web and embedded Server;
-  packaged paths, native ABI loading and actual packaged startup. Preserve the
-  audify WASAPI enumeration/GC regression and clean production dependencies.
-- Published macOS app, DMG and ZIP payload require signature and notarization
-  validation. Inspect current Windows signing configuration and report unsigned
-  artifacts honestly; a checksum is not a publisher signature.
-- Windows NSIS, macOS auto-update ZIP and Linux AppImage use the application
-  updater. Windows archives and Linux DEB/RPM/ZIP use manual installation;
-  do not offer headless `tx5dr update` to a Linux desktop installation.
+- Workflow: `.github/workflows/app-release.yml`.
+- Outputs: Windows x64 NSIS (`-setup.exe`) + portable `.zip`; macOS arm64/x64
+  DMG + `.app.tar.gz`; Linux arm64/x64 DEB/RPM/AppImage, with Tauri Minisign
+  `.sig` updater sidecars when `TAURI_SIGNING_PRIVATE_KEY` and
+  `TAURI_UPDATER_PUBKEY` are configured.
+- Check canonical build identity in Tauri shell, `desktop-supervisor`, Web and
+  embedded Server (`distribution=app`); packaged paths, native ABI loading and
+  actual packaged startup. Preserve the audify WASAPI enumeration/GC regression
+  and clean production dependencies.
+- Published macOS app, DMG and `.app.tar.gz` payload require Developer ID
+  signature and notarization validation. Inspect current Windows signing
+  configuration and report unsigned artifacts honestly; a checksum is not a
+  publisher signature.
+- Windows NSIS, macOS `.app.tar.gz` and Linux AppImage use `tauri-plugin-updater`
+  with Minisign verification. Windows portable `.zip` and Linux DEB/RPM use
+  manual installation; do not offer headless `tx5dr update` to a Linux desktop
+  installation.
 - Test old nightly → new nightly → stable → nightly with real installation
   packages. Check saved target channel, lower-version confirmation, immutable
   target, cancellation, downloaded-target invalidation, orderly shutdown,
   backup and post-restart installed identity. Keep failure records when the
   installer did not actually change the running version.
-- Electron main is the sole update-preference/install owner. The embedded Server
-  must not save a second preference or bypass the shutdown/persistence owner.
+- `@tx5dr/desktop-supervisor` + `@tx5dr/tauri-app` are the sole update-preference
+  and install owners. The embedded Server must not save a second preference or
+  bypass the shutdown/persistence owner.
 
 ## Linux Server
 

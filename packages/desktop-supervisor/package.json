@@ -1,0 +1,31 @@
+{
+  "name": "@tx5dr/desktop-supervisor",
+  "version": "1.0.3",
+  "private": true,
+  "type": "commonjs",
+  "description": "TX-5DR Desktop Runtime Supervisor (process lifecycle, HTTPS, remote stations, updates)",
+  "author": "BG5DRB",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsc --watch --preserveWatchOutput",
+    "build": "tsc",
+    "lint": "eslint src/**/*.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tx5dr/contracts": "workspace:*",
+    "@tx5dr/core": "workspace:*",
+    "@tx5dr/server": "workspace:*",
+    "bonjour-service": "^1.4.4",
+    "node-forge": "^1.4.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tx5dr/shared-config": "workspace:*",
+    "@types/node": "^20.0.0",
+    "@types/node-forge": "^1",
+    "eslint": "^8.57.1",
+    "typescript": "5.8.3",
+    "vitest": "^4.1.12"
+  }
+}

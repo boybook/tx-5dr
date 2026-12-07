@@ -222,7 +222,7 @@ function checkBackendConsoleCalls() {
   const packages = [
     join(ROOT, 'packages/server/src'),
     join(ROOT, 'packages/core/src'),
-    join(ROOT, 'packages/electron-main/src'),
+    join(ROOT, 'packages/desktop-supervisor/src'),
   ];
 
   const violations = [];
@@ -272,7 +272,7 @@ function checkBackendCJK() {
   const packages = [
     join(ROOT, 'packages/server/src'),
     join(ROOT, 'packages/core/src'),
-    join(ROOT, 'packages/electron-main/src'),
+    join(ROOT, 'packages/desktop-supervisor/src'),
   ];
 
   const violations = [];

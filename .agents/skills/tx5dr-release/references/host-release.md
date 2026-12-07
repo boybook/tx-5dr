@@ -22,7 +22,7 @@ the full selected SHA, not independently resolved branch heads.
 Root `package.json` is the Host base. `scripts/check-version-consistency.mjs`
 lists the internal packages that must follow it and independently validates the
 SDK train. `scripts/prepare-server-build-info.mjs` generates canonical runtime
-identity; `scripts/prepare-electron-release.mjs` derives desktop packaging inputs.
+identity; `scripts/prepare-app-release.mjs` derives desktop packaging inputs.
 Inspect their CLIs before updating tracked defaults. Do not bump independent SDK,
 APK or reusable-package versions merely to match a Host release.
 

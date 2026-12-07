@@ -476,12 +476,12 @@
     "retry": "重新加载",
     "sources": {
       "server": "TX-5DR 服务端",
-      "electron-main": "桌面应用",
+      "app": "桌面应用",
       "client-tools": "浏览器网关"
     },
     "sourceDescriptions": {
       "server": "适合排查操作、解码、电台连接和大多数运行问题",
-      "electron-main": "适合排查启动、窗口、更新和桌面应用问题",
+      "app": "适合排查启动、窗口、更新和桌面应用问题",
       "client-tools": "适合排查浏览器访问和本地代理问题"
     },
     "time": {
@@ -726,7 +726,7 @@
     "pathCopied": "已复制",
     "openDirectory": "打开目录",
     "runtime": {
-      "electron": "Electron",
+      "electron": "桌面应用",
       "docker": "Docker",
       "linuxService": "Linux Server",
       "dev": "Dev",
@@ -1063,10 +1063,10 @@
     "title": "快捷键设置",
     "description": "配置常用操作的本机快捷键。为避免误触，快捷键必须包含 Ctrl、Alt、Shift 或 Meta 中至少一个修饰键。",
     "browserScope": "浏览器端仅在当前页面获得焦点时生效；网页失焦后浏览器不会提供系统级全局快捷键。",
-    "electronScope": "Electron 端可将快捷键注册为系统级全局快捷键；应用在后台时也会触发当前主窗口中的操作。",
+    "electronScope": "桌面端可将快捷键注册为系统级全局快捷键；应用在后台时也会触发当前主窗口中的操作。",
     "remoteReadOnly": "全局快捷键由桌面客户端统一管理，在这里只能查看。请在本机电台的窗口中修改。",
     "conflictError": "存在重复快捷键，请修改或清除冲突项后再保存。",
-    "registrationFailed": "部分 Electron 全局快捷键注册失败，可能已被系统或其他应用占用：",
+    "registrationFailed": "部分桌面端全局快捷键注册失败，可能已被系统或其他应用占用：",
     "saveSuccess": "快捷键已保存",
     "saveFailed": "保存快捷键失败",
     "savePartialTitle": "快捷键已保存，但部分未生效",

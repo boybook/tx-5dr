@@ -32,7 +32,7 @@ vi.mock('../../utils/app-paths.js', () => ({
   tx5drPaths: { getDataDir: async () => '/private/test-data' },
 }));
 vi.mock('../../utils/runtime-distribution.js', () => ({
-  resolveRuntimeDistribution: () => 'electron',
+  resolveRuntimeDistribution: () => 'app',
 }));
 
 import { TelemetryService } from '../TelemetryService.js';
@@ -104,7 +104,7 @@ describe('TelemetryService', () => {
     expect(context.installationId).toMatch(/^[0-9a-f-]{36}$/);
     expect(context.app).toMatchObject({
       version: '1.0.0-nightly.202608311200+gabcdef1',
-      distribution: 'electron',
+      distribution: 'app',
     });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe('TelemetryService', () => {
       version: '1.0.0-nightly.202608311200+gabcdef1',
       build_channel: 'nightly',
       build_commit: 'abcdef0',
-      distribution: 'electron',
+      distribution: 'app',
       os_family: process.platform,
       arch: process.arch,
     });

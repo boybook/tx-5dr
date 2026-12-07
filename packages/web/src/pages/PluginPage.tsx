@@ -111,6 +111,7 @@ const PluginPageContent: React.FC = () => {
     <>
       <header
         className={`flex h-12 shrink-0 items-center justify-between border-b border-divider bg-content1 px-4 ${electronHeaderClass}`}
+        data-tauri-drag-region={inElectron ? 'deep' : undefined}
         style={inElectron ? {
           WebkitAppRegion: 'drag',
           ...(titlebarLeftInset !== null ? { paddingLeft: titlebarLeftInset } : {}),
@@ -122,7 +123,10 @@ const PluginPageContent: React.FC = () => {
             {resolvePluginName(resolved.plugin.name, resolved.plugin.name)}
           </p>
         </div>
-        <div style={inElectron ? { WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string } : undefined}>
+        <div
+          data-tauri-drag-region={inElectron ? 'false' : undefined}
+          style={inElectron ? { WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string } : undefined}
+        >
           <ThemeToggle variant="button" size="sm" />
         </div>
       </header>
