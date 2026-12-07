@@ -107,12 +107,17 @@ jobs:
           fi
           COMMIT_TIMESTAMP=$(git show -s --format=%cI "${{ inputs.source_ref }}")
           COMMIT_STAMP=$(node scripts/host-version.mjs --build-stamp-of "${{ inputs.source_ref }}")
-          node scripts/prepare-app-release.mjs \
-            --channel "$CHANNEL" \
-            --version "${{ inputs.version }}" \
-            --commit "${{ inputs.source_ref }}" \
-            --build-timestamp "$COMMIT_TIMESTAMP" \
+          PREP_ARGS=(
+            scripts/prepare-app-release.mjs
+            --channel "$CHANNEL"
+            --commit "${{ inputs.source_ref }}"
+            --build-timestamp "$COMMIT_TIMESTAMP"
             --build-stamp "$COMMIT_STAMP"
+          )
+          if [ -n "${{ inputs.version }}" ]; then
+            PREP_ARGS+=(--version "${{ inputs.version }}")
+          fi
+          node "${PREP_ARGS[@]}"
 
       - name: Verify macOS signing secrets (release builds)
         if: matrix.platform == 'darwin' && !inputs.verify_only
@@ -264,6 +269,7 @@ jobs:
         env:
           NODE_ENV: production
           NO_STRIP: ${{ matrix.platform == 'linux' && 'true' || '' }}
+          APPIMAGE_EXTRACT_AND_RUN: ${{ matrix.platform == 'linux' && '1' || '' }}
           APPLE_ID: ${{ !inputs.verify_only && secrets.APPLE_ID || '' }}
           APPLE_PASSWORD: ${{ !inputs.verify_only && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ !inputs.verify_only && secrets.APPLE_TEAM_ID || '' }}

@@ -23,7 +23,8 @@ if (process.env.SOURCE_SHA && identity.commit !== process.env.SOURCE_SHA) {
 const hasPackagedSupervisor = fsSync.existsSync(
   path.join(inputRoot, 'packages/desktop-supervisor/dist/nativeRuntime.js'),
 );
-const isDesktopApp = identity.distribution === 'app' || hasPackagedSupervisor;
+const isDesktopApp = identity.distribution === 'app'
+  || (!identity.distribution && hasPackagedSupervisor);
 
 /**
  * Verify no ancestor directory above `dir` contains a `node_modules` directory,

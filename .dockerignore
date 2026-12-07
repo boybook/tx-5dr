@@ -23,6 +23,8 @@ yarn-error.log
 dist/
 build/
 out/
+packages/tauri-app/src-tauri/target/
+packages/tauri-app/src-tauri/staged-resources/
 *.tgz
 
 # Development
