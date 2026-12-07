@@ -37,6 +37,7 @@ fn next_window_label(prefix: &str) -> String {
     format!("{prefix}-{id}")
 }
 
+#[cfg(target_os = "macos")]
 fn station_store_identifier(station_id: &str) -> [u8; 16] {
     let mut out = [0u8; 16];
     let bytes = station_id.as_bytes();

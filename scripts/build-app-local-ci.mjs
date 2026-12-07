@@ -214,10 +214,14 @@ async function main() {
       '--config',
       'src-tauri/tauri.bundle.conf.json',
     ];
-    if (platform === 'darwin') {
+    if (args.bundles) {
+      tauriBuildArgs.push('--bundles', args.bundles);
+    } else if (platform === 'darwin') {
       tauriBuildArgs.push('--bundles', 'app,dmg');
     } else if (platform === 'win32') {
       tauriBuildArgs.push('--bundles', 'nsis');
+    } else if (platform === 'linux') {
+      tauriBuildArgs.push('--bundles', 'deb');
     }
     run('yarn', tauriBuildArgs, { env: { ...process.env, NODE_ENV: 'production' } });
 

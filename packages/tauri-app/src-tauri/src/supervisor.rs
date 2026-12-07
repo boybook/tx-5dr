@@ -48,6 +48,22 @@ fn current_triplet() -> String {
     format!("{os}-{arch}")
 }
 
+#[cfg(target_os = "windows")]
+fn normalize_resource_dir(dir: PathBuf) -> PathBuf {
+    let raw = dir.to_string_lossy();
+    if let Some(stripped) = raw.strip_prefix(r"\\?\") {
+        if !stripped.starts_with("UNC\\") {
+            return PathBuf::from(stripped);
+        }
+    }
+    dir
+}
+
+#[cfg(not(target_os = "windows"))]
+fn normalize_resource_dir(dir: PathBuf) -> PathBuf {
+    dir
+}
+
 fn resolve_runtime_paths(resource_dir: Option<PathBuf>) -> (bool, PathBuf, PathBuf, PathBuf, PathBuf) {
     // In debug builds (`tauri dev` / `yarn dev:app`) or when attached to an external
     // dev server, always use the workspace source/dist layout rather than bundled
@@ -59,7 +75,7 @@ fn resolve_runtime_paths(resource_dir: Option<PathBuf>) -> (bool, PathBuf, PathB
     // Packaged layout: <resource_dir>/app/packages/desktop-supervisor/dist/index.js
     // and <resource_dir>/bin/<triplet>/node(.exe)
     if allow_packaged {
-        if let Some(res_dir) = resource_dir {
+        if let Some(res_dir) = resource_dir.map(normalize_resource_dir) {
             let candidate_entry = res_dir
                 .join("app")
                 .join("packages")
