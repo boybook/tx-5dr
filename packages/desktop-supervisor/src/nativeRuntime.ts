@@ -30,7 +30,21 @@ export interface NativeModuleCheckResult {
   timeout: boolean;
 }
 
-export const DEGRADABLE_NATIVE_MODULES = new Set(['node-datachannel']);
+export const DEGRADABLE_NATIVE_MODULES = new Set([
+  'node-datachannel',
+  'rasterwave-node',
+]);
+
+export function isDegradableNativeModule(
+  moduleName: string,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): boolean {
+  if (DEGRADABLE_NATIVE_MODULES.has(moduleName)) {
+    return true;
+  }
+  return moduleName === 'onnxruntime-node' && platform === 'darwin' && arch === 'x64';
+}
 
 function joinPathList(entries: Array<string | undefined>, separator: string): string {
   return entries.filter((entry): entry is string => Boolean(entry)).join(separator);
@@ -99,17 +113,21 @@ export function buildNativeModuleCheckExitResult({
   };
 }
 
-export function isDegradableNativeModuleCheckFailure(result: NativeModuleCheckResult): boolean {
+export function isDegradableNativeModuleCheckFailure(
+  result: NativeModuleCheckResult,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): boolean {
   if (result.success) {
     return false;
   }
 
   const failedModules = result.modules.filter((moduleResult) => !moduleResult.ok);
   if (result.crashedModule) {
-    return DEGRADABLE_NATIVE_MODULES.has(result.crashedModule);
+    return isDegradableNativeModule(result.crashedModule, platform, arch);
   }
 
   return failedModules.length > 0 && failedModules.every((moduleResult) => (
-    DEGRADABLE_NATIVE_MODULES.has(moduleResult.name)
+    isDegradableNativeModule(moduleResult.name, platform, arch)
   ));
 }

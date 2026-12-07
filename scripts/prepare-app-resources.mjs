@@ -79,15 +79,6 @@ function rmrf(target) {
   try { fs.rmSync(target, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-function rmGlob(parentDir, prefix) {
-  try {
-    if (!fs.existsSync(parentDir)) return;
-    for (const entry of fs.readdirSync(parentDir)) {
-      if (entry.startsWith(prefix)) rmrf(path.join(parentDir, entry));
-    }
-  } catch { /* ignore */ }
-}
-
 function findAndRemoveDirs(rootDir, targetName) {
   try {
     if (!fs.existsSync(rootDir)) return;
@@ -660,11 +651,36 @@ function copyAllowlistedNodeModules(appRoot, externalsInfo, platform, arch) {
   assertPackagedImageRadioRuntime(dstNm, platform, arch);
 }
 
+function isMatchingPrebuildDir(dirName, platform, arch) {
+  const prefix = `${platform}-`;
+  if (!dirName.startsWith(prefix)) return false;
+  const archTokens = dirName.slice(prefix.length).split('+');
+  return archTokens.includes(arch);
+}
+
+function findPrebuildsDirs(rootDir) {
+  const results = [];
+  function walk(dir, depth = 0) {
+    if (depth > 5) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const fullPath = path.join(dir, entry.name);
+      if (entry.name === 'prebuilds') {
+        results.push(fullPath);
+      } else {
+        walk(fullPath, depth + 1);
+      }
+    }
+  }
+  walk(rootDir);
+  return results;
+}
+
 function cleanPlatformPrebuilds(nm, platform, arch) {
   console.log(`Cleaning foreign platform prebuilds for ${platform}-${arch}...`);
   const wsjtxPrebuilds = path.join(nm, 'wsjtx-lib', 'prebuilds');
-  const hamlibPrebuilds = path.join(nm, 'hamlib', 'prebuilds');
-  const serialportPrebuilds = path.join(nm, '@serialport', 'bindings-cpp', 'prebuilds');
   const onnxPrebuilds = path.join(nm, 'onnxruntime-node', 'bin', 'napi-v6');
 
   for (const prefix of ['rasterwave-node-', 'rubato-fft-node-']) {
@@ -682,53 +698,50 @@ function cleanPlatformPrebuilds(nm, platform, arch) {
     } catch { /* ignore */ }
   }
 
-  const onnxKeepArch = arch === 'arm64' ? 'arm64' : 'x64';
-  if (platform === 'darwin') {
-    const removeArch = arch === 'arm64' ? 'darwin-x64' : 'darwin-arm64';
-    for (const dir of [wsjtxPrebuilds, hamlibPrebuilds]) {
-      rmGlob(dir, 'linux-');
-      rmGlob(dir, 'win32-');
-      rmrf(path.join(dir, removeArch));
+  // Prune EVERY package's prebuilds/ directory (wsjtx-lib, hamlib, bcrypt,
+  // @serialport/bindings-cpp, etc.) to the exact target platform/arch. On Linux
+  // (glibc desktop targets), also strip *.musl.node binaries because linuxdeploy
+  // runs ldd on every ELF inside the AppDir and exits non-zero on musl ELFs.
+  for (const prebuildsDir of findPrebuildsDirs(nm)) {
+    let entries;
+    try { entries = fs.readdirSync(prebuildsDir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      const entryPath = path.join(prebuildsDir, entry.name);
+      if (!entry.isDirectory()) continue;
+      if (!isMatchingPrebuildDir(entry.name, platform, arch)) {
+        rmrf(entryPath);
+        continue;
+      }
+      if (platform === 'linux') {
+        let files;
+        try { files = fs.readdirSync(entryPath); } catch { continue; }
+        for (const file of files) {
+          if (/\.musl\.node$/i.test(file)) {
+            rmrf(path.join(entryPath, file));
+          }
+        }
+      }
     }
-    rmGlob(serialportPrebuilds, 'linux-');
-    rmGlob(serialportPrebuilds, 'win32-');
-    rmGlob(serialportPrebuilds, 'android-');
-    rmrf(path.join(onnxPrebuilds, 'linux'));
-    rmrf(path.join(onnxPrebuilds, 'win32'));
-    const darwinOnnx = path.join(onnxPrebuilds, 'darwin');
-    if (fs.existsSync(darwinOnnx)) {
-      for (const entry of fs.readdirSync(darwinOnnx)) if (entry !== onnxKeepArch) rmrf(path.join(darwinOnnx, entry));
-    }
-  } else if (platform === 'linux') {
-    const removeArch = arch === 'arm64' ? 'linux-x64' : 'linux-arm64';
+  }
+
+  if (platform === 'linux') {
     const keepWsjtxArch = arch === 'arm64' ? 'linux-arm64' : 'linux-x64';
-    for (const dir of [wsjtxPrebuilds, hamlibPrebuilds]) {
-      rmGlob(dir, 'darwin-');
-      rmGlob(dir, 'win32-');
-      rmrf(path.join(dir, removeArch));
-    }
     rmrf(path.join(wsjtxPrebuilds, keepWsjtxArch, 'libstdc++.so.6'));
-    rmGlob(serialportPrebuilds, 'darwin-');
-    rmGlob(serialportPrebuilds, 'win32-');
-    rmGlob(serialportPrebuilds, 'android-');
-    rmrf(path.join(serialportPrebuilds, removeArch));
-    rmrf(path.join(onnxPrebuilds, 'darwin'));
-    rmrf(path.join(onnxPrebuilds, 'win32'));
-    const linuxOnnx = path.join(onnxPrebuilds, 'linux');
-    if (fs.existsSync(linuxOnnx)) {
-      for (const entry of fs.readdirSync(linuxOnnx)) if (entry !== onnxKeepArch) rmrf(path.join(linuxOnnx, entry));
-    }
-  } else if (platform === 'win32') {
-    for (const dir of [wsjtxPrebuilds, hamlibPrebuilds, serialportPrebuilds]) {
-      rmGlob(dir, 'darwin-');
-      rmGlob(dir, 'linux-');
-      rmGlob(dir, 'android-');
-    }
-    rmrf(path.join(onnxPrebuilds, 'darwin'));
-    rmrf(path.join(onnxPrebuilds, 'linux'));
-    const winOnnx = path.join(onnxPrebuilds, 'win32');
-    if (fs.existsSync(winOnnx)) {
-      for (const entry of fs.readdirSync(winOnnx)) if (entry !== onnxKeepArch) rmrf(path.join(winOnnx, entry));
+  }
+
+  const onnxKeepArch = arch === 'arm64' ? 'arm64' : 'x64';
+  if (fs.existsSync(onnxPrebuilds)) {
+    for (const osEntry of fs.readdirSync(onnxPrebuilds)) {
+      const osDir = path.join(onnxPrebuilds, osEntry);
+      if (osEntry !== platform) {
+        rmrf(osDir);
+        continue;
+      }
+      for (const archEntry of fs.readdirSync(osDir)) {
+        if (archEntry !== onnxKeepArch) {
+          rmrf(path.join(osDir, archEntry));
+        }
+      }
     }
   }
 }
@@ -853,6 +866,16 @@ async function main() {
 
   console.log(`Preparing Tauri app resources for ${platform}-${arch} (bundled + allowlist mode)...`);
   rmrf(STAGE_ROOT);
+  // Tauri copies staged resources into target/<profile>/ without deleting
+  // removed files across incremental builds or cached target directories.
+  const tauriTargetRoot = path.join(PROJECT_ROOT, 'packages', 'tauri-app', 'src-tauri', 'target');
+  for (const profile of ['release', 'debug']) {
+    for (const entry of ['app', 'bin', 'models', 'licenses', 'README.txt']) {
+      rmrf(path.join(tauriTargetRoot, profile, entry));
+    }
+    rmrf(path.join(tauriTargetRoot, profile, 'bundle', 'appimage', 'TX-5DR.AppDir'));
+    rmrf(path.join(tauriTargetRoot, profile, 'bundle', 'appimage_deb'));
+  }
   const appRoot = path.join(STAGE_ROOT, 'app');
   fs.mkdirSync(appRoot, { recursive: true });
 

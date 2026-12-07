@@ -100,6 +100,7 @@ FROM builder-base AS builder
 # 复制源代码
 COPY --exclude=packages/desktop-supervisor --exclude=packages/tauri-app --exclude=packages/create-tx5dr-plugin . .
 COPY --parents packages/tauri-app/src-tauri/icons/icon.* .
+COPY --parents packages/tauri-app/src-tauri/tauri.conf.json .
 
 # 生成ICO文件（如果需要）
 RUN node scripts/generate-ico.js || true

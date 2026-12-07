@@ -80,7 +80,7 @@ jobs:
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
             libasound2-dev libpulse-dev libopus-dev portaudio19-dev libudev-dev libusb-1.0-0-dev \
-            file squashfs-tools build-essential python3-dev pkg-config xz-utils rpm cpio
+            libfuse2t64 file squashfs-tools build-essential python3-dev pkg-config xz-utils rpm cpio
 
       - name: Install dependencies
         shell: bash
@@ -293,8 +293,12 @@ jobs:
 
           attempt=1
           while [ "$attempt" -le "$MAX_ATTEMPTS" ]; do
+            VERBOSE_FLAGS=()
+            if [ "$PLATFORM" = "linux" ] || [ "$attempt" -gt 1 ]; then
+              VERBOSE_FLAGS+=(--verbose)
+            fi
             echo "Tauri build attempt ${attempt}/${MAX_ATTEMPTS} (bundles=${BUNDLES})..."
-            if yarn workspace @tx5dr/tauri-app tauri build --config src-tauri/tauri.bundle.conf.json --bundles "$BUNDLES"; then
+            if yarn workspace @tx5dr/tauri-app tauri build --config src-tauri/tauri.bundle.conf.json --bundles "$BUNDLES" "${VERBOSE_FLAGS[@]}"; then
               break
             fi
             if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
@@ -303,6 +307,9 @@ jobs:
             fi
             if [ "$PLATFORM" = "darwin" ] && [ -d "/Volumes/TX-5DR" ]; then
               hdiutil detach "/Volumes/TX-5DR" -force || true
+            fi
+            if [ "$PLATFORM" = "linux" ]; then
+              rm -f packages/tauri-app/src-tauri/target/release/tx5dr-app
             fi
             attempt=$((attempt + 1))
             sleep $((attempt * 10))

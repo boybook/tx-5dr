@@ -38,6 +38,23 @@ export const DEGRADABLE_NATIVE_MODULES = new Set([
   'rasterwave-node',
 ]);
 
+/**
+ * onnxruntime-node >= 1.24 dropped upstream Intel macOS (darwin-x64) prebuilts.
+ * Keep onnxruntime-node required on all other platforms (including Windows, where
+ * loading it catches missing MSVC CRT DLLs at startup), while allowing Intel Mac
+ * builds to start with DeepCW gracefully degraded.
+ */
+export function isDegradableNativeModule(
+  moduleName: string,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): boolean {
+  if (DEGRADABLE_NATIVE_MODULES.has(moduleName)) {
+    return true;
+  }
+  return moduleName === 'onnxruntime-node' && platform === 'darwin' && arch === 'x64';
+}
+
 export type NativeModuleImporter = (moduleName: string) => Promise<unknown>;
 export type NativeModuleLineWriter = (line: string) => void;
 
@@ -48,9 +65,13 @@ function defaultWriteLine(line: string): void {
 export async function runNativeModulePreflight({
   importer = (moduleName: string) => import(moduleName),
   writeLine = defaultWriteLine,
+  platform = process.platform,
+  arch = process.arch,
 }: {
   importer?: NativeModuleImporter;
   writeLine?: NativeModuleLineWriter;
+  platform?: NodeJS.Platform;
+  arch?: string;
 } = {}): Promise<boolean> {
   let blockingFailure = false;
 
@@ -60,7 +81,7 @@ export async function runNativeModulePreflight({
       await importer(mod);
       writeLine(`OK:${mod}`);
     } catch (err: unknown) {
-      if (!DEGRADABLE_NATIVE_MODULES.has(mod)) {
+      if (!isDegradableNativeModule(mod, platform, arch)) {
         blockingFailure = true;
       }
       const msg = err instanceof Error ? err.message : String(err);

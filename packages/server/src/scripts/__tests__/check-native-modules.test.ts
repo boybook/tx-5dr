@@ -57,4 +57,39 @@ describe('native module preflight list', () => {
     expect(lines).toContain('FAIL:node-datachannel:optional realtime transport failed');
     expect(lines).toContain('DONE');
   });
+
+  it('allows onnxruntime-node to degrade only on Intel macOS (darwin-x64)', async () => {
+    const failOnnx = async (moduleName: string) => {
+      if (moduleName === 'onnxruntime-node') {
+        throw new Error("Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'");
+      }
+      return {};
+    };
+
+    const darwinX64Lines: string[] = [];
+    const darwinX64Ok = await runNativeModulePreflight({
+      importer: failOnnx,
+      writeLine: (line) => darwinX64Lines.push(line),
+      platform: 'darwin',
+      arch: 'x64',
+    });
+    expect(darwinX64Ok).toBe(true);
+    expect(darwinX64Lines.some((line) => line.startsWith('FAIL:onnxruntime-node:'))).toBe(true);
+
+    const winX64Ok = await runNativeModulePreflight({
+      importer: failOnnx,
+      writeLine: () => {},
+      platform: 'win32',
+      arch: 'x64',
+    });
+    expect(winX64Ok).toBe(false);
+
+    const darwinArm64Ok = await runNativeModulePreflight({
+      importer: failOnnx,
+      writeLine: () => {},
+      platform: 'darwin',
+      arch: 'arm64',
+    });
+    expect(darwinArm64Ok).toBe(false);
+  });
 });

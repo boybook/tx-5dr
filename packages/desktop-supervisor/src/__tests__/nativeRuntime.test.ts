@@ -73,4 +73,21 @@ describe('native module check result handling', () => {
     expect(result.success).toBe(false);
     expect(isDegradableNativeModuleCheckFailure(result)).toBe(true);
   });
+
+  it('allows onnxruntime-node to degrade only on Intel macOS (darwin-x64)', () => {
+    const result = buildNativeModuleCheckExitResult({
+      code: 0,
+      signal: null,
+      lastChecking: null,
+      modules: [
+        { name: 'audify', ok: true },
+        { name: 'onnxruntime-node', ok: false, error: "Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'" },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+    expect(isDegradableNativeModuleCheckFailure(result, 'darwin', 'x64')).toBe(true);
+    expect(isDegradableNativeModuleCheckFailure(result, 'darwin', 'arm64')).toBe(false);
+    expect(isDegradableNativeModuleCheckFailure(result, 'win32', 'x64')).toBe(false);
+  });
 });
