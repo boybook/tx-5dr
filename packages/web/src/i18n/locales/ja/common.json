@@ -92,7 +92,7 @@
       "serviceUnavailable": "理由: バックエンド サービスが開始されていないか、アクセスできません。",
       "devCheck": "トラブルシューティング: 最初にバックエンド サービスを開始してください:yarn workspace @tx5dr/server dev",
       "devLog": "チェック: ターミナル ウィンドウのバックエンド ログを確認して、ポート 4000 がリッスンしているかどうかを確認します。",
-      "electronCheck": "トラブルシューティング: アプリケーションを再起動してください。それでも失敗する場合は、システム ログ/コンソールの Electron メイン プロセスとバックエンド ログを確認してください。",
+      "electronCheck": "トラブルシューティング: アプリを再起動してください。それでも失敗する場合は、システムログ/コンソールでデスクトップアプリとバックエンドのログを確認してください。",
       "prodCheck": "トラブルシューティング: デプロイメント環境のバックエンド サービス プロセスが実行中であり、/api をリッスンしていることを確認します。",
       "dockerCheck": "Docker: docker-compose logs -f を使用してコンテナーのログを表示します"
     }
@@ -436,7 +436,7 @@
     "realtimePortHintCompat": "ws-compat は追加の UDP ポートを必要としません。現在のサイトの WebSocket エントリを再利用し、TCP フォールバック パスとして機能するだけです。",
     "realtimePortHintFallback": "UDP マッピングが利用できないか、正しく入力されていない場合、クライアントは rtc-data-audio を試行し、その後自動的に ws-compat に戻ります。外部 UDP 構成を保存した後は、新規接続または再接続のみが有効になります。",
     "desktopHttpsTitle": "ブラウザアクセスHTTPS",
-    "desktopHttpsDesc": "Electron デスクトップ バージョンに追加のブラウザ/LAN アクセス ポータルを提供します。デスクトップ ウィンドウ自体はこれに依存しませんが、ブラウザー アクセスとライブ音声の使用には通常 HTTPS が必要です。",
+    "desktopHttpsDesc": "デスクトップ版に追加のブラウザ/LAN アクセス入口を提供します。デスクトップウィンドウ自体はこれに依存しませんが、ブラウザアクセスとリアルタイム音声の使用には通常 HTTPS が必要です。",
     "desktopHttpsPurpose": "設定が必要な場合: 携帯電話、タブレット、または別のコンピュータからブラウザ経由でこのデスクトップ アプリケーションにアクセスし、リアルタイム音声/マイク機能を使用する場合は、HTTPS をオンにすることをお勧めします。",
     "desktopHttpsScenarioDesktopTitle": "ローカルデスクトップバージョンでのみ利用可能",
     "desktopHttpsScenarioDesktopDesc": "通常、HTTPS を構成する必要はなく、デスクトップ ウィンドウは直接動作し続けることができます。",
@@ -464,7 +464,7 @@
     "desktopHttpsImportSplitHint": "証明書ファイル (.pem/.crt/.cer) と一致する秘密キー ファイル (.pem/.key) をそれぞれ選択してください。両方のファイルは、選択後に自動的にインポートされ、検証されます。",
     "desktopHttpsImportPartial": "もう 1 つのファイルがありません。引き続き証明書 (.pem/.crt/.cer) または秘密キー (.pem/.key) を選択してください。完了後に自動的に検証されます。",
     "desktopHttpsImportVerified": "PEM 証明書と秘密キーがインポートされ、検証されました。",
-    "desktopHttpsSelfSignedAuto": "自己署名を選択した場合、証明書を手動でアップロードする必要はありません。 Electron は、HTTPS ポータルを開始する前に、ローカルの自己署名証明書を自動的に生成または更新します。",
+    "desktopHttpsSelfSignedAuto": "自己署名を選択した場合、証明書を手動でアップロードする必要はありません。デスクトップアプリが HTTPS 入口の起動前にローカルの自己署名証明書を自動生成または更新します。",
     "desktopHttpsCopyUrl": "アクセスアドレスをコピーする",
     "desktopHttpsCopied": "コピーされました",
     "desktopHttpsStatusTitle": "現在の有効ステータス",
@@ -575,7 +575,7 @@
     "loggingLevelWarnDesc": "警告とエラーのみを記録します。",
     "loggingLevelErrorDesc": "エラーのみを記録します。",
     "loggingPathTitle": "ログディレクトリ",
-    "loggingPathDesc": "現在のバックエンドが実際にログを書き込む場所です。デスクトップ版では electron-main.log も含まれる場合があります。",
+    "loggingPathDesc": "現在のバックエンドが実際にログを書き込む場所です。デスクトップ版では app.log も含まれる場合があります。",
     "loggingCopyPath": "パスをコピー",
     "loggingCopied": "コピー済み",
     "loggingOpenFolder": "ログディレクトリを開く",
@@ -656,7 +656,7 @@
         "envOverride": "外装カバー"
       },
       "runtime": {
-        "electron": "Electron",
+        "electron": "デスクトップアプリ",
         "docker": "Docker",
         "linuxService": "Linux Server",
         "dev": "開発環境",
@@ -703,7 +703,7 @@
     "updateTitle": "バージョンアップ",
     "updateWebsiteOnlyDesc": "新しいバージョンが存在するかどうかを確認します。現在のデプロイメントは Web UI の外部で更新する必要があります。公式 Web サイトにアクセスして更新手順を参照してください。",
     "updateOpenWebsite": "公式ウェブサイトへ",
-    "updateTargetElectron": "Electron",
+    "updateTargetElectron": "デスクトップアプリ",
     "updateTargetLinuxServer": "Linuxサーバー",
     "updateTargetDocker": "Docker",
     "desktopUpdateDownloading": "アップデートをダウンロードしています",

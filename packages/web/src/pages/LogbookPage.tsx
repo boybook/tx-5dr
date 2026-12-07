@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { HeroUIProvider } from '@heroui/react';
 import { ToastProvider } from '@heroui/toast';
 import { configureApi, configureAuthToken, api } from '@tx5dr/core';
-import { getApiBaseUrl, isElectron } from '../utils/config';
+import { getApiBaseUrl, isElectron, isMacOS } from '../utils/config';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import LogbookViewer from '../components/logbook/LogbookViewer';
@@ -145,20 +145,30 @@ const LogbookContent: React.FC = () => {
   }
 
   const inElectron = isElectron();
+  const showMacDragStrip = inElectron && isMacOS();
 
   return (
     <div className="app-viewport-min-height relative bg-background flex flex-col">
-      {inElectron && (
+      {showMacDragStrip && (
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 z-40 h-8"
-          style={{
-            WebkitAppRegion: 'drag',
-          } as React.CSSProperties & { WebkitAppRegion: string }}
-        />
+          className="pointer-events-none fixed inset-x-0 top-0 z-40 flex h-8"
+        >
+          <div className="h-full" style={{ width: 80 }} />
+          <div
+            className="h-full flex-1"
+            data-tauri-drag-region="deep"
+            style={{
+              pointerEvents: 'auto',
+              WebkitAppRegion: 'drag',
+            } as React.CSSProperties & { WebkitAppRegion: string }}
+          />
+          <div className="h-full" style={{ width: 80 }} />
+        </div>
       )}
 
       <div
         className="absolute right-4 top-2 z-50 flex items-center"
+        data-tauri-drag-region={inElectron ? 'false' : undefined}
         style={inElectron ? { WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string } : {}}
       >
         <ThemeToggle variant="button" size="sm" />

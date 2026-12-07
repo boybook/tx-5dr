@@ -66,6 +66,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
           <div className="h-full" style={{ width: 80 }} />
           <div
             className="flex-1 h-full"
+            data-tauri-drag-region="deep"
             style={{ pointerEvents: 'auto', WebkitAppRegion: 'drag' } as React.CSSProperties}
           />
           <div className="h-full" style={{ width: 80 }} />

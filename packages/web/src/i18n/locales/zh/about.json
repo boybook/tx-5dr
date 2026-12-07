@@ -27,7 +27,7 @@
     "category": {
       "frontend": "前端",
       "backend": "后端",
-      "electron": "Electron",
+      "desktop": "桌面端",
       "protocol": "协议与 DSP",
       "tools": "构建工具"
     }

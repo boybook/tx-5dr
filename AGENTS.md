@@ -4,8 +4,8 @@
 
 TX-5DR is a Yarn 4 / Turborepo monorepo for a browser-operated amateur-radio
 station. The server owns radio, audio, timing, logbook, and plugin state; Web,
-Electron, Linux/Docker, and the Android runtime consume the same server and
-contracts.
+the Desktop App (Tauri v2 + Node supervisor), Linux/Docker, and the Android
+runtime consume the same server and contracts.
 
 ## New Features: Plugin First
 
@@ -36,7 +36,8 @@ contracts.
 - `packages/core`: runtime-neutral clients, clocks, parsers, and shared logic.
 - `packages/server`: Fastify API, radio/audio engine, persistence, and plugin Host.
 - `packages/web`: React UI and browser-side state projection.
-- `packages/electron-main`, `packages/electron-preload`: desktop host boundary.
+- `packages/desktop-supervisor`: pure-Node desktop supervisor (embedded server/gateway lifecycle, Desktop HTTPS, remote stations, discovery, update feed & backup, loopback Control RPC).
+- `packages/tauri-app`: thin Tauri v2 native desktop shell (windows, tray, global shortcuts, power-save blocker, native dialogs, `window.electronAPI` bridge shim, Minisign updater).
 - `packages/plugin-api`: stable public plugin imports and testing helpers.
 - `packages/builtin-plugins`: plugins shipped with the application.
 - `packages/rigctld-server`: reusable NET rigctl TCP server.
@@ -109,6 +110,14 @@ contracts.
   Do not add bare `console.log` calls to application code.
 - Preserve authentication, authorization, HTTPS/origin policy, secret redaction,
   and persistence durability unless the requested change explicitly owns them.
+- Desktop App packaging (`scripts/prepare-app-resources.mjs`) bundles pure-JS
+  runtime code with `esbuild` and stages external `node_modules` by
+  dependency-graph allowlist (auto-detecting native/binary packages and Host
+  contracts). New forked server workers must end in `-worker-entry.ts` and
+  resolve relative to `import.meta.url`; new runtime dependencies, dynamic
+  `import()`, or relative disk asset reads must pass `prepare-app-resources.mjs`
+  (AST audit) and the isolated temp-dir `scripts/smoke-packaged-server.mjs`
+  check so ancestor monorepo `node_modules` can never mask a missing package.
 
 ## Validation
 
@@ -144,8 +153,8 @@ Repository skills under `.agents/skills` provide detailed procedures only when
 the task matches them:
 
 - `tx5dr-development`: application features and fixes across UI, server,
-  contracts, persistence, Electron, plugins, and radio/audio; hardware-specific
-  boundaries are loaded only when relevant.
+  contracts, persistence, desktop app (Tauri + supervisor), plugins, and
+  radio/audio; hardware-specific boundaries are loaded only when relevant.
 - `tx5dr-plugin-api-change`: public Plugin API, Host boundary, scaffold,
   marketplace, generated docs, and npm compatibility.
 - `tx5dr-release`: coordinated Host stable/nightly publication, product checks,

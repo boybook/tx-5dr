@@ -1,0 +1,62 @@
+{
+  "permission": [
+    {
+      "identifier": "allow-bridge-all",
+      "description": "Allow shell and loopback station pages to invoke TX-5DR bridge commands (per-origin and per-capability access is enforced at runtime in bridge_policy.rs).",
+      "commands": {
+        "allow": [
+          "bridge_window_open_about",
+          "bridge_window_open_logbook",
+          "bridge_window_open_plugin_page",
+          "bridge_window_open_spectrum",
+          "bridge_shell_open_external",
+          "bridge_shell_open_path",
+          "bridge_fs_select_file",
+          "bridge_fs_select_directory",
+          "bridge_fs_save_file",
+          "bridge_app_get_version",
+          "bridge_app_get_build_info",
+          "bridge_app_quit",
+          "bridge_app_restart",
+          "bridge_config_get",
+          "bridge_config_set",
+          "bridge_config_get_all",
+          "bridge_shortcuts_get_config",
+          "bridge_shortcuts_get_toggles",
+          "bridge_shortcuts_set_config",
+          "bridge_shortcuts_set_toggles",
+          "bridge_shortcuts_register",
+          "bridge_shortcuts_start_recording",
+          "bridge_shortcuts_stop_recording",
+          "bridge_updater_get_status",
+          "bridge_updater_check",
+          "bridge_updater_set_channel",
+          "bridge_updater_download",
+          "bridge_updater_install_and_restart",
+          "bridge_updater_open_download",
+          "bridge_https_get_status",
+          "bridge_https_get_share_urls",
+          "bridge_https_generate_self_signed",
+          "bridge_https_import_pem",
+          "bridge_https_apply_settings",
+          "bridge_https_disable",
+          "bridge_remote_access_get_preset",
+          "bridge_remote_access_apply_preset",
+          "bridge_startup_logs_snapshot",
+          "bridge_startup_logs_open_folder",
+          "bridge_startup_logs_run_action",
+          "bridge_stations_open_manager",
+          "bridge_stations_get_current",
+          "bridge_stations_get_state",
+          "bridge_stations_subscribe",
+          "bridge_stations_unsubscribe",
+          "bridge_stations_probe",
+          "bridge_stations_save",
+          "bridge_stations_remove",
+          "bridge_stations_connect",
+          "bridge_stations_trust_certificate"
+        ]
+      }
+    }
+  ]
+}

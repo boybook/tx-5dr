@@ -1095,7 +1095,7 @@ export const SystemSettings = forwardRef<
           });
           backendUpdated = true;
 
-          const isElectronManaged = remoteAccessNetwork?.runtimeManagement === 'electron'
+          const isElectronManaged = remoteAccessNetwork?.runtimeManagement === 'app'
             && Boolean(window.electronAPI?.remoteAccess);
           if (isElectronManaged && remoteAccessToSave.preset !== originalRemoteAccessSettings.preset) {
             await window.electronAPI!.remoteAccess!.applyPreset(remoteAccessToSave.preset);
@@ -1302,7 +1302,7 @@ export const SystemSettings = forwardRef<
           : cpuProfileStatus.recommendedStartAction,
       )
     : null;
-  const isCpuProfileElectronFlow = cpuProfileStatus?.distribution === 'electron' && Boolean(window.electronAPI?.app?.restart);
+  const isCpuProfileElectronFlow = cpuProfileStatus?.distribution === 'app' && Boolean(window.electronAPI?.app?.restart);
 
   // PSKReporter 配置更新辅助函数
   const updatePskrConfig = (updates: Partial<PSKReporterConfig>) => {

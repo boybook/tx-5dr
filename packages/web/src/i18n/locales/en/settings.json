@@ -476,12 +476,12 @@
     "retry": "Reload",
     "sources": {
       "server": "TX-5DR server",
-      "electron-main": "Desktop app",
+      "app": "Desktop app",
       "client-tools": "Browser gateway"
     },
     "sourceDescriptions": {
       "server": "Best for operation, decoding, radio connection, and most runtime problems",
-      "electron-main": "Best for startup, window, update, and desktop app problems",
+      "app": "Best for startup, window, update, and desktop app problems",
       "client-tools": "Best for browser access and local proxy problems"
     },
     "time": {
@@ -726,7 +726,7 @@
     "pathCopied": "Copied",
     "openDirectory": "Open folder",
     "runtime": {
-      "electron": "Electron",
+      "electron": "Desktop App",
       "docker": "Docker",
       "linuxService": "Linux Server",
       "dev": "Dev",
@@ -1063,10 +1063,10 @@
     "title": "Shortcut Settings",
     "description": "Configure local shortcuts for common actions. To avoid accidental triggers, each shortcut must include at least one of Ctrl, Alt, Shift, or Meta.",
     "browserScope": "In the browser, shortcuts only work while this page is focused. Browsers do not expose system-wide global shortcuts to webpages.",
-    "electronScope": "In Electron, shortcuts can be registered as system-wide global shortcuts and can trigger while the app is in the background.",
+    "electronScope": "In the desktop app, shortcuts can be registered as system-wide global shortcuts and can trigger while the app is in the background.",
     "remoteReadOnly": "Global shortcuts belong to the desktop client and can only be viewed here. Change them in the window of the station on This Computer.",
     "conflictError": "Duplicate shortcuts found. Change or clear conflicting bindings before saving.",
-    "registrationFailed": "Some Electron global shortcuts failed to register, likely because the system or another app already owns them:",
+    "registrationFailed": "Some desktop global shortcuts failed to register, likely because the system or another app already owns them:",
     "saveSuccess": "Shortcuts saved",
     "saveFailed": "Failed to save shortcuts",
     "savePartialTitle": "Shortcuts saved, but some are inactive",

@@ -269,12 +269,17 @@ export const RightLayout: React.FC = () => {
       {/* 顶部工具栏 */}
       <div
         className="flex-shrink-0 flex justify-between items-center p-1 px-2 md:p-2 md:px-3"
+        data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
         } as React.CSSProperties & { WebkitAppRegion: string }}
       >
         <div></div>
-        <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}>
+        <div
+          className="flex items-center gap-2"
+          data-tauri-drag-region="false"
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
+        >
           <div className="flex items-center gap-1">
             {/* 通联机制（有操作员时才显示） */}
             {operators.length > 0 && automationOperatorId && (

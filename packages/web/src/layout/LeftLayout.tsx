@@ -116,6 +116,7 @@ export const LeftLayout: React.FC = React.memo(() => {
       {/* 顶部空隙和UTC时间/清空按钮 */}
       <div
         className="flex-shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none"
+        data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
           ...(titlebarLeftInset !== null ? { paddingLeft: titlebarLeftInset } : {}),
@@ -141,12 +142,17 @@ export const LeftLayout: React.FC = React.memo(() => {
           )}
           <div
             className={`min-w-0 ${stationInfoOffsetClassName}`}
+            data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
             <StationInfoPopover />
           </div>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}>
+        <div
+          className="flex flex-shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap"
+          data-tauri-drag-region="false"
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
+        >
           <Dropdown
             placement="bottom-end"
             classNames={{

@@ -728,14 +728,17 @@ export type PluginSystemSnapshot = z.infer<typeof PluginSystemSnapshotSchema>;
 
 // ===== 插件宿主运行时信息 =====
 
-export const PluginDistributionSchema = z.enum([
-  'electron',
-  'docker',
-  'android-bridge',
-  'linux-service',
-  'generic-server',
-  'web-dev',
-]);
+export const PluginDistributionSchema = z.preprocess(
+  (value) => (value === 'electron' ? 'app' : value),
+  z.enum([
+    'app',
+    'docker',
+    'android-bridge',
+    'linux-service',
+    'generic-server',
+    'web-dev',
+  ]),
+);
 export type PluginDistribution = z.infer<typeof PluginDistributionSchema>;
 
 export const PluginRuntimeInfoSchema = z.object({

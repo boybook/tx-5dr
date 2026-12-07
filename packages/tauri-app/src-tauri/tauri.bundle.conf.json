@@ -1,0 +1,11 @@
+{
+  "bundle": {
+    "resources": {
+      "staged-resources/app": "app",
+      "staged-resources/bin": "bin",
+      "staged-resources/models": "models",
+      "staged-resources/licenses": "licenses",
+      "staged-resources/README.txt": "README.txt"
+    }
+  }
+}

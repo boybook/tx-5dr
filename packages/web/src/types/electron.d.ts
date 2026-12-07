@@ -90,8 +90,8 @@ export interface DesktopUpdateStatus extends UpdateSelection {
   metadataSource: DesktopUpdateSource | null;
   downloadSource: DesktopUpdateSource | null;
   errorMessage: string | null;
-  target: 'electron-app';
-  distribution: 'electron';
+  target: 'app';
+  distribution: 'app';
   identity: string | null;
   websiteUrl: string;
   phase: DesktopUpdatePhase;
@@ -105,7 +105,7 @@ export interface DesktopUpdateStatus extends UpdateSelection {
   lastInstallFailed: boolean;
 }
 
-type StartupLogSourceId = 'electron-main' | 'server' | 'client-tools';
+type StartupLogSourceId = 'app' | 'server' | 'client-tools';
 type StartupErrorKind =
   | 'vc_runtime'
   | 'server_timeout'

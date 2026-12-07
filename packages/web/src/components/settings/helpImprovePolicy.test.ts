@@ -20,7 +20,7 @@ const source = (id: DiagnosticLogSource['id']): DiagnosticLogSource => ({
 describe('help improve interaction policy', () => {
   it('defaults to the server log and the last hour', () => {
     expect(DEFAULT_DIAGNOSTIC_TIME_PRESET).toBe('1h');
-    expect(chooseDefaultDiagnosticSource([source('electron-main'), source('server')])).toBe('server');
+    expect(chooseDefaultDiagnosticSource([source('app'), source('server')])).toBe('server');
     expect(resolveDiagnosticRange('1h', 10_000_000)).toEqual({
       fromMs: 6_400_000,
       toMs: 10_000_000,

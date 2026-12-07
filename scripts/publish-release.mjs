@@ -74,7 +74,7 @@ for (const file of inputFiles) {
   const allowed = product === 'docker' ? name === 'docker.json'
     : product === 'android-runtime' ? name.endsWith('.tar.gz')
     : product === 'server' ? /\.(deb|rpm)$/.test(name)
-    : /\.(dmg|zip|deb|rpm|7z|exe|AppImage|blockmap)$/.test(name);
+    : /\.(dmg|tar\.gz|sig|zip|deb|rpm|7z|exe|AppImage)$/.test(name);
   if (!allowed) throw new Error(`Unexpected distributable: ${name}`);
   await fs.copyFile(file, path.join(staging, product, name));
 }
@@ -108,7 +108,17 @@ for (const product of Object.keys(products)) {
   if (product === 'android-runtime') {
     for (const asset of manifest.assets) Object.assign(asset, { platform: 'android', arch: 'arm64', package_type: 'tar.gz' });
   }
-  const required = product === 'app' ? [...['exe','zip','7z'].map(type => ['windows','x64',type]), ...['arm64','x64'].flatMap(arch => ['dmg','zip'].map(type => ['macos',arch,type])), ...['arm64','x64'].flatMap(arch => ['deb','rpm','AppImage','zip'].map(type => ['linux',arch,type]))] : product === 'server' ? [['linux','amd64','deb'], ['linux','arm64','deb'], ['linux','amd64','rpm'], ['linux','arm64','rpm']] : product === 'android-runtime' ? [['android','arm64','tar.gz']] : [];
+  const required = product === 'app'
+    ? [
+        ...['exe', 'zip'].map(type => ['windows', 'x64', type]),
+        ...['arm64', 'x64'].flatMap(arch => ['dmg', 'tar.gz'].map(type => ['macos', arch, type])),
+        ...['arm64', 'x64'].flatMap(arch => ['deb', 'rpm', 'AppImage'].map(type => ['linux', arch, type])),
+      ]
+    : product === 'server'
+      ? [['linux', 'amd64', 'deb'], ['linux', 'arm64', 'deb'], ['linux', 'amd64', 'rpm'], ['linux', 'arm64', 'rpm']]
+      : product === 'android-runtime'
+        ? [['android', 'arm64', 'tar.gz']]
+        : [];
   for (const [platform, arch, type] of required) if (!manifest.assets.some(asset => asset.platform === platform && asset.arch === arch && asset.package_type === type)) throw new Error(`Missing ${product}/${platform}/${arch}/${type}`);
   for (const asset of manifest.assets) if (!asset.sha256 || !asset.size) throw new Error('Incomplete artifact integrity metadata');
   products[product] = manifest;

@@ -10,7 +10,7 @@ import { AuthLoginForm } from '../components/auth/AuthLoginForm';
 import { hasDesktopCapability } from '../utils/desktopBridge';
 import { openStationManager, useCurrentDesktopStation } from '../utils/desktopStations';
 import { displayHost } from '../components/stations/stationText';
-import { isElectron } from '../utils/config';
+import { isElectron, isMacOS } from '../utils/config';
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -84,8 +84,13 @@ export function LoginPage() {
     // The document itself never scrolls (index.css), so the area below the drag
     // bar scrolls on short viewports such as a phone with the keyboard open.
     <div className="app-viewport-height relative flex w-full flex-col bg-background text-foreground">
-      {isElectron() && (
-        <div aria-hidden className="h-10 w-full flex-shrink-0" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />
+      {isElectron() && isMacOS() && (
+        <div
+          aria-hidden
+          className="h-10 w-full flex-shrink-0"
+          data-tauri-drag-region="deep"
+          style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+        />
       )}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
 

@@ -18,7 +18,7 @@ export interface NetworkAccessInfo {
   webPort: number;
   exposure: RemoteAccessPreset;
   listenHost: string;
-  runtimeManagement: 'electron' | 'external';
+  runtimeManagement: 'app' | 'external';
   distribution: PluginDistribution;
   supportsLocalOnly: boolean;
   supportedPresets: RemoteAccessPreset[];
@@ -65,16 +65,17 @@ export function getNetworkAccessInfo(options: NetworkAccessInfoOptions = {}): Ne
 function getRuntimeMetadata(envInput?: NodeJS.ProcessEnv) {
   const env = envInput ?? process.env;
   const listenHost = env.TX5DR_WEB_LISTEN_HOST?.trim() || env.HOST?.trim() || '0.0.0.0';
+  const isAppManaged = env.TX5DR_RUNTIME_MANAGEMENT === 'app' || env.TX5DR_RUNTIME_MANAGEMENT === 'electron';
   const distribution = resolveRuntimeDistribution(env.TX5DR_DATA_DIR || '', {
-    env: env.TX5DR_RUNTIME_MANAGEMENT === 'electron'
-      ? { ...env, APP_RESOURCES: env.APP_RESOURCES || 'electron-runtime' }
+    env: isAppManaged
+      ? { ...env, APP_RESOURCES: env.APP_RESOURCES || 'app-runtime' }
       : env,
   });
-  const supportsLocalOnly = distribution === 'electron';
+  const supportsLocalOnly = distribution === 'app';
   return {
     exposure: (listenHost === '127.0.0.1' || listenHost === '::1' || listenHost === 'localhost' ? 'local' : 'lan') as RemoteAccessPreset,
     listenHost,
-    runtimeManagement: env.TX5DR_RUNTIME_MANAGEMENT === 'electron' ? 'electron' as const : 'external' as const,
+    runtimeManagement: isAppManaged ? 'app' as const : 'external' as const,
     distribution,
     supportsLocalOnly,
     supportedPresets: (supportsLocalOnly ? ['local', 'lan', 'public'] : ['lan', 'public']) as RemoteAccessPreset[],

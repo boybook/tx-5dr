@@ -20,7 +20,7 @@ export function resolveRuntimeDistribution(
   const hasDockerEnvFile = options.hasDockerEnvFile ?? existsSync('/.dockerenv');
 
   if (normalizeEnvValue(env.APP_RESOURCES) || normalizeEnvValue(env.EMBEDDED) === 'true') {
-    return 'electron';
+    return 'app';
   }
 
   if (normalizeEnvValue(env.TX5DR_RUNTIME_FLAVOR) === 'android-bridge') {

@@ -92,7 +92,7 @@
       "serviceUnavailable": "Reason: Backend service is not running or unreachable",
       "devCheck": "Debug: Start the backend with: yarn workspace @tx5dr/server dev",
       "devLog": "Check: Backend logs in the terminal to confirm port 4000 is listening",
-      "electronCheck": "Debug: Restart the app; if still failing, check Electron main process logs",
+      "electronCheck": "Debug: Restart the app; if still failing, check desktop app and backend logs",
       "prodCheck": "Debug: Ensure the backend service is running and listening on /api",
       "dockerCheck": "Docker: Use docker-compose logs -f to check container logs"
     }
@@ -436,7 +436,7 @@
     "realtimePortHintCompat": "ws-compat needs no extra UDP port. It reuses the current site WebSocket entrypoint and remains the TCP fallback.",
     "realtimePortHintFallback": "If UDP mapping is unavailable or wrong, clients try rtc-data-audio and then automatically fall back to ws-compat. Saved external UDP settings affect only new or reconnected sessions.",
     "desktopHttpsTitle": "Browser HTTPS Access",
-    "desktopHttpsDesc": "Adds a browser/LAN entrypoint for the Electron desktop app. The desktop window itself does not depend on this, but browser access with realtime voice usually needs HTTPS.",
+    "desktopHttpsDesc": "Adds a browser/LAN entrypoint for the desktop app. The desktop window itself does not depend on this, but browser access with realtime voice usually needs HTTPS.",
     "desktopHttpsPurpose": "When do you need this: if you want a phone, tablet, or another computer to open this desktop app in a browser and use realtime voice or microphone features, enabling HTTPS is recommended.",
     "desktopHttpsScenarioDesktopTitle": "Desktop app only on this machine",
     "desktopHttpsScenarioDesktopDesc": "You usually do not need HTTPS here. The desktop window can keep working as-is.",
@@ -464,7 +464,7 @@
     "desktopHttpsImportSplitHint": "Choose the certificate file (.pem/.crt/.cer) and its matching private key file (.pem/.key) separately. The pair is imported and validated automatically after both files are selected.",
     "desktopHttpsImportPartial": "One file is still missing. Choose the remaining certificate (.pem/.crt/.cer) or private key (.pem/.key) to validate the pair automatically.",
     "desktopHttpsImportVerified": "The PEM certificate and private key have been imported and validated.",
-    "desktopHttpsSelfSignedAuto": "No manual upload is needed for self-signed mode. Electron automatically generates or refreshes the local self-signed certificate before starting the HTTPS entrypoint.",
+    "desktopHttpsSelfSignedAuto": "No manual upload is needed for self-signed mode. The desktop app automatically generates or refreshes the local self-signed certificate before starting the HTTPS entrypoint.",
     "desktopHttpsCopyUrl": "Copy access URL",
     "desktopHttpsCopied": "Copied",
     "desktopHttpsStatusTitle": "Current effective status",
@@ -575,7 +575,7 @@
     "loggingLevelWarnDesc": "Records warnings and errors only.",
     "loggingLevelErrorDesc": "Records errors only.",
     "loggingPathTitle": "Log directory",
-    "loggingPathDesc": "This is the actual backend log output directory. Desktop builds may also include electron-main.log here.",
+    "loggingPathDesc": "This is the actual backend log output directory. Desktop builds may also include app.log here.",
     "loggingCopyPath": "Copy path",
     "loggingCopied": "Copied",
     "loggingOpenFolder": "Open Log Directory",
@@ -656,7 +656,7 @@
         "envOverride": "External Override"
       },
       "runtime": {
-        "electron": "Electron",
+        "electron": "Desktop App",
         "docker": "Docker",
         "linuxService": "Linux Server",
         "dev": "Dev",
@@ -703,7 +703,7 @@
     "updateTitle": "Version Updates",
     "updateWebsiteOnlyDesc": "Checks whether a newer build exists. This deployment is updated outside the web UI; use the official website for instructions.",
     "updateOpenWebsite": "Official website",
-    "updateTargetElectron": "Electron",
+    "updateTargetElectron": "Desktop App",
     "updateTargetLinuxServer": "Linux Server",
     "updateTargetDocker": "Docker",
     "desktopUpdateDownloading": "Downloading update",

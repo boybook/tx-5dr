@@ -1,0 +1,444 @@
+name: Build and Release Desktop App
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ''
+      source_ref:
+        type: string
+        required: true
+      verify_only:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: win32
+            arch: x64
+            artifact_name: tx-5dr-windows-x64
+
+          - os: macos-latest
+            platform: darwin
+            arch: arm64
+            artifact_name: tx-5dr-macos-arm64
+
+          - os: macos-15-intel
+            platform: darwin
+            arch: x64
+            artifact_name: tx-5dr-macos-x64
+
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+            artifact_name: tx-5dr-linux-x64
+
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+            artifact_name: tx-5dr-linux-arm64
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          fetch-depth: 20
+
+      - name: Setup Node.js and Yarn
+        uses: ./.github/actions/setup-node-yarn
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: packages/tauri-app/src-tauri -> target
+
+      - name: Setup Python (for native modules)
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
+            libasound2-dev libpulse-dev libopus-dev portaudio19-dev libudev-dev libusb-1.0-0-dev \
+            file squashfs-tools build-essential python3-dev pkg-config xz-utils rpm cpio
+
+      - name: Install dependencies
+        shell: bash
+        run: yarn install --immutable --inline-builds
+        env:
+          YARN_HTTP_TIMEOUT: '300000'
+          npm_config_build_from_source: false
+          CC: ${{ matrix.platform != 'win32' && 'gcc' || '' }}
+          CXX: ${{ matrix.platform != 'win32' && 'g++' || '' }}
+          YARN_NODE_LINKER: node-modules
+
+      - name: Prepare desktop build metadata
+        shell: bash
+        env:
+          TZ: UTC
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          yarn check:versions
+          CHANNEL="release"
+          if [ -z "${{ inputs.version }}" ]; then
+            CHANNEL="nightly"
+          fi
+          COMMIT_TIMESTAMP=$(git show -s --format=%cI "${{ inputs.source_ref }}")
+          COMMIT_STAMP=$(node scripts/host-version.mjs --build-stamp-of "${{ inputs.source_ref }}")
+          node scripts/prepare-app-release.mjs \
+            --channel "$CHANNEL" \
+            --version "${{ inputs.version }}" \
+            --commit "${{ inputs.source_ref }}" \
+            --build-timestamp "$COMMIT_TIMESTAMP" \
+            --build-stamp "$COMMIT_STAMP"
+
+      - name: Verify macOS signing secrets (release builds)
+        if: matrix.platform == 'darwin' && !inputs.verify_only
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PWD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "Missing required macOS signing secret: ${name}" >&2
+              exit 1
+            fi
+          done
+
+      - name: Import Code Signing Certificate (macOS)
+        if: matrix.platform == 'darwin' && !inputs.verify_only
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$MACOS_CERTIFICATE" | base64 --decode > certificate.p12
+          security create-keychain -p actions temp.keychain
+          security default-keychain -s temp.keychain
+          security unlock-keychain -p actions temp.keychain
+          security import certificate.p12 -k temp.keychain -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions temp.keychain
+          security set-keychain-settings -t 3600 -u temp.keychain
+          rm -f certificate.p12
+
+          CERT_IDENTITY=$(security find-identity -v -p codesigning temp.keychain | grep "Developer ID Application" | head -1 | grep -o '"[^"]*"' | tr -d '"')
+          if [ -z "$CERT_IDENTITY" ]; then
+            echo "Developer ID Application certificate not found in temp.keychain" >&2
+            exit 1
+          fi
+          echo "TX5DR_CODESIGN_IDENTITY_FULL=${CERT_IDENTITY}" >> "$GITHUB_ENV"
+          echo "APPLE_SIGNING_IDENTITY=${CERT_IDENTITY}" >> "$GITHUB_ENV"
+          echo "Imported signing identity: ${CERT_IDENTITY}"
+
+      - name: Build workspace packages
+        run: yarn build
+        env:
+          NODE_ENV: production
+          TX5DR_CLUBLOG_API_KEY: ${{ secrets.CLUBLOG_API_KEY }}
+
+      - name: Verify packaged build identity inputs
+        run: node scripts/verify-app-build-identity.mjs --distribution app
+
+      - name: Prepare portable Node runtime and MSVC CRT
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODE_VERSION="$(tr -d '[:space:]' < .nvmrc)"
+          PLATFORM="${{ matrix.platform }}"
+          ARCH="${{ matrix.arch }}"
+          TRIPLET="${PLATFORM}-${ARCH}"
+          mkdir -p "resources/bin/${TRIPLET}" resources/licenses
+
+          if [ "${PLATFORM}" = "darwin" ] || [ "${PLATFORM}" = "linux" ]; then
+            PKG="node-v${NODE_VERSION}-${PLATFORM}-${ARCH}.tar.xz"
+            curl -fsSL -o "${PKG}" "https://nodejs.org/dist/v${NODE_VERSION}/${PKG}"
+            tar -xJf "${PKG}"
+            SRC_DIR="node-v${NODE_VERSION}-${PLATFORM}-${ARCH}"
+            install -m 0755 "${SRC_DIR}/bin/node" "resources/bin/${TRIPLET}/node"
+            if [ "${PLATFORM}" = "darwin" ]; then
+              strip -x "resources/bin/${TRIPLET}/node" || true
+            else
+              strip "resources/bin/${TRIPLET}/node" || true
+            fi
+            cp -f "${SRC_DIR}/LICENSE" resources/licenses/nodejs-LICENSE || true
+            rm -rf "${PKG}" "${SRC_DIR}"
+          else
+            PKG="node-v${NODE_VERSION}-win-${ARCH}.zip"
+            curl -fsSL -o "${PKG}" "https://nodejs.org/dist/v${NODE_VERSION}/${PKG}"
+            7z x -y "${PKG}"
+            SRC_DIR="node-v${NODE_VERSION}-win-${ARCH}"
+            cp -f "${SRC_DIR}/node.exe" "resources/bin/${TRIPLET}/node.exe"
+            cp -f "${SRC_DIR}/LICENSE" resources/licenses/nodejs-LICENSE || true
+
+            # Bundle MSVC 143 CRT DLLs app-locally so portable and installed builds work on clean Windows systems.
+            case "${ARCH}" in
+              x64) REDIST_ARCH="x64" ;;
+              arm64) REDIST_ARCH="arm64" ;;
+              *)
+                echo "Unsupported Windows VC runtime arch: ${ARCH}" >&2
+                exit 1
+                ;;
+            esac
+
+            mapfile -t VC_REDIST_DIRS < <(
+              find \
+                "/c/Program Files/Microsoft Visual Studio/2022" \
+                "/c/Program Files (x86)/Microsoft Visual Studio/2022" \
+                -type d \
+                -path "*/VC/Redist/MSVC/*/${REDIST_ARCH}/Microsoft.VC143.CRT" \
+                2>/dev/null | sort -V
+            )
+            if [ "${#VC_REDIST_DIRS[@]}" -eq 0 ]; then
+              echo "Unable to find Visual C++ Redistributable CRT directory for ${REDIST_ARCH}." >&2
+              exit 1
+            fi
+            VC_REDIST_DIR="${VC_REDIST_DIRS[$((${#VC_REDIST_DIRS[@]} - 1))]}"
+            echo "Using VC runtime directory: ${VC_REDIST_DIR}"
+
+            for dll in vcruntime140.dll vcruntime140_1.dll msvcp140.dll msvcp140_1.dll msvcp140_atomic_wait.dll; do
+              src="${VC_REDIST_DIR}/${dll}"
+              if [ ! -f "${src}" ]; then
+                echo "Required VC runtime DLL not found: ${src}" >&2
+                exit 1
+              fi
+              cp -f "${src}" "resources/bin/${TRIPLET}/${dll}"
+            done
+            rm -rf "${PKG}" "${SRC_DIR}"
+          fi
+          ls -la "resources/bin/${TRIPLET}"
+
+      - name: Copy Homebrew GCC runtime dylibs for wsjtx-lib (macOS)
+        if: matrix.platform == 'darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREBUILT_DIR="$(pwd)/node_modules/wsjtx-lib/prebuilds/darwin-${{ matrix.arch }}"
+          if [ ! -d "$PREBUILT_DIR" ]; then
+            echo "wsjtx-lib prebuild dir not found: $PREBUILT_DIR"
+            exit 0
+          fi
+          GCC_PREFIX=$(brew --prefix gcc@14 2>/dev/null || brew --prefix gcc 2>/dev/null || true)
+          if [ -n "$GCC_PREFIX" ]; then
+            cp -Lv $(ls "$GCC_PREFIX"/lib/gcc/*/libquadmath.0.dylib 2>/dev/null | head -n1) "$PREBUILT_DIR" || true
+            cp -Lv $(ls "$GCC_PREFIX"/lib/gcc/*/libgcc_s.1.1.dylib 2>/dev/null | head -n1) "$PREBUILT_DIR" || true
+          fi
+
+      - name: Stage and prune Tauri resources
+        shell: bash
+        run: node scripts/prepare-app-resources.mjs --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}"
+
+      - name: Verify WASAPI device discovery cleanup (Windows)
+        if: matrix.platform == 'win32'
+        run: node --expose-gc scripts/tests/windows-audio-lifecycle.mjs
+
+      - name: Package Tauri application
+        shell: bash
+        env:
+          NODE_ENV: production
+          NO_STRIP: ${{ matrix.platform == 'linux' && 'true' || '' }}
+          APPLE_ID: ${{ !inputs.verify_only && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ !inputs.verify_only && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ !inputs.verify_only && secrets.APPLE_TEAM_ID || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          PLATFORM="${{ matrix.platform }}"
+
+          if [ "$PLATFORM" = "darwin" ]; then
+            ulimit -n 10240
+            BUNDLES="app,dmg"
+            MAX_ATTEMPTS=3
+          elif [ "$PLATFORM" = "win32" ]; then
+            BUNDLES="nsis"
+            MAX_ATTEMPTS=2
+          else
+            BUNDLES="deb,rpm,appimage"
+            MAX_ATTEMPTS=2
+          fi
+
+          attempt=1
+          while [ "$attempt" -le "$MAX_ATTEMPTS" ]; do
+            echo "Tauri build attempt ${attempt}/${MAX_ATTEMPTS} (bundles=${BUNDLES})..."
+            if yarn workspace @tx5dr/tauri-app tauri build --config src-tauri/tauri.bundle.conf.json --bundles "$BUNDLES"; then
+              break
+            fi
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "Tauri build failed after ${MAX_ATTEMPTS} attempts." >&2
+              exit 1
+            fi
+            if [ "$PLATFORM" = "darwin" ] && [ -d "/Volumes/TX-5DR" ]; then
+              hdiutil detach "/Volumes/TX-5DR" -force || true
+            fi
+            attempt=$((attempt + 1))
+            sleep $((attempt * 10))
+          done
+
+          if [ "$PLATFORM" = "darwin" ] && [ "${{ inputs.verify_only }}" != "true" ]; then
+            codesign --verify --deep --strict --verbose=2 packages/tauri-app/src-tauri/target/release/bundle/macos/TX-5DR.app
+          fi
+
+      - name: Smoke test packaged server and desktop supervisor
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLATFORM="${{ matrix.platform }}"
+          ARCH="${{ matrix.arch }}"
+          TRIPLET="${PLATFORM}-${ARCH}"
+          BUNDLE_DIR="packages/tauri-app/src-tauri/target/release/bundle"
+          if [ "$PLATFORM" = "darwin" ]; then
+            RESOURCES_DIR="${BUNDLE_DIR}/macos/TX-5DR.app/Contents/Resources"
+            NODE_BIN="${RESOURCES_DIR}/bin/${TRIPLET}/node"
+          elif [ "$PLATFORM" = "win32" ]; then
+            RESOURCES_DIR="packages/tauri-app/src-tauri/staged-resources"
+            NODE_BIN="${RESOURCES_DIR}/bin/${TRIPLET}/node.exe"
+          else
+            RESOURCES_DIR="packages/tauri-app/src-tauri/staged-resources"
+            NODE_BIN="${RESOURCES_DIR}/bin/${TRIPLET}/node"
+          fi
+          SOURCE_SHA="${{ inputs.source_ref }}" node scripts/smoke-packaged-server.mjs "${RESOURCES_DIR}/app" "${NODE_BIN}"
+
+      - name: Collect and normalize release artifacts
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          HAS_TAURI_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          PLATFORM="${{ matrix.platform }}"
+          ARCH="${{ matrix.arch }}"
+          BUNDLE_DIR="packages/tauri-app/src-tauri/target/release/bundle"
+          RELEASE_BIN="packages/tauri-app/src-tauri/target/release"
+          STAGED_RES="packages/tauri-app/src-tauri/staged-resources"
+
+          if [ -z "$VERSION" ]; then
+            PREFIX="TX-5DR-nightly"
+          else
+            PREFIX="TX-5DR-${VERSION}"
+          fi
+
+          rm -rf release-artifacts
+          mkdir -p release-artifacts
+
+          copy_single() {
+            local dir="$1"
+            local pattern="$2"
+            local dest="$3"
+            local copy_sig="${4:-false}"
+            local matches
+            matches="$(find "$dir" -maxdepth 2 -name "$pattern" -type f 2>/dev/null | sort)"
+            local count
+            count="$(printf '%s\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')"
+            if [ "$count" -ne 1 ]; then
+              echo "Expected exactly 1 match for ${dir}/${pattern}, found ${count}" >&2
+              printf '%s\n' "$matches" >&2
+              exit 1
+            fi
+            local src
+            src="$(printf '%s\n' "$matches" | sed '/^$/d' | head -1)"
+            cp "$src" "$dest"
+            if [ "$copy_sig" = "true" ]; then
+              if [ -f "${src}.sig" ]; then
+                cp "${src}.sig" "${dest}.sig"
+              elif [ "$HAS_TAURI_SIGNING_KEY" = "true" ]; then
+                echo "Missing expected Tauri updater signature: ${src}.sig" >&2
+                exit 1
+              fi
+            fi
+          }
+
+          if [ "$PLATFORM" = "darwin" ]; then
+            copy_single "${BUNDLE_DIR}/dmg" "*.dmg" "release-artifacts/${PREFIX}-macos-${ARCH}.dmg" false
+            if find "${BUNDLE_DIR}/macos" -maxdepth 2 -name "*.app.tar.gz" -type f | grep -q .; then
+              copy_single "${BUNDLE_DIR}/macos" "*.app.tar.gz" "release-artifacts/${PREFIX}-macos-${ARCH}.app.tar.gz" true
+            else
+              tar -czf "release-artifacts/${PREFIX}-macos-${ARCH}.app.tar.gz" -C "${BUNDLE_DIR}/macos" "TX-5DR.app"
+            fi
+          elif [ "$PLATFORM" = "win32" ]; then
+            copy_single "${BUNDLE_DIR}/nsis" "*-setup.exe" "release-artifacts/${PREFIX}-windows-${ARCH}-setup.exe" true
+            PORTABLE_DIR="release-portable/TX-5DR"
+            rm -rf release-portable
+            mkdir -p "${PORTABLE_DIR}"
+            cp "${RELEASE_BIN}/tx5dr-app.exe" "${PORTABLE_DIR}/TX-5DR.exe"
+            cp -R "${STAGED_RES}/app" "${PORTABLE_DIR}/app"
+            cp -R "${STAGED_RES}/bin" "${PORTABLE_DIR}/bin"
+            cp -R "${STAGED_RES}/models" "${PORTABLE_DIR}/models"
+            cp -R "${STAGED_RES}/licenses" "${PORTABLE_DIR}/licenses"
+            cp "${STAGED_RES}/README.txt" "${PORTABLE_DIR}/README.txt"
+            (cd release-portable && 7z a -tzip "../release-artifacts/${PREFIX}-windows-${ARCH}.zip" TX-5DR >/dev/null)
+            rm -rf release-portable
+          else
+            copy_single "${BUNDLE_DIR}/deb" "*.deb" "release-artifacts/${PREFIX}-linux-${ARCH}.deb" false
+            copy_single "${BUNDLE_DIR}/rpm" "*.rpm" "release-artifacts/${PREFIX}-linux-${ARCH}.rpm" false
+            copy_single "${BUNDLE_DIR}/appimage" "*.AppImage" "release-artifacts/${PREFIX}-linux-${ARCH}.AppImage" true
+          fi
+
+          ls -lh release-artifacts/
+
+      - name: Upload artifacts (attempt 1)
+        id: upload_artifacts_attempt_1
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: release-artifacts/*
+          retention-days: 30
+          overwrite: true
+
+      - name: Wait before artifact upload retry
+        if: steps.upload_artifacts_attempt_1.outcome == 'failure'
+        shell: bash
+        run: sleep 20
+
+      - name: Upload artifacts (attempt 2)
+        if: steps.upload_artifacts_attempt_1.outcome == 'failure'
+        id: upload_artifacts_attempt_2
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: release-artifacts/*
+          retention-days: 30
+          overwrite: true
+
+      - name: Wait before final artifact upload retry
+        if: steps.upload_artifacts_attempt_1.outcome == 'failure' && steps.upload_artifacts_attempt_2.outcome == 'failure'
+        shell: bash
+        run: sleep 60
+
+      - name: Upload artifacts (final attempt)
+        if: steps.upload_artifacts_attempt_1.outcome == 'failure' && steps.upload_artifacts_attempt_2.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: release-artifacts/*
+          retention-days: 30
+          overwrite: true

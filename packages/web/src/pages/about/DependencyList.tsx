@@ -6,7 +6,7 @@ import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
 import dependencies from '../../data/dependencies.json';
 import { openExternal } from '../../utils/openExternal';
 
-type DependencyCategory = 'frontend' | 'backend' | 'electron' | 'protocol' | 'tools';
+type DependencyCategory = 'frontend' | 'backend' | 'desktop' | 'protocol' | 'tools';
 
 interface Dependency {
   name: string;
@@ -19,7 +19,7 @@ interface Dependency {
 const CATEGORY_ORDER: DependencyCategory[] = [
   'frontend',
   'backend',
-  'electron',
+  'desktop',
   'protocol',
   'tools',
 ];
@@ -36,7 +36,7 @@ export const DependencyList: React.FC = () => {
     const result: Record<DependencyCategory, Dependency[]> = {
       frontend: [],
       backend: [],
-      electron: [],
+      desktop: [],
       protocol: [],
       tools: [],
     };

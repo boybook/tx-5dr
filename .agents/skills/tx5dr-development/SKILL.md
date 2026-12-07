@@ -1,6 +1,6 @@
 ---
 name: tx5dr-development
-description: Implement or review TX-5DR application changes, radio/audio behavior, and development-time station validation or bug reproduction. Use across Web, server, Electron, persistence and plugins; public SDK changes and publication have specialized skills.
+description: Implement or review TX-5DR application changes, radio/audio behavior, and development-time station validation or bug reproduction. Use across Web, server, desktop app (Tauri + supervisor), persistence and plugins; public SDK changes and publication have specialized skills.
 ---
 
 # TX-5DR Development
@@ -18,10 +18,11 @@ Read only the relevant contract and nearby implementation/tests:
 | --- | --- |
 | Browser state, controls, rendering, reconnect | Web store/providers; [frontend rendering](../../../docs/architecture/frontend-rendering.md) and [client notifications](../../../docs/decisions/client-notifications.md) |
 | Settings dialog tabs, sections, cards, type scale | Shared layout primitives; [settings UI](references/settings-ui.md) |
-| API, WebSocket, IPC, shared values | Runtime schemas in `packages/contracts`, core transport, server routes, Electron main/preload; validate inputs and permissions at the receiver |
+| API, WebSocket, IPC, shared values | Runtime schemas in `packages/contracts`, core transport, server routes, Tauri shell / desktop supervisor; validate inputs and permissions at the receiver |
 | Server startup, resource lifetime, mode changes | [Server lifecycle](../../../docs/architecture/server-startup.md) |
 | Settings, logbook, plugin data, recovery | [Persistence durability](../../../docs/architecture/persistence-durability.md); successful writes must survive restart |
-| Electron child processes and readiness | [Desktop startup](../../../docs/architecture/desktop-startup.md) |
+| Desktop child processes and readiness | [Desktop startup](../../../docs/architecture/desktop-startup.md) |
+| Runtime dependencies, workers, and desktop bundling | [Runtime dependencies](../../../docs/development/runtime-dependencies.md); `scripts/prepare-app-resources.mjs`, `scripts/app-packaging-audit.mjs`, `scripts/smoke-packaged-server.mjs` |
 | Updating an installed application | [Update ownership](../../../docs/architecture/release-updates.md); installed identity and selected channel are distinct |
 | Built-in plugin behavior and QSO automation | Plugin runtime owns policy; Host owns guarded execution; [plugin guide](../../../docs/plugin-system.md) and [assisted queue](../../../docs/architecture/assisted-qso-queue.md) |
 | Radio protocol, PTT, audio, spectrum | [Radio boundaries and guard tests](references/radio-boundaries-and-tests.md), then only the relevant architecture document |
@@ -59,6 +60,31 @@ production pipeline shared and inject faults only at external boundaries.
 6. Update the owning architecture contract when ownership or lifecycle changes.
    Keep current implementation explanations in `docs`; put one-off test results,
    plans and screenshots in ignored output or the issue/PR, not maintained docs.
+7. Preserve Desktop App bundling and isolated dependency invariants whenever
+   adding dependencies, dynamic `import()`, workers, or relative asset reads:
+   - Declare every runtime package in the owning workspace's `dependencies`
+     (never `devDependencies` or rely on root hoisting).
+   - Native/binary packages (`.node`, `.dylib`, `.dll`, `.so*`, `.wasm`,
+     `.onnx`, `prebuilds/`, `binding.gyp`) and their wrapper packages are
+     auto-externalized from the dependency graph by `prepare-app-resources.mjs`.
+     If a module is loaded via variable `import(name)` (such as in
+     `check-native-modules.ts`), include it in `NATIVE_MODULES` so the packager
+     auto-externalizes it, and add foreign-platform prebuild pruning if needed.
+   - Name every forked server worker `*-worker-entry.ts` and resolve it as a
+     sibling of `import.meta.url` (`path.join(path.dirname(fileURLToPath(import.meta.url)), '<name>-worker-entry.js')`);
+     `prepare-app-resources.mjs` auto-discovers and emits all `*-worker-entry.js`
+     bundles flat in `packages/server/dist/` alongside `index.js` and shared chunks.
+   - Prefer static JSON imports (`with { type: 'json' }`) over runtime
+     `fs.readFile` relative to `import.meta.url`; if a file must stay on disk
+     (such as `buildInfo.json`, `plugin-api/ui.css`, or a built-in plugin's `ui/`
+     directory), verify it in `scripts/app-packaging-audit.mjs` and
+     `scripts/smoke-packaged-server.mjs`.
+   - After changing dependencies, workers, dynamic imports, or packaging scripts,
+     run `yarn build`, `node scripts/prepare-app-resources.mjs`,
+     `node scripts/smoke-packaged-server.mjs packages/tauri-app/src-tauri/staged-resources/app <portable-node>`,
+     and `node --test scripts/tests/app-packaging-audit.test.mjs`. Do not trust
+     unisolated repo-local runs, which can hide missing packages via ancestor
+     `node_modules` resolution.
 
 Protocol parsing and protocol-level retry belong in the public protocol library
 when one exists. TX-5DR owns Profile policy, lifecycle, permission and projection.

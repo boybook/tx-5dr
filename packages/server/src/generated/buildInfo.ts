@@ -7,7 +7,7 @@ export interface ServerBuildInfo {
   commit: string;
   commitShort: string;
   buildTimestamp: string;
-  distribution?: 'electron' | 'docker' | 'android-bridge' | 'linux-service' | 'generic-server' | 'web-dev';
+  distribution?: 'app' | 'docker' | 'android-bridge' | 'linux-service' | 'generic-server' | 'web-dev';
   dockerDigest?: string;
 }
 

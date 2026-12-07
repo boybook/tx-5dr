@@ -15,7 +15,7 @@ export const STATION_DISCOVERY_TXT_VERSION = '1';
  * bridge network does not carry multicast, Android needs a native multicast
  * lock, and development servers would only add noise.
  */
-const DEFAULT_ON: ReadonlySet<PluginDistribution> = new Set(['electron', 'linux-service', 'generic-server']);
+const DEFAULT_ON: ReadonlySet<PluginDistribution> = new Set(['app', 'linux-service', 'generic-server']);
 
 /** How often the advertiser checks whether the machine's addresses changed. */
 const NETWORK_CHECK_INTERVAL_MS = 30_000;

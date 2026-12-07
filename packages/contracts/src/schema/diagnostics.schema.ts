@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-export const DiagnosticLogSourceIdSchema = z.enum(['server', 'electron-main', 'client-tools']);
+export const DiagnosticLogSourceIdSchema = z.preprocess(
+  (value) => (value === 'electron-main' ? 'app' : value),
+  z.enum(['server', 'app', 'client-tools']),
+);
 export type DiagnosticLogSourceId = z.infer<typeof DiagnosticLogSourceIdSchema>;
 
 export const DiagnosticLogSourceSchema = z.object({

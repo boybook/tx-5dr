@@ -22,10 +22,13 @@ export interface PluginPageWindowOptions {
 /**
  * 检查是否在Electron环境中运行
  */
-function isElectron(): boolean {
-  return typeof window !== 'undefined' && 
-         window.navigator && 
-         window.navigator.userAgent.toLowerCase().indexOf('electron') > -1;
+function isDesktopHost(): boolean {
+  return typeof window !== 'undefined'
+    && Boolean(
+      window.electronAPI?.bridge
+      || window.electronAPI?.window
+      || (window.navigator && window.navigator.userAgent.toLowerCase().indexOf('electron') > -1),
+    );
 }
 
 function isAndroid(): boolean {
@@ -61,7 +64,7 @@ export function openPluginPageWindow(options: PluginPageWindowOptions): void {
   const url = getPluginPageUrl(options);
   const queryString = new URL(url).searchParams.toString();
 
-  if (isElectron() && window.electronAPI?.window?.openPluginPageWindow) {
+  if (isDesktopHost() && window.electronAPI?.window?.openPluginPageWindow) {
     void window.electronAPI.window.openPluginPageWindow(queryString);
     return;
   }
@@ -148,7 +151,7 @@ export function openLogbookWindow(options: LogbookWindowOptions): void {
     ...(logBookId && { logBookId }),
   });
   
-  if (isElectron()) {
+  if (isDesktopHost()) {
     // Electron环境：通过IPC通信请求打开新窗口
     openElectronLogbookWindow(params.toString());
   } else {
@@ -166,7 +169,9 @@ function openElectronLogbookWindow(queryString: string): void {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if (typeof window !== 'undefined' && (window as any).electronAPI?.window?.openLogbookWindow) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).electronAPI.window.openLogbookWindow(queryString);
+      Promise.resolve((window as any).electronAPI.window.openLogbookWindow(queryString)).catch((error: unknown) => {
+        logger.error('Failed to open desktop logbook window:', error);
+      });
     } else {
       logger.warn('Electron IPC unavailable, falling back to web mode');
       openWebLogbookWindow(queryString);

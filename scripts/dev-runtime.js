@@ -5,7 +5,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const mode = process.argv[2] || process.env.TX5DR_DEV_MODE || 'web';
-if (!['web', 'electron'].includes(mode)) {
+if (!['web', 'app'].includes(mode)) {
   console.error(`Unknown mode: ${mode}`);
   process.exit(1);
 }
@@ -42,9 +42,10 @@ function isPortFree(port, host = '0.0.0.0') {
 }
 
 async function findFreePort(start, maxStep = 50, host = '0.0.0.0', avoid) {
+  const avoidSet = new Set(Array.isArray(avoid) ? avoid : avoid ? [avoid] : []);
   for (let i = 0; i <= maxStep; i += 1) {
     const candidate = start + i;
-    if (avoid && candidate === avoid) continue;
+    if (avoidSet.has(candidate)) continue;
     // eslint-disable-next-line no-await-in-loop
     if (await isPortFree(candidate, host)) {
       return candidate;
@@ -77,13 +78,25 @@ async function startTurbo() {
       ? selectedServerPort
       : await findFreePort(selectedServerPort, 50, '0.0.0.0');
   selectedWebPort = await findFreePort(selectedWebPort, 50, '0.0.0.0', selectedServerPort);
+  const selectedAppGatewayPort = mode === 'app'
+    ? await findFreePort(
+        Number(process.env.TX5DR_APP_GATEWAY_PORT || (selectedWebPort + 1)),
+        50,
+        '0.0.0.0',
+        [selectedServerPort, selectedWebPort],
+      )
+    : null;
   try {
     fs.unlinkSync(serverReadyFile);
   } catch {
     // No stale ready file to remove.
   }
+  console.log(`[dev-runtime] Mode: ${mode}`);
   console.log(`[dev-runtime] Server port: ${selectedServerPort}${hasExplicitServerPort ? ' (explicit)' : strictServerPort ? ' (strict)' : ''}`);
-  console.log(`[dev-runtime] Web dev server port: ${selectedWebPort}`);
+  console.log(`[dev-runtime] Web dev server port (Vite HMR): ${selectedWebPort}`);
+  if (selectedAppGatewayPort) {
+    console.log(`[dev-runtime] Desktop app gateway port: ${selectedAppGatewayPort}`);
+  }
   console.log(`[dev-runtime] Server ready file: ${serverReadyFile}`);
   console.log(`[dev-runtime] rtc-data-audio UDP port: ${process.env.RTC_DATA_AUDIO_UDP_PORT || '50110'}`);
   if (pluginDirectory) {
@@ -91,7 +104,7 @@ async function startTurbo() {
   }
 
   // Preserve Turbo's dependency graph so workspace packages are built before
-  // the server imports their dist entrypoints.
+  // the server and desktop supervisor import their dist entrypoints.
   const args = [
     'turbo',
     'run',
@@ -101,7 +114,7 @@ async function startTurbo() {
     '--filter=!@tx5dr/client-tools',
   ];
   if (mode === 'web') {
-    args.push('--filter=!@tx5dr/electron-main');
+    args.push('--filter=!@tx5dr/tauri-app', '--filter=!@tx5dr/desktop-supervisor');
   }
 
   const env = {
@@ -114,6 +127,13 @@ async function startTurbo() {
     TX5DR_DEV_NODE_PATH: process.env.TX5DR_DEV_NODE_PATH || process.execPath,
     WEB_PORT: String(selectedWebPort),
     TX5DR_WEB_DEV_PORT: String(selectedWebPort),
+    ...(mode === 'app'
+      ? {
+          TX5DR_APP_GATEWAY_PORT: String(selectedAppGatewayPort),
+          TX5DR_RUNTIME_MANAGEMENT: 'app',
+          EMBEDDED: 'true',
+        }
+      : {}),
     RTC_DATA_AUDIO_UDP_PORT: process.env.RTC_DATA_AUDIO_UDP_PORT || '50110',
     RTC_DATA_AUDIO_ICE_UDP_MUX: process.env.RTC_DATA_AUDIO_ICE_UDP_MUX || '1',
     ...(pluginDirectory

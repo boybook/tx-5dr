@@ -202,10 +202,10 @@ yarn dev
 # → http://localhost:8076（或下一个可用端口）
 
 # Electron 模式
-yarn dev:electron
+yarn dev:app
 ```
 
-- `yarn dev` / `yarn dev:electron` 会直接启动内置实时语音栈；信令入口为同源 `/api/realtime/rtc-data-audio`
+- `yarn dev` / `yarn dev:app` 会直接启动内置实时语音栈；信令入口为同源 `/api/realtime/rtc-data-audio`
 - 开发模式默认使用固定 UDP `50110`（可用 `RTC_DATA_AUDIO_UDP_PORT` 覆盖）
 - 如果当前平台无法加载 `node-datachannel`，后端仍会启动，并只提供 `ws-compat` 回退路径
 

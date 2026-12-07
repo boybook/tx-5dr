@@ -17,7 +17,10 @@ export const NetworkInfoSchema = z.object({
   webPort: z.number(),
   exposure: RemoteAccessPresetSchema.default('lan'),
   listenHost: z.string().default('0.0.0.0'),
-  runtimeManagement: z.enum(['electron', 'external']).default('external'),
+  runtimeManagement: z.preprocess(
+    (value) => (value === 'electron' ? 'app' : value),
+    z.enum(['app', 'external']),
+  ).default('external'),
   distribution: PluginDistributionSchema.default('generic-server'),
   supportsLocalOnly: z.boolean().default(false),
   supportedPresets: z.array(RemoteAccessPresetSchema).min(1).default(['lan', 'public']),

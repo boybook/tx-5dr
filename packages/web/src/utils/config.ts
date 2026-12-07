@@ -24,11 +24,22 @@ declare global {
 }
 
 /**
- * 检测是否在Electron环境中
+ * 检测是否在桌面应用外壳（Tauri/Electron）环境中
  */
+export function isDesktopShell(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  return Boolean(
+    window.electronAPI?.bridge
+    || window.electronAPI?.startupLogs
+    || window.navigator.userAgent.includes('Electron'),
+  );
+}
+
+/** @deprecated Prefer isDesktopShell(); retained for compatibility. */
 export function isElectron(): boolean {
-  const result = typeof window !== 'undefined' && window.navigator.userAgent.includes('Electron');
-  return result;
+  return isDesktopShell();
 }
 
 export function isMacOS(): boolean {

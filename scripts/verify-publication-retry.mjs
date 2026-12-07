@@ -12,11 +12,11 @@ export function verifyPublicationRetry(run, jobs, repository) {
   const required = [
     'verify', 'docker / build', 'android / Build Android Runtime (Linux arm64)',
     'server / Build Server Package (Linux arm64)', 'server / Build Server Package (Linux amd64)',
-    'electron / build (windows-2022, win32, x64, tx-5dr-windows-x64)',
-    'electron / build (macos-latest, darwin, arm64, tx-5dr-macos-arm64)',
-    'electron / build (macos-15-intel, darwin, x64, tx-5dr-macos-x64)',
-    'electron / build (ubuntu-24.04, linux, x64, tx-5dr-linux-x64)',
-    'electron / build (ubuntu-24.04-arm, linux, arm64, tx-5dr-linux-arm64)',
+    'app / build (windows-2022, win32, x64, tx-5dr-windows-x64)',
+    'app / build (macos-latest, darwin, arm64, tx-5dr-macos-arm64)',
+    'app / build (macos-15-intel, darwin, x64, tx-5dr-macos-x64)',
+    'app / build (ubuntu-24.04, linux, x64, tx-5dr-linux-x64)',
+    'app / build (ubuntu-24.04-arm, linux, arm64, tx-5dr-linux-arm64)',
   ];
   for (const name of required) {
     const matches = jobs.filter(job => job.name === name);

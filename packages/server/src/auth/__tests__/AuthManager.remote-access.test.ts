@@ -42,7 +42,7 @@ describe('AuthManager remote access migration', () => {
   });
 
   it('starts a new Electron installation in local-only mode', async () => {
-    process.env.TX5DR_RUNTIME_MANAGEMENT = 'electron';
+    process.env.TX5DR_RUNTIME_MANAGEMENT = 'app';
     const manager = AuthManager.getInstance();
     await manager.initialize();
     expect(manager.getRemoteAccessConfig()).toMatchObject({

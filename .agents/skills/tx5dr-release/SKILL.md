@@ -1,11 +1,11 @@
 ---
 name: tx5dr-release
-description: Prepare, validate, execute, recover, or clean up TX-5DR releases and update distribution. Covers Host stable/nightly, Electron, Linux Server, Docker, Android Runtime, independent APK/SDK releases and website verification; not ordinary local builds.
+description: Prepare, validate, execute, recover, or clean up TX-5DR releases and update distribution. Covers Host stable/nightly, Desktop App (Tauri), Linux Server, Docker, Android Runtime, independent APK/SDK releases and website verification; not ordinary local builds.
 ---
 
 # TX-5DR Release
 
-The Host coordinator builds Electron, Linux Server, Android Runtime and Docker
+The Host coordinator builds Desktop App (`app`), Linux Server, Android Runtime and Docker
 from one source identity. APK, Plugin SDK/npm and website publication are separate
 operations. Read the checked-in workflows before acting; a past successful run or
 a version example is not evidence of the current configuration.
