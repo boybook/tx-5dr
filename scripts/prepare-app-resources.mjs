@@ -743,6 +743,20 @@ function cleanPlatformPrebuilds(nm, platform, arch) {
         }
       }
     }
+    if (platform === 'linux') {
+      // Remove optional NVIDIA CUDA/TensorRT provider libraries downloaded by
+      // onnxruntime-node postinstall on Linux x64. They link against host CUDA
+      // libraries (e.g. libcublas.so.13) that cannot be bundled by linuxdeploy
+      // and are unnecessary for CPU DeepCW execution inside Desktop App bundles.
+      const keptLinuxOnnxDir = path.join(onnxPrebuilds, 'linux', onnxKeepArch);
+      if (fs.existsSync(keptLinuxOnnxDir)) {
+        for (const file of fs.readdirSync(keptLinuxOnnxDir)) {
+          if (/^libonnxruntime_providers_(cuda|tensorrt|shared)\.so/i.test(file)) {
+            rmrf(path.join(keptLinuxOnnxDir, file));
+          }
+        }
+      }
+    }
   }
 }
 

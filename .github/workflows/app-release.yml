@@ -298,7 +298,7 @@ jobs:
               VERBOSE_FLAGS+=(--verbose)
             fi
             echo "Tauri build attempt ${attempt}/${MAX_ATTEMPTS} (bundles=${BUNDLES})..."
-            if yarn workspace @tx5dr/tauri-app tauri build --config src-tauri/tauri.bundle.conf.json --bundles "$BUNDLES" "${VERBOSE_FLAGS[@]}"; then
+            if yarn workspace @tx5dr/tauri-app tauri build --config src-tauri/tauri.bundle.conf.json --bundles "$BUNDLES" ${VERBOSE_FLAGS[@]+"${VERBOSE_FLAGS[@]}"}; then
               break
             fi
             if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
@@ -367,7 +367,7 @@ jobs:
             local dest="$3"
             local copy_sig="${4:-false}"
             local matches
-            matches="$(find "$dir" -maxdepth 2 -name "$pattern" -type f 2>/dev/null | sort)"
+            matches="$(find "$dir" -maxdepth 1 -name "$pattern" -type f 2>/dev/null | sort)"
             local count
             count="$(printf '%s\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')"
             if [ "$count" -ne 1 ]; then
