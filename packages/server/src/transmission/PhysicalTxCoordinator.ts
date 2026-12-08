@@ -160,11 +160,13 @@ interface MutablePhysicalLease {
   dialOffsetSettlementPromise?: Promise<void>;
   dialOffsetApplied: boolean;
   releasePromise?: Promise<PhysicalTxResult>;
+  interruptPromise?: Promise<PhysicalTxResult>;
   assertPtt: boolean;
   interrupt?: () => Promise<void>;
   playbackGeneration: number;
   drainingGeneration?: number;
   playbackTransition: Promise<void>;
+  audioCompletion?: Promise<void>;
   activePlayback?: MutablePhysicalPlayback;
   activationPromise: Promise<void>;
   resolveActivation: () => void;
@@ -736,6 +738,7 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
         },
       },
     ));
+    lease.audioCompletion = audioPromise;
     void audioPromise.then(() => {
       if (!audioStarted) {
         rejectAudioStarted(new Error('audio playback completed without hardware start acknowledgement'));
@@ -974,17 +977,28 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
   async forceInterrupt(reason: string): Promise<PhysicalTxResult | null> {
     const lease = this.activeLease;
     if (!lease) return null;
+    if (lease.interruptPromise) return lease.interruptPromise;
     if (lease.releasePromise) return lease.releasePromise;
 
     lease.stopRequested = true;
     lease.reason = reason;
     lease.phase = 'stopping';
+    lease.interruptPromise = Promise.resolve().then(() => this.interruptLease(lease, reason));
     this.emitPhase(lease);
+    return lease.interruptPromise;
+  }
 
+  private async interruptLease(lease: MutablePhysicalLease, reason: string): Promise<PhysicalTxResult> {
     const cleanupTasks: Promise<unknown>[] = [];
     if (lease.interrupt) cleanupTasks.push(Promise.resolve().then(() => lease.interrupt!()));
     if (lease.playbackKind) {
       cleanupTasks.push(Promise.resolve().then(() => this.deps.stopCurrentPlayback({ kind: lease.playbackKind })));
+    }
+    if (lease.audioCompletion) {
+      cleanupTasks.push(lease.audioCompletion.catch((error: unknown) => {
+        if (error instanceof Error && error.message === 'playback interrupted') return;
+        throw error;
+      }));
     }
     let interruptError: unknown;
     if (cleanupTasks.length > 0) {
@@ -1006,7 +1020,8 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
         if (!cleanupSettled) this.trackPendingOperation(cleanupPromise);
       }
     }
-    return this.ensureReleased(lease, reason, false, interruptError);
+    lease.releasePromise = this.releaseInternal(lease, reason, false, interruptError);
+    return lease.releasePromise;
   }
 
   async forceInterruptLease(leaseId: string, reason: string): Promise<PhysicalTxResult | null> {
@@ -1019,6 +1034,7 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
   async retryUnknownStop(reason: string): Promise<PhysicalTxResult | null> {
     const lease = this.activeLease;
     if (!lease || lease.phase !== 'unknown') return null;
+    lease.interruptPromise = undefined;
     lease.releasePromise = undefined;
     lease.stopRequested = true;
     return this.ensureReleased(lease, reason, false);
@@ -1050,6 +1066,7 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
     cause?: unknown,
     retryDisposition: 'none' | 'next-transmit-cycle' = 'none',
   ): Promise<PhysicalTxResult> {
+    if (lease.interruptPromise) return lease.interruptPromise;
     if (lease.releasePromise) return lease.releasePromise;
     lease.releasePromise = this.releaseInternal(lease, reason, success, cause, retryDisposition);
     return lease.releasePromise;

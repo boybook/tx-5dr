@@ -805,6 +805,46 @@ describe('PhysicalTxCoordinator', () => {
     });
   });
 
+  it('shares an interrupt while audio is still starting', async () => {
+    const audio = deferred<void>();
+    const cleanup = deferred<void>();
+    const setPTT = vi.fn(async (_active: boolean) => undefined);
+    const playAudio = vi.fn(() => audio.promise);
+    const stopCurrentPlayback = vi.fn(async () => {
+      audio.reject(new Error('playback interrupted'));
+      await audio.promise.catch(() => undefined);
+      await cleanup.promise;
+      return 0;
+    });
+    const coordinator = new PhysicalTxCoordinator({
+      isRadioConnected: () => true,
+      setPTT,
+      playAudio,
+      stopCurrentPlayback,
+    }, { cleanupTimeoutMs: 1000 });
+    const leaseId = await coordinator.acquireLease({
+      source: 'tune-tone', reason: 'tune', playbackKind: 'tune-tone', deferActiveUntilAudio: true,
+    });
+    const playback = coordinator.playAudioOnLease(leaseId, {
+      audioData: new Float32Array(12), sampleRate: 12_000, playbackKind: 'tune-tone',
+    });
+    await vi.waitFor(() => expect(playAudio).toHaveBeenCalledOnce());
+
+    const first = coordinator.forceInterrupt('stop');
+    const second = coordinator.forceInterrupt('stop again');
+    await vi.waitFor(() => expect(stopCurrentPlayback).toHaveBeenCalledOnce());
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(setPTT).not.toHaveBeenCalledWith(false);
+
+    cleanup.resolve();
+    const [firstResult, secondResult, playbackResult] = await Promise.all([first, second, playback]);
+    expect(firstResult).toMatchObject({ success: false, reason: 'stop' });
+    expect(firstResult?.error).toBeUndefined();
+    expect(secondResult).toEqual(firstResult);
+    expect(playbackResult).toEqual(firstResult);
+    expect(setPTT).toHaveBeenCalledWith(false);
+  });
+
   it('reports unknown when dial-offset cleanup fails after PTT-off', async () => {
     const harness = createHarness({
       clearTxDialOffset: vi.fn().mockRejectedValue(new Error('CAT cleanup failed')),

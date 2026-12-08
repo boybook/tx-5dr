@@ -4,6 +4,7 @@ import { TuneToneController } from '../TuneToneController.js';
 import type { RadioTunePort } from '../TuneCarriers.js';
 import { PhysicalTxCoordinator } from '../../transmission/PhysicalTxCoordinator.js';
 import type { IRadioConnectionEvents } from '../connections/IRadioConnection.js';
+import type { PlayAudioOptions } from '../../audio/AudioStreamManager.js';
 import type { TuneToneStatus } from '@tx5dr/contracts';
 
 function deferred<T = void>() {
@@ -39,8 +40,15 @@ function createController(options: { busy?: boolean; connected?: boolean; radioT
   };
   const audioStreamManager = {
     isPlaying: vi.fn(() => true),
-    playAudio: vi.fn(() => playback.promise),
-    stopCurrentPlayback: vi.fn().mockResolvedValue(0),
+    playAudio: vi.fn((_audio: Float32Array, _rate: number, options?: PlayAudioOptions) => {
+      options?.onPlaybackStarted?.();
+      return playback.promise;
+    }),
+    stopCurrentPlayback: vi.fn(async () => {
+      playback.reject(new Error('playback interrupted'));
+      await playback.promise.catch(() => undefined);
+      return 0;
+    }),
   };
   const physicalTxCoordinator = new PhysicalTxCoordinator({
     isRadioConnected: radioManager.isConnected,
@@ -116,6 +124,61 @@ describe('TuneToneController', () => {
     expect(audioStreamManager.stopCurrentPlayback).toHaveBeenCalledWith({ kind: 'tune-tone' });
     expect(radioManager.setPTT).toHaveBeenCalledWith(false);
     expect(statuses[statuses.length - 1]).toMatchObject({ active: false, toneHz: null });
+    expect(statuses[statuses.length - 1].error).toBeUndefined();
+  });
+
+  it('waits for interrupted playback cleanup before releasing PTT without reporting an error', async () => {
+    const { controller, radioManager, audioStreamManager, physicalTxCoordinator, statuses, playback } = createController();
+    const cleanup = deferred<void>();
+    audioStreamManager.stopCurrentPlayback.mockImplementation(async () => {
+      playback.reject(new Error('playback interrupted'));
+      await playback.promise.catch(() => undefined);
+      await cleanup.promise;
+      return 0;
+    });
+
+    await controller.start();
+    await vi.waitFor(() => expect(physicalTxCoordinator.getSnapshot().phase).toBe('active'));
+    const stopping = controller.stop('manual');
+    await vi.waitFor(() => expect(audioStreamManager.stopCurrentPlayback).toHaveBeenCalled());
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(radioManager.setPTT).not.toHaveBeenCalledWith(false);
+
+    cleanup.resolve();
+    await stopping;
+    expect(radioManager.setPTT).toHaveBeenCalledWith(false);
+    expect(statuses.at(-1)).toMatchObject({ active: false });
+    expect(statuses.at(-1)?.error).toBeUndefined();
+  });
+
+  it('reports an unexpected playback failure that occurs during stop', async () => {
+    const { controller, audioStreamManager, physicalTxCoordinator, statuses, playback } = createController();
+    audioStreamManager.stopCurrentPlayback.mockImplementation(async () => {
+      playback.reject(new Error('audio device failed'));
+      await playback.promise.catch(() => undefined);
+      return 0;
+    });
+
+    await controller.start();
+    await vi.waitFor(() => expect(physicalTxCoordinator.getSnapshot().phase).toBe('active'));
+    await controller.stop('manual');
+
+    expect(statuses.at(-1)).toMatchObject({ active: false, error: 'audio device failed' });
+  });
+
+  it('reports a playback cleanup failure during stop', async () => {
+    const { controller, audioStreamManager, physicalTxCoordinator, statuses, playback } = createController();
+    audioStreamManager.stopCurrentPlayback.mockImplementation(async () => {
+      playback.reject(new Error('playback interrupted'));
+      await playback.promise.catch(() => undefined);
+      throw new Error('audio cleanup failed');
+    });
+
+    await controller.start();
+    await vi.waitFor(() => expect(physicalTxCoordinator.getSnapshot().phase).toBe('active'));
+    await controller.stop('manual');
+
+    expect(statuses.at(-1)).toMatchObject({ active: false, error: 'audio cleanup failed' });
   });
 
   it('keeps an uncertain PTT release retryable and visible', async () => {
@@ -144,9 +207,10 @@ describe('TuneToneController', () => {
 
     await vi.waitFor(() => {
       expect(radioManager.setPTT).toHaveBeenCalledWith(false);
+      expect(statuses.at(-1)).toMatchObject({
+        active: false, toneHz: null, error: 'playback interrupted',
+      });
     });
-
-    expect(statuses[statuses.length - 1]).toMatchObject({ active: false, toneHz: null });
   });
 
   it('rejects start while another transmitter is active', async () => {

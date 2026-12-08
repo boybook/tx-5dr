@@ -157,6 +157,11 @@ The existing `keying`/`on_air` phases remain shared preparation/playing protocol
 states; the TX status `target` distinguishes local audio from RF transmission.
 History begins only once output starts and completes only after output drain.
 
+Forced interruption shares one bounded cleanup and lease release across callers.
+Expected playback cancellation is not a failure; other audio, cleanup, and PTT
+release errors remain visible. Cleanup timeout still proceeds to PTT release
+and fences a new lease until pending operations settle.
+
 
 `AudioStreamManager.openDeterministicPlayback` owns SSTV preparation and playback.
 TCI sessions declare complete preparation: `ImageRadioService` encodes the entire
