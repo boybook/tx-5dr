@@ -1472,7 +1472,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
     }`;
 
     return (
-      <div className="flex h-auto max-h-full w-full max-w-[280px] min-w-[280px] self-end flex-col overflow-hidden rounded-3xl border border-[rgba(148,163,184,0.12)] bg-[rgba(15,23,42,0.28)] px-4 py-4 text-white backdrop-blur-md">
+      <div className="pointer-events-auto flex h-auto max-h-full w-full max-w-[280px] min-w-[280px] self-end flex-col overflow-hidden rounded-3xl border border-[rgba(148,163,184,0.12)] bg-[rgba(15,23,42,0.28)] px-4 py-4 text-white backdrop-blur-md">
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs uppercase tracking-[0.22em] text-slate-300/70">{t('stats.dxccOverview')}</p>
           <div className="inline-flex rounded-full border border-[rgba(148,163,184,0.12)] bg-[rgba(15,23,42,0.2)] p-1">

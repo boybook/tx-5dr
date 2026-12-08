@@ -2045,7 +2045,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
             {desktopLeftOverlay}
           </div>
           <div />
-          <div className="pointer-events-auto flex min-h-0 flex-col items-end justify-start px-6 pb-6 pt-8 xl:px-8 xl:pt-10">
+          <div className="pointer-events-none flex min-h-0 flex-col items-end justify-start px-6 pb-6 pt-8 xl:px-8 xl:pt-10">
             {desktopRightOverlay}
           </div>
         </div>
