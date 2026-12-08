@@ -1381,6 +1381,39 @@ describe('LoTWSyncProvider', () => {
     expect(urls[4]).toContain('qso_endtime=115959');
   });
 
+  it('stops the whole download when LoTW cannot be reached instead of splitting every window', async () => {
+    const { ctx } = createContext();
+    ctx.fetch.mockRejectedValue(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }));
+    const provider = new LoTWSyncProvider(ctx);
+    configureProvider(provider);
+
+    const result = await provider.download('BG5DRB', {
+      since: Date.parse('2026-01-01T00:00:00.000Z'),
+      until: Date.parse('2026-01-30T23:59:59.999Z'),
+    });
+
+    // One window's attempts, no split halves, no later windows.
+    expect(ctx.fetch).toHaveBeenCalledTimes(3);
+    expect(result.failures?.map((failure) => failure.code)).toEqual(['lotw_download_window_failed', 'lotw_download_stopped']);
+    expect(result.failures?.at(-1)?.retryable).toBe(true);
+  });
+
+  it('stops after repeated timeouts instead of halving windows for hours', async () => {
+    const { ctx } = createContext();
+    ctx.fetch.mockRejectedValue(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'AbortError' }));
+    const provider = new LoTWSyncProvider(ctx);
+    configureProvider(provider);
+
+    const result = await provider.download('BG5DRB', {
+      since: Date.parse('2026-01-01T00:00:00.000Z'),
+      until: Date.parse('2026-01-30T23:59:59.999Z'),
+    });
+
+    // Three consecutive failed windows (the first and two split halves), three attempts each.
+    expect(ctx.fetch).toHaveBeenCalledTimes(9);
+    expect(result.failures?.at(-1)?.code).toBe('lotw_download_stopped');
+  });
+
   it('reports LoTW auth failure only for explicit credential errors', async () => {
     const { ctx } = createContext();
     ctx.fetch.mockImplementation(async () => lotwResponse('Login failed: incorrect password'));
