@@ -161,11 +161,6 @@ export class WavelogSyncService {
   private serial<T>(callsign: string, action: () => Promise<T>): Promise<T> {
     return this.gate.run(callsign, action, true);
   }
-  /** An unfinished session owns pending receipts that a config change would orphan. */
-  hasUnfinishedSession(callsign: string): boolean {
-    const runtime = this.runtimes.get(normalizeCallsign(callsign));
-    return !!runtime?.checkpoint.session && runtime.checkpoint.session.phase !== 'done';
-  }
   private async target(callsign: string, config: WaveLogPluginConfig): Promise<string> {
     const logbookId = await this.ctx.logbook.forCallsign(callsign).getLogBookId();
     if (!logbookId) throw new WavelogError('Local logbook is unavailable');

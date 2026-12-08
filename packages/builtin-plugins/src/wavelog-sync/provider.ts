@@ -40,7 +40,10 @@ export class WaveLogSyncProvider implements LogbookSyncProvider {
       ...(Number.isFinite(config.lastSyncTime) ? { lastSyncTime: config.lastSyncTime } : {}) };
   }
   setConfig(callsign: string, config: WaveLogPluginConfig): void {
-    if (this.sync.isActive(callsign) || this.sync.hasUnfinishedSession(callsign)) {
+    // Only a sync that is executing right now blocks a change. A paused or failed
+    // session keeps its checkpoint under its own target, so fixing a wrong station,
+    // URL or key must stay possible instead of locking the configuration forever.
+    if (this.sync.isActive(callsign)) {
       throw new Error('Finish the current sync before changing its configuration');
     }
     const previous = this.getConfig(callsign);

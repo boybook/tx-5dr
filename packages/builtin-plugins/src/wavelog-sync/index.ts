@@ -97,9 +97,9 @@ export const wavelogSyncPlugin = definePlugin({
             if (!d.config || typeof d.config !== 'object') throw new Error('Invalid configuration fields');
             const draft = d.config as Record<string, unknown>;
             if (typeof draft.url !== 'string' || typeof draft.apiKey !== 'string' || typeof draft.stationId !== 'string') throw new Error('Invalid configuration fields');
-            // A paused or interrupted session still owns pending receipts; changing the
-            // target would orphan them, so the operator must finish it first.
-            if ((await provider.getStatus(cs).catch(() => null))?.resumable) {
+            // Only an executing sync blocks a change; a paused or failed session stays in
+            // its own target checkpoint and must not lock a wrong configuration in place.
+            if (provider.sync.isActive(cs)) {
               throw new Error('Finish the current sync before changing its configuration');
             }
             const key = draft.apiKey || provider.getConfig(cs)?.apiKey || '';
