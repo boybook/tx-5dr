@@ -467,6 +467,31 @@
     "freqSelected": "選択されたアイドル周波数",
     "listening": "{{callsign}} モニター中...",
     "preparingTx": "送信準備中...",
+    "transmitIssue": {
+      "retryHint": "このサイクルでは送信されませんでした。次の送信サイクルで自動的に再試行します。",
+      "codes": {
+        "audio-output-unavailable": {
+          "title": "音声出力が準備できていません",
+          "description": "送信音声経路が動作していないか故障しているため、無変調送信を避けるために PTT をスキップしました。無線機の接続と音声設定を確認してください。"
+        },
+        "slot-timing": {
+          "title": "このサイクルの残り時間が不足しています",
+          "description": "フレーム全体をこのサイクルの残り時間内に送信できません（サイクル途中で送信を有効にした場合や準備に時間がかかった場合など）。"
+        },
+        "transmitter-busy": {
+          "title": "送信機が使用中です",
+          "description": "無線機が別の送信（音声、チューニング、前のフレームの末尾など）中のため、このフレームを延期しました。"
+        },
+        "encode-failed": {
+          "title": "送信信号の生成に失敗しました",
+          "description": "このメッセージの送信波形を生成できませんでした。"
+        },
+        "transmit-failed": {
+          "title": "送信を開始できませんでした",
+          "description": "PTT または音声再生を開始できませんでした。"
+        }
+      }
+    },
     "transmitStreams": "並行QSO",
     "transmitStreamsCount": "{{count}} 件の並行QSO",
     "transmitStreamLabel": "並行QSO {{index}}",

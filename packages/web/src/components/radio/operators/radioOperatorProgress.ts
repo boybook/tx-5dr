@@ -39,6 +39,10 @@ export function shouldRadioOperatorPropsBeEqual(prev: OperatorStatus, next: Oper
     return false;
   }
 
+  if (JSON.stringify(prev.transmitIssue) !== JSON.stringify(next.transmitIssue)) {
+    return false;
+  }
+
   if (JSON.stringify(prev.transmitCycles) !== JSON.stringify(next.transmitCycles)) {
     return false;
   }

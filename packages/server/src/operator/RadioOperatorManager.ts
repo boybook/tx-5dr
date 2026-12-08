@@ -22,6 +22,8 @@ import {
   type FrameMessage,
   type DecodeApContext,
   type SlotInfo,
+  type OperatorTransmitIssue,
+  type OperatorTransmitIssueCode,
   MODES,
   sanitizeCallsignInput,
   sanitizeGridInput,
@@ -276,6 +278,8 @@ export class RadioOperatorManager {
 
   // 当前正在实际PTT发射的操作员ID集合
   private activeTransmissionOperatorIds: Set<string> = new Set();
+  /** Latest slot whose planned transmission did not reach the air, per operator. */
+  private transmitIssues = new Map<string, OperatorTransmitIssue>();
 
   // 每操作员连续相同发射文本计数，用于防止插件/策略卡住后无限重复发射。
   private sameTransmissionGuardStates: Map<string, SameTransmissionGuardState> = new Map();
@@ -724,6 +728,7 @@ export class RadioOperatorManager {
     this.targetReservations.releaseOperator(operatorId);
     this.clearActiveQsoLifecycles(operatorId);
     this.clearSameTransmissionGuard(operatorId);
+    this.transmitIssues.delete(operatorId);
     this._pluginManager?.removeInstancesForOperator(operatorId);
     logger.info(`Operator removed: ${operatorId}`);
   }
@@ -900,6 +905,7 @@ export class RadioOperatorManager {
         isTransmitting: operator.isTransmitting,
         isInActivePTT: this.activeTransmissionOperatorIds.has(id),
         hasTransmitIntent,
+        transmitIssue: this.transmitIssues.get(id),
         currentTransmissions,
         currentSlot,
         context: {
@@ -2289,10 +2295,15 @@ export class RadioOperatorManager {
     this._pluginManager?.notifyTransmissionQueued?.(operatorId, transmission);
   }
 
-  deferPreparedFrameToNextSlot(frameId: string, reason: string): boolean {
+  deferPreparedFrameToNextSlot(
+    frameId: string,
+    reason: string,
+    issueCode: OperatorTransmitIssueCode,
+  ): boolean {
     const intents = this.digitalFrameCoordinator.getIntentRequests(frameId);
     const cancelled = this.digitalFrameCoordinator.deferFrame(frameId, reason);
     if (cancelled?.phase !== 'cancelled' || intents.length === 0) return false;
+    this.reportTransmitIssue(frameId, issueCode, reason);
     this.requeueForNextSlot(intents.flatMap((intent) => {
       if (!intent.text) return [];
       return [{
@@ -2818,6 +2829,8 @@ export class RadioOperatorManager {
     const changed = new Set<string>();
 
     for (const id of newSet) {
+      // Being confirmed on air is the recovery signal for an earlier failure.
+      if (this.transmitIssues.delete(id)) changed.add(id);
       if (!this.activeTransmissionOperatorIds.has(id)) changed.add(id);
     }
     for (const id of this.activeTransmissionOperatorIds) {
@@ -2828,6 +2841,43 @@ export class RadioOperatorManager {
 
     for (const id of changed) {
       this.emitOperatorStatusUpdate(id);
+    }
+  }
+
+  /**
+   * Record that a digital frame did not reach the air in its slot.
+   *
+   * Only operators that still want to transmit and are not currently on air
+   * are marked: a deferred replacement while the previous audio keeps playing,
+   * or a stop requested by the operator, is not a failure. The issue is scoped
+   * to the frame's slot and cleared when the operator is next confirmed on air.
+   */
+  reportTransmitIssue(frameId: string, code: OperatorTransmitIssueCode, detail: string): void {
+    const frame = this.digitalFrameCoordinator.getFrame(frameId);
+    const slotStartMs = frame ? Number(frame.slotId.replace(/^slot-/, '')) : Number.NaN;
+    if (!frame || !Number.isFinite(slotStartMs)) return;
+    const operatorIds = new Set([
+      ...frame.participantOperatorIds,
+      ...this.digitalFrameCoordinator.getIntentRequests(frameId).map((intent) => intent.operatorId),
+    ]);
+    const occurredAt = this.clockSource.now();
+    for (const operatorId of operatorIds) {
+      if (!this.operators.get(operatorId)?.isTransmitting) continue;
+      if (this.activeTransmissionOperatorIds.has(operatorId)) continue;
+      this.transmitIssues.set(operatorId, {
+        code,
+        slotStartMs,
+        detail: detail.slice(0, 500),
+        occurredAt,
+      });
+      logger.warn('Planned transmission did not reach the air', {
+        operatorId,
+        frameId,
+        slotStartMs,
+        code,
+        detail,
+      });
+      this.emitOperatorStatusUpdate(operatorId);
     }
   }
 
@@ -2918,6 +2968,7 @@ export class RadioOperatorManager {
       isTransmitting: status.isTransmitting,
       isInActivePTT: status.isInActivePTT,
       hasTransmitIntent: status.hasTransmitIntent,
+      transmitIssue: status.transmitIssue,
       currentSlot: status.currentSlot,
       context: status.context,
       strategyName: status.strategy?.name,

@@ -467,6 +467,31 @@
     "freqSelected": "Idle frequency selected",
     "listening": "{{callsign}} listening...",
     "preparingTx": "Preparing TX...",
+    "transmitIssue": {
+      "retryHint": "Not transmitted this cycle. It will be retried automatically in the next transmit cycle.",
+      "codes": {
+        "audio-output-unavailable": {
+          "title": "Audio output not ready",
+          "description": "The transmit audio path is not running or has failed, so PTT was skipped to avoid keying without a signal. Check the radio connection and audio settings."
+        },
+        "slot-timing": {
+          "title": "Not enough time left in this cycle",
+          "description": "The complete frame no longer fits in the remaining time of this cycle, for example after enabling TX mid-cycle or a slow preparation."
+        },
+        "transmitter-busy": {
+          "title": "Transmitter busy",
+          "description": "The radio is busy with another transmission (such as voice, tuning or the tail of the previous frame), so this frame was postponed."
+        },
+        "encode-failed": {
+          "title": "Failed to generate the transmit signal",
+          "description": "The transmit waveform for this message could not be generated."
+        },
+        "transmit-failed": {
+          "title": "Transmission failed to start",
+          "description": "PTT or audio playback could not be started."
+        }
+      }
+    },
     "transmitStreams": "Parallel QSOs",
     "transmitStreamsCount": "{{count}} parallel QSOs",
     "transmitStreamLabel": "Parallel QSO {{index}}",

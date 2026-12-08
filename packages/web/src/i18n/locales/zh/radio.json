@@ -467,6 +467,31 @@
     "freqSelected": "已选择空闲频率",
     "listening": "{{callsign}} 监听中...",
     "preparingTx": "准备发射...",
+    "transmitIssue": {
+      "retryHint": "本周期未能发射，将在下一个发射周期自动重试。",
+      "codes": {
+        "audio-output-unavailable": {
+          "title": "音频输出未就绪",
+          "description": "发射音频通道未运行或出现故障，为避免空发射已跳过 PTT。请检查电台连接和音频设置。"
+        },
+        "slot-timing": {
+          "title": "本周期剩余时间不足",
+          "description": "完整发射帧已无法在本周期剩余时间内发完，例如在周期中途开启发射或处理耗时过长。"
+        },
+        "transmitter-busy": {
+          "title": "发射机正被占用",
+          "description": "电台正在进行其他发射（如语音、调谐或上一帧收尾），本帧已顺延。"
+        },
+        "encode-failed": {
+          "title": "发射信号生成失败",
+          "description": "无法为本条消息生成发射波形。"
+        },
+        "transmit-failed": {
+          "title": "发射未能启动",
+          "description": "PTT 或音频播放未能成功启动。"
+        }
+      }
+    },
     "transmitStreams": "并行通联",
     "transmitStreamsCount": "{{count}} 路并行通联",
     "transmitStreamLabel": "并行通联 {{index}}",

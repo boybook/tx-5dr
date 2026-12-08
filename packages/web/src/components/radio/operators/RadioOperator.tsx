@@ -52,6 +52,7 @@ import { OperatorStrategyActions } from './OperatorStrategyActions';
 import { OperatorStrategyAttention, resolveStandaloneActions } from './OperatorStrategyAttention';
 import { requestStrategyFrequencyPick } from '../../../utils/strategyFrequencyPick';
 import { OperatorTransmissionStack } from './OperatorTransmissionStack';
+import { OperatorTransmitIssueIndicator } from './OperatorTransmitIssueIndicator';
 
 const logger = createLogger('RadioOperator');
 
@@ -1201,6 +1202,22 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 return (
                   <div className="text-foreground opacity-65 font-bold text-lg">
                     {t('operator.listening', { callsign: operatorCallsign })}
+                  </div>
+                );
+              }
+
+              if (cyclePresentation.isTransmit && cyclePresentation.transmitIssue) {
+                return (
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <OperatorTransmitIssueIndicator issue={cyclePresentation.transmitIssue} />
+                    <div className="min-w-0 flex-1">
+                      <OperatorTransmissionStack
+                        transmissions={currentTransmissions}
+                        fallbackText={cyclePresentation.transmitContent || t('operator.preparingTx')}
+                        variant="header"
+                        tone="warning"
+                      />
+                    </div>
                   </div>
                 );
               }

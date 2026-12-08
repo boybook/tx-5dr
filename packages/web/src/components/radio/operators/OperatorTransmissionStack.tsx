@@ -6,20 +6,26 @@ interface OperatorTransmissionStackProps {
   transmissions: readonly Transmission[];
   fallbackText: string;
   variant: 'header' | 'detail';
+  /** Header text color: danger while transmitting, warning when the slot failed to transmit. */
+  tone?: 'danger' | 'warning';
 }
 
 export function OperatorTransmissionStack({
   transmissions,
   fallbackText,
   variant,
+  tone = 'danger',
 }: OperatorTransmissionStackProps) {
+  const headerToneClassName = tone === 'warning'
+    ? 'text-warning-700 dark:text-warning-500'
+    : 'text-danger';
   const rows = transmissions.filter((transmission) => Boolean(transmission.text));
   const title = rows.map((transmission) => transmission.text).join('\n') || fallbackText;
   if (rows.length <= 1) {
     return (
       <div
         className={variant === 'header'
-          ? 'truncate font-mono text-lg font-bold text-danger'
+          ? `truncate font-mono text-lg font-bold ${headerToneClassName}`
           : `min-w-0 flex-1 truncate font-mono text-sm ${rows.length > 0 ? 'text-foreground' : 'text-default-400'}`}
         title={title}
       >
@@ -32,7 +38,7 @@ export function OperatorTransmissionStack({
     <div
       role="list"
       className={variant === 'header'
-        ? 'flex min-w-0 flex-1 flex-col justify-center gap-px font-mono text-[11px] font-semibold leading-[13px] text-danger sm:text-xs sm:leading-[14px]'
+        ? `flex min-w-0 flex-1 flex-col justify-center gap-px font-mono text-[11px] font-semibold leading-[13px] ${headerToneClassName} sm:text-xs sm:leading-[14px]`
         : 'flex min-w-0 flex-1 flex-col justify-center gap-px font-mono text-[11px] leading-[13px] text-foreground'}
       title={title}
     >

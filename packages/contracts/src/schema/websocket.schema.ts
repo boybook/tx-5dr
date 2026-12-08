@@ -1051,6 +1051,37 @@ export const QsoPersistenceStatusSchema = z.object({
 });
 export type QsoPersistenceStatus = z.infer<typeof QsoPersistenceStatusSchema>;
 
+/**
+ * Why a planned transmission did not reach the air in a slot.
+ * - audio-output-unavailable: the audio output path was not ready or failed
+ * - slot-timing: the complete frame no longer fit in the remaining slot time
+ * - transmitter-busy: the physical transmitter was held by another transmission
+ * - encode-failed: the transmit waveform could not be generated
+ * - transmit-failed: PTT or physical playback failed for another reason
+ */
+export const OperatorTransmitIssueCodeSchema = z.enum([
+  'audio-output-unavailable',
+  'slot-timing',
+  'transmitter-busy',
+  'encode-failed',
+  'transmit-failed',
+]);
+export type OperatorTransmitIssueCode = z.infer<typeof OperatorTransmitIssueCodeSchema>;
+
+/**
+ * The latest transmit failure of an operator. It belongs to one slot and is
+ * cleared once the operator is confirmed on air.
+ */
+export const OperatorTransmitIssueSchema = z.object({
+  code: OperatorTransmitIssueCodeSchema,
+  /** Slot start timestamp (ms) of the transmission that did not reach the air. */
+  slotStartMs: z.number().nonnegative(),
+  /** Technical reason in English, for diagnosis. */
+  detail: z.string().max(500),
+  occurredAt: z.number().nonnegative(),
+});
+export type OperatorTransmitIssue = z.infer<typeof OperatorTransmitIssueSchema>;
+
 export const OperatorStatusSchema = z.object({
   id: z.string(),
   isActive: z.boolean(),
@@ -1058,6 +1089,7 @@ export const OperatorStatusSchema = z.object({
   isTransmitting: z.boolean(), // 是否已授予策略自动发射许可（发射开关状态）
   isInActivePTT: z.boolean().optional(), // 该操作员的音频是否正在被实际播放
   hasTransmitIntent: z.boolean().optional(), // 当前策略是否有可在合法周期发射的有效内容
+  transmitIssue: OperatorTransmitIssueSchema.optional(), // 最近一次计划发射却未能实际发射的原因
   currentTransmissions: z.array(StrategyTransmissionSchema).optional(),
   currentSlot: z.string().optional(),
   context: z.object({

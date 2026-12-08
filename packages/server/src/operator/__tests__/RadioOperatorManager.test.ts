@@ -4393,7 +4393,7 @@ describe('RadioOperatorManager transmission acceptance notification', () => {
       replaceExisting: true,
       source: 'operator-edit',
     });
-    expect(manager.deferPreparedFrameToNextSlot(old.frame.frameId, 'old encode completed too late')).toBe(true);
+    expect(manager.deferPreparedFrameToNextSlot(old.frame.frameId, 'old encode completed too late', 'slot-timing')).toBe(true);
     manager.processPendingTransmissions(createSlotInfo(0));
 
     expect(encodeQueue.push).toHaveBeenCalledTimes(1);
@@ -4426,11 +4426,64 @@ describe('RadioOperatorManager transmission acceptance notification', () => {
       ],
     });
 
-    expect(manager.deferPreparedFrameToNextSlot(prepared.frame.frameId, 'not enough slot budget')).toBe(true);
+    expect(manager.deferPreparedFrameToNextSlot(prepared.frame.frameId, 'not enough slot budget', 'slot-timing')).toBe(true);
     expect((manager as any).pendingTransmissions).toEqual(expect.arrayContaining([
       expect.objectContaining({ streamId: 'stream-1', audioFrequencyHz: 1400, transmission: 'BG5AAA BG4IAJ -10' }),
       expect.objectContaining({ streamId: 'stream-2', audioFrequencyHz: 1600, transmission: 'BG5BBB BG4IAJ -08' }),
     ]));
+  });
+
+  it('reports a deferred frame as a transmit issue until the operator is confirmed on air', async () => {
+    const { manager } = createManager({
+      logBook: { id: 'log-1', name: 'Test Log', provider: {} },
+      callsign: 'BG4IAJ',
+    });
+    await addBasicOperator(manager, 'op1');
+    manager.start();
+
+    const coordinator = (manager as any).digitalFrameCoordinator;
+    const prepared = coordinator.prepareFrame({
+      slotId: `slot-${MODES.FT8.slotMs}`,
+      intents: [{ operatorId: 'op1', source: 'plugin', reason: 'cq', text: 'CQ BG4IAJ OM96' }],
+    });
+
+    expect(manager.deferPreparedFrameToNextSlot(
+      prepared.frame.frameId,
+      'audio output became unavailable before PTT: audio output is not running',
+      'audio-output-unavailable',
+    )).toBe(true);
+    expect(manager.getOperatorsStatus()[0]?.transmitIssue).toMatchObject({
+      code: 'audio-output-unavailable',
+      slotStartMs: MODES.FT8.slotMs,
+      detail: 'audio output became unavailable before PTT: audio output is not running',
+    });
+
+    manager.updateActiveTransmissionOperators(['op1']);
+    expect(manager.getOperatorsStatus()[0]?.transmitIssue).toBeUndefined();
+  });
+
+  it('does not report a transmit issue for an operator that is on air or not transmitting', async () => {
+    const { manager } = createManager({
+      logBook: { id: 'log-1', name: 'Test Log', provider: {} },
+      callsign: 'BG4IAJ',
+    });
+    const op1 = await addBasicOperator(manager, 'op1');
+    await addBasicOperator(manager, 'op2');
+    manager.start();
+    manager.updateActiveTransmissionOperators(['op2']);
+    op1.stop();
+
+    const coordinator = (manager as any).digitalFrameCoordinator;
+    const prepared = coordinator.prepareFrame({
+      slotId: 'slot-0',
+      intents: [
+        { operatorId: 'op1', source: 'plugin', reason: 'cq', text: 'CQ BG4IAJ OM96' },
+        { operatorId: 'op2', source: 'plugin', reason: 'replacement', text: 'BG5AAA BG4IAJ -10' },
+      ],
+    });
+    manager.reportTransmitIssue(prepared.frame.frameId, 'transmit-failed', 'replacement deferred');
+
+    expect(manager.getOperatorsStatus().map((status) => status.transmitIssue)).toEqual([undefined, undefined]);
   });
 
   it('requeues an on-air frame after severe output loss without mutating the physical frame', async () => {

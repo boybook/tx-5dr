@@ -1,4 +1,9 @@
-import type { OperatorStatus, SlotInfo, StrategyStateOption } from '@tx5dr/contracts';
+import type {
+  OperatorStatus,
+  OperatorTransmitIssue,
+  SlotInfo,
+  StrategyStateOption,
+} from '@tx5dr/contracts';
 import { CycleUtils } from '@tx5dr/core';
 
 export type RadioOperatorCurrentTransmission = NonNullable<
@@ -147,6 +152,22 @@ export interface RadioOperatorCyclePresentation {
   isTransmit: boolean;
   transmitContent: string;
   progressColor: string;
+  /** Set while this slot's planned transmission has failed to reach the air. */
+  transmitIssue?: OperatorTransmitIssue;
+}
+
+/**
+ * A transmit issue applies only to the slot it was reported for, and only
+ * while the operator is not on air. A later slot, or a successful retry in
+ * the same slot, returns the presentation to normal.
+ */
+export function resolveActiveTransmitIssue(
+  operatorStatus: OperatorStatus,
+  slotInfo: SlotInfo | null | undefined,
+): OperatorTransmitIssue | undefined {
+  const issue = operatorStatus.transmitIssue;
+  if (!issue || !slotInfo || operatorStatus.isInActivePTT === true) return undefined;
+  return issue.slotStartMs === slotInfo.startMs ? issue : undefined;
 }
 
 export function resolveRadioOperatorCyclePresentation(
@@ -162,10 +183,14 @@ export function resolveRadioOperatorCyclePresentation(
     || (operatorStatus.isTransmitting && isCurrentTransmitCycle && hasTransmitIntent);
 
   if (isTransmit) {
+    const transmitIssue = resolveActiveTransmitIssue(operatorStatus, slotInfo);
     return {
       isTransmit,
       transmitContent,
-      progressColor: 'hsl(var(--heroui-danger) / 0.15)',
+      progressColor: transmitIssue
+        ? 'hsl(var(--heroui-warning) / 0.25)'
+        : 'hsl(var(--heroui-danger) / 0.15)',
+      transmitIssue,
     };
   }
 

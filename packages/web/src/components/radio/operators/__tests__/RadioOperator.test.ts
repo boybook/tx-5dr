@@ -463,6 +463,47 @@ describe('RadioOperator transmit content', () => {
     });
   });
 
+  it('shows a transmit issue as a warning only for the slot it was reported in', () => {
+    const transmitIssue = {
+      code: 'audio-output-unavailable' as const,
+      slotStartMs: 630000,
+      detail: 'audio output is not running',
+      occurredAt: 630500,
+    };
+    const operator = createOperatorStatus({ transmitIssue });
+
+    expect(resolveRadioOperatorCyclePresentation(operator, createSlotInfo(), true)).toMatchObject({
+      isTransmit: true,
+      progressColor: 'hsl(var(--heroui-warning) / 0.25)',
+      transmitIssue,
+    });
+
+    // A later transmit cycle starts clean: a recovered fault is not carried over.
+    const nextCycle = resolveRadioOperatorCyclePresentation(
+      operator,
+      createSlotInfo({ startMs: 660000, cycleNumber: 44 }),
+      true,
+    );
+    expect(nextCycle.transmitIssue).toBeUndefined();
+    expect(nextCycle.progressColor).toBe('hsl(var(--heroui-danger) / 0.15)');
+  });
+
+  it('drops the transmit issue once the operator is confirmed on air', () => {
+    const operator = createOperatorStatus({
+      isInActivePTT: true,
+      transmitIssue: {
+        code: 'transmit-failed',
+        slotStartMs: 630000,
+        detail: 'PTT start timed out',
+        occurredAt: 630500,
+      },
+    });
+
+    const presentation = resolveRadioOperatorCyclePresentation(operator, createSlotInfo(), true);
+    expect(presentation.transmitIssue).toBeUndefined();
+    expect(presentation.progressColor).toBe('hsl(var(--heroui-danger) / 0.15)');
+  });
+
   it('uses the normal cycle presentation outside the operator TX cycle', () => {
     const operator = createOperatorStatus({
       isTransmitting: true,

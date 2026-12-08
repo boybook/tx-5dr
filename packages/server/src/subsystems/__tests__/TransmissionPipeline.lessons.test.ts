@@ -122,6 +122,7 @@ function createHarness(options: {
       digitalFrameCoordinator.deferFrame(frameId, reason)?.phase === 'cancelled'
     )),
     requeuePhysicalFrameAfterOutputFailure: vi.fn((): string[] => []),
+    reportTransmitIssue: vi.fn(),
   };
   const deps = {
     engineEmitter,
