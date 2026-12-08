@@ -6,19 +6,19 @@ import { useAutoResize } from '../../../_shared/ui/useAutoResize';
 import './App.css';
 
 const I18N = {
-  zh: { automaticUpload: '自动上传', close: '关闭', details: '查看全部错误', next: '下一页', previous: '上一页', sync: '同步', upload: '上传', download: '下载', reconcile: '重新对账', start: '重试', existing: '已有其他同步操作暂停，请先继续原操作。', inspect: '上次同步结果', noActivity: '尚未执行同步', advanced: '高级操作', resume: '继续同步', pause: '暂停',
+  zh: { automaticUpload: '自动上传', close: '关闭', details: '查看全部错误', next: '下一页', previous: '上一页', sync: '同步', upload: '上传', download: '下载', reconcile: '重新对账', start: '重试', existing: '已有其他同步操作暂停，请先继续原操作，或在“高级操作”中重新对账。', inspect: '上次同步结果', noActivity: '尚未执行同步', advanced: '高级操作', resume: '继续同步', pause: '暂停',
     idle: '尚未同步', running: '执行中', waiting: '等待', pausing: '正在暂停', paused: '已暂停', completed: '同步完成',
     partial_failure: '部分失败', failed: '同步失败', interrupted: '同步已中断', preparing: '准备', downloading: '下载', reconciling: '对账',
     uploading: '上传', confirming: '刷新确认', committing: '保存日志', finished: '结束', unavailable: '状态暂不可用',
     downloaded: '下载', imported: '导入', uploaded: '上传', skipped: '跳过', failures: '失败', conflicts: '冲突', rejected: '已忽略', updated: '确认更新',
     processed: '已处理', closeHint: '关闭页面后完成当前批次即暂停，重新打开可继续。', lastConfirmation: '确认刷新', lastSuccess: '最近成功', retry: '下次尝试', updatedAt: '状态更新时间' },
-  en: { automaticUpload: 'Automatic upload', close: 'Close', details: 'View all errors', next: 'Next', previous: 'Previous', sync: 'Sync', upload: 'Upload', download: 'Download', reconcile: 'Reconcile', start: 'Retry', existing: 'Another operation is paused. Continue that operation first.', inspect: 'Last sync result', noActivity: 'No synchronization yet', advanced: 'Advanced', resume: 'Continue', pause: 'Pause',
+  en: { automaticUpload: 'Automatic upload', close: 'Close', details: 'View all errors', next: 'Next', previous: 'Previous', sync: 'Sync', upload: 'Upload', download: 'Download', reconcile: 'Reconcile', start: 'Retry', existing: 'Another operation is paused. Continue it first, or run Reconcile under Advanced.', inspect: 'Last sync result', noActivity: 'No synchronization yet', advanced: 'Advanced', resume: 'Continue', pause: 'Pause',
     idle: 'Not synchronized', running: 'Running', waiting: 'Waiting', pausing: 'Pausing', paused: 'Paused', completed: 'Completed',
     partial_failure: 'Partial failure', failed: 'Failed', interrupted: 'Interrupted', preparing: 'Preparing', downloading: 'Downloading', reconciling: 'Reconciling',
     uploading: 'Uploading', confirming: 'Refreshing confirmations', committing: 'Saving logbook', finished: 'Finished', unavailable: 'Status unavailable',
     downloaded: 'Downloaded', imported: 'Imported', uploaded: 'Uploaded', skipped: 'Skipped', failures: 'Failed', conflicts: 'Conflicts', rejected: 'Ignored', updated: 'Confirmations updated',
     processed: 'Processed', closeHint: 'Closing pauses after the current batch commits. Reopen to continue.', lastConfirmation: 'Confirmations refreshed', lastSuccess: 'Last success', retry: 'Next attempt', updatedAt: 'Status updated' },
-  ja: { automaticUpload: '自動アップロード', close: '閉じる', details: 'すべてのエラー', next: '次へ', previous: '前へ', sync: '同期', upload: 'アップロード', download: 'ダウンロード', reconcile: '再照合', start: '再試行', existing: '別の処理が一時停止中です。先にその処理を続行してください。', inspect: '前回の結果', noActivity: '同期はまだ実行されていません', advanced: '詳細操作', resume: '同期を続行', pause: '一時停止',
+  ja: { automaticUpload: '自動アップロード', close: '閉じる', details: 'すべてのエラー', next: '次へ', previous: '前へ', sync: '同期', upload: 'アップロード', download: 'ダウンロード', reconcile: '再照合', start: '再試行', existing: '別の処理が一時停止中です。先にその処理を続行するか、「詳細操作」から再照合してください。', inspect: '前回の結果', noActivity: '同期はまだ実行されていません', advanced: '詳細操作', resume: '同期を続行', pause: '一時停止',
     idle: '未同期', running: '実行中', waiting: '待機中', pausing: '停止処理中', paused: '一時停止', completed: '完了',
     partial_failure: '一部失敗', failed: '失敗', interrupted: '中断', preparing: '準備', downloading: 'ダウンロード', reconciling: '照合',
     uploading: 'アップロード', confirming: '確認を更新', committing: 'ログを保存', finished: '終了', unavailable: '状態を取得できません',
@@ -88,8 +88,9 @@ export function App({ entry }: { entry?: { intent: string; operation: string; la
       if (!started.current && ['start', 'resume'].includes(intent ?? '')) {
         started.current = true;
         const requested = ['upload', 'download', 'full_sync', 'reconcile'].includes(operation ?? '') ? operation as SyncStatus['operation'] : 'full_sync';
-        if (previous?.resumable && requested !== previous.operation) { setError(t('existing')); return; }
-        await execute(previous?.resumable ? previous.operation : requested, launchId);
+        // Reconcile may replace a stuck session; every other operation continues it first.
+        if (previous?.resumable && requested !== previous.operation && requested !== 'reconcile') { setError(t('existing')); return; }
+        await execute(previous?.resumable && requested !== 'reconcile' ? previous.operation : requested, launchId);
       }
     };
     void initialize().catch(() => { if (live) { setReady(true); initialized = true; setStatusUnavailable(true); } });

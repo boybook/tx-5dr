@@ -1020,7 +1020,11 @@ the plugin checkpoint. Neither page capabilities nor Host handles escape the
 invocation that owns a batch.
 
 A paused operation retains its type: an upload request cannot resume a download
-or full sync. The plugin page exposes paged operation-specific error details,
+or full sync. Reconcile is the exception: when no page is driving the paused or
+failed session, it replaces that session, because it rescans the remote before
+uploading. A session that fails on the same step every time can therefore never
+block every other operation; its unconfirmed batches stay unconfirmed for
+automatic uploads until the reconcile resolves them. The plugin page exposes paged operation-specific error details,
 while the shared status projection carries only a bounded summary.
 
 A record the remote refuses permanently — a duplicate or a same-minute collision
