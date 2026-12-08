@@ -6,6 +6,7 @@ import { FlagDisplay } from '../../common/FlagDisplay';
 import { QrzCallsignLink } from '../../common/QrzCallsignLink';
 import { useCurrentOperatorId, useOperators, useStationInfo } from '../../../store/radioStore';
 import { formatGridLocation } from './gridLocationDisplay';
+import { useGridRegions } from '../../../i18n/gridRegions';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -207,6 +208,7 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
   loading: boolean;
 }) {
   const { t, i18n } = useTranslation(['common', 'gridRegions']);
+  useGridRegions(i18n, i18n.language);
   const isZh = i18n.language === 'zh';
   const stationInfo = useStationInfo();
   const { operators } = useOperators();

@@ -264,8 +264,9 @@ function getCpuProfileRuntimeLabel(
   t: TFunction,
 ): string {
   switch (distribution) {
-    case 'electron':
-      return t('system.cpuProfile.runtime.electron', 'Electron');
+    // The contract normalizes the legacy 'electron' value to 'app'; the i18n keys keep the old name.
+    case 'app':
+      return t('system.cpuProfile.runtime.electron', 'Desktop App');
     case 'docker':
       return t('system.cpuProfile.runtime.docker', 'Docker');
     case 'android-bridge':
@@ -290,7 +291,7 @@ function getCpuProfileRecommendedAction(
     : 'system.cpuProfile.recommended.start';
 
   switch (distribution) {
-    case 'electron':
+    case 'app':
       return t(`${keyBase}.electron`, fallback || 'Restart app');
     case 'docker':
       return t(`${keyBase}.docker`, fallback || 'docker restart tx5dr');
@@ -314,9 +315,12 @@ function getCpuLoadInfo(count: number, t: (key: string) => string): { label: str
 }
 
 function getRealtimeTransportLabel(
-  transport: 'rtc-data-audio' | 'ws-compat' | null | undefined,
+  transport: 'rtc-data-audio' | 'ws-compat' | 'android-native' | null | undefined,
   t: (key: string) => string,
 ): string {
+  if (transport === 'android-native') {
+    return t('radio:monitor.androidNativeAudioShort');
+  }
   if (transport === 'rtc-data-audio') {
     return t('system.realtimePathRtcDataAudio');
   }

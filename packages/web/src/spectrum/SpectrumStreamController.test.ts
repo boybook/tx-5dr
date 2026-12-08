@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Buffer } from 'node:buffer';
 import type { SpectrumFrame, SpectrumKind, SpectrumLevelDescriptor } from '@tx5dr/contracts';
 import { SpectrumStreamController, cropSpectrumToRange } from './SpectrumStreamController';
@@ -73,7 +73,7 @@ function addSupplement(frame: SpectrumFrame, values: number[], frequencyRange: {
 describe('SpectrumStreamController memory behavior', () => {
   let rafCallbacks: Map<number, FrameRequestCallback>;
   let nextRafId: number;
-  let cancelAnimationFrameMock: ReturnType<typeof vi.fn<[id: number], void>>;
+  let cancelAnimationFrameMock: Mock<(id: number) => void>;
 
   beforeEach(() => {
     rafCallbacks = new Map();

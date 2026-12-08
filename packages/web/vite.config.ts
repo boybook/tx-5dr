@@ -68,9 +68,27 @@ export default defineConfig({
   plugins: [react()],
   base: './', // 使用相对路径，支持 Electron 生产环境
   build: {
-    // Multi-entry bundles intentionally carry large route-specific assets for now.
-    chunkSizeWarningLimit: 2400,
+    // Known large chunks: the shared core (every UI locale, zod, React; ~1.58 MB, the
+    // CJK locales count double in UTF-8), the lazily loaded three.js (~1.32 MB) and the
+    // Spectrum chunk with the Maidenhead grid region table (~1.01 MB). The limit sits
+    // just above them, so a new oversized chunk still warns.
+    chunkSizeWarningLimit: 1700,
     rollupOptions: {
+      onwarn(warning, warn) {
+        // zod 4 ships a JSDoc comment where Rollup expects a /* @__PURE__ */ annotation
+        // (zod/v4/core/regexes.js). Rollup just drops the comment; nothing to fix on our side.
+        if (warning.code === 'INVALID_ANNOTATION' && warning.id?.includes('/node_modules/zod/')) return;
+        warn(warning);
+      },
+      output: {
+        // three.js (with its WebGPU/TSL builds that three-globe needs) is ~1.3 MB on its
+        // own; a separate chunk keeps it cacheable apart from the logbook globe code.
+        // Only the lazily loaded globe imports it.
+        manualChunks(id) {
+          if (id.includes('/node_modules/three/')) return 'three';
+          return undefined;
+        },
+      },
       input: {
         main: resolve(__dirname, 'index.html'),
         logbook: resolve(__dirname, 'logbook.html'),

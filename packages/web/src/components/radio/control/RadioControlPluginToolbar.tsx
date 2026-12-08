@@ -26,7 +26,7 @@ import { useHasMinRole } from '../../../store/authStore';
 import { resolvePluginLabel, resolvePluginLabelWithValues, resolvePluginName } from '../../../utils/pluginLocales';
 import { openPluginPageWindow } from '../../../utils/windowManager';
 import { PluginIframeHost } from '../../plugins/PluginIframeHost';
-import { resolvePluginIcon } from '../../plugins/pluginIcons';
+import { resolvePluginIcon, usePluginIconPacks } from '../../plugins/pluginIcons';
 
 const GLOBAL_PLUGIN_OPERATOR_ID = '__global__';
 const RADIO_CONTROL_TOOLBAR_SLOT = 'radio-control-toolbar';
@@ -211,6 +211,7 @@ export function getRadioControlToolbarEntries(params: {
 
 const RadioControlToolbarButton: React.FC<{ entry: RadioControlToolbarEntry }> = ({ entry }) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false);
+  usePluginIconPacks();
   const icon = resolveRadioToolbarIcon(entry.icon);
   const commonButton = (
     <Button

@@ -788,7 +788,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             variant="flat"
           >
             <SelectItem key="none" textValue={t('radio.pttNone')}>{t('radio.pttNone')}</SelectItem>
-            {!isNoRadio && <SelectItem key="cat" textValue={t('radio.pttCat')}>{t('radio.pttCat')}</SelectItem>}
+            {/* A flat item list: HeroUI's Select rejects a bare `false` child. */}
+            {isNoRadio ? null : <SelectItem key="cat" textValue={t('radio.pttCat')}>{t('radio.pttCat')}</SelectItem>}
             <SelectItem key="vox" textValue={t('radio.pttVox')}>{t('radio.pttVox')}</SelectItem>
             {isNetwork ? (
               <SelectItem key="dtr" textValue={t('radio.pttDtrDisabled')} isDisabled>{t('radio.pttDtrDisabled')}</SelectItem>

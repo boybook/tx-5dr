@@ -1,8 +1,7 @@
 import type { TFunction } from 'i18next';
 import { getIntlLocale, resolveSupportedLanguage } from '../../../i18n/language';
 import type { GridLocation, GridLocationCountry, GridLocationSubdivision } from '@tx5dr/core';
-
-export const GRID_REGIONS_NAMESPACE = 'gridRegions';
+import { GRID_REGIONS_NAMESPACE } from '../../../i18n/gridRegions';
 
 function getLocalizedGridCountryName(country: GridLocationCountry, language: string, t: TFunction): string {
   let fallback = country.nameEn;

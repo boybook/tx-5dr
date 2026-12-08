@@ -127,7 +127,6 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
   const runtimeLabel = useMemo(() => {
     switch (runtimeInfo?.distribution) {
       case 'app':
-      case 'electron':
         return t('plugins.runtime.electron', 'Desktop App');
       case 'docker':
         return t('plugins.runtime.docker', 'Docker');
@@ -151,7 +150,6 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
 
     switch (runtimeInfo.distribution) {
       case 'app':
-      case 'electron':
         return t('plugins.directoryHintElectron', 'Put plugin folders here, then return and reload plugins.');
       case 'docker':
         return t(

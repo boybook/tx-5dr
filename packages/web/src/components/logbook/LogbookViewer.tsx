@@ -66,7 +66,7 @@ import { useSyncProviderStatuses } from './useSyncProviderStatuses';
 import { PluginIframeHost } from '../plugins/PluginIframeHost';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
-import LiveLogbookGlobe from './LiveLogbookGlobe';
+import LiveLogbookGlobe from './LazyLiveLogbookGlobe';
 import { LOGBOOK_BAND_OPTIONS } from './logbookBands';
 import { applyReceptionUpdate } from '../../utils/receptionGlobe';
 import { applyLiveDecodesUpdate, type LiveStation } from '../../utils/liveDecodes';
@@ -1395,7 +1395,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
           </div>
         );
       default:
-        return cellValue;
+        // Remaining columns (band) are plain text; never render structured fields.
+        return typeof cellValue === 'string' || typeof cellValue === 'number' ? cellValue : null;
     }
   };
 

@@ -108,6 +108,7 @@ interface SpectrumNegotiationBridge {
   applySpectrumSelection: (capabilities: SpectrumCapabilities) => void;
   applyProfileDrivenSpectrumNegotiation: (profileId: string | null, clearSpectrumState: boolean) => void;
   applyModeDrivenSpectrumNegotiation: () => void;
+  onSpectrumFrame: (frame: SpectrumFrame) => void;
   onSpectrumSessionStateChanged: (sessionState: SpectrumSessionState) => void;
   shouldAcceptSpectrumProfile: (profileId: string | null | undefined) => boolean;
 }

@@ -20,7 +20,7 @@ import type { HamlibConfig, AudioDeviceSettings as AudioDeviceSettingsType, Supp
 import { RadioDeviceSettings, type RadioDeviceSettingsRef } from './RadioDeviceSettings';
 import { AudioDeviceSettings, type AudioDeviceSettingsRef } from './AudioDeviceSettings';
 import { matchAudioDeviceForRig } from './radioAudioDeviceMapping';
-import { NEW_PROFILE_AUDIO_DEFAULTS, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
+import { DEFAULT_TCI_RADIO_CONFIG, NEW_PROFILE_AUDIO_DEFAULTS, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
 
 interface ProfileSetupOverlayProps {
   isOpen: boolean;
@@ -105,7 +105,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
       ...NEW_PROFILE_RADIO_DEFAULTS,
       type,
       ...(type === 'tci' && {
-        tci: { host: '127.0.0.1', port: 40001, receiver: 0, trx: 0, vfo: 0, audioEnabled: true, audioSampleRate: 12000 },
+        tci: { ...DEFAULT_TCI_RADIO_CONFIG },
       }),
     });
     autoAudioAppliedRef.current = null;

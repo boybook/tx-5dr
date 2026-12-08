@@ -58,6 +58,7 @@ function queuePlugin(name = 'custom-queue'): PluginStatus {
     name,
     type: 'strategy',
     strategyFeatures: { targetQueue: 1 },
+    instanceScope: 'operator',
     version: '1.0.0',
     isBuiltIn: false,
     loaded: true,

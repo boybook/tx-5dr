@@ -95,7 +95,10 @@ function hasGridDisplayCountryCompatibility(left: string, right: string): boolea
  * them conservatively to a decoded callsign. This function is display-only:
  * callers must not use it to alter DXCC, logging, or automation decisions.
  */
-export function resolveGridLocation(grid: string | undefined, callsignInfo?: Pick<CallsignInfo, 'callsign' | 'countryCode' | 'entityCode'>): GridLocation | undefined {
+export function resolveGridLocation(
+  grid: string | undefined,
+  callsignInfo?: Partial<Pick<CallsignInfo, 'callsign' | 'countryCode' | 'entityCode'>>,
+): GridLocation | undefined {
   const normalizedGrid = getFourCharacterGrid(grid);
   if (!normalizedGrid) return undefined;
 

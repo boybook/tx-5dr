@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { GridLocation } from '@tx5dr/core';
 import i18n from '../../../../i18n';
 import enGridRegions from '../../../../i18n/locales/en/grid-regions.json';
 import jaGridRegions from '../../../../i18n/locales/ja/grid-regions.json';
 import zhGridRegions from '../../../../i18n/locales/zh/grid-regions.json';
 import { formatGridLocation, getLocalizedGridSubdivisionName } from '../gridLocationDisplay';
+import { loadGridRegions } from '../../../../i18n/gridRegions';
 
 const chinaGridLocation: GridLocation = {
   grid: 'PN99',
@@ -43,6 +44,10 @@ const paracelGridLocation: GridLocation = {
 };
 
 describe('Grid location display localization', () => {
+  beforeAll(async () => {
+    await Promise.all(['zh', 'en', 'ja'].map((language) => loadGridRegions(i18n, language)));
+  });
+
   it('uses the CLDR names and locale-specific subdivision separators', () => {
     expect(formatGridLocation(chinaGridLocation, 'zh', i18n.getFixedT('zh'))).toBe('\u4e2d\u56fd \u00b7 \u9ed1\u9f99\u6c5f\u7701\u3001\u5409\u6797\u7701');
     expect(formatGridLocation(chinaGridLocation, 'ja', i18n.getFixedT('ja'))).toBe('\u4e2d\u56fd \u00b7 \u9ed2\u7adc\u6c5f\u7701\u3001\u5409\u6797\u7701');

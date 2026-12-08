@@ -17,7 +17,7 @@ import {
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEllipsis } from '@fortawesome/free-solid-svg-icons';
-import { resolvePluginIcon } from '../../plugins/pluginIcons';
+import { resolvePluginIcon, usePluginIconPacks } from '../../plugins/pluginIcons';
 import { useTranslation } from 'react-i18next';
 
 interface OperatorStrategyActionsProps {
@@ -46,6 +46,7 @@ export function OperatorStrategyActions({
   compact = false,
 }: OperatorStrategyActionsProps) {
   const { t } = useTranslation('radio');
+  usePluginIconPacks();
   const [pending, setPending] = React.useState<StrategyActionDescriptor | null>(null);
   const [inputValue, setInputValue] = React.useState('');
   const segmented = actions.filter((action) => action.presentation === 'segmented');

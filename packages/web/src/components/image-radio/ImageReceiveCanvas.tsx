@@ -339,7 +339,7 @@ export function ImageReceiveCanvas() {
                   snapshotStartLine={item.data.boundary.lineIndex}
                   markers={item.data.markers} snapshot={item.data.snapshot}
                   contentRevision={rowStore.rangeRevision(item.startLine, item.endLine) + imageRevision}
-                  isTail={item.endLine === session.receivedLines}
+                  isTail={item.endLine === session?.receivedLines}
                   source={item.data.boundary.source ?? 'rx'}
                   calibration={item.data.calibration}
                 />
@@ -368,14 +368,16 @@ export function ImageReceiveCanvas() {
               selectorIcon: 'text-white',
             }}
           >
-            <SelectItem key="auto" textValue={t('auto')}>{t('auto')}</SelectItem>
-            {status.receiveProfile.family === 'sstv'
-              ? modes.map((mode) => <SelectItem key={mode.mode} textValue={mode.name}>{mode.name}</SelectItem>)
-              : [
-                <SelectItem key="ioc576-120-fm">IOC576 · 120 · FM</SelectItem>,
-                <SelectItem key="ioc288-120-fm">IOC288 · 120 · FM</SelectItem>,
-                <SelectItem key="ioc576-120-am">IOC576 · 120 · AM</SelectItem>,
-              ]}
+            {[
+              <SelectItem key="auto" textValue={t('auto')}>{t('auto')}</SelectItem>,
+              ...(status.receiveProfile.family === 'sstv'
+                ? modes.map((mode) => <SelectItem key={mode.mode} textValue={mode.name}>{mode.name}</SelectItem>)
+                : [
+                  <SelectItem key="ioc576-120-fm">IOC576 · 120 · FM</SelectItem>,
+                  <SelectItem key="ioc288-120-fm">IOC288 · 120 · FM</SelectItem>,
+                  <SelectItem key="ioc576-120-am">IOC576 · 120 · AM</SelectItem>,
+                ]),
+            ]}
           </Select>
         ) : null}
       </div>

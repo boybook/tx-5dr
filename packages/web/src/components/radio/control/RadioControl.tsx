@@ -2350,10 +2350,12 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                           aria-label={t('voiceTx.microphone')}
                           className="min-w-56"
                         >
-                          <SelectItem key="default">{t('voiceTx.systemDefaultMicrophone')}</SelectItem>
-                          {voiceInputDevices.map((device) => (
-                            <SelectItem key={device.deviceId}>{device.label || t('voiceTx.microphoneUnnamed')}</SelectItem>
-                          ))}
+                          {[
+                            <SelectItem key="default">{t('voiceTx.systemDefaultMicrophone')}</SelectItem>,
+                            ...voiceInputDevices.map((device) => (
+                              <SelectItem key={device.deviceId}>{device.label || t('voiceTx.microphoneUnnamed')}</SelectItem>
+                            )),
+                          ]}
                         </Select>
                         {voiceInputDeviceError && (
                           <div className="text-[11px] text-danger">

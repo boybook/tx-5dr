@@ -3,7 +3,7 @@
   "compilerOptions": {
     "rootDir": "./src",
     "target": "ES2020",
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "jsx": "react-jsx",

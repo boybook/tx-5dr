@@ -37,8 +37,6 @@ import type {
   LogbookRestorePreflightResponse,
   LogbookUnsavedQsoRetryResponse,
   LogbookUnsavedQsoDiscardResponse,
-  CreateLogbookBackupRequest,
-  PrepareLogbookRestoreRequest,
   RestoreLogbookRequest,
   LogbookConditionalMutationHeaders,
   LogbookIdempotentMutationHeaders,
@@ -1579,7 +1577,8 @@ export const api = {
 
   async createLogbookBackup(
     id: string,
-    request: CreateLogbookBackupRequest & LogbookIdempotentMutationHeaders,
+    // The request body is empty (CreateLogbookBackupRequest is a strict `{}`); only headers vary.
+    request: LogbookIdempotentMutationHeaders,
     apiBase?: string,
   ): Promise<LogbookBackupStatusResponse> {
     return apiRequest<LogbookBackupStatusResponse>(
@@ -1599,7 +1598,8 @@ export const api = {
 
   async prepareLogbookRestore(
     id: string,
-    request: PrepareLogbookRestoreRequest & LogbookConditionalMutationHeaders,
+    // The request body is empty (PrepareLogbookRestoreRequest is a strict `{}`); only headers vary.
+    request: LogbookConditionalMutationHeaders,
     apiBase?: string,
   ): Promise<LogbookRestorePreflightResponse> {
     return apiRequest<LogbookRestorePreflightResponse>(

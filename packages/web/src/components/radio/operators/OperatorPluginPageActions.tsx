@@ -5,7 +5,7 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import type { PluginSystemSnapshot } from '@tx5dr/contracts';
 import type { PanelMeta } from '../../../hooks/usePluginPanelMeta';
 import { getVisiblePluginPanelsForSlot } from '../../plugins/pluginPanelSlots';
-import { resolvePluginIcon } from '../../plugins/pluginIcons';
+import { resolvePluginIcon, usePluginIconPacks } from '../../plugins/pluginIcons';
 import { openPluginPageWindow } from '../../../utils/windowManager';
 
 export interface OperatorPluginPageActionEntry {
@@ -94,20 +94,23 @@ interface OperatorPluginPageActionsProps {
 export const OperatorPluginPageActions: React.FC<OperatorPluginPageActionsProps> = ({
   entries,
   operatorId,
-}) => (
-  <>
-    {entries.map((entry) => (
-      <OperatorActionButton
-        key={entry.key}
-        icon={resolvePluginIcon(entry.icon)}
-        label={entry.title}
-        onPress={() => openPluginPageWindow({
-          pluginName: entry.pluginName,
-          pageId: entry.pageId,
-          operatorId,
-          params: { panelId: entry.panelId, ...(entry.params ?? {}) },
-        })}
-      />
-    ))}
-  </>
-);
+}) => {
+  usePluginIconPacks();
+  return (
+    <>
+      {entries.map((entry) => (
+        <OperatorActionButton
+          key={entry.key}
+          icon={resolvePluginIcon(entry.icon)}
+          label={entry.title}
+          onPress={() => openPluginPageWindow({
+            pluginName: entry.pluginName,
+            pageId: entry.pageId,
+            operatorId,
+            params: { panelId: entry.panelId, ...(entry.params ?? {}) },
+          })}
+        />
+      ))}
+    </>
+  );
+};

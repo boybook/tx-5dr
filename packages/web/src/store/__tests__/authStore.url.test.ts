@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { UserRole } from '@tx5dr/contracts';
 import {
   buildUrlWithoutAuthCredentials,
   buildUrlWithoutAuthToken,
@@ -53,7 +54,7 @@ describe('auth URL token cleanup', () => {
   it('prefers a one-time code over a legacy sharing token', async () => {
     const response = {
       jwt: 'jwt',
-      role: 'admin' as const,
+      role: UserRole.ADMIN,
       label: 'Admin',
       operatorIds: [],
     };
@@ -79,7 +80,7 @@ describe('auth URL token cleanup', () => {
   it('falls back to a captured legacy token after code exchange fails', async () => {
     const response = {
       jwt: 'jwt',
-      role: 'admin' as const,
+      role: UserRole.ADMIN,
       label: 'Admin',
       operatorIds: [],
     };

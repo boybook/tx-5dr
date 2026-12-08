@@ -207,7 +207,7 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
                         size="sm"
                         color="primary"
                         isLoading={pendingAction === `retry-${attempt.attemptId}`}
-                        isDisabled={busy || !status.mainHealth.writable}
+                        isDisabled={busy || !status?.mainHealth.writable}
                         onPress={() => { void run(`retry-${attempt.attemptId}`, () => onRetryUnsaved(attempt.attemptId)); }}
                       >
                         {t('recovery.unsaved.retry')}

@@ -50,6 +50,7 @@ function createHarness(paused: boolean) {
       applySpectrumSelection: vi.fn(),
       applyProfileDrivenSpectrumNegotiation: vi.fn(),
       applyModeDrivenSpectrumNegotiation: vi.fn(),
+      onSpectrumFrame: vi.fn(),
       onSpectrumSessionStateChanged: vi.fn(),
       shouldAcceptSpectrumProfile: vi.fn().mockReturnValue(true),
     },

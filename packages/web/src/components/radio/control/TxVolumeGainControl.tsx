@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Slider } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
-import { useConnection } from '../../../store/radioStore';
+import { useConnection, useRadioConnectionState } from '../../../store/radioStore';
 import { useCan } from '../../../store/authStore';
 import { createLogger } from '../../../utils/logger';
 import { computeSliderWheelUpdate } from '../../../utils/sliderWheel';
@@ -64,8 +64,9 @@ export const TxVolumeGainControl: React.FC<TxVolumeGainControlProps> = ({
 }) => {
   const { t } = useTranslation('radio');
   const connection = useConnection();
+  const { radioConfig } = useRadioConnectionState();
   const canControl = useCan('execute', 'RadioControl');
-  const isTciProfile = connection.state.radioConfig?.type === 'tci';
+  const isTciProfile = radioConfig?.type === 'tci';
   const [volumeGain, setVolumeGain] = React.useState(() => dbToGain(isTciProfile ? TCI_DEFAULT_GAIN_DB : DEFAULT_GAIN_DB));
   const pixelRemainderRef = React.useRef(0);
   const wheelEnabled = enableWheel ?? orientation === 'vertical';

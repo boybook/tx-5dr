@@ -298,7 +298,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
           : sanitizeCallsignInput(operator.myCallsign);
 
       if (field === 'maxConcurrentStreams'
-          && (!Number.isInteger(normalizedValue) || normalizedValue < 1 || normalizedValue > 5)) {
+          && (typeof normalizedValue !== 'number' || !Number.isInteger(normalizedValue) || normalizedValue < 1 || normalizedValue > 5)) {
         setError(t('settings.maxConcurrentStreamsInvalid'));
         return;
       }

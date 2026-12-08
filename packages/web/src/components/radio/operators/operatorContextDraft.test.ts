@@ -3,7 +3,9 @@ import { applyOperatorContextDraft } from './operatorContextDraft';
 
 describe('applyOperatorContextDraft', () => {
   it('updates the authoritative ref before React state scheduling', () => {
-    const ref = { current: { reportSent: -12, targetCall: 'JA1AAA' } };
+    const ref: { current: { reportSent: number | null; targetCall: string } } = {
+      current: { reportSent: -12, targetCall: 'JA1AAA' },
+    };
     const setDraft = vi.fn(() => {
       expect(ref.current.reportSent).toBeNull();
     });
