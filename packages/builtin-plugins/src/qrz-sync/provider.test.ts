@@ -280,6 +280,28 @@ describe('QRZSyncProvider', () => {
     ]);
   });
 
+  it('treats a QSO QRZ already has as uploaded', async () => {
+    const { ctx, readQsoSnapshot } = createContext(async () => okResponse('RESULT=FAIL&REASON=Unable to add QSO to database: duplicate'));
+    const provider = new QRZSyncProvider(ctx);
+    provider.setConfig('BG5DRB', { apiKey: 'api-key', autoUploadQSO: true });
+    readQsoSnapshot.mockResolvedValue({ revision: 'r', records: [createQso('qso-1')] });
+    const result = await provider.upload('BG5DRB', { trigger: 'auto', records: [createQso('qso-1')] });
+    expect(result).toMatchObject({ uploaded: 1, failed: 0 });
+    expect(result.failures).toBeUndefined();
+  });
+
+  it('reports an authentication refusal once without naming a QSO', async () => {
+    const { ctx, readQsoSnapshot } = createContext(async () => okResponse('RESULT=AUTH&REASON=invalid api key'));
+    const provider = new QRZSyncProvider(ctx);
+    provider.setConfig('BG5DRB', { apiKey: 'api-key', autoUploadQSO: true });
+    const records = [createQso('qso-1'), createQso('qso-2')];
+    readQsoSnapshot.mockResolvedValue({ revision: 'r', records });
+    const result = await provider.upload('BG5DRB', { trigger: 'auto', records });
+    expect(result.failed).toBe(2);
+    expect(result.failures).toEqual([expect.objectContaining({ code: 'qrz_auth_failed' })]);
+    expect(result.failures?.[0]?.qsoId).toBeUndefined();
+  });
+
   it('surfaces QRZ network errors as retryable structured failures', async () => {
     const { ctx, readQsoSnapshot } = createContext(async () => {
       throw new Error('fetch failed');

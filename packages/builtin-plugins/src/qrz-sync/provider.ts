@@ -56,7 +56,7 @@ export interface QRZPluginConfig {
   lastSyncTime?: number;
 }
 
-type UploadStatus = 'created' | 'replaced' | 'failed';
+type UploadStatus = 'created' | 'replaced' | 'failed' | 'duplicate' | 'auth';
 
 interface UploadResult {
   success: boolean;
@@ -206,8 +206,17 @@ export class QRZSyncProvider implements LogbookSyncProvider {
     for (const qso of qsos) {
       try {
         const result = await this.uploadSingleQSO(config.apiKey, qso);
-        if (result.status === 'created' || result.status === 'replaced') {
+        if (result.status === 'created' || result.status === 'replaced' || result.status === 'duplicate') {
           accepted.push({ qso, acceptedAt: Date.now() });
+        } else if (result.status === 'auth') {
+          // An account-level refusal says nothing about the records: report it once,
+          // without a QSO, so queued records stay pending until the key is fixed.
+          failed += qsos.length - accepted.length - failed;
+          failures.push(createSyncFailure({
+            code: 'qrz_auth_failed', message: result.message, source: 'remote', operation: 'upload',
+            providerId: this.id, secrets: [config.apiKey],
+          }));
+          break;
         } else {
           failed++;
           failures.push(this.createQsoFailure(qso, 'qrz_upload_rejected', result.message, config));
@@ -547,6 +556,11 @@ export class QRZSyncProvider implements LogbookSyncProvider {
         parsed.REASON || `Upload failed: ${this.sanitizeResponseText(responseText, [apiKey])}`,
         [apiKey],
       );
+      // The QSO already exists in the QRZ logbook: the goal of the upload is met.
+      if (parsed.RESULT === 'FAIL' && /duplicate/i.test(parsed.REASON ?? '')) {
+        return { success: true, status: 'duplicate', message };
+      }
+      if (parsed.RESULT === 'AUTH') return { success: false, status: 'auth', message };
       this.ctx.log.warn('QSO upload rejected', { callsign: qso.callsign, message });
       return { success: false, status: 'failed', message };
     }

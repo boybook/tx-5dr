@@ -4,8 +4,11 @@ import type { PluginContextFor } from '@tx5dr/plugin-api';
 import type { QSORecord } from '@tx5dr/contracts';
 import { ClubLogSyncProvider } from './provider.js';
 
+/** Automatic uploads re-read queued QSOs; every QSO a test creates is persisted. */
+const persistedQsos = new Map<string, QSORecord>();
+
 function createQso(id: string, overrides: Partial<QSORecord> = {}): QSORecord {
-  return {
+  const record: QSORecord = {
     id,
     callsign: 'N0CALL',
     frequency: 14_074_000,
@@ -17,6 +20,8 @@ function createQso(id: string, overrides: Partial<QSORecord> = {}): QSORecord {
     myGrid: 'PM01AA',
     ...overrides,
   };
+  persistedQsos.set(id, record);
+  return record;
 }
 
 function createContext(fetchImpl: (input: string, init?: RequestInit) => Promise<Response>) {
@@ -40,6 +45,10 @@ function createContext(fetchImpl: (input: string, init?: RequestInit) => Promise
       forCallsign: vi.fn(() => ({
         queryQSOs,
         applyQsoBatch,
+        readQsoSnapshot: vi.fn(async ({ ids }: { ids: string[] }) => ({
+          revision: '1',
+          records: ids.flatMap(id => persistedQsos.get(id) ?? []),
+        })),
       })),
     },
     log: {
@@ -94,6 +103,24 @@ describe('ClubLogSyncProvider', () => {
     release(textResponse('File queued')); expect((await first).uploaded).toBe(1);
     expect((await queued).uploaded).toBe(0);
     expect(f.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('uploads the current record and drops a deleted one from an automatic upload', async () => {
+    withApiKey(); const f = createContext(async () => textResponse('QSO OK'));
+    const provider = new ClubLogSyncProvider(f.ctx); configure(provider);
+    const stale = createQso('edited', { mode: '' });
+    createQso('edited');
+    const deleted = createQso('deleted'); persistedQsos.delete('deleted');
+    const result = await provider.upload('BG5DRB', { trigger: 'auto', records: [stale, deleted] });
+    expect(result).toMatchObject({ uploaded: 1, failed: 0 });
+    expect(f.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a record with missing data as a permanent per-QSO failure', async () => {
+    withApiKey(); const f = createContext(async () => textResponse('QSO OK'));
+    const provider = new ClubLogSyncProvider(f.ctx); configure(provider);
+    const result = await provider.upload('BG5DRB', { trigger: 'auto', records: [createQso('no-mode', { mode: '' })] });
+    expect(result.failures?.[0]).toMatchObject({ qsoId: 'no-mode', retryable: false });
   });
 
   afterEach(() => {
@@ -186,12 +213,14 @@ describe('ClubLogSyncProvider', () => {
       records: [createQso('qso-1'), createQso('qso-2')],
     });
 
-    expect(result.failed).toBe(1);
+    // An account-level refusal leaves every record unsent and queued, so it names no QSO.
+    expect(result.failed).toBe(2);
+    expect(result.failures).toHaveLength(1);
     expect(result.failures?.[0]).toEqual(expect.objectContaining({
       code: 'clublog_upload_forbidden',
       httpStatus: 403,
-      retryable: false,
     }));
+    expect(result.failures?.[0]?.qsoId).toBeUndefined();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 

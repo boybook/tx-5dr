@@ -10,7 +10,11 @@ export async function uploadAutomaticBatches(
     result.submitted! += batch.submitted ?? batch.uploaded;
     result.uploaded += batch.uploaded; result.skipped += batch.skipped; result.failed += batch.failed;
     if (batch.failures?.length) (result.failures ??= []).push(...batch.failures);
-    if (batch.failed || batch.failures?.length) {
+    // A per-QSO refusal belongs to that record; only an operation-level failure
+    // (configuration, network, unknown) stops the remaining batches.
+    const operationFailed = batch.failures?.some(failure => !failure.qsoId)
+      || (batch.failed > 0 && !batch.failures?.length);
+    if (operationFailed) {
       result.failed += Math.max(0, records.length - offset - 100);
       break;
     }

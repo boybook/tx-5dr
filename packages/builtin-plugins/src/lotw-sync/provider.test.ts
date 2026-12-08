@@ -775,6 +775,33 @@ describe('LoTWSyncProvider', () => {
     expect(progress.map((item) => item.stage)).not.toContain('batch_verified');
   });
 
+  it('automatic upload sends unblocked QSOs and reports blocked ones as permanent per-QSO failures', async () => {
+    const { ctx, files, setSnapshotRecords } = createContext();
+    const provider = new LoTWSyncProvider(ctx);
+    configureProvider(provider);
+    files.set(
+      'callsigns/BG5DRB/certificates/current-cert.json',
+      Buffer.from(JSON.stringify(createStoredCertificate()), 'utf-8'),
+    );
+    const uploadable = createQso('qso-uploadable', {
+      callsign: 'N0CALL',
+      startTime: Date.parse('2026-04-17T12:00:00.000Z'),
+    });
+    const blocked = createQso('qso-blocked', {
+      callsign: 'K1BAD',
+      startTime: Date.parse('2024-04-17T12:00:00.000Z'),
+    });
+    setSnapshotRecords([uploadable, blocked]);
+    const internals = provider as unknown as LoTWProviderInternals;
+    const uploadBatch = vi.spyOn(internals, 'uploadBatch').mockResolvedValue({ acceptedAt: Date.now(), responseSummary: 'accepted' });
+
+    const result = await provider.upload('BG5DRB', { trigger: 'auto', records: [uploadable, blocked] });
+
+    expect(result).toMatchObject({ uploaded: 1, skipped: 0, failed: 1 });
+    expect((uploadBatch.mock.calls[0][0] as { qsos: QSORecord[] }).qsos).toEqual([uploadable]);
+    expect(result.failures).toEqual([expect.objectContaining({ qsoId: 'qso-blocked', retryable: false })]);
+  });
+
   it('marks accepted uploads as sent without querying LoTW reports', async () => {
     const { ctx, updateQSO, applyQsoBatch, setSnapshotRecords } = createContext();
     ctx.fetch.mockImplementation(async () => lotwResponse('ARRL Logbook of the World Status Report\n<eoh>\n'));

@@ -10,4 +10,11 @@ describe('automatic backlog batches', () => {
     expect(await uploadAutomaticBatches(records, upload)).toMatchObject({ submitted: 200, uploaded: 120, failed: 130 });
     expect(upload.mock.calls.map(([batch]) => batch.length)).toEqual([100, 100]);
   });
+  it('keeps uploading later batches after a per-QSO refusal', async () => {
+    const records = Array.from({ length: 250 }, (_, i) => ({ id: String(i) } as QSORecord));
+    const upload = vi.fn().mockResolvedValueOnce({ submitted: 100, uploaded: 99, skipped: 0, failed: 1, failures: [{ code: 'rejected', qsoId: '0', retryable: false }] })
+      .mockResolvedValue({ submitted: 100, uploaded: 100, skipped: 0, failed: 0 });
+    expect(await uploadAutomaticBatches(records, upload)).toMatchObject({ uploaded: 299, failed: 1 });
+    expect(upload.mock.calls.map(([batch]) => batch.length)).toEqual([100, 100, 50]);
+  });
 });

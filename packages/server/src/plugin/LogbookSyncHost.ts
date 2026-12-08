@@ -30,6 +30,39 @@ function pendingRecordBytes(records: Iterable<QSORecord>): number {
   return total;
 }
 
+/**
+ * Decides which queued records an automatic upload attempt has settled.
+ *
+ * A failure that names a QSO (`qsoId`) belongs to that record: `retryable: false`
+ * means resending the same snapshot cannot succeed, so it leaves the queue (a manual
+ * upload still finds it); otherwise it stays queued. A failure without `qsoId`
+ * (configuration, network, unknown) cannot say which records succeeded, so every
+ * record stays queued except those refused permanently. Records named by no failure
+ * were uploaded or skipped. One permanently refused QSO therefore never keeps the
+ * whole backlog, including later QSOs, failing forever.
+ */
+export function settleAutoUploadRecords(
+  records: readonly QSORecord[],
+  result: SyncUploadResult,
+): { settled: string[]; retained: number } {
+  const failures = result.failures ?? [];
+  const operationFailed = failures.some(failure => !failure.qsoId)
+    || (result.failed > 0 && failures.length === 0);
+  const permanent = new Set<string>();
+  const retryable = new Set<string>();
+  for (const failure of failures) {
+    if (!failure.qsoId) continue;
+    if (failure.retryable === false) permanent.add(failure.qsoId);
+    else retryable.add(failure.qsoId);
+  }
+  const settled: string[] = [];
+  for (const record of records) {
+    const keep = !permanent.has(record.id) && (operationFailed || retryable.has(record.id));
+    if (!keep) settled.push(record.id);
+  }
+  return { settled, retained: records.length - settled.length };
+}
+
 interface RegisteredProvider {
   pluginName: string;
   provider: LogbookSyncProvider;
@@ -657,14 +690,19 @@ export class LogbookSyncHost {
       } else {
         logger.info('Auto-upload completed', audit);
       }
-      if (result.failed === 0 && failures.length === 0) {
-        const remaining = this.pendingAutoRecords.get(key);
-        if (remaining) {
-          for (const record of records) remaining.delete(record.id);
-          if (remaining.size === 0) this.pendingAutoRecords.delete(key);
+      const { settled, retained } = settleAutoUploadRecords(records, result);
+      const attempted = new Map(records.map(record => [record.id, record]));
+      const remaining = this.pendingAutoRecords.get(key);
+      if (remaining && settled.length > 0) {
+        for (const id of settled) {
+          // A newer snapshot queued during the upload is new work, not this attempt's result.
+          if (remaining.get(id) === attempted.get(id)) remaining.delete(id);
         }
-        drainedSuccessfully = await this.persistPendingQueue();
+        if (remaining.size === 0) this.pendingAutoRecords.delete(key);
       }
+      const persisted = settled.length > 0 ? await this.persistPendingQueue() : true;
+      // Retained records wait for the next QSO instead of retrying in a hot loop.
+      drainedSuccessfully = persisted && retained === 0;
       return result;
     }).catch((err) => {
       logger.warn('Auto-upload failed', {

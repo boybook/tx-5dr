@@ -1038,6 +1038,17 @@ the operation. Contact identity compares the ADIF spelling, treating `MFSK` with
 an `FT8` submode as `FT8`; FT4 keeps its existing projection so stored
 checkpoints stay valid.
 
+After each automatic upload the Host settles queued QSOs by failure scope. A
+failure that names a QSO (`qsoId`) with `retryable: false` removes that QSO from
+the queue, since resending the same snapshot cannot succeed; a manual upload still
+finds it. A per-QSO failure that may succeed later keeps only that QSO. A failure
+without `qsoId` (configuration, authentication, network, unknown) keeps every
+queued QSO except the permanently refused ones, so fixing the configuration lets
+the backlog upload with the next QSO. QSOs named by no failure leave the queue.
+Providers therefore report a permanent per-record refusal with `qsoId` and
+`retryable: false`, and account-level refusals once without `qsoId`; a backlog
+split into batches stops only on a failure without `qsoId`.
+
 The automatic-upload queue is capped per provider and callsign and evicts the
 oldest QSOs first; an unreadable queue file is quarantined and the queue starts
 empty instead of blocking engine startup. When a provider cannot be evaluated

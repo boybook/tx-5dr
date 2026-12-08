@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import type { QSORecord } from '@tx5dr/contracts';
 import type { LogbookSyncProvider, SyncUploadOptions, SyncUploadResult } from '@tx5dr/plugin-api';
-import { LogbookSyncHost, type LogbookSyncProviderOwner } from '../LogbookSyncHost.js';
+import { LogbookSyncHost, settleAutoUploadRecords, type LogbookSyncProviderOwner } from '../LogbookSyncHost.js';
 import { resolvePluginPaths } from '../paths.js';
 
 function createQso(id: string): QSORecord {
@@ -303,6 +303,78 @@ describe('LogbookSyncHost', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('drops a permanently refused QSO so later QSOs are not uploaded behind it forever', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tx5dr-sync-queue-'));
+    try {
+      const host = new LogbookSyncHost();
+      await host.initialize(dir);
+      const provider = createProvider(async (_callsign, options) => {
+        const records = options?.records ?? [];
+        const bad = records.filter(record => record.id === 'qso-bad');
+        return {
+          uploaded: records.length - bad.length, skipped: 0, failed: bad.length,
+          failures: bad.map(record => ({ code: 'remote_rejected', message: 'Rejected', qsoId: record.id, retryable: false })),
+        };
+      });
+      host.register('wavelog-sync', provider, createOwner());
+
+      await host.onQSOComplete('BG5DRB', createQso('qso-bad'));
+      await vi.waitFor(() => expect(provider.upload).toHaveBeenCalledTimes(1));
+      await flushAsyncWork();
+      await host.onQSOComplete('BG5DRB', createQso('qso-next'));
+      await vi.waitFor(() => expect(provider.upload).toHaveBeenCalledTimes(2));
+      expect(provider.upload.mock.calls[1]?.[1]?.records.map((record: QSORecord) => record.id)).toEqual(['qso-next']);
+      await host.shutdown();
+    } finally {
+      warn.mockRestore();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the whole backlog after an operation-level failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tx5dr-sync-queue-'));
+    try {
+      const host = new LogbookSyncHost();
+      await host.initialize(dir);
+      let configured = false;
+      const provider = createProvider(async (_callsign, options) => configured
+        ? { uploaded: options?.records?.length ?? 0, skipped: 0, failed: 0 }
+        : { uploaded: 0, skipped: 0, failed: options?.records?.length ?? 0,
+          failures: [{ code: 'station_mismatch', message: 'Station does not match', retryable: false }] });
+      host.register('wavelog-sync', provider, createOwner());
+
+      await host.onQSOComplete('BG5DRB', createQso('qso-1'));
+      await vi.waitFor(() => expect(provider.upload).toHaveBeenCalledTimes(1));
+      await flushAsyncWork();
+      configured = true;
+      await host.onQSOComplete('BG5DRB', createQso('qso-2'));
+      await vi.waitFor(() => expect(provider.upload).toHaveBeenCalledTimes(2));
+
+      expect(provider.upload.mock.calls[1]?.[1]?.records.map((record: QSORecord) => record.id)).toEqual(['qso-1', 'qso-2']);
+      await host.shutdown();
+    } finally {
+      warn.mockRestore();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('settles queued records by failure scope', () => {
+    const records = ['a', 'b', 'c'].map(createQso);
+    expect(settleAutoUploadRecords(records, { uploaded: 3, skipped: 0, failed: 0 })).toEqual({ settled: ['a', 'b', 'c'], retained: 0 });
+    expect(settleAutoUploadRecords(records, { uploaded: 1, skipped: 0, failed: 2, failures: [
+      { code: 'x', message: 'x', qsoId: 'a', retryable: false },
+      { code: 'y', message: 'y', qsoId: 'b', retryable: true },
+    ] })).toEqual({ settled: ['a', 'c'], retained: 1 });
+    expect(settleAutoUploadRecords(records, { uploaded: 0, skipped: 0, failed: 3, failures: [
+      { code: 'net', message: 'net', retryable: true },
+      { code: 'x', message: 'x', qsoId: 'c', retryable: false },
+    ] })).toEqual({ settled: ['c'], retained: 2 });
+    // A failure count without structured failures is treated as unknown and keeps everything.
+    expect(settleAutoUploadRecords(records, { uploaded: 0, skipped: 0, failed: 1 })).toEqual({ settled: [], retained: 3 });
   });
 
   it('buffers later auto-upload QSOs until the current upload finishes', async () => {

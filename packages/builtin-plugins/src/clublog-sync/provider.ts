@@ -1,3 +1,4 @@
+import { currentUploadRecords } from '../_shared/current-upload-records.js';
 import { SyncOperationGate, SyncBusyError, busyUpload, busyDownload } from '../_shared/sync-operation-gate.js';
 import type {
   LogbookSyncProvider,
@@ -346,7 +347,9 @@ export class ClubLogSyncProvider implements LogbookSyncProvider {
     options: SyncUploadOptions,
   ): Promise<SyncUploadResult> {
     const ledger = this.getLedger(callsign);
-    const records = options.records ?? [];
+    // Queued snapshots can be stale: upload the current record, and let a deleted
+    // QSO leave the automatic queue instead of being sent or failing forever.
+    const records = await currentUploadRecords(this.ctx.logbook.forCallsign(callsign), options.records ?? []);
     let uploaded = 0;
     let skipped = 0;
     let failed = 0;
@@ -367,6 +370,8 @@ export class ClubLogSyncProvider implements LogbookSyncProvider {
           qsoId: issue.qsoId,
           qsoCallsign: issue.qsoCallsign,
           detail: issue.detail,
+          // Resending the same record cannot fix missing data; the user edits it instead.
+          retryable: false,
           config,
           apiKey,
         })));
@@ -381,6 +386,17 @@ export class ClubLogSyncProvider implements LogbookSyncProvider {
         } else if (result.status === 'duplicate') {
           skipped++;
           this.markUploaded(callsign, ledger, qso, 'duplicate', 'realtime');
+        } else if (result.status === 'forbidden') {
+          // Account-level refusal: every queued record is unsent and stays queued.
+          failed += records.length - uploaded - skipped - failed;
+          failures.push(this.createFailure(this.codeForRealtimeStatus(result.status), result.message, {
+            operation: 'upload',
+            source: 'remote',
+            httpStatus: result.httpStatus,
+            config,
+            apiKey,
+          }));
+          break;
         } else {
           failed++;
           failures.push(this.createQsoFailure(qso, this.codeForRealtimeStatus(result.status), result.message, {
@@ -389,7 +405,6 @@ export class ClubLogSyncProvider implements LogbookSyncProvider {
             config,
             apiKey,
           }));
-          if (result.status === 'forbidden') break;
         }
       } catch (error) {
         failed++;
