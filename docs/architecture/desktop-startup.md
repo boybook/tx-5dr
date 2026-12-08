@@ -8,7 +8,10 @@ startup readiness checks. In development (`yarn dev:app`), `scripts/dev-runtime.
 starts the backend (`tsx watch`), Vite HMR, `desktop-supervisor` (`tsc --watch`), and
 `tauri dev`; the supervisor attaches to the external backend ready file and Vite dev
 server before launching `client-tools/src/proxy.js` on a dedicated gateway port
-(`TX5DR_APP_GATEWAY_PORT`) with `DEV_WEB_TARGET`. Packaged `TX-5DR` owns both child
+(`TX5DR_APP_GATEWAY_PORT`) with `DEV_WEB_TARGET`. The shell opens its loading window
+as soon as the supervisor is built, so the supervisor's build must not depend on the
+server build: it only reads the server build identity at runtime, which
+`dev-runtime.js` mirrors from the canonical source file. Packaged `TX-5DR` owns both child
 processes using the bundled portable Node runtime. Backend identity and negotiated
 ports remain governed by `backendPortNegotiation.ts` and the ready files.
 

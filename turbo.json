@@ -46,6 +46,25 @@
         "^build"
       ]
     },
+    "@tx5dr/desktop-supervisor#build": {
+      "dependsOn": [
+        "@tx5dr/contracts#build",
+        "@tx5dr/core#build",
+        "@tx5dr/shared-config#build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "@tx5dr/desktop-supervisor#dev": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": [
+        "@tx5dr/contracts#build",
+        "@tx5dr/core#build",
+        "@tx5dr/shared-config#build"
+      ]
+    },
     "lint": {
       "outputs": []
     },

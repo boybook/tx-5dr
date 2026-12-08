@@ -69,6 +69,24 @@ function withPreserveSymlinks(nodeOptions = '') {
   return Array.from(flags).join(' ');
 }
 
+// The desktop supervisor reads the Host build identity from the server package
+// export (`dist/generated/buildInfo.json`, a verbatim tsc copy of the canonical
+// source file). Dev does not build the server, so mirror the canonical file
+// instead of gating the Tauri window on a full server build.
+function syncServerBuildInfoForSupervisor() {
+  const source = path.join(PROJECT_ROOT, 'packages', 'server', 'src', 'generated', 'buildInfo.json');
+  const target = path.join(PROJECT_ROOT, 'packages', 'server', 'dist', 'generated', 'buildInfo.json');
+  const content = fs.readFileSync(source);
+  try {
+    if (fs.readFileSync(target).equals(content)) return;
+  } catch {
+    // Missing on a fresh checkout.
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, content);
+  console.log('[dev-runtime] Synced server build info for the desktop supervisor');
+}
+
 async function startTurbo() {
   const pluginDirectory = process.env.TX5DR_PLUGINS_DIR
     || (fs.existsSync(LOCAL_MARKETPLACE_PLUGIN_DIR) ? LOCAL_MARKETPLACE_PLUGIN_DIR : null);
@@ -86,6 +104,9 @@ async function startTurbo() {
         [selectedServerPort, selectedWebPort],
       )
     : null;
+  if (mode === 'app') {
+    syncServerBuildInfoForSupervisor();
+  }
   try {
     fs.unlinkSync(serverReadyFile);
   } catch {
