@@ -1,6 +1,7 @@
-import type { LogbookLiveDecode, LogbookLiveDecodesUpdate } from '@tx5dr/contracts';
+import type { LiveDecode, LiveDecodesUpdate, LogbookAnalysis } from '@tx5dr/contracts';
 import {
   HighlightType,
+  getHighlightPriority,
   resolveHighestPriorityHighlight,
   type DisplayNotificationSettings,
 } from './displayNotificationSettings';
@@ -22,32 +23,89 @@ export const LIVE_DECODE_SLOTS = 4;
 /** A station heard within one cycle (either period) can still be answered. */
 const FRESH_SLOT_AGE = 1;
 
+/**
+ * A heard station judged through the operator lens (see applyOperatorLens):
+ * `analysis` is the logbook verdict the map shows for it.
+ */
+export type JudgedLiveDecode = LiveDecode & { analysis?: LogbookAnalysis };
+
+export type LiveSlot = Omit<LiveDecodesUpdate, 'decodes'> & { decodes: JudgedLiveDecode[] };
+
 export interface LiveDecodeView {
-  operatorId: string;
   band?: string;
   slotMs: number;
   /** Newest slot first. */
-  slots: LogbookLiveDecodesUpdate[];
+  slots: LiveSlot[];
 }
 
 /**
- * Adds or replaces a slot. A band or operator change starts a new view: the
- * old band's stations are not on air here any more.
+ * Adds or replaces a slot. A band change starts a new view: the old band's
+ * stations are not on air here any more.
  */
-export function applyLiveDecodesUpdate(previous: LiveDecodeView | null, update: LogbookLiveDecodesUpdate): LiveDecodeView {
-  const sameView = previous
-    && previous.operatorId === update.operatorId
-    && (previous.band ?? '') === (update.band ?? '');
+export function applyLiveDecodesUpdate(previous: LiveDecodeView | null, update: LiveDecodesUpdate): LiveDecodeView {
+  const sameView = previous && (previous.band ?? '') === (update.band ?? '');
   const others = sameView ? previous.slots.filter(slot => slot.slotId !== update.slotId) : [];
   const slots = [...others, update]
     .sort((left, right) => right.slotStartMs - left.slotStartMs);
   const newest = slots[0]?.slotStartMs ?? update.slotStartMs;
   const oldest = newest - (LIVE_DECODE_SLOTS - 1) * update.slotMs;
   return {
-    operatorId: update.operatorId,
     band: update.band,
     slotMs: update.slotMs,
     slots: slots.filter(slot => slot.slotStartMs >= oldest),
+  };
+}
+
+/** Which operators' logbooks the live map judges stations against. */
+export type OperatorLens = { kind: 'all'; operatorIds: readonly string[] } | { kind: 'operator'; operatorId: string };
+
+/**
+ * Operators a station is new for, best first, with what it is new as. Read
+ * from the station-wide feed's per-operator analysis.
+ */
+export function getOperatorNeeds(
+  decode: LiveDecode,
+  operatorIds: readonly string[],
+  settings: DisplayNotificationSettings,
+): Array<{ operatorId: string; highlight: HighlightType }> {
+  const byOperator = decode.analysisByOperator;
+  if (!byOperator) return [];
+  return operatorIds
+    .flatMap((operatorId) => {
+      const analysis = byOperator[operatorId];
+      const highlight = analysis ? resolveHighestPriorityHighlight(analysis, settings) : null;
+      return highlight ? [{ operatorId, highlight }] : [];
+    })
+    .sort((left, right) => getHighlightPriority(left.highlight) - getHighlightPriority(right.highlight));
+}
+
+/**
+ * The station-wide feed seen through an operator lens: each decode gets the
+ * analysis the station is judged by, so the rest of the map reads it as a
+ * single-operator feed. One operator: its logbook. All operators: the one the
+ * station is most needed by, so "new for anyone" shows as needed.
+ */
+export function applyOperatorLens(
+  view: LiveDecodeView | null,
+  lens: OperatorLens,
+  settings: DisplayNotificationSettings,
+): LiveDecodeView | null {
+  if (!view) return null;
+  const operatorIds = lens.kind === 'operator' ? [lens.operatorId] : lens.operatorIds;
+  return {
+    ...view,
+    slots: view.slots.map(slot => ({
+      ...slot,
+      decodes: slot.decodes.map((decode): JudgedLiveDecode => {
+        const byOperator = decode.analysisByOperator;
+        if (!byOperator) return { ...decode, analysis: undefined };
+        const best = getOperatorNeeds(decode, operatorIds, settings)[0];
+        const analysis = best
+          ? byOperator[best.operatorId]
+          : operatorIds.map(id => byOperator[id]).find(Boolean);
+        return { ...decode, analysis };
+      }),
+    })),
   };
 }
 
@@ -55,7 +113,7 @@ export type LiveStationTier = 1 | 2 | 3 | 4;
 
 export interface LiveStation {
   callsign: string;
-  decode: LogbookLiveDecode;
+  decode: JudgedLiveDecode;
   slotStartMs: number;
   /** Receive slots since this station was last heard; 0 is the current one. */
   ageSlots: number;

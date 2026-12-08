@@ -187,13 +187,28 @@ describe('logbook globe live stations', () => {
         ],
       }],
     };
-    const rendered = render(<RecentQSOGlobeCard {...props} liveDecodes={liveDecodes} />);
+    const rendered = render(<RecentQSOGlobeCard {...props} variant="live" liveDecodes={liveDecodes} />);
     await act(async () => {});
     expect(mocks.props.pointsData).toBeUndefined();
     expect(rendered.getByText('globe.liveSummary')).toBeTruthy();
 
     act(() => { fireEvent.click(rendered.getByLabelText('globe.hideLive')); });
     expect(rendered.queryByText('globe.liveSummary')).toBeNull();
+  });
+});
+
+describe('logbook page globe', () => {
+  const props = { logBookId: 'fixture', qsos: [], loading: false, pageSize: 25, pageSizeOptions: [25, 50], onPageSizeChange: () => {} };
+
+  it('shows history only and opens the live map from its button', async () => {
+    const onOpenLiveMap = vi.fn();
+    const rendered = render(<RecentQSOGlobeCard {...props} onOpenLiveMap={onOpenLiveMap} />);
+    await act(async () => {});
+    expect(rendered.queryByLabelText('globe.hideLive')).toBeNull();
+    expect(rendered.getByLabelText('globe.hideQsoHistory')).toBeTruthy();
+
+    act(() => { fireEvent.click(rendered.getByText('globe.openLiveMap')); });
+    expect(onOpenLiveMap).toHaveBeenCalledOnce();
   });
 });
 

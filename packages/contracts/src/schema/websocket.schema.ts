@@ -162,13 +162,13 @@ export enum WSMessageType {
   LOGBOOK_WRITE_FAILED = 'logbookWriteFailed',
   // 仅通知的日志本变更事件（专用于日志本WS）
   LOGBOOK_CHANGE_NOTICE = 'logbookChangeNotice',
-  // PSK Reporter reception feedback for the followed callsigns (logbook WS only)
+  // PSK Reporter reception feedback for the followed callsigns (live WS only)
   PSKREPORTER_RECEPTION_UPDATE = 'pskreporterReceptionUpdate',
-  // Decodes of the latest receive slots, analysed for the page's operator (logbook WS only)
-  LOGBOOK_LIVE_DECODES = 'logbookLiveDecodes',
-  // Pick a heard station as an operator's QSO target from a logbook page, and its answer (logbook WS only)
-  LOGBOOK_SELECT_TARGET = 'logbookSelectTarget',
-  LOGBOOK_SELECT_TARGET_RESULT = 'logbookSelectTargetResult',
+  // Decodes of the latest receive slots, analysed per operator (live WS only)
+  LIVE_DECODES = 'liveDecodes',
+  // Pick a heard station as an operator's QSO target from the live map, and its answer (live WS only)
+  LIVE_SELECT_TARGET = 'liveSelectTarget',
+  LIVE_SELECT_TARGET_RESULT = 'liveSelectTargetResult',
   
   // ===== 电台连接管理 =====
   RADIO_STATUS_CHANGED = 'radioStatusChanged',
@@ -1905,6 +1905,10 @@ export const WSAccessDeniedDataSchema = z.object({
     'authentication_timeout',
     'handshake_timeout',
     'ip_limit_reached',
+    /** The token is missing, invalid, revoked or expired (live map socket). */
+    'unauthenticated',
+    /** The token's role does not allow this socket (live map socket). */
+    'forbidden',
   ]),
   current: z.number().int().nonnegative().optional(),
   limit: z.number().int().positive().optional(),
@@ -2299,8 +2303,8 @@ export interface DigitalRadioEngineEvents {
   logbookHealthChanged: (data: { logBookId: string; health: z.infer<typeof LogbookHealthSchema> }) => void;
   logbookWriteFailed: (data: z.infer<typeof WSLogbookWriteFailedMessageSchema>['data']) => void;
   pskreporterReceptionUpdate: (data: import('./pskreporter.schema.js').PSKReporterReceptionUpdate) => void;
-  logbookLiveDecodes: (data: import('./logbook-live.schema.js').LogbookLiveDecodesUpdate) => void;
-  logbookSelectTargetResult: (data: import('./logbook-live.schema.js').LogbookSelectTargetResult) => void;
+  liveDecodes: (data: import('./live.schema.js').LiveDecodesUpdate) => void;
+  liveSelectTargetResult: (data: import('./live.schema.js').LiveSelectTargetResult) => void;
   textMessage: (data: z.infer<typeof WSTextMessageSchema>['data']) => void;
 
   /** @deprecated Tuner state is now delivered via radioCapabilityChanged event (id='tuner_switch') */

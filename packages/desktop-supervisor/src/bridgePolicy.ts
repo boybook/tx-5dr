@@ -64,6 +64,7 @@ const PLUGIN_PAGE_DENIED: ReadonlySet<DesktopBridgeCapability> = new Set([
 const CHANNEL_CAPABILITY: Readonly<Record<string, DesktopBridgeCapability>> = {
   'window:openAbout': 'windows',
   'window:openLogbook': 'windows',
+  'window:openLiveMap': 'windows',
   'window:openPluginPage': 'windows',
   'window:openSpectrumWindow': 'windows',
   'shell:openExternal': 'externalLinks',

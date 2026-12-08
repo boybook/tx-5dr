@@ -129,6 +129,15 @@ vi.mock('../websocket/LogbookWSServer.js', () => ({
   resolveLogbookConnectionParams: (_manager: unknown, params: Record<string, unknown>) => params,
 }));
 
+vi.mock('../websocket/LiveWSServer.js', () => ({
+  LiveWSServer: class {
+    addConnection() {}
+    cleanup() {}
+  },
+  LIVE_CLOSE_CODES: { unauthenticated: 4001, forbidden: 4003, tooMany: 4429 },
+  denyLiveSocket: () => {},
+}));
+
 vi.mock('../device-ui/DeviceUiWSServer.js', () => ({
   DeviceUiWSServer: class {
     getProjectionService() { return {}; }

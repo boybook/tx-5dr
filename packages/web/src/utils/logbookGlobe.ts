@@ -1,4 +1,5 @@
 import type {
+  LogBookWorkedGridItem,
   OperatorStatus,
   QSORecord,
   StationInfo,
@@ -56,6 +57,8 @@ export interface GlobeArc {
   dashLength?: number;
   dashGap?: number;
   dashAnimateTime?: number;
+  /** In-progress arcs: the operator working this QSO. */
+  operatorId?: string;
 }
 
 export interface GlobeRing {
@@ -142,11 +145,13 @@ function isRecentQsoHighlightCandidate(startTime: number, now = Date.now()): boo
   return ageMs >= 0 && ageMs <= RECENT_QSO_HIGHLIGHT_WINDOW_MS;
 }
 
-function buildHighlightedRemoteRing(lat: number, lng: number): GlobeRing {
+function buildHighlightedRemoteRing(lat: number, lng: number, rgb?: string): GlobeRing {
   return {
     lat,
     lng,
-    color: ['rgba(244, 63, 94, 0.92)', 'rgba(248, 113, 113, 0.42)', 'rgba(248, 113, 113, 0.04)'],
+    color: rgb
+      ? [`rgba(${rgb}, 0.92)`, `rgba(${rgb}, 0.42)`, `rgba(${rgb}, 0.04)`]
+      : ['rgba(244, 63, 94, 0.92)', 'rgba(248, 113, 113, 0.42)', 'rgba(248, 113, 113, 0.04)'],
     maxRadius: 4.4,
     propagationSpeed: 2.8,
     repeatPeriod: 1400,
@@ -335,10 +340,42 @@ export function buildPagedQSOGlobeModel(qsos: QSORecord[], stationInfo?: Station
  * that same point. The station info and operator grids are only fallbacks for
  * a page without one.
  */
+export interface InProgressModelOptions {
+  /** RGB triplet per operator; the arcs keep the default colour without one. */
+  operatorColors?: ReadonlyMap<string, string>;
+  /**
+   * Arcs leave from each operator's own grid when it is valid (the live map,
+   * where operators of one station may sit at different locations).
+   */
+  fromOperatorGrid?: boolean;
+}
+
+/**
+ * Where each operator transmits from, when it differs from the station point:
+ * the live map marks these as extra home points.
+ */
+export function getOperatorHomes(
+  operators: readonly OperatorStatus[],
+  home: { lat: number; lng: number } | null,
+): Array<{ operatorId: string; grid: string; lat: number; lng: number }> {
+  const seen = new Set<string>();
+  return operators.flatMap((op) => {
+    const grid = op.context?.myGrid?.trim().toUpperCase();
+    const coords = grid ? gridToCoordinates(grid) : null;
+    if (!grid || !coords) return [];
+    if (home && haversineDistanceKm(home.lat, home.lng, coords.lat, coords.lon) < 1) return [];
+    const key = grid.slice(0, 6);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ operatorId: op.id, grid, lat: coords.lat, lng: coords.lon }];
+  });
+}
+
 export function buildInProgressQSOGlobeModel(
   operators: OperatorStatus[],
   stationInfo?: StationInfo | null,
   home?: { lat: number; lng: number } | null,
+  options: InProgressModelOptions = {},
 ): { arcs: GlobeArc[]; rings: GlobeRing[] } {
   const fallbackStationCoords = stationInfo?.qth?.latitude != null && stationInfo?.qth?.longitude != null
     ? { lat: stationInfo.qth.latitude, lon: stationInfo.qth.longitude }
@@ -375,13 +412,17 @@ export function buildInProgressQSOGlobeModel(
     const coords = gridToCoordinates(op.context.targetGrid);
     if (!coords) continue;
 
-    const distanceKm = haversineDistanceKm(homePoint.lat, homePoint.lng, coords.lat, coords.lon);
+    const ownGrid = options.fromOperatorGrid && op.context.myGrid ? gridToCoordinates(op.context.myGrid) : null;
+    const start = ownGrid ? { lat: ownGrid.lat, lng: ownGrid.lon } : homePoint;
+    const rgb = options.operatorColors?.get(op.id);
+    const distanceKm = haversineDistanceKm(start.lat, start.lng, coords.lat, coords.lon);
     arcs.push({
-      startLat: homePoint.lat,
-      startLng: homePoint.lng,
+      startLat: start.lat,
+      startLng: start.lng,
       endLat: coords.lat,
       endLng: coords.lon,
-      color: `rgba(${HIGHLIGHT_ARC_COLOR}, 0.85)`,
+      color: `rgba(${rgb ?? HIGHLIGHT_ARC_COLOR}, 0.85)`,
+      operatorId: op.id,
       altitude: getRenderedArcAltitude(distanceKm, true),
       stroke: getArcStroke(distanceKm, true),
       dashLength: 0.1,
@@ -397,7 +438,7 @@ export function buildInProgressQSOGlobeModel(
       frequency: op.context.frequency ?? 0,
     });
 
-    rings.push(buildHighlightedRemoteRing(coords.lat, coords.lon));
+    rings.push(buildHighlightedRemoteRing(coords.lat, coords.lon, rgb));
   }
 
   return { arcs, rings };
@@ -445,4 +486,19 @@ export function keepDatumObjects<T extends object>(
     return shown;
   });
   return { items, byKey };
+}
+
+/** Worked grids of several logbooks as one: counts add up per grid. */
+export function mergeWorkedGridItems(lists: ReadonlyArray<readonly LogBookWorkedGridItem[]>): LogBookWorkedGridItem[] {
+  if (lists.length === 1) return [...lists[0]];
+  const byGrid = new Map<string, LogBookWorkedGridItem>();
+  for (const list of lists) {
+    for (const item of list) {
+      const known = byGrid.get(item.grid);
+      byGrid.set(item.grid, known
+        ? { grid: item.grid, count: known.count + item.count, confirmedCount: known.confirmedCount + item.confirmedCount }
+        : { ...item });
+    }
+  }
+  return Array.from(byGrid.values());
 }

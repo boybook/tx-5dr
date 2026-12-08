@@ -71,6 +71,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::bridge_window_open_about,
             commands::bridge_window_open_logbook,
+            commands::bridge_window_open_live_map,
             commands::bridge_window_open_plugin_page,
             commands::bridge_window_open_spectrum,
             commands::bridge_window_zoom,
@@ -255,6 +256,7 @@ mod acl_tests {
         for origin in [&loopback_http, &remote_gateway, &loopback_https, &Origin::Local] {
             for cmd in [
                 "bridge_window_open_logbook",
+                "bridge_window_open_live_map",
                 "bridge_window_open_about",
                 "bridge_window_open_plugin_page",
                 "bridge_window_open_spectrum",

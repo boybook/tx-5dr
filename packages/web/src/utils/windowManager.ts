@@ -139,6 +139,51 @@ export async function openSpectrumWindow(): Promise<SpectrumWindowPresentation> 
   return 'current-page';
 }
 
+const LIVE_MAP_BROWSER_WINDOW_NAME = 'tx5dr-livemap';
+let liveMapBrowserWindow: Window | null = null;
+
+export interface LiveMapWindowOptions {
+  /** Operator the map's lens starts on; all operators without one. */
+  operatorId?: string;
+}
+
+/**
+ * Opens the live map: the station-wide map of what is on air now. Browsers
+ * reuse one named tab, so repeated clicks focus the open map.
+ */
+export function openLiveMapWindow(options: LiveMapWindowOptions = {}): void {
+  const params = new URLSearchParams();
+  if (options.operatorId) params.set('operatorId', options.operatorId);
+  const queryString = params.toString();
+
+  const hostWindowApi = window.electronAPI?.window;
+  if (hostWindowApi?.openLiveMapWindow) {
+    Promise.resolve(hostWindowApi.openLiveMapWindow(queryString)).catch((error: unknown) => {
+      logger.error('Failed to open live map window', error);
+    });
+    return;
+  }
+
+  const url = new URL(`livemap.html${queryString ? `?${queryString}` : ''}`, document.baseURI).toString();
+  if (isAndroid()) {
+    window.location.assign(url);
+    return;
+  }
+  if (liveMapBrowserWindow && !liveMapBrowserWindow.closed) {
+    // The lens is chosen in the map itself; a focused map keeps its own.
+    liveMapBrowserWindow.focus();
+    return;
+  }
+  const newWindow = window.open(url, LIVE_MAP_BROWSER_WINDOW_NAME);
+  if (newWindow) {
+    liveMapBrowserWindow = newWindow;
+    newWindow.focus();
+    return;
+  }
+  logger.warn('Live map popup was blocked; opening in the current tab');
+  window.location.assign(url);
+}
+
 /**
  * 打开通联日志窗口
  */

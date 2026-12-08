@@ -1,0 +1,63 @@
+import React from 'react';
+import { UserRole } from '@tx5dr/contracts';
+import LazyLogbookGlobe from '../logbook/LazyLogbookGlobe';
+import { useHasMinRole } from '../../store/authStore';
+import OperatorLensBar from './OperatorLensBar';
+import LiveMapConnectionNotice from './LiveMapConnectionNotice';
+import LiveMapBandNotice from './LiveMapBandNotice';
+import { useOperatorLens } from './useOperatorLens';
+import { useLiveTargeting } from './useLiveTargeting';
+
+interface LiveMapGlobeProps {
+  /** Operator the lens starts on (`?operatorId=`); otherwise the last choice. */
+  initialOperatorId?: string;
+}
+
+const EMPTY_QSOS: never[] = [];
+const EMPTY_PAGE_SIZES: number[] = [];
+const noop = () => {};
+
+/**
+ * The live map: the feed seen through the operator lens, drawn by the shared
+ * globe in its `live` variant. Must sit inside LiveFeedProvider.
+ */
+const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId }) => {
+  const view = useOperatorLens(initialOperatorId);
+  const targeting = useLiveTargeting(view);
+  const isAdmin = useHasMinRole(UserRole.ADMIN);
+
+  return (
+    <div className="relative h-full w-full">
+      <LazyLogbookGlobe
+        variant="live"
+        fillViewport
+        logBookId=""
+        logBookIds={view.logBookIds}
+        qsos={EMPTY_QSOS}
+        loading={false}
+        bandFilter={view.band}
+        pageSize={0}
+        pageSizeOptions={EMPTY_PAGE_SIZES}
+        onPageSizeChange={noop}
+        operators={view.lensOperators}
+        operatorColors={view.colors}
+        reception={view.reception}
+        canEnableReception={isAdmin}
+        liveDecodes={view.liveDecodes}
+        liveTargeting={targeting}
+        topOverlay={(
+          <OperatorLensBar
+            operators={view.operators}
+            colors={view.colors}
+            value={view.selection}
+            onChange={view.select}
+          />
+        )}
+      />
+      <LiveMapBandNotice />
+      <LiveMapConnectionNotice />
+    </div>
+  );
+};
+
+export default LiveMapGlobe;

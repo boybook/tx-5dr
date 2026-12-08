@@ -16,6 +16,7 @@ import { AppBrandAboutLink } from '../components/common/AppBrandAboutLink';
 import { ClockDisplay } from '../components/system/ClockDisplay';
 import { RemoteAccessPopover } from '../components/system/RemoteAccessPopover';
 import { StationInfoPopover, useStationTagVisible } from '../components/station/StationInfoPopover';
+import { LiveMapButton } from '../components/livemap/LiveMapButton';
 import { useConnection, useRadioModeState } from '../store/radioStore';
 import { useHasMinRole } from '../store/authStore';
 import { isElectron } from '../utils/config';
@@ -112,7 +113,10 @@ export function ImageLeftLayout() {
             data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
-            <StationInfoPopover />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <StationInfoPopover />
+              <LiveMapButton />
+            </div>
           </div>
         </div>
         <div

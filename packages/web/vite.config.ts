@@ -94,6 +94,7 @@ export default defineConfig({
         logbook: resolve(__dirname, 'logbook.html'),
         pluginPage: resolve(__dirname, 'plugin-page.html'),
         spectrum: resolve(__dirname, 'spectrum.html'),
+        liveMap: resolve(__dirname, 'livemap.html'),
         about: resolve(__dirname, 'about.html'),
         stationManager: resolve(__dirname, 'station-manager.html'),
       },

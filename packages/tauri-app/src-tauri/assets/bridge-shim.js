@@ -276,6 +276,7 @@
         ? {
             openAbout: () => invoke('bridge_window_open_about'),
             openLogbookWindow: (queryString) => invoke('bridge_window_open_logbook', { queryString }),
+            openLiveMapWindow: (queryString) => invoke('bridge_window_open_live_map', { queryString }),
             openPluginPageWindow: (queryString) => invoke('bridge_window_open_plugin_page', { queryString }),
             openSpectrumWindow: () => invoke('bridge_window_open_spectrum'),
             onSpectrumWindowClosed: (cb) => listen('tx5dr:spectrum-window-closed', () => cb()),

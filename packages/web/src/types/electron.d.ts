@@ -199,6 +199,7 @@ interface ElectronAPI {
   window?: {
     openAbout?(): Promise<void>;
     openLogbookWindow?(queryString: string): Promise<void>;
+    openLiveMapWindow?(queryString: string): Promise<void>;
     openPluginPageWindow?(queryString: string): Promise<void>;
     openSpectrumWindow?(): Promise<void>;
     onSpectrumWindowClosed?(callback: () => void): () => void;

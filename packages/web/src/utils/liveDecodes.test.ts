@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { LogbookLiveDecode, LogbookLiveDecodesUpdate } from '@tx5dr/contracts';
-import { DEFAULT_DISPLAY_SETTINGS, type DisplayNotificationSettings } from './displayNotificationSettings';
+import { DEFAULT_DISPLAY_SETTINGS, getDefaultDisplayNotificationSettings, type DisplayNotificationSettings } from './displayNotificationSettings';
 import {
   applyLiveDecodesUpdate,
+  applyOperatorLens,
+  type JudgedLiveDecode,
+  type LiveSlot,
+  getOperatorNeeds,
   buildLiveStations,
   getDistanceAndBearing,
   type LiveDecodeView,
@@ -11,7 +14,7 @@ import {
 const SLOT_MS = 15_000;
 const T0 = Date.UTC(2026, 10, 24, 8, 0, 0);
 
-function decode(callsign: string, overrides: Partial<LogbookLiveDecode> = {}): LogbookLiveDecode {
+function decode(callsign: string, overrides: Partial<JudgedLiveDecode> = {}): JudgedLiveDecode {
   return {
     callsign,
     message: `CQ ${callsign} PM95`,
@@ -25,11 +28,11 @@ function decode(callsign: string, overrides: Partial<LogbookLiveDecode> = {}): L
   };
 }
 
-function slot(index: number, decodes: LogbookLiveDecode[], band = '20m'): LogbookLiveDecodesUpdate {
-  return { operatorId: 'op', slotId: `s${index}`, slotStartMs: T0 + index * SLOT_MS, slotMs: SLOT_MS, band, decodes };
+function slot(index: number, decodes: JudgedLiveDecode[], band = '20m'): LiveSlot {
+  return { slotId: `s${index}`, slotStartMs: T0 + index * SLOT_MS, slotMs: SLOT_MS, band, decodes };
 }
 
-function view(...slots: LogbookLiveDecodesUpdate[]): LiveDecodeView {
+function view(...slots: LiveSlot[]): LiveDecodeView {
   return slots.reduce<LiveDecodeView | null>((current, next) => applyLiveDecodesUpdate(current, next), null)!;
 }
 
@@ -118,5 +121,37 @@ describe('getDistanceAndBearing', () => {
     expect(route.bearingDeg).toBeGreaterThan(65);
     expect(route.bearingDeg).toBeLessThan(80);
     expect(getDistanceAndBearing({ lat: 0, lng: 0 }, { lat: 10, lng: 0 }).bearingDeg).toBeCloseTo(0);
+  });
+});
+
+describe('applyOperatorLens', () => {
+  const lensSettings = getDefaultDisplayNotificationSettings();
+  const stationView = (): LiveDecodeView => ({
+    band: '20m',
+    slotMs: 15_000,
+    slots: [{
+      slotId: 's', slotStartMs: 0, slotMs: 15_000, band: '20m',
+      decodes: [{
+        callsign: 'JA1ABC', message: 'CQ JA1ABC PM95', messageType: 'cq', snr: -8, dt: 0, freq: 1200,
+        analysisByOperator: {
+          a: { isNewCallsign: true },
+          b: { isNewDxccEntity: true },
+        },
+      }],
+    }],
+  });
+
+  it('judges a station by one operator, or by the operator it is most needed by', () => {
+    const single = applyOperatorLens(stationView(), { kind: 'operator', operatorId: 'a' }, lensSettings);
+    expect(single?.slots[0].decodes[0].analysis).toEqual({ isNewCallsign: true });
+    const all = applyOperatorLens(stationView(), { kind: 'all', operatorIds: ['a', 'b'] }, lensSettings);
+    expect(all?.slots[0].decodes[0].analysis).toEqual({ isNewDxccEntity: true });
+    expect(getOperatorNeeds(stationView().slots[0].decodes[0], ['a', 'b'], lensSettings).map(need => need.operatorId)).toEqual(['b', 'a']);
+  });
+
+  it('keeps a station-wide view across updates without an operator', () => {
+    const first = applyLiveDecodesUpdate(null, { ...stationView().slots[0], slotStartMs: 0 });
+    const second = applyLiveDecodesUpdate(first, { ...stationView().slots[0], slotId: 't', slotStartMs: 15_000 });
+    expect(second.slots).toHaveLength(2);
   });
 });

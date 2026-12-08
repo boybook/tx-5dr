@@ -350,6 +350,58 @@ pub async fn open_logbook_window(app: &AppHandle, meta: &WindowBridgeMeta, query
     Ok(())
 }
 
+pub async fn open_live_map_window(app: &AppHandle, meta: &WindowBridgeMeta, query_string: &str) -> Result<(), String> {
+    let origin = resolve_origin(app, meta)?;
+    let path = if query_string.is_empty() {
+        "/livemap.html".to_string()
+    } else {
+        format!("/livemap.html?{query_string}")
+    };
+    let target_url = station_page_url(app, meta, &origin, &path).await;
+    let label = next_window_label("livemap");
+    let init_script = build_bridge_init_script(meta.kind, false);
+
+    let mut builder = WebviewWindowBuilder::new(
+        app,
+        &label,
+        WebviewUrl::External(target_url.parse().map_err(|e| format!("invalid_url:{e}"))?),
+    )
+    .title("TX-5DR Live Map")
+    .inner_size(1280.0, 820.0)
+    .min_inner_size(640.0, 420.0)
+    .initialization_script(&init_script);
+
+    let isolation_id = (meta.kind == SenderKind::Remote).then_some(meta.station_id.as_str());
+    builder = apply_platform_window_defaults(app, builder, isolation_id);
+    if meta.kind == SenderKind::Remote {
+        let origin_guard = origin.clone();
+        builder = builder.on_navigation(move |nav_url| match classify_station_navigation(nav_url.as_str(), &origin_guard) {
+            NavigationDecision::Allow => true,
+            NavigationDecision::External => {
+                let _ = open::that(nav_url.as_str());
+                false
+            }
+            NavigationDecision::Deny => false,
+        });
+    }
+
+    let window = builder.build().map_err(|e| format!("live_map_window_failed:{e}"))?;
+    enable_linux_media(&window);
+
+    let state = app.state::<AppState>();
+    state.register_window(label.clone(), meta.clone());
+    let app_clone = app.clone();
+    let label_clone = label.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            if let Some(s) = app_clone.try_state::<AppState>() {
+                s.unregister_window(&label_clone);
+            }
+        }
+    });
+    Ok(())
+}
+
 pub async fn open_plugin_page_window(app: &AppHandle, meta: &WindowBridgeMeta, query_string: &str) -> Result<(), String> {
     let origin = resolve_origin(app, meta)?;
     let target_url = station_page_url(app, meta, &origin, &format!("/plugin-page.html?{query_string}")).await;

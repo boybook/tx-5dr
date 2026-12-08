@@ -12,6 +12,7 @@ import { CWDecoderProvider } from '../hooks/useCWDecoder';
 import { RemoteAccessPopover } from '../components/system/RemoteAccessPopover';
 import { ClockDisplay } from '../components/system/ClockDisplay';
 import { StationInfoPopover, useStationTagVisible } from '../components/station/StationInfoPopover';
+import { LiveMapButton } from '../components/livemap/LiveMapButton';
 import { AppBrandAboutLink } from '../components/common/AppBrandAboutLink';
 import { useConnection, useCurrentOperatorId } from '../store/radioStore';
 import { useHasMinRole } from '../store/authStore';
@@ -94,7 +95,10 @@ export const CWLeftLayout: React.FC = React.memo(() => {
             data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
-            <StationInfoPopover />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <StationInfoPopover />
+              <LiveMapButton />
+            </div>
           </div>
         </div>
         <div

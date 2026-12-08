@@ -1,11 +1,14 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faReply, faXmark } from '@fortawesome/free-solid-svg-icons';
-import type { LogbookSelectTargetResult } from '@tx5dr/contracts';
+import type { LiveSelectTargetResult } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
 import { buildLiveDecodeCardBodyHtml, LIVE_DECODE_CARD_FRAME_STYLE } from '../../utils/liveDecodeCard';
-import type { LiveStation } from '../../utils/liveDecodes';
+import { getOperatorNeeds, type LiveStation } from '../../utils/liveDecodes';
+import { HighlightType } from '../../utils/displayNotificationSettings';
+import { useDisplayNotificationSettings } from '../../hooks/useDisplayNotificationSettings';
+import { operatorColorCss } from '../../utils/operatorColors';
 import type { TargetOperatorOption } from '../../utils/liveTargeting';
 
 /** How the page lets a pinned card call a station. */
@@ -14,8 +17,21 @@ export interface LiveTargeting {
   supported: boolean;
   operators: TargetOperatorOption[];
   defaultOperatorId?: string;
-  select(operatorId: string, station: LiveStation): Promise<LogbookSelectTargetResult>;
+  /** The operator suggested for this station when several could call it. */
+  recommend?(station: LiveStation): string | undefined;
+  /**
+   * A double click may call without asking. False where the caller is
+   * ambiguous (several operators on the live map): the card opens instead.
+   */
+  autoCall?: boolean;
+  select(operatorId: string, station: LiveStation): Promise<LiveSelectTargetResult>;
 }
+
+const NEED_LABEL_KEYS: Record<HighlightType, string> = {
+  [HighlightType.NEW_PREFIX]: 'globe.liveNeedDxcc',
+  [HighlightType.NEW_GRID]: 'globe.liveNeedGrid',
+  [HighlightType.NEW_CALLSIGN]: 'globe.liveNeedCallsign',
+};
 
 interface LiveTargetCardProps {
   station: LiveStation;
@@ -56,7 +72,13 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState({ left: anchor.x + ANCHOR_GAP, top: anchor.y + ANCHOR_GAP, origin: 'top left' });
   const [open, setOpen] = useState(false);
-  const [operatorId, setOperatorId] = useState(targeting?.defaultOperatorId);
+  const { settings } = useDisplayNotificationSettings();
+  const [operatorId, setOperatorId] = useState(() => targeting?.recommend?.(station) ?? targeting?.defaultOperatorId);
+  // What the station is new as, for each operator offered (live map only).
+  const needs = useMemo(() => new Map(
+    getOperatorNeeds(station.decode, targeting?.operators.map(option => option.id) ?? [], settings)
+      .map(need => [need.operatorId, need.highlight]),
+  ), [station.decode, targeting?.operators, settings]);
   const [state, setState] = useState<CallState>({ kind: 'idle' });
   const mountedRef = useRef(true);
   const autoCalledRef = useRef(false);
@@ -88,10 +110,16 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
 
   // The operator list can arrive after the card opens.
   useEffect(() => {
-    if (!operatorId && targeting?.defaultOperatorId) setOperatorId(targeting.defaultOperatorId);
-  }, [operatorId, targeting?.defaultOperatorId]);
+    if (operatorId) return;
+    const suggested = targeting?.recommend?.(station) ?? targeting?.defaultOperatorId;
+    if (suggested) setOperatorId(suggested);
+  }, [operatorId, targeting, station]);
 
   const canCall = Boolean(targeting?.supported && operatorId) && state.kind !== 'sending';
+  // With several operators the result names the one that calls.
+  const callerLabel = targeting && targeting.operators.length > 1
+    ? targeting.operators.find(option => option.id === operatorId)?.label
+    : undefined;
 
   const call = async () => {
     if (!targeting?.supported || !operatorId || state.kind === 'sending') return;
@@ -107,7 +135,7 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
   };
 
   useEffect(() => {
-    if (!autoCall || autoCalledRef.current || !canCall) return;
+    if (!autoCall || targeting?.autoCall === false || autoCalledRef.current || !canCall) return;
     autoCalledRef.current = true;
     if (performance.now() - openedAtRef.current > AUTO_CALL_WINDOW_MS) return;
     void call();
@@ -146,19 +174,33 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
           {targeting && targeting.operators.length > 1 && (
             <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[rgba(148,163,184,0.95)]">
               <span>{t('globe.callOperator')}</span>
-              {targeting.operators.map(option => (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() => setOperatorId(option.id)}
-                  aria-pressed={operatorId === option.id}
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[11px] transition-colors ${operatorId === option.id
-                    ? 'border-[rgba(203,213,225,0.6)] bg-[rgba(203,213,225,0.16)] text-[rgba(248,250,252,0.95)]'
-                    : 'border-white/10 text-[rgba(226,232,240,0.7)] hover:border-white/25'}`}
-                >
-                  {option.label}
-                </button>
-              ))}
+              {targeting.operators.map(option => {
+                const need = needs.get(option.id);
+                const selected = operatorId === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setOperatorId(option.id)}
+                    aria-pressed={selected}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] transition-colors ${selected
+                      ? 'border-[rgba(203,213,225,0.6)] bg-[rgba(203,213,225,0.16)] text-[rgba(248,250,252,0.95)]'
+                      : 'border-white/10 text-[rgba(226,232,240,0.7)] hover:border-white/25'}`}
+                    style={selected && option.color ? { borderColor: operatorColorCss(option.color, 0.7) } : undefined}
+                  >
+                    {option.color && (
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: operatorColorCss(option.color) }} />
+                    )}
+                    {option.label}
+                    {need && (
+                      <span className="font-sans text-[10px] text-[rgb(251,191,36)]">{t(NEED_LABEL_KEYS[need])}</span>
+                    )}
+                    {option.busy && !need && (
+                      <span className="font-sans text-[10px] text-[rgba(148,163,184,0.85)]">{t('globe.liveLegendBusy')}</span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
           <div className="flex items-center gap-2">
@@ -195,9 +237,13 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
             {state.kind === 'sending'
               ? t('globe.callSending')
               : state.kind === 'called'
-                ? t('globe.callSent', { callsign: station.callsign })
+                ? (callerLabel
+                  ? t('globe.callSentBy', { callsign: station.callsign, operator: callerLabel })
+                  : t('globe.callSent', { callsign: station.callsign }))
                 : state.kind === 'queued'
-                  ? t('globe.callQueued', { callsign: station.callsign })
+                  ? (callerLabel
+                    ? t('globe.callQueuedBy', { callsign: station.callsign, operator: callerLabel })
+                    : t('globe.callQueued', { callsign: station.callsign }))
                   : state.kind === 'failed'
                     ? state.message
                     : hint ?? t('globe.callDoubleClickHint')}

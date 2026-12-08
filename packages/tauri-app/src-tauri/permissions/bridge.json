@@ -7,6 +7,7 @@
         "allow": [
           "bridge_window_open_about",
           "bridge_window_open_logbook",
+          "bridge_window_open_live_map",
           "bridge_window_open_plugin_page",
           "bridge_window_open_spectrum",
           "bridge_window_zoom",

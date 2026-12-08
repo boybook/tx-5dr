@@ -9,6 +9,7 @@ import { openLogbookWindow, openPluginPageWindow } from '../../../utils/windowMa
 import { addToast } from '@heroui/toast';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../../utils/logger';
+import { operatorColorCss, useOperatorColors } from '../../../utils/operatorColors';
 import { OperatorPluginPanels } from '../../plugins/OperatorPluginPanels';
 import { AutomationSettingsPanel } from '../automation/AutomationSettingsPanel';
 import { resolvePluginLabel, resolvePluginLabelWithValues, resolvePluginName } from '../../../utils/pluginLocales';
@@ -96,6 +97,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
   const { operators } = useOperators();
   const { currentOperatorId, setCurrentOperatorId } = useCurrentOperatorId();
   const operatorCallsign = operatorStatus.context.myCall || 'N0CALL';
+  const operatorColors = useOperatorColors(React.useMemo(() => operators.map(op => op.id), [operators]));
+  const operatorColor = operatorColors.get(operatorStatus.id);
   const currentSlotInfo = radio.currentSlotInfo;
   const currentSlotMs = radio.currentMode?.slotMs ?? null;
   const isCurrentTransmitCycle = React.useMemo(() => {
@@ -1185,6 +1188,14 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           />
         )}
         <div className="relative flex items-center justify-between h-full">
+          {/* The operator's colour on the live map; only shown with several operators. */}
+          {operatorColor && (
+            <span
+              aria-hidden="true"
+              className="mr-2 h-2.5 w-2.5 flex-shrink-0 rounded-full"
+              style={{ backgroundColor: operatorColorCss(operatorColor) }}
+            />
+          )}
           {/* 左侧 - 发射内容或监听状态 */}
           <div className="min-w-0 flex-1">
             {(() => {

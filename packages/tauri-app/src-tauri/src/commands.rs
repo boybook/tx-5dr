@@ -75,6 +75,17 @@ pub async fn bridge_window_open_logbook(
 }
 
 #[tauri::command]
+pub async fn bridge_window_open_live_map(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    query_string: String,
+) -> Result<(), String> {
+    let meta = require_authorized(&state, &window, Capability::Windows)?;
+    crate::windows::open_live_map_window(&app, &meta, &query_string).await
+}
+
+#[tauri::command]
 pub async fn bridge_window_open_plugin_page(
     app: AppHandle,
     state: State<'_, AppState>,

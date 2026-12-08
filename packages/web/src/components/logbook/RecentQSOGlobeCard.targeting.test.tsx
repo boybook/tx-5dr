@@ -77,7 +77,7 @@ const liveDecodes = {
 function setup() {
   const select = vi.fn(async () => ({ requestId: 'r', operatorId: 'op-1', callsign: 'JA1ABC', status: 'called' as const }));
   const view = render(
-    <RecentQSOGlobeCard logBookId="fixture" qsos={[]} loading={false} pageSize={25} pageSizeOptions={[25]} onPageSizeChange={() => {}}
+    <RecentQSOGlobeCard variant="live" logBookId="fixture" qsos={[]} loading={false} pageSize={25} pageSizeOptions={[25]} onPageSizeChange={() => {}}
       liveDecodes={liveDecodes}
       liveTargeting={{ supported: true, operators: [{ id: 'op-1', label: 'BG5DRB' }], defaultOperatorId: 'op-1', select }} />,
   );

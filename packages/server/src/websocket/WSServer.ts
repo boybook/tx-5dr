@@ -23,6 +23,7 @@ import type {
   SystemStatus,
   WSLogbookHealthChangedMessage,
   WSLogbookWriteFailedMessage,
+  FrequencyState,
 } from '@tx5dr/contracts';
 import { FT8MessageParser, WSMessageHandler } from '@tx5dr/core';
 import { getBandFromFrequency } from '@tx5dr/core';
@@ -2278,6 +2279,11 @@ export class WSServer extends WSMessageHandler {
     } catch (error) {
       logger.error('failed to send cw decoder status', error);
     }
+  }
+
+  /** The frequency a newly connected client is told, as for the main socket. */
+  getCurrentFrequencyState(): FrequencyState | null {
+    return this.buildInitialFrequencyState(this.digitalRadioEngine.getStatus());
   }
 
   private buildInitialFrequencyState(status: SystemStatus): {

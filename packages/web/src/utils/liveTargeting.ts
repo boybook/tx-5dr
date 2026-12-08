@@ -1,13 +1,14 @@
 import type {
-  LogbookSelectTargetCommand,
-  LogbookSelectTargetResult,
-  LogbookSelectedFrame,
+  LiveSelectTargetCommand,
+  LiveSelectTargetResult,
+  LiveSelectedFrame,
   OperatorStatus,
 } from '@tx5dr/contracts';
-import type { LiveStation } from './liveDecodes';
+import { getOperatorNeeds, type LiveStation } from './liveDecodes';
+import type { DisplayNotificationSettings } from './displayNotificationSettings';
 
 /**
- * Picking a heard station on the logbook globe as an operator's QSO target.
+ * Picking a heard station on the live map as an operator's QSO target.
  * The page sends the decoded frame; the server answers it the way the
  * operator's strategy takes targets (see OperatorTargetCommandService).
  */
@@ -18,6 +19,10 @@ export const TARGET_REQUEST_TIMEOUT_MS = 8000;
 export interface TargetOperatorOption {
   id: string;
   label: string;
+  /** RGB triplet identifying the operator; absent with a single operator. */
+  color?: string;
+  /** In a QSO now: may still be picked, but is not suggested. */
+  busy?: boolean;
 }
 
 /**
@@ -28,18 +33,45 @@ export interface TargetOperatorOption {
 export function resolveTargetOperators(
   operators: readonly OperatorStatus[],
   preferredOperatorId?: string,
+  /** Only operators the user may control are offered; the server checks again. */
+  canManage?: (operatorId: string) => boolean,
+  colors?: ReadonlyMap<string, string>,
 ): { options: TargetOperatorOption[]; defaultId?: string } {
-  const options = operators.map(operator => ({
-    id: operator.id,
-    label: operator.context?.myCall?.trim() || operator.id,
-  }));
+  const options = operators
+    .filter(operator => !canManage || canManage(operator.id))
+    .map(operator => ({
+      id: operator.id,
+      label: operator.context?.myCall?.trim() || operator.id,
+      color: colors?.get(operator.id),
+      busy: operator.currentSlot !== undefined && operator.currentSlot !== 'TX6',
+    }));
   const preferred = preferredOperatorId && options.some(option => option.id === preferredOperatorId)
     ? preferredOperatorId
     : undefined;
   return { options, defaultId: preferred ?? (options.length === 1 ? options[0].id : undefined) };
 }
 
-export function buildSelectedFrame(station: LiveStation): LogbookSelectedFrame {
+/**
+ * The operator a station card suggests when several could call: the one the
+ * station is most needed by (new DXCC, then grid, then callsign), then the
+ * operator last used on the map, then the first idle one.
+ */
+export function recommendTargetOperator(
+  station: LiveStation,
+  options: readonly TargetOperatorOption[],
+  settings: DisplayNotificationSettings,
+  lastUsedId?: string,
+): string | undefined {
+  if (options.length === 0) return undefined;
+  if (options.length === 1) return options[0].id;
+  const idle = options.filter(option => !option.busy);
+  const needed = getOperatorNeeds(station.decode, idle.map(option => option.id), settings)[0];
+  if (needed) return needed.operatorId;
+  if (lastUsedId && options.some(option => option.id === lastUsedId)) return lastUsedId;
+  return (idle[0] ?? options[0]).id;
+}
+
+export function buildSelectedFrame(station: LiveStation): LiveSelectedFrame {
   return {
     message: station.decode.message,
     snr: station.decode.snr,
@@ -51,13 +83,13 @@ export function buildSelectedFrame(station: LiveStation): LogbookSelectedFrame {
 
 /** Matches selection results to their requests; unanswered requests time out. */
 export class TargetRequestTracker {
-  private pending = new Map<string, { resolve: (result: LogbookSelectTargetResult) => void; timer: ReturnType<typeof setTimeout> }>();
+  private pending = new Map<string, { resolve: (result: LiveSelectTargetResult) => void; timer: ReturnType<typeof setTimeout> }>();
   private counter = 0;
 
   request(
-    command: Omit<LogbookSelectTargetCommand, 'requestId'>,
-    send: (command: LogbookSelectTargetCommand) => void,
-  ): Promise<LogbookSelectTargetResult> {
+    command: Omit<LiveSelectTargetCommand, 'requestId'>,
+    send: (command: LiveSelectTargetCommand) => void,
+  ): Promise<LiveSelectTargetResult> {
     this.counter += 1;
     const requestId = `target-${Date.now().toString(36)}-${this.counter}`;
     return new Promise((resolve) => {
@@ -88,7 +120,7 @@ export class TargetRequestTracker {
   }
 
   /** A result from the server; results of unknown or settled requests are ignored. */
-  resolve(result: LogbookSelectTargetResult): void {
+  resolve(result: LiveSelectTargetResult): void {
     this.settle(result.requestId, result);
   }
 
@@ -108,7 +140,7 @@ export class TargetRequestTracker {
     }
   }
 
-  private settle(requestId: string, result: LogbookSelectTargetResult): void {
+  private settle(requestId: string, result: LiveSelectTargetResult): void {
     const entry = this.pending.get(requestId);
     if (!entry) return;
     clearTimeout(entry.timer);

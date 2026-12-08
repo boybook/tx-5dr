@@ -308,7 +308,10 @@
       "invalidGrid": "{{count}} recent QSOs were skipped because their grids were invalid.",
       "boundaryNote": "V1 renders muted land polygons only and intentionally omits country borders.",
       "limited": "Truncated"
-    }
+    },
+    "openLiveMap": "Open live map",
+    "callSentBy": "{{operator}} is calling {{callsign}}",
+    "callQueuedBy": "{{callsign}} added to {{operator}}'s call queue"
   },
   "pagination": {
     "pageSize": "Per Page",
@@ -814,5 +817,24 @@
     "closeWindow": "Close Window",
     "reload": "Reload",
     "hint": "Tip: Click the logbook button in the main interface operator panel to correctly open the logbook"
+  },
+  "liveMap": {
+    "title": "Live map",
+    "open": "Live map",
+    "openTooltip": "Open the live map in its own window: stations heard now, who hears you, QSOs in progress",
+    "lensLabel": "Operator view",
+    "lensAll": "All",
+    "lensBusy": "In a QSO",
+    "operatorsOnly": "The live map needs operator or administrator access.",
+    "status": {
+      "connecting": "Connecting to live data…",
+      "reconnecting": "Connection lost, reconnecting…",
+      "unauthenticated": "Your session has ended. Sign in again, then reload this window.",
+      "forbidden": "This account may not use the live map (operator or administrator access is needed).",
+      "capacity": "Too many live maps are open on this station. Close another live map window first.",
+      "closed": "The live connection to the station was closed.",
+      "reload": "Reload"
+    },
+    "bandChanged": "Switched to {{band}}"
   }
 }

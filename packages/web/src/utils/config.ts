@@ -102,6 +102,16 @@ export function getLogbookWebSocketUrl(params: { operatorId?: string; logBookId?
 }
 
 /**
+ * The live map's WebSocket URL. Browsers cannot set headers on a WebSocket,
+ * so the JWT goes in the query; the URL is therefore never logged.
+ */
+export function getLiveWebSocketUrl(token?: string): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const query = token ? `?${new URLSearchParams({ token }).toString()}` : '';
+  return `${protocol}//${window.location.host}/api/ws/live${query}`;
+}
+
+/**
  * Normalize a server-provided WebSocket URL to match the current page protocol.
  * When the page is loaded over HTTPS, upgrade ws:// to wss://.
  * When the page is loaded over HTTP, downgrade wss:// to ws://.

@@ -308,7 +308,10 @@
       "invalidGrid": "有 {{count}} 条最近QSO因网格无效未显示。",
       "boundaryNote": "首版只显示弱化陆地底图，暂不渲染国家边界。",
       "limited": "已按上限截断"
-    }
+    },
+    "openLiveMap": "打开实时地图",
+    "callSentBy": "已让 {{operator}} 呼叫 {{callsign}}",
+    "callQueuedBy": "已把 {{callsign}} 加入 {{operator}} 的呼叫队列"
   },
   "pagination": {
     "pageSize": "每页",
@@ -814,5 +817,24 @@
     "closeWindow": "关闭窗口",
     "reload": "重新加载",
     "hint": "提示：请在主界面操作员面板中点击日志本按钮来正确打开通联日志"
+  },
+  "liveMap": {
+    "title": "实时地图",
+    "open": "实时地图",
+    "openTooltip": "在独立窗口中查看实时地图：正在听到的电台、谁收到了你、进行中的通联",
+    "lensLabel": "操作员视角",
+    "lensAll": "全部",
+    "lensBusy": "通联中",
+    "operatorsOnly": "实时地图需要操作员或管理员权限。",
+    "status": {
+      "connecting": "正在连接实时数据…",
+      "reconnecting": "连接中断，正在重连…",
+      "unauthenticated": "登录已失效，请重新登录后刷新此窗口。",
+      "forbidden": "当前账号没有使用实时地图的权限（需要操作员或管理员）。",
+      "capacity": "这个电台打开的实时地图过多，请先关闭其它实时地图窗口。",
+      "closed": "与电台的实时连接已断开。",
+      "reload": "重新加载"
+    },
+    "bandChanged": "已切换到 {{band}} 波段"
   }
 }
