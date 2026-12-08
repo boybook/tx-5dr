@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { RemoteAccessPreset } from '@tx5dr/contracts';
 import { getAppConfigDir } from './appPaths.js';
+import { isValidPageZoom } from './bridgePolicy.js';
 import {
   DEFAULT_DESKTOP_HTTPS_CONFIG,
   sanitizeDesktopHttpsConfig,
@@ -26,6 +27,8 @@ export const LEGACY_ELECTRON_SETTINGS_FILE = 'electron-settings.json';
 export interface DesktopSettings {
   updateChannel?: 'release' | 'nightly';
   closeBehavior: 'ask' | 'tray' | 'quit';
+  /** Desktop page zoom factor (macOS/Linux); absent means 100%. */
+  pageZoom?: number;
   desktopHttps: PersistentDesktopHttpsConfig;
   remoteAccessPreset: RemoteAccessPreset;
   shortcuts: ShortcutConfig;
@@ -57,10 +60,12 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
   const updateChannel = raw.updateChannel === 'release' || raw.updateChannel === 'nightly'
     ? raw.updateChannel
     : undefined;
+  const pageZoom = isValidPageZoom(raw.pageZoom) ? raw.pageZoom : undefined;
 
   return {
     ...(updateChannel ? { updateChannel } : {}),
     closeBehavior,
+    ...(pageZoom !== undefined ? { pageZoom } : {}),
     desktopHttps: sanitizeDesktopHttpsConfig(raw.desktopHttps as Partial<PersistentDesktopHttpsConfig> | undefined),
     remoteAccessPreset,
     shortcuts: normalizeShortcutConfig(raw.shortcuts),

@@ -95,6 +95,26 @@ pub async fn bridge_window_open_spectrum(
     crate::windows::open_spectrum_window(&app, &meta, window.label().to_string()).await
 }
 
+/// Keyboard zoom from the Linux bridge shim (macOS uses the View menu, Windows
+/// WebView2's native zoom). Any TX-5DR window may ask; zoom is app-wide.
+#[tauri::command]
+pub fn bridge_window_zoom(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    action: String,
+) -> Result<(), String> {
+    state
+        .get_window_meta(window.label())
+        .ok_or_else(|| "bridge_call_denied:untrusted_sender".to_string())?;
+    let action = crate::zoom::ZoomAction::parse(&action).ok_or_else(|| "invalid_zoom_action".to_string())?;
+    #[cfg(not(target_os = "windows"))]
+    crate::zoom::change_zoom(&app, action);
+    #[cfg(target_os = "windows")]
+    let _ = (app, action);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn bridge_shell_open_external(
     state: State<'_, AppState>,

@@ -18,6 +18,29 @@ struct MenuStrings {
     open_browser: &'static str,
     manage_stations: &'static str,
     quit: &'static str,
+    mac: MacMenuStrings,
+}
+
+/// Labels only the macOS application menu bar uses.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+struct MacMenuStrings {
+    hide: &'static str,
+    hide_others: &'static str,
+    show_all: &'static str,
+    edit: &'static str,
+    undo: &'static str,
+    redo: &'static str,
+    cut: &'static str,
+    copy: &'static str,
+    paste: &'static str,
+    select_all: &'static str,
+    view: &'static str,
+    actual_size: &'static str,
+    zoom_in: &'static str,
+    zoom_out: &'static str,
+    window: &'static str,
+    minimize: &'static str,
+    close_window: &'static str,
 }
 
 fn strings_for(locale: &str) -> MenuStrings {
@@ -30,6 +53,54 @@ fn strings_for(locale: &str) -> MenuStrings {
             open_browser: "在浏览器中打开",
             manage_stations: "管理电台…",
             quit: "退出 TX-5DR",
+            mac: MacMenuStrings {
+                hide: "隐藏 TX-5DR",
+                hide_others: "隐藏其他",
+                show_all: "全部显示",
+                edit: "编辑",
+                undo: "撤销",
+                redo: "重做",
+                cut: "剪切",
+                copy: "拷贝",
+                paste: "粘贴",
+                select_all: "全选",
+                view: "显示",
+                actual_size: "实际大小",
+                zoom_in: "放大",
+                zoom_out: "缩小",
+                window: "窗口",
+                minimize: "最小化",
+                close_window: "关闭窗口",
+            },
+        }
+    } else if locale.starts_with("ja") {
+        MenuStrings {
+            about: "TX-5DR について",
+            open_main: "メインウインドウを開く",
+            open_devtools: "開発者ツールを開く",
+            log_viewer: "ログビューア",
+            open_browser: "ブラウザで開く",
+            manage_stations: "局を管理…",
+            quit: "TX-5DR を終了",
+            mac: MacMenuStrings {
+                hide: "TX-5DR を隠す",
+                hide_others: "ほかを隠す",
+                show_all: "すべてを表示",
+                edit: "編集",
+                undo: "取り消す",
+                redo: "やり直す",
+                cut: "カット",
+                copy: "コピー",
+                paste: "ペースト",
+                select_all: "すべてを選択",
+                view: "表示",
+                actual_size: "実際のサイズ",
+                zoom_in: "拡大",
+                zoom_out: "縮小",
+                window: "ウインドウ",
+                minimize: "しまう",
+                close_window: "ウインドウを閉じる",
+            },
         }
     } else {
         MenuStrings {
@@ -40,6 +111,25 @@ fn strings_for(locale: &str) -> MenuStrings {
             open_browser: "Open in Browser",
             manage_stations: "Manage Stations…",
             quit: "Quit TX-5DR",
+            mac: MacMenuStrings {
+                hide: "Hide TX-5DR",
+                hide_others: "Hide Others",
+                show_all: "Show All",
+                edit: "Edit",
+                undo: "Undo",
+                redo: "Redo",
+                cut: "Cut",
+                copy: "Copy",
+                paste: "Paste",
+                select_all: "Select All",
+                view: "View",
+                actual_size: "Actual Size",
+                zoom_in: "Zoom In",
+                zoom_out: "Zoom Out",
+                window: "Window",
+                minimize: "Minimize",
+                close_window: "Close Window",
+            },
         }
     }
 }
@@ -60,34 +150,43 @@ pub fn setup_menus_and_tray(app: &AppHandle, locale: &str) -> Result<(), String>
             .item(&MenuItem::with_id(app, "app:log-viewer", s.log_viewer, true, None::<&str>).map_err(|e| e.to_string())?)
             .item(&MenuItem::with_id(app, "app:open-devtools", s.open_devtools, true, None::<&str>).map_err(|e| e.to_string())?)
             .separator()
-            .item(&PredefinedMenuItem::hide(app, None).map_err(|e| e.to_string())?)
-            .item(&PredefinedMenuItem::hide_others(app, None).map_err(|e| e.to_string())?)
-            .item(&PredefinedMenuItem::show_all(app, None).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::hide(app, Some(s.mac.hide)).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::hide_others(app, Some(s.mac.hide_others)).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::show_all(app, Some(s.mac.show_all)).map_err(|e| e.to_string())?)
             .separator()
             .item(&MenuItem::with_id(app, "app:quit", s.quit, true, Some("CmdOrCtrl+Q")).map_err(|e| e.to_string())?)
             .build()
             .map_err(|e| e.to_string())?;
 
-        let edit_submenu = SubmenuBuilder::new(app, "Edit")
-            .item(&PredefinedMenuItem::undo(app, None).map_err(|e| e.to_string())?)
-            .item(&PredefinedMenuItem::redo(app, None).map_err(|e| e.to_string())?)
+        let edit_submenu = SubmenuBuilder::new(app, s.mac.edit)
+            .item(&PredefinedMenuItem::undo(app, Some(s.mac.undo)).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::redo(app, Some(s.mac.redo)).map_err(|e| e.to_string())?)
             .separator()
-            .item(&PredefinedMenuItem::cut(app, None).map_err(|e| e.to_string())?)
-            .item(&PredefinedMenuItem::copy(app, None).map_err(|e| e.to_string())?)
-            .item(&PredefinedMenuItem::paste(app, None).map_err(|e| e.to_string())?)
-            .item(&PredefinedMenuItem::select_all(app, None).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::cut(app, Some(s.mac.cut)).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::copy(app, Some(s.mac.copy)).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::paste(app, Some(s.mac.paste)).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::select_all(app, Some(s.mac.select_all)).map_err(|e| e.to_string())?)
             .build()
             .map_err(|e| e.to_string())?;
 
-        let window_submenu = SubmenuBuilder::new(app, "Window")
-            .item(&PredefinedMenuItem::minimize(app, None).map_err(|e| e.to_string())?)
-            .item(&PredefinedMenuItem::close_window(app, None).map_err(|e| e.to_string())?)
+        // Page zoom, as in the Electron build's View menu. Handled by zoom.rs.
+        let view_submenu = SubmenuBuilder::new(app, s.mac.view)
+            .item(&MenuItem::with_id(app, "app:zoom-reset", s.mac.actual_size, true, Some("CmdOrCtrl+0")).map_err(|e| e.to_string())?)
+            .item(&MenuItem::with_id(app, "app:zoom-in", s.mac.zoom_in, true, Some("CmdOrCtrl+=")).map_err(|e| e.to_string())?)
+            .item(&MenuItem::with_id(app, "app:zoom-out", s.mac.zoom_out, true, Some("CmdOrCtrl+-")).map_err(|e| e.to_string())?)
+            .build()
+            .map_err(|e| e.to_string())?;
+
+        let window_submenu = SubmenuBuilder::new(app, s.mac.window)
+            .item(&PredefinedMenuItem::minimize(app, Some(s.mac.minimize)).map_err(|e| e.to_string())?)
+            .item(&PredefinedMenuItem::close_window(app, Some(s.mac.close_window)).map_err(|e| e.to_string())?)
             .build()
             .map_err(|e| e.to_string())?;
 
         let menu = MenuBuilder::new(app)
             .item(&app_submenu)
             .item(&edit_submenu)
+            .item(&view_submenu)
             .item(&window_submenu)
             .build()
             .map_err(|e| e.to_string())?;
@@ -208,6 +307,12 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
                 crate::graceful_quit(&app_handle, false).await;
             });
         }
+        #[cfg(target_os = "macos")]
+        "zoom-in" => crate::zoom::change_zoom(&app_handle, crate::zoom::ZoomAction::In),
+        #[cfg(target_os = "macos")]
+        "zoom-out" => crate::zoom::change_zoom(&app_handle, crate::zoom::ZoomAction::Out),
+        #[cfg(target_os = "macos")]
+        "zoom-reset" => crate::zoom::change_zoom(&app_handle, crate::zoom::ZoomAction::Reset),
         _ => {}
     }
 }

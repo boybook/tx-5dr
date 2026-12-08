@@ -7,6 +7,7 @@ mod supervisor;
 mod tray;
 mod updater;
 mod windows;
+mod zoom;
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -72,6 +73,7 @@ pub fn run() {
             commands::bridge_window_open_logbook,
             commands::bridge_window_open_plugin_page,
             commands::bridge_window_open_spectrum,
+            commands::bridge_window_zoom,
             commands::bridge_shell_open_external,
             commands::bridge_shell_open_path,
             commands::bridge_fs_select_file,
@@ -169,6 +171,9 @@ pub fn run() {
             let app_for_boot = app.handle().clone();
             let sup_for_boot = supervisor.clone();
             tauri::async_runtime::spawn(async move {
+                #[cfg(not(target_os = "windows"))]
+                zoom::restore_persisted_zoom(&app_for_boot).await;
+
                 if let (Ok(cfg), Ok(toggles_val)) = (
                     sup_for_boot.get_json("/shortcuts/config").await,
                     sup_for_boot.get_json("/shortcuts/toggles").await,
@@ -253,6 +258,7 @@ mod acl_tests {
                 "bridge_window_open_about",
                 "bridge_window_open_plugin_page",
                 "bridge_window_open_spectrum",
+                "bridge_window_zoom",
                 "bridge_stations_open_manager",
                 "bridge_updater_get_status",
                 "bridge_https_get_status",

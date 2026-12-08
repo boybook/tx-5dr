@@ -9,6 +9,7 @@
           "bridge_window_open_logbook",
           "bridge_window_open_plugin_page",
           "bridge_window_open_spectrum",
+          "bridge_window_zoom",
           "bridge_shell_open_external",
           "bridge_shell_open_path",
           "bridge_fs_select_file",

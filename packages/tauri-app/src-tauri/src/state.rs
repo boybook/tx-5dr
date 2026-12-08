@@ -16,6 +16,9 @@ pub struct AppState {
     pub spectrum_openers: Mutex<HashMap<String, String>>,
     pub last_focused_station_window: Mutex<Option<String>>,
     pub embedded_origin: Mutex<Option<String>>,
+    /// App-wide page zoom factor (macOS/Linux; Windows uses WebView2 native zoom).
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    pub page_zoom: Mutex<f64>,
     pub is_quitting: AtomicBool,
     pub registered_shortcuts: Mutex<HashMap<String, String>>,
     pub downloaded_update_bytes: Mutex<Option<DownloadedUpdate>>,
@@ -38,6 +41,7 @@ impl AppState {
             spectrum_openers: Mutex::new(HashMap::new()),
             last_focused_station_window: Mutex::new(None),
             embedded_origin: Mutex::new(None),
+            page_zoom: Mutex::new(1.0),
             is_quitting: AtomicBool::new(false),
             registered_shortcuts: Mutex::new(HashMap::new()),
             downloaded_update_bytes: Mutex::new(None),

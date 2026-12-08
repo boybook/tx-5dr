@@ -153,6 +153,40 @@
     true,
   );
 
+  // Page zoom factor, pushed in by the Rust side (zoom.rs) after each page load and
+  // zoom change. Page zoom resizes the CSS viewport, so listeners re-read on `resize`.
+  let pageZoomFactor = 1;
+  Object.defineProperty(window, '__TX5DR_SET_PAGE_ZOOM__', {
+    value: (factor) => {
+      if (typeof factor !== 'number' || !Number.isFinite(factor) || factor <= 0) return;
+      if (factor === pageZoomFactor) return;
+      pageZoomFactor = factor;
+      window.dispatchEvent(new Event('resize'));
+    },
+    writable: false,
+    configurable: false,
+  });
+
+  // Linux has no application menu, so the zoom accelerators live here. Keyboard
+  // only: Ctrl+wheel is how a trackpad pinch arrives and belongs to the page.
+  if (BOOT.zoomKeys) {
+    const ZOOM_KEYS = {
+      Equal: 'in',
+      NumpadAdd: 'in',
+      Minus: 'out',
+      NumpadSubtract: 'out',
+      Digit0: 'reset',
+      Numpad0: 'reset',
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || !e.ctrlKey || e.altKey || e.metaKey) return;
+      const action = ZOOM_KEYS[e.code];
+      if (!action) return;
+      e.preventDefault();
+      void invoke('bridge_window_zoom', { action }).catch(() => {});
+    });
+  }
+
   const api = {};
 
   if (effectiveKind !== 'shell' && BOOT.version > 0) {
@@ -247,7 +281,7 @@
             onSpectrumWindowClosed: (cb) => listen('tx5dr:spectrum-window-closed', () => cb()),
           }
         : {}),
-      getZoomFactor: () => 1,
+      getZoomFactor: () => pageZoomFactor,
     };
   }
 

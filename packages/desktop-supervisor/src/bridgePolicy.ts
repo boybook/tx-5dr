@@ -231,7 +231,16 @@ export function evaluateBridgeCall(channel: string, input: BridgeSenderInput): B
 /** Electron settings keys a station page may read or write through `config:*`. */
 const CONFIG_VALUE_VALIDATORS: Readonly<Record<string, (value: unknown) => boolean>> = {
   closeBehavior: value => value === 'ask' || value === 'tray' || value === 'quit',
+  pageZoom: isValidPageZoom,
 };
+
+/** App-wide desktop page zoom factor; the Tauri shell clamps to the same range. */
+export const PAGE_ZOOM_MIN = 0.5;
+export const PAGE_ZOOM_MAX = 3;
+
+export function isValidPageZoom(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= PAGE_ZOOM_MIN && value <= PAGE_ZOOM_MAX;
+}
 
 export function isBridgeConfigKey(key: unknown): key is string {
   return typeof key === 'string' && Object.prototype.hasOwnProperty.call(CONFIG_VALUE_VALIDATORS, key);

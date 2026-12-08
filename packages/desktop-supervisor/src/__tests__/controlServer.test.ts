@@ -2,7 +2,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DesktopSettingsStore, DESKTOP_SETTINGS_FILE, LEGACY_ELECTRON_SETTINGS_FILE } from '../settingsStore.js';
+import {
+  DesktopSettingsStore,
+  DESKTOP_SETTINGS_FILE,
+  LEGACY_ELECTRON_SETTINGS_FILE,
+  normalizeDesktopSettings,
+} from '../settingsStore.js';
 import { startControlServer } from '../controlServer.js';
 import { DesktopSupervisor } from '../supervisor.js';
 
@@ -38,6 +43,13 @@ describe('DesktopSettingsStore', () => {
     const persisted = JSON.parse(await fs.readFile(path.join(dir, DESKTOP_SETTINGS_FILE), 'utf8'));
     expect(persisted.closeBehavior).toBe('tray');
     expect(persisted.remoteAccessPreset).toBe('lan');
+  });
+
+  it('keeps a valid page zoom and drops an invalid one', () => {
+    expect(normalizeDesktopSettings({ pageZoom: 1.5 }).pageZoom).toBe(1.5);
+    expect(normalizeDesktopSettings({ pageZoom: 9 }).pageZoom).toBeUndefined();
+    expect(normalizeDesktopSettings({ pageZoom: 'big' }).pageZoom).toBeUndefined();
+    expect(normalizeDesktopSettings({}).pageZoom).toBeUndefined();
   });
 });
 
@@ -83,6 +95,22 @@ describe('ControlServer', () => {
 
       const getCfg = await fetch(`http://127.0.0.1:${server.port}/config/closeBehavior`, { headers });
       expect(await getCfg.json()).toEqual({ value: 'tray' });
+
+      const putZoom = await fetch(`http://127.0.0.1:${server.port}/config/pageZoom`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ value: 1.25 }),
+      });
+      expect(putZoom.status).toBe(200);
+      const getZoom = await fetch(`http://127.0.0.1:${server.port}/config/pageZoom`, { headers });
+      expect(await getZoom.json()).toEqual({ value: 1.25 });
+
+      const badZoom = await fetch(`http://127.0.0.1:${server.port}/config/pageZoom`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ value: 42 }),
+      });
+      expect(badZoom.status).not.toBe(200);
 
       const deniedPath = await fetch(`http://127.0.0.1:${server.port}/paths/resolve-openable`, {
         method: 'POST',

@@ -2,6 +2,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{json, Value};
 use tauri::utils::config::BackgroundThrottlingPolicy;
+#[cfg(not(target_os = "windows"))]
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 
@@ -28,6 +30,9 @@ fn build_bridge_init_script(kind: SenderKind, is_plugin_page: bool) -> String {
         "version": DESKTOP_BRIDGE_VERSION,
         "kind": kind_str,
         "capabilities": caps,
+        // Linux has no app menu to carry the zoom accelerators, so the shim listens
+        // for them (keyboard only). See zoom.rs.
+        "zoomKeys": cfg!(target_os = "linux"),
     });
     BRIDGE_SHIM_TEMPLATE.replace("__TX5DR_BRIDGE_BOOT__", &boot.to_string())
 }
@@ -62,6 +67,24 @@ fn apply_platform_window_defaults<'a>(
         if let Some(station_id) = station_id_for_isolation {
             builder = builder.data_store_identifier(station_store_identifier(station_id));
         }
+    }
+    // Page zoom: macOS/Linux reapply the app-wide factor on every page load (a new
+    // window or a reload), Windows hands zoom to WebView2 natively. See zoom.rs.
+    #[cfg(not(target_os = "windows"))]
+    {
+        builder = builder.on_page_load(|window, payload| {
+            let factor = crate::zoom::current_zoom(window.app_handle());
+            match payload.event() {
+                PageLoadEvent::Started => {
+                    let _ = window.set_zoom(factor);
+                }
+                PageLoadEvent::Finished => crate::zoom::apply_to_window(&window, factor),
+            }
+        });
+    }
+    #[cfg(target_os = "windows")]
+    {
+        builder = builder.zoom_hotkeys_enabled(true);
     }
     #[cfg(not(target_os = "macos"))]
     {
