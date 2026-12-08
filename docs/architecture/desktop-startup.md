@@ -12,6 +12,12 @@ server before launching `client-tools/src/proxy.js` on a dedicated gateway port
 processes using the bundled portable Node runtime. Backend identity and negotiated
 ports remain governed by `backendPortNegotiation.ts` and the ready files.
 
+Every child the supervisor spawns with piped stdio is drained for its whole life
+through `childOutput.ts`. Node writes to stdout/stderr pipes synchronously on
+Windows, so an unread pipe freezes the child's event loop once its buffers fill.
+Children keep leveled logs in their own files; the supervisor forwards their output
+only at debug level and attaches the recent stderr tail to an unexpected exit.
+
 `httpReadiness.ts` owns the lifetime of each frontend/gateway HTTP availability
 check. It permits one in-flight request per check, bounds each attempt by the
 remaining overall deadline, and releases the request, response and timers on

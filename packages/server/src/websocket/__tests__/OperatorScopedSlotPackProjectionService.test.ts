@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LogbookOperationError } from '@tx5dr/core';
 import type { SlotPack } from '@tx5dr/contracts';
 import { ConfigManager } from '../../config/config-manager.js';
 import { OperatorScopedSlotPackProjectionService } from '../OperatorScopedSlotPackProjectionService.js';
@@ -163,5 +164,31 @@ describe('OperatorScopedSlotPackProjectionService', () => {
       dxccEntity: 'Greece',
       dxccStatus: 'current',
     });
+  });
+  it('summarizes an unreadable logbook once per slot pack without stacks', async () => {
+    vi.spyOn(ConfigManager.getInstance(), 'getLastSelectedFrequency').mockReturnValue(null as any);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const service = new OperatorScopedSlotPackProjectionService({
+      callsignTracker: { getGrid: vi.fn() } as any,
+      logManager: {
+        getOperatorLogBook: vi.fn().mockResolvedValue({
+          provider: {
+            analyzeCallsign: vi.fn().mockRejectedValue(new LogbookOperationError('LOGBOOK_UNAVAILABLE', 'The logbook is unavailable')),
+          },
+        }),
+      } as any,
+    });
+    const slotPack = createSlotPack('CQ JA1AAA');
+    slotPack.frames = Array.from({ length: 30 }, (_, index) => ({ ...slotPack.frames[0]!, message: `CQ JA${index}AAA` }));
+
+    const projected = await service.projectSlotPack(slotPack, 'op-ja');
+
+    expect(projected.frames).toHaveLength(30);
+    expect(projected.frames.every(frame => frame.logbookAnalysis === undefined)).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const [message, context] = warn.mock.calls[0]!;
+    expect(message).toContain('frame logbook analysis skipped');
+    expect(context).toMatchObject({ failedFrames: 30, codes: ['LOGBOOK_UNAVAILABLE'] });
+    expect(JSON.stringify(context)).not.toContain('at ');
   });
 });

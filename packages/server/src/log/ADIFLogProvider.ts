@@ -871,6 +871,8 @@ export class ADIFLogProvider implements ILogProvider {
       generation: this.generation?.token.slice(0, 12) ?? null,
       generationSize: this.generation?.size ?? 0,
       retry,
+      // A non-ready open is otherwise unexplained in diagnostics.
+      issues: opened.issues.slice(0, 5).map(issue => ({ code: issue.code, message: issue.message, cause: issue.cause })),
     });
     if (!this.backup) {
       const backupOptions: AdifBackupServiceOptions = {

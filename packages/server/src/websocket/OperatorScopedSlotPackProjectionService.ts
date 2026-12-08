@@ -1,4 +1,4 @@
-import { FT8MessageParser, getBandFromFrequency } from '@tx5dr/core';
+import { FT8MessageParser, LogbookOperationError, getBandFromFrequency } from '@tx5dr/core';
 import type { FrameMessage, LogbookAnalysis, SlotPack } from '@tx5dr/contracts';
 import { ConfigManager } from '../config/config-manager.js';
 import type { LogManager } from '../log/LogManager.js';
@@ -12,14 +12,49 @@ interface OperatorScopedSlotPackProjectionServiceDeps {
   logManager: LogManager;
 }
 
+interface FrameAnalysisFailure {
+  message: string;
+  error: unknown;
+}
+
+/**
+ * One line per slot pack. A logbook that is unavailable or loading fails every
+ * frame the same expected way, so it is summarized without stacks; only an
+ * unexpected error keeps its stack, once.
+ */
+function logFrameAnalysisFailures(slotId: string, operatorId: string, failures: readonly FrameAnalysisFailure[]): void {
+  const unexpected = failures.find(failure => !(failure.error instanceof LogbookOperationError));
+  const codes = [...new Set(failures.map(failure => failure.error instanceof LogbookOperationError ? failure.error.code : 'UNEXPECTED'))];
+  const summary = {
+    slotId,
+    operatorId,
+    failedFrames: failures.length,
+    codes,
+    firstFrame: failures[0]?.message,
+  };
+  if (unexpected) {
+    logger.warn(`frame logbook analysis failed ${JSON.stringify(summary)}`, unexpected.error);
+  } else {
+    const first = failures[0]?.error;
+    logger.warn('frame logbook analysis skipped: logbook not readable', {
+      ...summary,
+      reason: first instanceof Error ? first.message : String(first),
+    });
+  }
+}
+
 export class OperatorScopedSlotPackProjectionService {
   constructor(private readonly deps: OperatorScopedSlotPackProjectionServiceDeps) {}
 
   async projectSlotPack(slotPack: SlotPack, operatorId: string | null): Promise<SlotPack> {
     const band = this.getSlotPackBand(slotPack);
+    const failures: FrameAnalysisFailure[] = [];
     const projectedFrames = operatorId
-      ? await Promise.all(slotPack.frames.map(async (frame) => this.projectFrame(frame, operatorId, band)))
+      ? await Promise.all(slotPack.frames.map(async (frame) => this.projectFrame(frame, operatorId, band, failures)))
       : slotPack.frames.map((frame) => this.cloneFrameWithoutAnalysis(frame));
+    if (operatorId && failures.length > 0) {
+      logFrameAnalysisFailures(slotPack.slotId, operatorId, failures);
+    }
 
     return {
       ...slotPack,
@@ -29,7 +64,12 @@ export class OperatorScopedSlotPackProjectionService {
     };
   }
 
-  private async projectFrame(frame: FrameMessage, operatorId: string, band: string): Promise<FrameMessage> {
+  private async projectFrame(
+    frame: FrameMessage,
+    operatorId: string,
+    band: string,
+    failures: FrameAnalysisFailure[],
+  ): Promise<FrameMessage> {
     const nextFrame = this.cloneFrameWithoutAnalysis(frame);
 
     if (frame.snr === -999) {
@@ -42,7 +82,7 @@ export class OperatorScopedSlotPackProjectionService {
         nextFrame.logbookAnalysis = analysis;
       }
     } catch (error) {
-      logger.warn(`failed to analyze frame for operator=${operatorId}: ${frame.message}`, error);
+      failures.push({ message: frame.message, error });
     }
 
     return nextFrame;

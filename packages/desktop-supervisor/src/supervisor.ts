@@ -60,6 +60,7 @@ import {
   type ShortcutConfig,
   type ShortcutToggles,
 } from './shortcuts.js';
+import { drainChildOutput } from './childOutput.js';
 import { StartupLogHub, type StartupErrorActionId, type StartupErrorKind, type StartupLogsPayload } from './startupLogs.js';
 import { STATION_SERVICE_TYPE, StationDiscovery, toStationCandidate } from './stationDiscovery.js';
 import { probeStation, type StationProbeResult } from './stationProbe.js';
@@ -479,6 +480,8 @@ export class DesktopSupervisor {
         resolve(buildNativeModuleCheckExitResult({ code: null, signal: 'SIGKILL', modules, lastChecking, timeout: true }));
       }, 20_000);
 
+      // Undrained stderr would block the check on Windows; its protocol is stdout only.
+      child.stderr?.resume();
       child.stdout?.on('data', (chunk: Buffer) => {
         buffer += chunk.toString('utf8');
         const lines = buffer.split(/\r?\n/);
@@ -719,9 +722,12 @@ export class DesktopSupervisor {
   }
 
   private wireChildLogging(name: string, child: ChildProcess): void {
+    const output = drainChildOutput(child, {
+      onLine: (stream, line) => logger.debug(`[child:${name}:${stream}] ${line}`),
+    });
     child.on('exit', (code, signal) => {
       if (!this.intentionalShutdowns.has(child) && !this.shuttingDown) {
-        logger.warn(`Child process exited unexpectedly`, { name, code, signal });
+        logger.warn(`Child process exited unexpectedly`, { name, code, signal, recentStderr: output.recentStderr() });
       }
     });
     child.on('error', (error) => {
@@ -1338,12 +1344,16 @@ export class DesktopSupervisor {
           readyFile: path.join(getAppCacheDir(), `remote-gateway-${stationId}-ready.json`),
           logFile: path.join(getAppLogsDir(), `remote-gateway-${stationId}.log`),
         },
-        spawn: (gatewayEnv) => spawn(this.getNodeBinary(), [this.getRemoteGatewayEntryPath()], {
-          cwd: path.dirname(this.getRemoteGatewayEntryPath()),
-          env: this.buildChildEnv(gatewayEnv),
-          stdio: ['ignore', 'pipe', 'pipe'],
-          windowsHide: true,
-        }),
+        spawn: (gatewayEnv) => {
+          const child = spawn(this.getNodeBinary(), [this.getRemoteGatewayEntryPath()], {
+            cwd: path.dirname(this.getRemoteGatewayEntryPath()),
+            env: this.buildChildEnv(gatewayEnv),
+            stdio: ['ignore', 'pipe', 'pipe'],
+            windowsHide: true,
+          });
+          this.wireChildLogging(`remote-gateway:${stationId}`, child);
+          return child;
+        },
         stop: async (child) => {
           await this.killProcess(child, `remote-gateway:${stationId}`, { softTimeoutMs: 1000, forceTimeoutMs: 400 });
         },
