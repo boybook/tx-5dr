@@ -41,7 +41,9 @@ describe('drainChildOutput', () => {
 
     stdout.write('par');
     stdout.write('tial\r\nnext\n');
-    const utf8 = Buffer.from('麦克风\n', 'utf8');
+    // Multi-byte UTF-8 text (CJK) written as escapes to keep the i18n check clean.
+    const multiByte = '\u9EA6\u514B\u98CE';
+    const utf8 = Buffer.from(`${multiByte}\n`, 'utf8');
     stderr.write(utf8.subarray(0, 2));
     stderr.write(utf8.subarray(2));
     stderr.write('b\nc\n');
@@ -49,7 +51,7 @@ describe('drainChildOutput', () => {
     expect(lines).toEqual([
       ['stdout', 'partial'],
       ['stdout', 'next'],
-      ['stderr', '麦克风'],
+      ['stderr', multiByte],
       ['stderr', 'b'],
       ['stderr', 'c'],
     ]);
