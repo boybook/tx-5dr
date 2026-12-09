@@ -329,7 +329,19 @@
     "startRadioTune": "Start radio tune",
     "stopRadioTune": "Stop radio tune {{seconds}}s",
     "tuneBusy": "The transmitter is already active, so tuning cannot start.",
-    "tuneStartFailed": "Failed to start tuning"
+    "retryStop": "Retry stopping tune",
+    "releasePendingHint": "PTT release was not confirmed, so the radio may still be transmitting. Retry the stop, or check on the radio that it is back on receive.",
+    "errorTitle": {
+      "start": "Could not start tuning",
+      "run": "Tuning was interrupted",
+      "stop": "Tuning did not stop cleanly"
+    },
+    "error": {
+      "radioNotConnected": "The radio is not connected.",
+      "transmitterBusy": "A transmission is in progress. Tune after it ends.",
+      "pttReleaseUnconfirmed": "PTT release was not confirmed. Retry the stop and check whether the radio is still transmitting.",
+      "playbackInterrupted": "The tune tone playback was interrupted."
+    }
   },
   "fakeFrequency": {
     "toggle": "Virtual Frequency Offset",

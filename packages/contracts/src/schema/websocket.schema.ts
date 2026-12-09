@@ -487,8 +487,13 @@ export const TuneToneStatusSchema = z.object({
   startedAt: z.number().nullable(),
   maxDurationMs: z.number(),
   error: z.string().optional(),
+  /** Which part of the tune the error belongs to: starting it, while on the air, or stopping it. */
+  errorStage: z.enum(['start', 'run', 'stop']).optional(),
+  /** A stop could not confirm the PTT release; stopping again retries it. */
+  releasePending: z.boolean().optional(),
 });
 export type TuneToneStatus = z.infer<typeof TuneToneStatusSchema>;
+export type TuneToneErrorStage = NonNullable<TuneToneStatus['errorStage']>;
 
 export const SquelchStatusSchema = z.object({
   supported: z.boolean(),

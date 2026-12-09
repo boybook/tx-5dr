@@ -1,7 +1,7 @@
 import type { PhysicalRadioManager } from './PhysicalRadioManager.js';
 import type { PhysicalTxCoordinator } from '../transmission/PhysicalTxCoordinator.js';
 import { createLogger } from '../utils/logger.js';
-import type { TuneMethod, TuneToneStatus } from '@tx5dr/contracts';
+import type { TuneMethod, TuneToneErrorStage, TuneToneStatus } from '@tx5dr/contracts';
 import {
   AudioToneCarrier,
   RadioTuneCarrier,
@@ -18,6 +18,10 @@ const WATCHDOG_GRACE_MS = 1000;
 const DEFAULT_TONE_HZ = 1500;
 const MIN_TONE_HZ = 100;
 const MAX_TONE_HZ = 3000;
+
+function isPlaybackInterrupted(error: string | undefined): boolean {
+  return error?.includes('playback interrupted') === true;
+}
 
 export interface TuneToneControllerDeps {
   radioManager: PhysicalRadioManager;
@@ -52,7 +56,7 @@ export class TuneToneController {
 
   constructor(private readonly deps: TuneToneControllerDeps) {}
 
-  getStatus(error?: string): TuneToneStatus {
+  getStatus(error?: string, errorStage?: TuneToneErrorStage): TuneToneStatus {
     const carrier = this.active ? this.carrier : null;
     return {
       active: this.active,
@@ -60,7 +64,8 @@ export class TuneToneController {
       toneHz: carrier?.toneHz ?? null,
       startedAt: this.startedAt,
       maxDurationMs: this.maxDurationMs,
-      ...(error ? { error } : {}),
+      ...(error ? { error, errorStage: errorStage ?? 'run' } : {}),
+      ...(!this.active && this.leaseId ? { releasePending: true } : {}),
     };
   }
 
@@ -122,15 +127,18 @@ export class TuneToneController {
       });
     } catch (error) {
       if (!this.isCurrent(generation)) return;
-      await this.stop('start-error', error instanceof Error ? error.message : String(error));
+      // Everyone learns the tune is off; the start error itself goes back to the
+      // requester through the rejected start, so it is reported exactly once.
+      await this.stop('start-error');
       throw error;
     }
   }
 
+  /** Ends the tune. `error` is why it ended by itself while on the air. */
   async stop(reason = 'manual', error?: string): Promise<void> {
     if (!this.active && !this.leaseId) {
       if (error) {
-        this.deps.emitStatus(this.getStatus(error));
+        this.deps.emitStatus(this.getStatus(error, 'run'));
       }
       return;
     }
@@ -142,10 +150,15 @@ export class TuneToneController {
     this.active = false;
     this.startedAt = null;
 
+    let errorStage: TuneToneErrorStage = 'run';
     if (this.leaseId) {
-      error = (await this.releaseLease(this.leaseId, reason)) ?? error;
+      const releaseError = await this.releaseLease(this.leaseId, reason);
+      if (releaseError) {
+        error = releaseError;
+        errorStage = 'stop';
+      }
     }
-    this.deps.emitStatus(this.getStatus(error));
+    this.deps.emitStatus(this.getStatus(error, errorStage));
   }
 
   /** Ends the lease; the coordinator runs the carrier's interrupt. Returns a release error. */
@@ -157,7 +170,9 @@ export class TuneToneController {
       const result = snapshot.leaseId === leaseId && snapshot.phase === 'unknown'
         ? await coordinator.retryUnknownStop(`tune stop retry: ${reason}`)
         : await coordinator.forceInterruptLease(leaseId, `tune stop: ${reason}`);
-      releaseError = result?.error;
+      // The lease interrupt stops the tone on purpose; that playback ending as
+      // interrupted is the requested outcome, not a failure to report.
+      releaseError = isPlaybackInterrupted(result?.error) ? undefined : result?.error;
     } catch (stopError) {
       logger.warn('Releasing tune transmission failed', stopError);
       releaseError = stopError instanceof Error ? stopError.message : String(stopError);

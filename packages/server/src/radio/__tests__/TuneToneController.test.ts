@@ -30,7 +30,13 @@ class FakeRadioTune extends EventEmitter<IRadioConnectionEvents> implements Radi
   }
 }
 
-function createController(options: { busy?: boolean; connected?: boolean; radioTune?: FakeRadioTune } = {}) {
+function createController(options: {
+  busy?: boolean;
+  connected?: boolean;
+  radioTune?: FakeRadioTune;
+  /** Stop the way AudioStreamManager does: the running playback rejects as interrupted. */
+  interruptPlaybackOnStop?: boolean;
+} = {}) {
   const playback = deferred<void>();
   const statuses: TuneToneStatus[] = [];
   const radioManager = {
@@ -40,7 +46,12 @@ function createController(options: { busy?: boolean; connected?: boolean; radioT
   const audioStreamManager = {
     isPlaying: vi.fn(() => true),
     playAudio: vi.fn(() => playback.promise),
-    stopCurrentPlayback: vi.fn().mockResolvedValue(0),
+    stopCurrentPlayback: vi.fn(async () => {
+      if (!options.interruptPlaybackOnStop) return 0;
+      playback.reject(new Error('playback interrupted'));
+      await playback.promise.catch(() => undefined);
+      return 100;
+    }),
   };
   const physicalTxCoordinator = new PhysicalTxCoordinator({
     isRadioConnected: radioManager.isConnected,
@@ -118,6 +129,20 @@ describe('TuneToneController', () => {
     expect(statuses[statuses.length - 1]).toMatchObject({ active: false, toneHz: null });
   });
 
+  it('does not report the requested interruption of the tone as an error', async () => {
+    const { controller, radioManager, statuses } = createController({ interruptPlaybackOnStop: true });
+
+    await controller.start({ toneHz: 1600 });
+    await vi.waitFor(() => {
+      expect(statuses.at(-1)).toMatchObject({ active: true });
+    });
+    await controller.stop('client command');
+
+    expect(radioManager.setPTT).toHaveBeenLastCalledWith(false);
+    expect(statuses.at(-1)).toMatchObject({ active: false, toneHz: null });
+    expect(statuses.at(-1)?.error).toBeUndefined();
+  });
+
   it('keeps an uncertain PTT release retryable and visible', async () => {
     const { controller, radioManager, statuses } = createController();
 
@@ -128,12 +153,15 @@ describe('TuneToneController', () => {
     expect(statuses[statuses.length - 1]).toMatchObject({
       active: false,
       error: 'PTT release unconfirmed',
+      errorStage: 'stop',
+      releasePending: true,
     });
 
     await controller.stop('manual retry');
     expect(radioManager.setPTT).toHaveBeenLastCalledWith(false);
     expect(statuses[statuses.length - 1]).toMatchObject({ active: false, toneHz: null });
     expect(statuses[statuses.length - 1].error).toBeUndefined();
+    expect(statuses[statuses.length - 1].releasePending).toBeUndefined();
   });
 
   it('releases PTT if tune tone playback is interrupted externally', async () => {
@@ -146,7 +174,24 @@ describe('TuneToneController', () => {
       expect(radioManager.setPTT).toHaveBeenCalledWith(false);
     });
 
-    expect(statuses[statuses.length - 1]).toMatchObject({ active: false, toneHz: null });
+    expect(statuses[statuses.length - 1]).toMatchObject({
+      active: false,
+      toneHz: null,
+      error: 'playback interrupted',
+      errorStage: 'run',
+    });
+  });
+
+  it('leaves a failed start to the requester and only tells everyone the tune is off', async () => {
+    const { controller, radioManager, statuses } = createController();
+    radioManager.setPTT.mockRejectedValueOnce(new Error('CAT timeout'));
+
+    await expect(controller.start({ toneHz: 1600 })).rejects.toThrow('CAT timeout');
+
+    expect(statuses[0]).toMatchObject({ active: true });
+    expect(statuses.at(-1)).toMatchObject({ active: false });
+    expect(statuses.some((status) => status.error)).toBe(false);
+    expect(controller.getStatus('CAT timeout', 'start')).toMatchObject({ error: 'CAT timeout', errorStage: 'start' });
   });
 
   it('rejects start while another transmitter is active', async () => {
@@ -234,7 +279,9 @@ describe('TuneToneController with a radio-owned tune function', () => {
 
     expect(radioTune.setRadioTune).toHaveBeenLastCalledWith(false);
     expect(physicalTxCoordinator.getSnapshot().phase).toBe('idle');
-    expect(statuses.at(-1)).toMatchObject({ active: false, error: 'TUNE not confirmed' });
+    // The rejected start carries the error to the requester; the broadcast only ends the tune.
+    expect(statuses.at(-1)).toMatchObject({ active: false });
+    expect(statuses.at(-1)?.error).toBeUndefined();
   });
 
   it('surfaces an unconfirmed radio tune release', async () => {
@@ -245,6 +292,6 @@ describe('TuneToneController with a radio-owned tune function', () => {
     radioTune.setRadioTune.mockRejectedValueOnce(new Error('TUNE OFF not confirmed'));
     await controller.stop('manual');
 
-    expect(statuses.at(-1)).toMatchObject({ active: false, error: 'TUNE OFF not confirmed' });
+    expect(statuses.at(-1)).toMatchObject({ active: false, error: 'TUNE OFF not confirmed', errorStage: 'stop' });
   });
 });

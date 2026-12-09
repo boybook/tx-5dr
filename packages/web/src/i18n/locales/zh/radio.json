@@ -329,7 +329,19 @@
     "startRadioTune": "开始电台调谐",
     "stopRadioTune": "停止电台调谐 {{seconds}}s",
     "tuneBusy": "当前正在发射，无法启动调谐。",
-    "tuneStartFailed": "启动调谐失败"
+    "retryStop": "重试停止调谐",
+    "releasePendingHint": "未能确认 PTT 已释放，电台可能仍在发射。请重试停止，或直接在电台上确认已回到接收。",
+    "errorTitle": {
+      "start": "无法开始调谐",
+      "run": "调谐意外中断",
+      "stop": "调谐未能正常停止"
+    },
+    "error": {
+      "radioNotConnected": "电台未连接。",
+      "transmitterBusy": "当前正在发射，请等发射结束后再调谐。",
+      "pttReleaseUnconfirmed": "未能确认 PTT 已释放，请重试停止并检查电台是否仍在发射。",
+      "playbackInterrupted": "调谐单音的播放被中断。"
+    }
   },
   "fakeFrequency": {
     "toggle": "虚拟频差",

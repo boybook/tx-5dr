@@ -4,7 +4,7 @@ import { addToast } from '@heroui/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faWaveSquare } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
-import { WSMessageType, type TuneMethod } from '@tx5dr/contracts';
+import { WSMessageType, type TuneMethod, type TuneToneErrorStage, type TuneToneStatus } from '@tx5dr/contracts';
 import { CapabilityControl } from '../CapabilityRegistry';
 import type { CapabilityComponentProps } from '../control-types';
 import { BooleanCapability } from './BooleanCapability';
@@ -59,6 +59,20 @@ const TUNE_TEXT: Record<TuneMethod, { title: string; description: string; start:
   },
 };
 
+const TUNE_ERROR_TITLE: Record<TuneToneErrorStage, string> = {
+  start: 'radio:tuner.errorTitle.start',
+  run: 'radio:tuner.errorTitle.run',
+  stop: 'radio:tuner.errorTitle.stop',
+};
+
+/** Server tune errors that have a localized explanation; others are shown as sent. */
+const TUNE_ERROR_TEXT: Record<string, string> = {
+  'radio not connected': 'radio:tuner.error.radioNotConnected',
+  'transmitter is busy': 'radio:tuner.error.transmitterBusy',
+  'PTT release unconfirmed': 'radio:tuner.error.pttReleaseUnconfirmed',
+  'playback interrupted': 'radio:tuner.error.playbackInterrupted',
+};
+
 /** The manual tune workflow remains a dedicated operation beside the shared capability controls. */
 export function TunerCapabilitySurface() {
   const { t } = useTranslation();
@@ -76,21 +90,33 @@ export function TunerCapabilitySurface() {
   const text = TUNE_TEXT[method];
   const [now, setNow] = useState(Date.now());
   const active = tuneToneStatus.active;
-  const busy = pttStatus.isTransmitting && !active;
+  // A stop whose PTT release was not confirmed can be retried from here.
+  const releasePending = !active && tuneToneStatus.releasePending === true;
+  const busy = pttStatus.isTransmitting && !active && !releasePending;
   const elapsed = tuneToneStatus.startedAt ? Math.max(0, Math.floor((now - tuneToneStatus.startedAt) / 1000)) : 0;
   useEffect(() => {
     if (!active) return;
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, [active]);
+  // Each status message is a new object, so a repeated failure toasts again.
+  const lastToastedStatus = useRef<TuneToneStatus | null>(null);
   useEffect(() => {
-    if (tuneToneStatus.error) addToast({ title: t('radio:tuner.tuneStartFailed'), description: tuneToneStatus.error, color: 'danger', timeout: 5000 });
-  }, [t, tuneToneStatus.error]);
+    if (!tuneToneStatus.error || lastToastedStatus.current === tuneToneStatus) return;
+    lastToastedStatus.current = tuneToneStatus;
+    const textKey = TUNE_ERROR_TEXT[tuneToneStatus.error];
+    addToast({
+      title: t(TUNE_ERROR_TITLE[tuneToneStatus.errorStage ?? 'run']),
+      description: textKey ? t(textKey) : tuneToneStatus.error,
+      color: 'danger',
+      timeout: 5000,
+    });
+  }, [t, tuneToneStatus]);
   if (!canControl) return null;
   const handleTone = () => {
     const wsClient = connection.state.radioService?.wsClientInstance;
     if (!wsClient || busy) return;
-    if (active) wsClient.send(WSMessageType.STOP_TUNE_TONE, {});
+    if (active || releasePending) wsClient.send(WSMessageType.STOP_TUNE_TONE, {});
     else wsClient.send(WSMessageType.START_TUNE_TONE, currentOperatorId ? { operatorId: currentOperatorId } : {});
   };
   return <div className="radio-capability-controls w-64 max-w-[calc(100vw-3rem)] py-2 space-y-3">
@@ -109,12 +135,15 @@ export function TunerCapabilitySurface() {
       {method === 'radio-tune' && tunePowerDescriptor && tunePowerState?.supported && (
         <div className="cap-item"><CapabilityControl descriptor={tunePowerDescriptor} state={tunePowerState} /></div>
       )}
-      <Button size="sm" variant={active ? 'solid' : 'flat'} color="danger" onPress={handleTone}
+      <Button size="sm" variant={active || releasePending ? 'solid' : 'flat'} color="danger" onPress={handleTone}
         isDisabled={!connection.state.isConnected || busy} className="w-full font-medium"
         startContent={<FontAwesomeIcon icon={faWaveSquare} className="text-xs" />}>
-        {active ? t(text.stop, { seconds: elapsed }) : t(text.start)}
+        {active
+          ? t(text.stop, { seconds: elapsed })
+          : releasePending ? t('radio:tuner.retryStop') : t(text.start)}
       </Button>
       {busy && <p className="text-xs text-warning-600">{t('radio:tuner.tuneBusy')}</p>}
+      {releasePending && <p className="text-xs text-danger-600">{t('radio:tuner.releasePendingHint')}</p>}
     </section>
   </div>;
 }
