@@ -10,6 +10,7 @@ import {
   type PSKReporterReceptionSpot,
   type PSKReporterReceptionUpdate,
   type FrequencyState,
+  type SlotInfo,
   type SlotPack,
   type WSAccessDeniedData,
 } from '@tx5dr/contracts';
@@ -191,6 +192,7 @@ export class LiveWSServer {
       supportedFeatures: this.options.targetCommands ? [LIVE_SELECT_TARGET_FEATURE] : [],
     });
     this.sendFrequencyState(conn);
+    this.sendCurrentSlot(conn);
     this.sendOperatorsList(conn);
     if (this.options.reception) {
       conn.receptionFollow = this.options.reception.follow(this.resolveCallsigns(conn));
@@ -275,6 +277,12 @@ export class LiveWSServer {
     this.engine.on('frequencyChanged', (state: FrequencyState) => {
       for (const conn of this.connections.values()) this.send(conn, WSMessageType.FREQUENCY_CHANGED, state);
     });
+    // The slot on the air, timed by the engine's calibrated clock: the map
+    // tells each operator's transmit slots from its receive slots by it,
+    // as the operator cards do, whatever the viewer's own clock says.
+    this.engine.on('slotStart', (slotInfo: SlotInfo) => {
+      for (const conn of this.connections.values()) this.send(conn, WSMessageType.SLOT_START, slotInfo);
+    });
     this.engine.on('slotPackUpdated', (slotPack: SlotPack) => {
       this.refreshAccess();
       this.broadcastDecodes(slotPack).catch((error) => {
@@ -289,6 +297,15 @@ export class LiveWSServer {
       if (state) this.send(conn, WSMessageType.FREQUENCY_CHANGED, state);
     } catch (error) {
       logger.warn('Failed to read the frequency for a live map', error);
+    }
+  }
+
+  private sendCurrentSlot(conn: LiveConnection): void {
+    try {
+      const slotInfo = this.engine.getCurrentSlotInfo?.();
+      if (slotInfo) this.send(conn, WSMessageType.SLOT_START, slotInfo);
+    } catch (error) {
+      logger.warn('Failed to read the current slot for a live map', error);
     }
   }
 

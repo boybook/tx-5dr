@@ -38,6 +38,16 @@ export interface LiveFeedState {
   bandChange: { label: string; seq: number } | null;
   /** The server accepts calling heard stations from the map. */
   targetingSupported: boolean;
+  /**
+   * The slot on the air, as the station's engine times it (with the clock
+   * calibration applied); null for a mode without slots or before the first.
+   */
+  slot: LiveSlot | null;
+}
+
+export interface LiveSlot {
+  startMs: number;
+  slotMs: number;
 }
 
 export const INITIAL_LIVE_FEED_STATE: LiveFeedState = {
@@ -48,6 +58,7 @@ export const INITIAL_LIVE_FEED_STATE: LiveFeedState = {
   station: null,
   bandChange: null,
   targetingSupported: false,
+  slot: null,
 };
 
 /**

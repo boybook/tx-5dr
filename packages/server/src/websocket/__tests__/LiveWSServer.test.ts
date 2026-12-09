@@ -151,6 +151,17 @@ describe('LiveWSServer connections', () => {
     expect(socket.messages(WSMessageType.FREQUENCY_CHANGED).map(message => message.data.band)).toEqual(['20m', '40m']);
   });
 
+  it('sends the calibrated slot on connect and at every slot start', () => {
+    const { server, engine } = setup();
+    const current = { id: 's1', startMs: 1_000_000, phaseMs: 0, driftMs: 0, cycleNumber: 66, utcSeconds: 1000, mode: 'FT8' };
+    (engine as unknown as { getCurrentSlotInfo: () => unknown }).getCurrentSlotInfo = () => current;
+    const socket = createSocket();
+    server.addConnection(socket, { tokenId: 'op2' });
+    const next = { ...current, id: 's2', startMs: 1_015_000, cycleNumber: 67 };
+    engine.emit('slotStart', next, null);
+    expect(socket.messages(WSMessageType.SLOT_START).map(message => message.data.startMs)).toEqual([1_000_000, 1_015_000]);
+  });
+
   it('offers no calling where the server has no target commands', () => {
     const { server } = setup({ targets: false });
     const socket = createSocket();

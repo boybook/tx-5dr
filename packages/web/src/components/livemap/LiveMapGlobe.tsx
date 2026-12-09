@@ -7,6 +7,7 @@ import LiveMapConnectionNotice from './LiveMapConnectionNotice';
 import LiveMapBandNotice from './LiveMapBandNotice';
 import { useOperatorLens } from './useOperatorLens';
 import { useLiveTargeting } from './useLiveTargeting';
+import { useLiveFeed } from './feed/LiveFeedProvider';
 
 interface LiveMapGlobeProps {
   /** Operator the lens starts on (`?operatorId=`); otherwise the last choice. */
@@ -25,6 +26,7 @@ const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId }) => {
   const view = useOperatorLens(initialOperatorId);
   const targeting = useLiveTargeting(view);
   const isAdmin = useHasMinRole(UserRole.ADMIN);
+  const liveSlot = useLiveFeed(state => state.slot);
 
   return (
     <div className="relative h-full w-full">
@@ -44,6 +46,7 @@ const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId }) => {
         reception={view.reception}
         canEnableReception={isAdmin}
         liveDecodes={view.liveDecodes}
+        liveSlot={liveSlot}
         liveTargeting={targeting}
         topOverlay={(
           <OperatorLensBar

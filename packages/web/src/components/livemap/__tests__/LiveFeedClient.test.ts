@@ -90,6 +90,23 @@ describe('LiveFeedClient', () => {
     expect(state().station?.band).toBe('20m');
   });
 
+  it('keeps the station\'s calibrated slot and forgets it when the connection drops', () => {
+    const { client, sockets, state } = setup();
+    client.start();
+    const socket = sockets[0];
+    const slot = { id: 's1', startMs: 1_700_000_000_000, phaseMs: 0, driftMs: 0, cycleNumber: 1, utcSeconds: 1_700_000_000, mode: 'FT4' };
+    socket.emit('slotStart', slot);
+    expect(state().slot).toEqual({ startMs: 1_700_000_000_000, slotMs: 7_500 });
+    socket.emit('slotStart', { ...slot, startMs: 'bad' });
+    expect(state().slot?.startMs).toBe(1_700_000_000_000);
+    // Modes without slots (voice, CW) have no transmit cycles.
+    socket.emit('slotStart', { ...slot, mode: 'VOICE' });
+    expect(state().slot).toBeNull();
+    socket.emit('slotStart', slot);
+    socket.emit('reconnecting', { attempt: 1, delayMs: 1000 });
+    expect(state().slot).toBeNull();
+  });
+
   it('reports why the server refused the map', () => {
     const cases = [
       [{ reason: 'unauthenticated' }, 'unauthenticated'],

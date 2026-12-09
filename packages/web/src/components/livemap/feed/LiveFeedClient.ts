@@ -2,7 +2,9 @@ import {
   LIVE_SELECT_TARGET_FEATURE,
   LiveDecodesUpdateSchema,
   LiveSelectTargetResultSchema,
+  MODES,
   PSKReporterReceptionUpdateSchema,
+  SlotInfoSchema,
   WSMessageType,
   type DigitalRadioEngineEvents,
   type LiveSelectTargetResult,
@@ -130,6 +132,18 @@ export class LiveFeedClient {
         };
       });
     });
+    // Every slot start, timed by the station's calibrated clock; the map
+    // reads transmit and receive slots from it rather than from this
+    // computer's clock.
+    socket.onWSEvent('slotStart', (payload) => {
+      const parsed = SlotInfoSchema.safeParse(payload);
+      if (!parsed.success) return;
+      const slotMs = MODES[parsed.data.mode as keyof typeof MODES]?.slotMs ?? 0;
+      const slot = slotMs > 0 ? { startMs: parsed.data.startMs, slotMs } : null;
+      update(state => (
+        state.slot?.startMs === slot?.startMs && state.slot?.slotMs === slot?.slotMs ? {} : { slot }
+      ));
+    });
     socket.onWSEvent('liveSelectTargetResult', (payload) => {
       const parsed = LiveSelectTargetResultSchema.safeParse(payload);
       if (parsed.success && isCurrent()) this.targetRequests.resolve(parsed.data);
@@ -139,14 +153,14 @@ export class LiveFeedClient {
     socket.onWSEvent('reconnecting', () => {
       if (!isCurrent()) return;
       this.targetRequests.failAll();
-      update(() => ({ status: 'reconnecting', targetingSupported: false }));
+      update(() => ({ status: 'reconnecting', targetingSupported: false, slot: null }));
     });
     socket.onWSEvent('disconnected', (denied) => {
       if (!isCurrent()) return;
       this.targetRequests.failAll();
       const status = statusFromDenial(denied);
       logger.info('Live map disconnected', { status });
-      update(() => ({ status, targetingSupported: false }));
+      update(() => ({ status, targetingSupported: false, slot: null }));
     });
 
     socket.connect().catch((error: unknown) => {

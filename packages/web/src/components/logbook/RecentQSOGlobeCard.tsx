@@ -36,6 +36,7 @@ import { GLOBE_LAND_CAP_ALTITUDE, LAND_CAP_DEPTH_BIAS, applyGlobeLayerOrder, get
 import { intersectGlobe } from '../../utils/globePicking';
 import { createGlobeMapProjection, intersectFlatMap } from '../../utils/globeMapProjection';
 import { useGlobeMapView } from './useGlobeMapView';
+import type { LiveSlot } from '../livemap/feed/liveFeedStore';
 import { createGlobeMarkerLayer, type GlobeArcLabel, type GlobeMarker } from '../../utils/globeMarkerLayer';
 import {
   buildLiveStations,
@@ -88,6 +89,8 @@ const CLICK_MAX_MOVE_PX = 4;
 const CLICK_MAX_MS = 500;
 /** The live ageing refresh lands just after each slot boundary. */
 const LIVE_TICK_AFTER_BOUNDARY_MS = 50;
+/** A slot start this much past two slots without a newer one means the engine stopped. */
+const LIVE_SLOT_STALE_GRACE_MS = 1000;
 /** Neutral glyph colour of stations that are not needed. */
 const LIVE_NEUTRAL_COLOR = '#e2e8f0';
 /**
@@ -401,6 +404,11 @@ export interface RecentQSOGlobeCardProps {
   canEnableReception?: boolean;
   /** Stations heard in the latest receive slots. */
   liveDecodes?: LiveDecodeView | null;
+  /**
+   * The slot on the air as the station's engine times it (clock calibration
+   * applied), pushed at every slot start; tells transmit slots from receive slots.
+   */
+  liveSlot?: LiveSlot | null;
   /** Calling a heard station from a pinned card; absent where the page cannot. */
   liveTargeting?: LiveTargeting | null;
 }
@@ -443,6 +451,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   reception = null,
   canEnableReception = false,
   liveDecodes = null,
+  liveSlot = null,
   liveTargeting = null,
 }) => {
   const { t } = useTranslation('logbook');
@@ -665,28 +674,23 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   // The logbook page shows history only; what is on air now is the live map's.
   const operators = isLive ? (operatorsProp ?? operatorsCtx?.operators ?? EMPTY_OPERATORS) : EMPTY_OPERATORS;
   // The slot on the air, to tell each operator's transmit slots from its
-  // receive slots; it moves at slot boundaries while an operator is in a QSO
-  // or calling CQ.
-  const phaseSlotMs = liveDecodes?.slotMs;
-  const hasTargets = isLive && operators.some(op => op.isTransmitting || (op.currentSlot !== 'TX6' && !!op.context.targetCall));
-  const [phaseSlotStart, setPhaseSlotStart] = useState<number | null>(null);
+  // receive slots. It comes from the station, timed by its calibrated clock
+  // (the operator cards use the same), never from this computer's clock.
+  // Slot starts arrive every slot; when they stop (the engine stopped), the
+  // last one goes stale and only an active PTT counts as transmitting.
+  const [liveSlotFresh, setLiveSlotFresh] = useState(false);
   useEffect(() => {
-    if (!hasTargets || !running || !phaseSlotMs) {
-      setPhaseSlotStart(null);
+    if (!liveSlot) {
+      setLiveSlotFresh(false);
       return;
     }
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      const now = Date.now();
-      setPhaseSlotStart(now - (now % phaseSlotMs));
-      timer = setTimeout(tick, phaseSlotMs - (now % phaseSlotMs) + LIVE_TICK_AFTER_BOUNDARY_MS);
-    };
-    tick();
+    setLiveSlotFresh(true);
+    const timer = setTimeout(() => setLiveSlotFresh(false), liveSlot.slotMs * 2 + LIVE_SLOT_STALE_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [hasTargets, running, phaseSlotMs]);
+  }, [liveSlot]);
   const slotClock = useMemo(
-    () => (phaseSlotStart !== null && phaseSlotMs ? { slotStartMs: phaseSlotStart, slotMs: phaseSlotMs } : null),
-    [phaseSlotStart, phaseSlotMs],
+    () => (isLive && liveSlot && liveSlotFresh ? { slotStartMs: liveSlot.startMs, slotMs: liveSlot.slotMs } : null),
+    [isLive, liveSlot, liveSlotFresh],
   );
   const inProgressModel = useMemo(
     () => buildInProgressQSOGlobeModel(operators, stationInfo, globeModel.homePoint, {
