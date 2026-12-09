@@ -38,7 +38,7 @@ describe('Wavelog sync page', () => {
   it('does not replace a different paused operation', async () => {
     const invoke = vi.fn(async (_action: string) => paused);
     bridge(invoke, { intent: 'start', operation: 'upload', launchId: 'click-two' }); render(<App />);
-    await screen.findByText('Another operation is paused. Continue that operation first.');
+    await screen.findByText('Another operation is paused. Continue it first, or run Reconcile under Advanced.');
     expect(invoke.mock.calls.every(([action]) => ['getSyncStatus', 'getAutomaticUploadStatus'].includes(action))).toBe(true);
   });
   it('allows explicit reconciliation to repair an unavailable checkpoint', async () => {

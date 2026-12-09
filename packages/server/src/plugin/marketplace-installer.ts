@@ -88,6 +88,23 @@ async function validateZipArchiveBeforeExtraction(archivePath: string): Promise<
   for (const entry of entries) {
     validateArchiveRelativePath(entry);
   }
+  await rejectZipSymlinkEntries(archivePath);
+}
+
+/**
+ * Reject symbolic links before extraction. Some unzip builds (macOS) fail while
+ * materializing a link, which would otherwise hide the real reason behind a
+ * generic extraction error. The post-extraction tree check stays as a backstop.
+ */
+async function rejectZipSymlinkEntries(archivePath: string): Promise<void> {
+  if (process.platform === 'win32') return;
+  const { stdout } = await execFileAsync('unzip', ['-Z', archivePath]);
+  for (const line of stdout.split(/\r?\n/)) {
+    const match = /^l[rwxstST-]{9}\s+\S+\s+\S+\s+\d+\s+\S+\s+\S+\s+\S+\s+\S+\s+(.+)$/.exec(line);
+    if (match) {
+      throw new Error(`Plugin archives must not contain symbolic links: ${match[1]!.trim()}`);
+    }
+  }
 }
 
 async function extractZipArchive(archivePath: string, outputDir: string): Promise<void> {
