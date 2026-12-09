@@ -21,6 +21,7 @@ import type { TransmissionPipeline } from './TransmissionPipeline.js';
 import type { EngineLifecycle } from './EngineLifecycle.js';
 import type { PhysicalTxCoordinator } from '../transmission/PhysicalTxCoordinator.js';
 import { createLogger } from '../utils/logger.js';
+import { SustainedConditionLog } from '../utils/sustained-log.js';
 import { buildRadioStatusPayload } from '../radio/buildRadioStatusPayload.js';
 
 const logger = createLogger('RadioBridge');
@@ -62,6 +63,12 @@ export class RadioBridge {
   private spectrumEventCount: number = 0;
   private meterEventCount: number = 0;
   private lastHealthCheckTimestamp: number = Date.now();
+  // Health checks run every 10s; each condition logs once per episode plus periodic summaries.
+  private readonly healthLogs = {
+    radioDisconnected: new SustainedConditionLog(logger, 'Radio not connected but engine is running'),
+    spectrumRateLow: new SustainedConditionLog(logger, 'Spectrum event rate abnormally low'),
+    meterRateLow: new SustainedConditionLog(logger, 'Meter event rate abnormally low'),
+  };
 
   // 记录断开前是否在运行
   private _wasRunningBeforeDisconnect = false;
@@ -724,6 +731,7 @@ export class RadioBridge {
 
     const lifecycle = this.deps.getEngineLifecycle();
     if (!lifecycle.getIsRunning()) {
+      for (const healthLog of Object.values(this.healthLogs)) healthLog.clear({ reason: 'engine-stopped' });
       return;
     }
 
@@ -735,18 +743,24 @@ export class RadioBridge {
     const radioConfig = ConfigManager.getInstance().getRadioConfig();
     // type=none 时电台未连接是正常的，不发出警告
     if (!radioConnected && lifecycle.getIsRunning() && radioConfig.type !== 'none') {
-      logger.warn('Radio not connected but engine is running');
+      this.healthLogs.radioDisconnected.report();
+    } else {
+      this.healthLogs.radioDisconnected.clear();
     }
 
     const spectrumRate = timeSinceLastCheck > 0 ? (this.spectrumEventCount / timeSinceLastCheck) * 1000 : 0;
     const meterRate = timeSinceLastCheck > 0 ? (this.meterEventCount / timeSinceLastCheck) * 1000 : 0;
 
     if (spectrumRate < 1 && lifecycle.getIsRunning()) {
-      logger.warn(`Spectrum event rate abnormally low: ${spectrumRate.toFixed(2)} Hz`);
+      this.healthLogs.spectrumRateLow.report({ rateHz: Number(spectrumRate.toFixed(2)) });
+    } else {
+      this.healthLogs.spectrumRateLow.clear({ rateHz: Number(spectrumRate.toFixed(2)) });
     }
 
     if (meterRate < 0.5 && lifecycle.getIsRunning() && radioConnected && radioConfig.type !== 'none') {
-      logger.warn(`Meter event rate abnormally low: ${meterRate.toFixed(2)} Hz`);
+      this.healthLogs.meterRateLow.report({ rateHz: Number(meterRate.toFixed(2)) });
+    } else {
+      this.healthLogs.meterRateLow.clear({ rateHz: Number(meterRate.toFixed(2)) });
     }
 
     logger.debug(`High-frequency event sample stats (${(timeSinceLastCheck / 1000).toFixed(1)}s): spectrum=${this.spectrumEventCount} (${spectrumRate.toFixed(1)} Hz), meter=${this.meterEventCount} (${meterRate.toFixed(1)} Hz)`);

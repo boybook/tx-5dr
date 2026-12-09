@@ -6,6 +6,7 @@ import { WSJTXDecodeWorkQueue } from '../WSJTXDecodeWorkQueue.js';
 import { DecodeSessionEndedSchema, DecodeWorkerCommandSchema } from '../decode-worker-protocol.js';
 import { DecodeWorkerTelemetrySummarySchema } from '@tx5dr/contracts';
 import { SlotClock, SlotScheduler } from '@tx5dr/core';
+import { logCalls } from '../../utils/__tests__/log-calls.js';
 
 class ControlledWorker extends EventEmitter implements DecodeWorkerProcess {
   killed = false;
@@ -292,7 +293,7 @@ describe('decode session cancellation and bounded waiting', () => {
     const a = pool.decode(request('slot-A')); workers[0].finish(); await a;
     pool.cancelSession('slot-A', 'transmit-skipped'); workers[0].acknowledgeEnd();
     await vi.advanceTimersByTimeAsync(90_000);
-    const snapshots = info.mock.calls.filter(call => String(call[0]).includes('diagnostic snapshot'));
+    const snapshots = logCalls(info).filter(call => String(call[0]).includes('diagnostic snapshot'));
     expect(snapshots).toHaveLength(3);
     expect(snapshots[0][1]).toMatchObject({ counts: { submitted: 1, dispatched: 1, completed: 1 }, cancellations: { 'transmit-skipped': 1 } });
     expect(snapshots[1][1]).toMatchObject({ counts: { submitted: 0, dispatched: 0, completed: 0 }, cancellations: {} });

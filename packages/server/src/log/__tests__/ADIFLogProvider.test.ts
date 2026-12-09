@@ -7,6 +7,7 @@ import { ADIFLogProvider } from '../ADIFLogProvider.js';
 import { AdifFileStore } from '../persistence/AdifFileStore.js';
 import { LogbookScanTimeoutError } from '../persistence/LogbookScanWorker.js';
 import { MutationBlockedError, PersistenceCoordinator } from '../../utils/persistence/index.js';
+import { logCalls } from '../../utils/__tests__/log-calls.js';
 
 const DURABLE_IO_TEST_TIMEOUT_MS = 15_000;
 
@@ -453,7 +454,7 @@ describe('ADIFLogProvider import', () => {
 
       await provider.updateQSO('rewrite-audit-qso', { grid: 'PM01' });
 
-      const committed = audit.mock.calls.find(([message]) => (
+      const committed = logCalls(audit).find(([message]) => (
         message === '[ADIFLogProvider] Logbook rewrite committed'
       ));
       expect(committed?.[1]).toEqual(expect.objectContaining({

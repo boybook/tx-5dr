@@ -135,7 +135,7 @@ export class SlotPackPersistence {
       this.cacheRecord(record);
 
       const dataSizeKB = (Buffer.byteLength(jsonLine, 'utf8') / 1024).toFixed(2);
-      logger.info(`Saved: ${record.slotPack.slotId} (${record.operation}, ${record.slotPack.frames.length} frames, ${dataSizeKB}KB)`);
+      logger.debug(`Saved: ${record.slotPack.slotId} (${record.operation}, ${record.slotPack.frames.length} frames, ${dataSizeKB}KB)`);
 
     } catch (error) {
       logger.error(`write failed (attempt ${retryCount + 1}/${this.maxRetries})`, error);

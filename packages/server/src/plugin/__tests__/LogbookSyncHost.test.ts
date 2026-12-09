@@ -7,6 +7,7 @@ import type { QSORecord } from '@tx5dr/contracts';
 import type { LogbookSyncProvider, SyncUploadOptions, SyncUploadResult } from '@tx5dr/plugin-api';
 import { LogbookSyncHost, settleAutoUploadRecords, type LogbookSyncProviderOwner } from '../LogbookSyncHost.js';
 import { resolvePluginPaths } from '../paths.js';
+import { logCalls } from '../../utils/__tests__/log-calls.js';
 
 function createQso(id: string): QSORecord {
   return {
@@ -287,7 +288,7 @@ describe('LogbookSyncHost', () => {
       host.onQSOComplete('BG5DRB', createQso('qso-failed'));
       await flushAsyncWork();
 
-      expect(warn.mock.calls).toContainEqual([
+      expect(logCalls(warn)).toContainEqual([
         '[LogbookSyncHost] Auto-upload completed with failures',
         expect.objectContaining({
           providerId: 'wavelog',

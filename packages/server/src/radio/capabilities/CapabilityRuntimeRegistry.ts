@@ -7,13 +7,13 @@ import type {
 import type { IRadioConnection } from '../connections/IRadioConnection.js';
 import type { RadioIoQueueSnapshot } from '../connections/RadioIoQueue.js';
 import { createLogger } from '../../utils/logger.js';
+import { SustainedConditionLog } from '../../utils/sustained-log.js';
 import { isRecoverableOptionalRadioError } from '../optionalRadioError.js';
 import { CAPABILITY_DEFINITIONS } from './definitions.js';
 import type { CapabilityRuntimeEvents, CapabilitySupportSource, CapabilityWriteResult, ProbeSupportResult, CapabilityDefinition, CapabilityGroupDefinition } from './types.js';
 
 const logger = createLogger('CapabilityRuntimeRegistry');
 const RADIO_IO_BACKPRESSURE_WARN_MS = 30_000;
-const RADIO_IO_BACKPRESSURE_WARN_COOLDOWN_MS = 10_000;
 const RADIO_IO_BACKPRESSURE_RESET_GRACE_MS = 5_000;
 
 function shouldEnforceDiscreteNumberOptions(descriptor: CapabilityDescriptor): boolean {
@@ -75,7 +75,10 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
   private _pttCooldownTimer: ReturnType<typeof setTimeout> | null = null;
   private radioIoBackpressureStartedAt: number | null = null;
   private lastRadioIoBackpressureSeenAt = 0;
-  private lastRadioIoBackpressureWarnAt = 0;
+  private readonly radioIoBackpressureLog = new SustainedConditionLog(
+    logger,
+    'Serial CAT queue remains busy; low-priority polling paused',
+  );
   private splitPollSequence = 0;
 
   setPTTActive(active: boolean): void {
@@ -563,7 +566,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
     this._isPTTCooldown = false;
     this.radioIoBackpressureStartedAt = null;
     this.lastRadioIoBackpressureSeenAt = 0;
-    this.lastRadioIoBackpressureWarnAt = 0;
+    this.radioIoBackpressureLog.clear({ reason: 'ptt-state-reset' });
     this.activePolls.clear();
     if (this._pttCooldownTimer) {
       clearTimeout(this._pttCooldownTimer);
@@ -579,7 +582,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
     const activePoll = this.activePolls.get(id);
     if (activePoll) {
       if (id === 'split_enabled') {
-        logger.info('Split capability poll already active', {
+        logger.debug('Split capability poll already active', {
           source: options.source ?? 'polling',
           queueAfterActive: Boolean(options.queueAfterActive),
         });
@@ -622,7 +625,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
 
     if (this._isPTTActive || this._isPTTCooldown) {
       if (isSplitPoll) {
-        logger.info('Split capability poll skipped: PTT guard active', {
+        logger.debug('Split capability poll skipped: PTT guard active', {
           pollId: splitPollId,
           source: options.source ?? 'polling',
           pttActive: this._isPTTActive,
@@ -643,7 +646,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
 
     if (this.connection.isCriticalOperationActive?.()) {
       if (isSplitPoll) {
-        logger.info(
+        logger.debug(
           `Split capability poll queued despite critical radio operation active pollId=${splitPollId} source=${options.source ?? 'polling'} ${formatQueueSnapshot(this.connection.getRadioIoQueueSnapshot?.())}`,
         );
       } else {
@@ -663,7 +666,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
         return;
       }
       if (isSplitPoll) {
-        logger.info(
+        logger.debug(
           `Split capability poll started pollId=${splitPollId} source=${options.source ?? 'polling'} cachedValue=${formatInlineValue(this.valueCache.get(id)?.value)} cachedMeta=${formatInlineValue(this.valueCache.get(id)?.meta)} ${formatQueueSnapshot(this.connection.getRadioIoQueueSnapshot?.())}`,
         );
       }
@@ -683,7 +686,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
           }
         } catch (metaError) {
           if (isSplitPoll) {
-            logger.info(
+            logger.debug(
               `Split capability poll meta read failed pollId=${splitPollId} source=${options.source ?? 'polling'} error=${metaError instanceof Error ? metaError.message : String(metaError)}`,
             );
           }
@@ -698,7 +701,8 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
         || JSON.stringify(cached.meta) !== JSON.stringify(mergedMeta);
 
       if (isSplitPoll) {
-        logger.info(
+        // Unchanged results are the steady state of a 2s poll; only a change is worth an info record.
+        logger[changed && cached ? 'info' : 'debug'](
           `Split capability poll completed pollId=${splitPollId} source=${options.source ?? 'polling'} durationMs=${Date.now() - splitPollStartedAt} value=${formatInlineValue(newValue)} meta=${formatInlineValue(mergedMeta)} cachedValue=${formatInlineValue(cached?.value)} cachedMeta=${formatInlineValue(cached?.meta)} changed=${changed} ${formatQueueSnapshot(this.connection.getRadioIoQueueSnapshot?.())}`,
         );
       }
@@ -763,6 +767,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
         && now - this.lastRadioIoBackpressureSeenAt > RADIO_IO_BACKPRESSURE_RESET_GRACE_MS
       ) {
         this.radioIoBackpressureStartedAt = null;
+        this.radioIoBackpressureLog.clear({ reason: 'capability-polling' });
       }
       return false;
     }
@@ -782,12 +787,8 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
 
     logger.debug('Skipping capability poll while radio I/O queue is busy', context);
 
-    if (
-      pauseDurationMs >= RADIO_IO_BACKPRESSURE_WARN_MS
-      && now - this.lastRadioIoBackpressureWarnAt >= RADIO_IO_BACKPRESSURE_WARN_COOLDOWN_MS
-    ) {
-      this.lastRadioIoBackpressureWarnAt = now;
-      logger.warn('Serial CAT queue remains busy; low-priority polling paused', context);
+    if (pauseDurationMs >= RADIO_IO_BACKPRESSURE_WARN_MS) {
+      this.radioIoBackpressureLog.report(context);
     }
 
     return true;

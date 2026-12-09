@@ -2,6 +2,7 @@ import Fastify, { type FastifyRequest } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '@tx5dr/contracts';
 import { buildAbility } from '../../auth/ability.js';
+import { logCalls } from '../../utils/__tests__/log-calls.js';
 
 const mocks = vi.hoisted(() => ({
   listSources: vi.fn(async () => ({ sources: [], limits: {} })),
@@ -106,14 +107,14 @@ describe('diagnostic routes authorization', () => {
     expect(body.error.context.errorId).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.stringify(body)).not.toContain('must-not-leak');
     expect(JSON.stringify(body)).not.toContain('signature=secret');
-    expect(consoleError).toHaveBeenCalledWith(
+    expect(logCalls(consoleError)).toContainEqual([
       '[DiagnosticUpload] diagnostic upload request failed',
       expect.objectContaining({
         stage: 'gateway_authorization',
         requestId: expect.any(String),
         cause: expect.objectContaining({ code: 'ECONNRESET' }),
       }),
-    );
+    ]);
   });
 
   it('returns safe local file details without exposing the affected path', async () => {

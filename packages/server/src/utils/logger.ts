@@ -4,6 +4,9 @@
  * File persistence is handled by ConsoleLogger's console override.
  *
  * LOG_LEVEL=debug|info|warn|error
+ * Every record is a single line (see AGENTS.md "Logging"): context objects are
+ * rendered as compact JSON, never as multi-line util.inspect output.
+ *
  * Default: info. Debug is intentionally opt-in and module-scoped to avoid
  * blocking realtime audio with noisy stdout/log-file output.
  *
@@ -12,6 +15,9 @@
  *   realtime*
  *   *
  */
+
+import { formatLogArg } from './log-format.js';
+import { redactSensitiveLogValue } from './sensitive-log.js';
 
 const LEVELS: Record<string, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
@@ -69,22 +75,32 @@ export interface Logger {
   error: (msg: string, err?: unknown) => void;
 }
 
+/**
+ * Render a record as one line: `[Module] message {"compact":"json"}`.
+ * Context is redacted before it is stringified so key-based redaction still
+ * applies, and this also holds in child worker processes without ConsoleLogger.
+ */
+function formatRecord(module: string, msg: string, ctx: unknown): string {
+  const head = `[${module}] ${msg}`;
+  return ctx === undefined ? head : `${head} ${formatLogArg(redactSensitiveLogValue(ctx))}`;
+}
+
 export function createLogger(module: string): Logger {
   return {
     debug: (msg: string, ctx?: unknown) => {
       if (!shouldLog('debug', module)) return;
-      ctx !== undefined ? console.debug(`[${module}] ${msg}`, ctx) : console.debug(`[${module}] ${msg}`);
+      console.debug(formatRecord(module, msg, ctx));
     },
     info: (msg: string, ctx?: unknown) => {
       if (!shouldLog('info', module)) return;
-      ctx !== undefined ? console.log(`[${module}] ${msg}`, ctx) : console.log(`[${module}] ${msg}`);
+      console.log(formatRecord(module, msg, ctx));
     },
     warn: (msg: string, err?: unknown) => {
       if (!shouldLog('warn', module)) return;
-      err !== undefined ? console.warn(`[${module}] ${msg}`, err) : console.warn(`[${module}] ${msg}`);
+      console.warn(formatRecord(module, msg, err));
     },
     error: (msg: string, err?: unknown) => {
-      err !== undefined ? console.error(`[${module}] ${msg}`, err) : console.error(`[${module}] ${msg}`);
+      console.error(formatRecord(module, msg, err));
     },
   };
 }

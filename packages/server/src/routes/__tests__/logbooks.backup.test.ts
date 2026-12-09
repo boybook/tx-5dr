@@ -5,6 +5,7 @@ import { UserRole, type LogbookHealth } from '@tx5dr/contracts';
 
 import { requireRole } from '../../auth/authPlugin.js';
 import { installApiErrorHandler } from '../../server.js';
+import { logCalls } from '../../utils/__tests__/log-calls.js';
 
 const mocks = vi.hoisted(() => {
   const health: LogbookHealth = {
@@ -310,14 +311,14 @@ describe('logbook backup and recovery routes', () => {
     }).catch(() => undefined);
 
     expect(close).toHaveBeenCalledOnce();
-    expect(audit.mock.calls.some(([, details]) => (
+    expect(logCalls(audit).some(([, details]) => (
       typeof details === 'object'
       && details !== null
       && (details as { operation?: string }).operation === 'backup-download'
       && (details as { outcome?: string }).outcome === 'failed'
       && (details as { errorCode?: string }).errorCode === 'LOGBOOK_BACKUP_FAILED'
     ))).toBe(true);
-    expect(audit.mock.calls.some(([, details]) => (
+    expect(logCalls(audit).some(([, details]) => (
       typeof details === 'object'
       && details !== null
       && (details as { operation?: string }).operation === 'backup-download'

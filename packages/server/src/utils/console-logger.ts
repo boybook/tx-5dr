@@ -4,44 +4,9 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { getLogFilePath } from './app-paths.js';
 import { redactSensitiveLogValue, redactSensitiveText } from './sensitive-log.js';
+import { formatLogArgs } from './log-format.js';
 
-const ERROR_INTRINSIC_KEYS = new Set(['name', 'message', 'stack']);
-
-function errorExtras(error: Error): Record<string, unknown> {
-  const extras: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(error)) {
-    if (!ERROR_INTRINSIC_KEYS.has(key)) extras[key] = value;
-  }
-  const { cause } = error as { cause?: unknown };
-  if (cause !== undefined) extras.cause = cause;
-  return extras;
-}
-
-// Error's name/message/stack are non-enumerable, so plain JSON.stringify
-// would reduce every error to `{}` or `{"name":"..."}` in the log file.
-function errorJsonReplacer(_key: string, value: unknown): unknown {
-  if (value instanceof Error) {
-    return { name: value.name, message: value.message, ...errorExtras(value), stack: value.stack };
-  }
-  return value;
-}
-
-function formatLogArg(arg: unknown): string {
-  if (arg instanceof Error) {
-    const head = arg.stack || `${arg.name}: ${arg.message}`;
-    const extras = errorExtras(arg);
-    if (Object.keys(extras).length === 0) return head;
-    try { return `${head}\n${JSON.stringify(extras, errorJsonReplacer)}`; } catch { return head; }
-  }
-  if (typeof arg === 'object' && arg !== null) {
-    try { return JSON.stringify(arg, errorJsonReplacer); } catch { return String(arg); }
-  }
-  return String(arg);
-}
-
-export function formatLogArgs(args: unknown[]): string {
-  return args.map(formatLogArg).join(' ');
-}
+export { formatLogArgs } from './log-format.js';
 
 /**
  * File logger with console interception.
@@ -102,39 +67,26 @@ export class ConsoleLogger {
   /**
    * Override console methods to intercept output for file writing.
    * No level filtering here — filtering is done by createLogger upstream.
+   * The terminal receives the same single-line text as the file, so objects
+   * never expand into multi-line util.inspect output.
    */
   private overrideConsole(): void {
     const self = this;
     const orig = this.originalConsole;
-
-    console.log = (...args: any[]) => {
-      const safeArgs = args.map(arg => redactSensitiveLogValue(arg));
-      orig.log(...safeArgs);
-      self.writeLogEntry('INFO', 'console', self.formatArgs(safeArgs));
+    const emit = (level: string, write: (line: string) => void, args: any[]) => {
+      const line = self.formatArgs(args.map(arg => redactSensitiveLogValue(arg)));
+      write(line);
+      self.writeLogEntry(level, 'console', line);
     };
+
+    console.log = (...args: any[]) => emit('INFO', orig.log, args);
     console.debug = (...args: any[]) => {
       const debugEnabled = process.env.LOG_LEVEL === 'debug' || process.env.TX5DR_STDOUT_DEBUG === '1';
-      if (debugEnabled) {
-        const safeArgs = args.map(arg => redactSensitiveLogValue(arg));
-        orig.debug(...safeArgs);
-        self.writeLogEntry('DEBUG', 'console', self.formatArgs(safeArgs));
-      }
+      if (debugEnabled) emit('DEBUG', orig.debug, args);
     };
-    console.warn = (...args: any[]) => {
-      const safeArgs = args.map(arg => redactSensitiveLogValue(arg));
-      orig.warn(...safeArgs);
-      self.writeLogEntry('WARN', 'console', self.formatArgs(safeArgs));
-    };
-    console.error = (...args: any[]) => {
-      const safeArgs = args.map(arg => redactSensitiveLogValue(arg));
-      orig.error(...safeArgs);
-      self.writeLogEntry('ERROR', 'console', self.formatArgs(safeArgs));
-    };
-    console.info = (...args: any[]) => {
-      const safeArgs = args.map(arg => redactSensitiveLogValue(arg));
-      orig.info(...safeArgs);
-      self.writeLogEntry('INFO', 'console', self.formatArgs(safeArgs));
-    };
+    console.warn = (...args: any[]) => emit('WARN', orig.warn, args);
+    console.error = (...args: any[]) => emit('ERROR', orig.error, args);
+    console.info = (...args: any[]) => emit('INFO', orig.info, args);
   }
 
   /**

@@ -3,6 +3,7 @@ import { LogbookOperationError } from '@tx5dr/core';
 import type { SlotPack } from '@tx5dr/contracts';
 import { ConfigManager } from '../../config/config-manager.js';
 import { OperatorScopedSlotPackProjectionService } from '../OperatorScopedSlotPackProjectionService.js';
+import { logCalls } from '../../utils/__tests__/log-calls.js';
 
 function createSlotPack(message: string, frequencyContext?: SlotPack['frequencyContext']): SlotPack {
   return {
@@ -186,7 +187,7 @@ describe('OperatorScopedSlotPackProjectionService', () => {
     expect(projected.frames).toHaveLength(30);
     expect(projected.frames.every(frame => frame.logbookAnalysis === undefined)).toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
-    const [message, context] = warn.mock.calls[0]!;
+    const [message, context] = logCalls(warn)[0]!;
     expect(message).toContain('frame logbook analysis skipped');
     expect(context).toMatchObject({ failedFrames: 30, codes: ['LOGBOOK_UNAVAILABLE'] });
     expect(JSON.stringify(context)).not.toContain('at ');

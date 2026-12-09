@@ -8,6 +8,13 @@ import { RadioError, RadioErrorCode } from '../../../utils/errors/RadioError.js'
 import { createLogger } from '../../../utils/logger.js';
 
 const logger = createLogger('HamlibProcessTransport');
+
+function forwardWorkerLines(chunk: unknown, write: (line: string) => void): void {
+  for (const line of String(chunk).split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed) write(trimmed);
+  }
+}
 let hostSequence = 0;
 let rebuildPending = false;
 let rebuildCount = 0;
@@ -91,8 +98,10 @@ export class ProcessHamlibTransport extends HamlibTransport {
       if (!this.stopped) this.fail(new Error(`Hamlib worker exited: code=${code} signal=${signal}`));
     });
     child.once('error', error => { if (!child.pid) confirmExit(); this.fail(error); });
-    child.stdout?.on('data', chunk => logger.debug('Hamlib worker stdout', { text: String(chunk).trim() }));
-    child.stderr?.on('data', chunk => logger.warn('Hamlib worker stderr', { text: String(chunk).trim() }));
+    // The worker's own logger already formats one record per line; forward each
+    // line as-is instead of wrapping a whole chunk (with its newlines) in JSON.
+    child.stdout?.on('data', chunk => forwardWorkerLines(chunk, line => logger.debug(`worker: ${line}`)));
+    child.stderr?.on('data', chunk => forwardWorkerLines(chunk, line => logger.warn(`worker: ${line}`)));
     this.lastSeen = performance.now();
     this.lastCheck = this.lastSeen;
     this.watcher = setInterval(() => this.checkProgress(), 100);
