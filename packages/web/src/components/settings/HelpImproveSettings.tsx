@@ -2,16 +2,27 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Input, Select, SelectItem, Switch, Textarea } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowRotateRight, faChartSimple, faCheckCircle, faCloudArrowUp, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
+import {
+  faArrowRotateRight,
+  faArrowUpRightFromSquare,
+  faChartSimple,
+  faCheckCircle,
+  faCloudArrowUp,
+  faClockRotateLeft,
+  faShieldHalved,
+} from '@fortawesome/free-solid-svg-icons';
 import { api, ApiError } from '@tx5dr/core';
 import {
   OBSERVABILITY_NOTICE_VERSION,
   type DiagnosticLogSource,
   type DiagnosticLogSourceId,
+  type DiagnosticUploadHistoryEntry,
   type DiagnosticUploadReceipt,
   type ObservabilityStatus,
 } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
+import { openExternal } from '../../utils/openExternal';
+import { DiagnosticUploadHistoryList, ReceiptIdField } from './DiagnosticUploadReceipt';
 import {
   canSubmitDiagnosticUpload,
   chooseDefaultDiagnosticSource,
@@ -23,6 +34,7 @@ import {
 import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
 
 const logger = createLogger('HelpImproveSettings');
+const ISSUES_URL = 'https://github.com/boybook/tx-5dr/issues';
 
 type UploadState =
   | { kind: 'success'; receipt: DiagnosticUploadReceipt }
@@ -102,6 +114,27 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
     const [feedback, setFeedback] = useState('');
     const [uploading, setUploading] = useState(false);
     const [uploadState, setUploadState] = useState<UploadState>(null);
+    const [history, setHistory] = useState<DiagnosticUploadHistoryEntry[]>([]);
+    const [historyLoading, setHistoryLoading] = useState(true);
+    const [historyError, setHistoryError] = useState(false);
+
+    const loadHistory = useCallback(async () => {
+      setHistoryLoading(true);
+      setHistoryError(false);
+      try {
+        const result = await api.getDiagnosticUploadHistory();
+        setHistory(result.uploads);
+      } catch (error) {
+        logger.error('Failed to load diagnostic upload history', error);
+        setHistoryError(true);
+      } finally {
+        setHistoryLoading(false);
+      }
+    }, []);
+
+    useEffect(() => {
+      void loadHistory();
+    }, [loadHistory]);
 
     useEffect(() => {
       let active = true;
@@ -217,6 +250,11 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
           ...(feedback.trim() ? { feedback: feedback.trim() } : {}),
         });
         setUploadState({ kind: 'success', receipt });
+        const trimmedFeedback = feedback.trim();
+        setHistory((current) => [
+          { ...receipt, ...(trimmedFeedback ? { feedback: trimmedFeedback } : {}) },
+          ...current.filter((entry) => entry.uploadId !== receipt.uploadId),
+        ]);
       } catch (error) {
         logger.error('Diagnostic upload failed', error);
         const translated = error instanceof ApiError && error.userMessageKey
@@ -487,18 +525,40 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                 </Alert>
               )}
               {uploadState?.kind === 'success' && (
-                <Alert color="success" variant="flat" icon={<FontAwesomeIcon icon={faCheckCircle} />}>
-                  <div>
-                    <p className="font-medium">{t('helpImprove.status.success')}</p>
-                    <p className="mt-1 text-xs">
-                      {t('helpImprove.status.receipt', {
-                        id: uploadState.receipt.uploadId.slice(0, 8),
-                        lines: uploadState.receipt.lineCount,
-                        until: new Date(uploadState.receipt.retainedUntil).toLocaleString(),
-                      })}
-                    </p>
-                  </div>
-                </Alert>
+                <>
+                  <Alert color="success" variant="flat" icon={<FontAwesomeIcon icon={faCheckCircle} />}>
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <p className="font-medium">{t('helpImprove.status.success')}</p>
+                      <p className="mt-1 text-xs text-default-600">{t('helpImprove.status.receiptLabel')}</p>
+                      <ReceiptIdField uploadId={uploadState.receipt.uploadId} />
+                      <p className="text-xs text-default-500">
+                        {t('helpImprove.status.receipt', {
+                          lines: uploadState.receipt.lineCount,
+                          until: new Date(uploadState.receipt.retainedUntil).toLocaleString(),
+                        })}
+                      </p>
+                    </div>
+                  </Alert>
+                  <Alert
+                    color="warning"
+                    variant="flat"
+                    icon={<FontAwesomeIcon icon={faShieldHalved} />}
+                    title={t('helpImprove.status.anonymousTitle')}
+                    description={t('helpImprove.status.anonymousNotice')}
+                    endContent={(
+                      <Button
+                        size="sm"
+                        variant="flat"
+                        color="warning"
+                        className="shrink-0"
+                        endContent={<FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
+                        onPress={() => openExternal(ISSUES_URL)}
+                      >
+                        {t('helpImprove.status.reportIssue')}
+                      </Button>
+                    )}
+                  />
+                </>
               )}
 
               <div className="flex justify-end">
@@ -520,6 +580,26 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                 </Button>
               </div>
             </div>
+          </SettingsBlock>
+        </SettingsSection>
+
+        <SettingsSection
+          title={(
+            <span className="flex items-center gap-2">
+              <FontAwesomeIcon icon={faClockRotateLeft} className="text-primary" />
+              {t('helpImprove.history.title')}
+            </span>
+          )}
+          description={t('helpImprove.history.description')}
+        >
+          <SettingsBlock>
+            <DiagnosticUploadHistoryList
+              uploads={history}
+              loading={historyLoading}
+              failed={historyError}
+              onRetry={() => void loadHistory()}
+              sourceLabel={(entry) => sourceLabel(entry.sourceId)}
+            />
           </SettingsBlock>
         </SettingsSection>
       </SettingsPage>

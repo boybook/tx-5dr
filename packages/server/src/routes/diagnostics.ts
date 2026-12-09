@@ -119,6 +119,10 @@ export async function diagnosticRoutes(fastify: FastifyInstance) {
     return reply.send(await service.listSources());
   });
 
+  fastify.get('/uploads', adminOnly, async (_request, reply) => {
+    return reply.send({ uploads: await service.listHistory() });
+  });
+
   fastify.post('/uploads', adminOnly, async (request, reply) => {
     const input = CreateDiagnosticUploadRequestSchema.parse(request.body);
     try {

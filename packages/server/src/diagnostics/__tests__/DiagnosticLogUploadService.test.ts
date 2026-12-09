@@ -9,6 +9,7 @@ import {
   sanitizeDiagnosticRequestUrl,
 } from '../DiagnosticLogUploadService.js';
 import { tx5drPaths } from '../../utils/app-paths.js';
+import { DiagnosticUploadHistory } from '../DiagnosticUploadHistory.js';
 
 const roots: string[] = [];
 const fromMs = Date.parse('2026-08-21T00:00:00.000Z');
@@ -120,13 +121,17 @@ describe('DiagnosticLogUploadService', () => {
       throw new Error(`Unexpected URL ${value}`);
     });
 
+    const history = new DiagnosticUploadHistory(async () => join(logs, '..', 'history.json'));
     const service = new DiagnosticLogUploadService({
       getLogsDir: async () => logs,
       getGatewayContext: async () => gatewayContext,
       fetch: fetchMock as typeof fetch,
       getTemporaryRoot: async () => temporary,
+      history,
     });
     const result = await service.upload({ sourceId: 'server', fromMs, toMs, feedback: '  radio stopped  ' });
+
+    expect(await service.listHistory()).toEqual([{ ...result, feedback: 'radio stopped' }]);
 
     expect(result).toMatchObject({ sourceId: 'server', lineCount: 4, includedFromMs: Date.parse('2026-08-21T00:10:00.000Z') });
     expect(uploadedLog.indexOf('oldStack')).toBeLessThan(uploadedLog.indexOf('path=/tmp/radio'));

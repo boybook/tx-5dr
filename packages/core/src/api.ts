@@ -95,6 +95,7 @@ import type {
   DiagnosticLogSourcesResponse,
   CreateDiagnosticUploadRequest,
   DiagnosticUploadReceipt,
+  DiagnosticUploadHistoryResponse,
   ClockStatusDetail,
   NtpServerListSettings,
   SetClockAutoApplyRequest,
@@ -2189,6 +2190,11 @@ export const api = {
     );
   },
 
+  /** Uploads previously submitted from this station, newest first. */
+  async getDiagnosticUploadHistory(apiBase?: string): Promise<DiagnosticUploadHistoryResponse> {
+    return apiRequest<DiagnosticUploadHistoryResponse>('/diagnostics/uploads', undefined, apiBase);
+  },
+
   async getClockStatus(apiBase?: string): Promise<ClockStatusDetail> {
     return apiRequest<ClockStatusDetail>('/system/clock', undefined, apiBase);
   },
@@ -2921,6 +2927,7 @@ export const {
   ,updateObservabilitySettings
   ,getDiagnosticLogSources
   ,uploadDiagnosticLogs
+  ,getDiagnosticUploadHistory
   ,getNtpServerListSettings
   ,updateNtpServerListSettings
   ,setClockAutoApply

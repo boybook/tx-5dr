@@ -11,11 +11,16 @@ import type {
   DiagnosticLogSource,
   DiagnosticLogSourceId,
   DiagnosticLogSourcesResponse,
+  DiagnosticUploadHistoryEntry,
   DiagnosticUploadReceipt,
 } from '@tx5dr/contracts';
 import { tx5drPaths } from '../utils/app-paths.js';
 import { redactSensitiveText } from '../utils/sensitive-log.js';
 import { TelemetryService, type DiagnosticGatewayContext } from '../observability/TelemetryService.js';
+import { createLogger } from '../utils/logger.js';
+import { DiagnosticUploadHistory } from './DiagnosticUploadHistory.js';
+
+const logger = createLogger('DiagnosticLogUploadService');
 
 const gzip = promisify(gzipCallback);
 export const DIAGNOSTIC_MAX_RANGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -78,6 +83,8 @@ interface DiagnosticServiceOptions {
   fetch: typeof fetch;
   maxUncompressedBytes: number;
   maxCompressedBytes: number;
+  /** Where successful uploads are remembered; null (the default outside getInstance) keeps none. */
+  history: DiagnosticUploadHistory | null;
 }
 
 export type DiagnosticUploadErrorCode =
@@ -269,11 +276,12 @@ export class DiagnosticLogUploadService {
       fetch: options.fetch ?? fetch,
       maxUncompressedBytes: options.maxUncompressedBytes ?? DIAGNOSTIC_MAX_UNCOMPRESSED_BYTES,
       maxCompressedBytes: options.maxCompressedBytes ?? DIAGNOSTIC_MAX_COMPRESSED_BYTES,
+      history: options.history ?? null,
     };
   }
 
   static getInstance(): DiagnosticLogUploadService {
-    DiagnosticLogUploadService.instance ??= new DiagnosticLogUploadService();
+    DiagnosticLogUploadService.instance ??= new DiagnosticLogUploadService({ history: new DiagnosticUploadHistory() });
     return DiagnosticLogUploadService.instance;
   }
 
@@ -322,6 +330,21 @@ export class DiagnosticLogUploadService {
     };
   }
 
+  async listHistory(): Promise<DiagnosticUploadHistoryEntry[]> {
+    return this.options.history ? this.options.history.list() : [];
+  }
+
+  /** The upload already succeeded; failing to remember it must not turn it into an error. */
+  private async rememberUpload(receipt: DiagnosticUploadReceipt, feedback: string | undefined): Promise<void> {
+    if (!this.options.history) return;
+    const trimmed = feedback?.trim();
+    try {
+      await this.options.history.record({ ...receipt, ...(trimmed ? { feedback: trimmed } : {}) });
+    } catch (error) {
+      logger.warn('failed to record diagnostic upload in local history', { uploadId: receipt.uploadId, error });
+    }
+  }
+
   async upload(request: CreateDiagnosticUploadRequest): Promise<DiagnosticUploadReceipt> {
     let stage: DiagnosticUploadStage = 'log_discovery';
     try {
@@ -356,7 +379,9 @@ export class DiagnosticLogUploadService {
         await writeFile(temporaryFile, compressed, { mode: 0o600 });
         const uploadBytes = await readFile(temporaryFile);
         stage = 'gateway_authorization';
-        return await this.sendToGateway(request, selected, uncompressed.length, uploadBytes);
+        const receipt = await this.sendToGateway(request, selected, uncompressed.length, uploadBytes);
+        await this.rememberUpload(receipt, request.feedback);
+        return receipt;
       } finally {
         await rm(temporaryDir, { recursive: true, force: true }).catch(() => undefined);
       }

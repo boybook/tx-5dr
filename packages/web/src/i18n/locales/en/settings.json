@@ -454,7 +454,7 @@
     "telemetryTitle": "Share anonymous runtime information",
     "telemetryDescription": "When enabled, TX-5DR regularly shares a small amount of runtime information so we can understand version adoption and common environments. You can turn this off at any time.",
     "uploadTitle": "Submit problem logs",
-    "uploadDescription": "This is a one-time submission. Choose where and when the problem happened. Nothing is sent until you press the button below.",
+    "uploadDescription": "This is a one-time submission. Choose where and when the problem happened; nothing is sent until you press the upload button below. Uploads are anonymous, so send the receipt ID to the maintainer afterwards.",
     "privacyNotice": "Logs may contain callsigns, frequencies, network addresses, host information, and local paths. Credentials and registered tokens are removed again before upload.",
     "logSource": "Log",
     "timeRange": "Time range",
@@ -474,6 +474,9 @@
     "uploadButton": "Upload selected log",
     "uploading": "Preparing and uploading",
     "retry": "Reload",
+    "receiptCopy": "Copy",
+    "receiptCopied": "Copied",
+    "receiptCopyFailed": "Copy failed, select it manually",
     "sources": {
       "server": "TX-5DR server",
       "app": "Desktop app",
@@ -493,7 +496,7 @@
     },
     "status": {
       "success": "Log submitted",
-      "receipt": "Receipt {{id}} · {{lines}} lines · retained until {{until}}",
+      "receipt": "{{lines}} lines · retained until {{until}}",
       "noLogs": "No log entries were found in that time range. Try a wider range or another log.",
       "rangeTooLarge": "That range contains too much log data. Choose a shorter time range.",
       "networkFailed": "The upload did not finish. Check the network connection and try again.",
@@ -514,7 +517,20 @@
       "technicalMessage": "Technical message",
       "invalidRange": "Choose a valid range of no more than 7 days that ends before the current time.",
       "sourcesUnavailable": "Log sources could not be loaded. Reopen settings and try again.",
-      "noSources": "No supported log files are available on this installation."
+      "noSources": "No supported log files are available on this installation.",
+      "receiptLabel": "Receipt ID",
+      "anonymousTitle": "Send this receipt ID to the maintainer",
+      "anonymousNotice": "Logs are uploaded anonymously: the maintainer cannot tell who sent them and will not contact you. Copy the receipt ID above and send it to the maintainer together with a description of the problem (for example in a GitHub issue or the community group) so they can find this log.",
+      "reportIssue": "Report on GitHub"
+    },
+    "history": {
+      "title": "Submission history",
+      "description": "The last 100 submissions are kept on this station. Find a receipt ID here when you need to follow up with the maintainer.",
+      "empty": "No logs have been submitted yet.",
+      "loadFailed": "Could not load the submission history.",
+      "summary": "{{source}} · {{lines}} lines",
+      "retainedUntil": "Retained until {{until}}",
+      "expired": "Retention ended"
     }
   },
   "clientNotifications": {
