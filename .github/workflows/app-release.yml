@@ -119,6 +119,25 @@ jobs:
           fi
           node "${PREP_ARGS[@]}"
 
+      # The app icon is an Icon Composer `.icon`; Tauri compiles it into
+      # Assets.car with actool, which needs Xcode 26+. Without it macOS 26+
+      # falls back to the legacy icns and draws the icon smaller in the Dock.
+      - name: Select Xcode 26+ for the app icon (macOS)
+        if: matrix.platform == 'darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -n1 || true)
+          if [ -n "${XCODE}" ]; then
+            sudo xcode-select -s "${XCODE}/Contents/Developer"
+          fi
+          ACTOOL_MAJOR=$(xcrun actool --version | plutil -extract com\\.apple\\.actool\\.version.short-bundle-version raw - | cut -d. -f1)
+          echo "Using $(xcode-select -p), actool ${ACTOOL_MAJOR}"
+          if [ "${ACTOOL_MAJOR}" -lt 26 ]; then
+            echo "Xcode 26+ is required to compile the app icon (icons/AppIcon.icon)." >&2
+            exit 1
+          fi
+
       - name: Verify macOS signing secrets (release builds)
         if: matrix.platform == 'darwin' && !inputs.verify_only
         env:
