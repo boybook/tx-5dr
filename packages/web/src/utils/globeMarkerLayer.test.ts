@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SHEEN_SECONDS, createGlobeMarkerLayer, type GlobeMarker } from './globeMarkerLayer';
+import { SHEEN_SECONDS, createGlobeMarkerLayer, getArcApex, type GlobeMarker } from './globeMarkerLayer';
 
 const WIDTH = 800;
 const HEIGHT = 600;
@@ -166,5 +166,98 @@ describe('globe marker layer capacity', () => {
     expect(onDispose).toHaveBeenCalledTimes(1);
     expect(geometry.instanceCount).toBeGreaterThanOrEqual(90);
     expect(geometry.getAttribute('aCenter').count).toBeGreaterThanOrEqual(geometry.instanceCount);
+  });
+});
+
+describe('arc apex', () => {
+  // three-globe draws an arc with altitude as this Bézier curve.
+  function threeGlobeMidpoint(startLat: number, startLng: number, endLat: number, endLng: number, altitude: number, radius: number) {
+    const at = (lat: number, lng: number, alt: number) => {
+      const phi = (90 - lat) * Math.PI / 180;
+      const theta = (90 - lng) * Math.PI / 180;
+      const r = radius * (1 + alt);
+      return new THREE.Vector3(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+    };
+    const a = at(startLat, startLng, 0).normalize();
+    const b = at(endLat, endLng, 0).normalize();
+    const angle = a.angleTo(b);
+    const slerp = (t: number) => a.clone().multiplyScalar(Math.sin((1 - t) * angle))
+      .add(b.clone().multiplyScalar(Math.sin(t * angle))).divideScalar(Math.sin(angle));
+    const lift = radius * (1 + altitude * 1.5);
+    const curve = new THREE.CubicBezierCurve3(
+      a.clone().multiplyScalar(radius),
+      slerp(0.25).multiplyScalar(lift),
+      slerp(0.75).multiplyScalar(lift),
+      b.clone().multiplyScalar(radius),
+    );
+    return curve.getPoint(0.5);
+  }
+
+  it('matches the middle of the curve globe.gl draws', () => {
+    const apex = getArcApex({ startLat: 30, startLng: 120, endLat: -33.8, endLng: 151.2, altitude: 0.3 }, 100);
+    const expected = threeGlobeMidpoint(30, 120, -33.8, 151.2, 0.3, 100);
+    expect(apex.x).toBeCloseTo(expected.x, 6);
+    expect(apex.y).toBeCloseTo(expected.y, 6);
+    expect(apex.z).toBeCloseTo(expected.z, 6);
+  });
+
+  it('stays on the point for an arc of no length', () => {
+    const apex = getArcApex({ startLat: 10, startLng: 20, endLat: 10, endLng: 20, altitude: 0 }, 100);
+    expect(Math.hypot(apex.x, apex.y, apex.z)).toBeCloseTo(100, 6);
+  });
+});
+
+describe('arc labels', () => {
+  const longArc = {
+    id: 'op:VK2JEH', startLat: 30, startLng: 120, endLat: -33.8, endLng: 151.2, altitude: 0.3,
+    text: 'VK2JEH BG5AAA OM89', phase: 'tx' as const, rgb: '244, 63, 94', endGlyphSize: 13,
+  };
+
+  function place(labels: Parameters<ReturnType<typeof createGlobeMarkerLayer>['setArcLabels']>[0], camera: unknown) {
+    const layer = createGlobeMarkerLayer();
+    const container = document.createElement('div');
+    layer.setGlobeRadius(100);
+    layer.setLabelContainer(container);
+    layer.setArcLabels(labels);
+    render(layer, camera);
+    return { layer, container };
+  }
+
+  it('writes the message above a long arc with its phase', () => {
+    const { container } = place([longArc], cameraOver(0, 135, 2.5));
+    const label = container.querySelector<HTMLElement>('.globe-arc-label')!;
+    expect(label.textContent).toBe('TXVK2JEH BG5AAA OM89');
+    expect(label.dataset.phase).toBe('tx');
+    expect(label.dataset.docked).toBe('false');
+    expect(label.style.opacity).toBe('1');
+  });
+
+  it('docks above the partner when the arc is short on screen', () => {
+    const short = { ...longArc, endLat: 30.5, endLng: 120.5, altitude: 0.01, phase: 'rx' as const };
+    const { container } = place([short], cameraOver(30, 120, 2.5));
+    const label = container.querySelector<HTMLElement>('.globe-arc-label')!;
+    expect(label.dataset.docked).toBe('true');
+    expect(label.textContent).toBe('RXVK2JEH BG5AAA OM89');
+  });
+
+  it('stacks labels at one home point (operators calling CQ there)', () => {
+    const cq = { ...longArc, endLat: 30, endLng: 120, startLat: 30, startLng: 120, altitude: 0, endGlyphSize: 16 };
+    const { container } = place([{ ...cq, id: 'a:home' }, { ...cq, id: 'b:home', phase: 'rx' as const }], cameraOver(30, 120, 1));
+    const labels = Array.from(container.querySelectorAll<HTMLElement>('.globe-arc-label'));
+    expect(labels.map(label => label.dataset.docked)).toEqual(['true', 'true']);
+    const y = (label: HTMLElement) => Number(/translate\(-?\d+px, (-?\d+)px\)/.exec(label.style.transform)![1]);
+    expect(y(labels[0]) - y(labels[1])).toBe(24);
+  });
+
+  it('hides the label of an arc on the far side', () => {
+    const { container } = place([longArc], cameraOver(-10, -45, 1));
+    expect(container.querySelector<HTMLElement>('.globe-arc-label')!.style.opacity).toBe('0');
+  });
+
+  it('removes labels whose arc is gone', () => {
+    const { layer, container } = place([longArc], cameraOver(0, 135, 2.5));
+    layer.setArcLabels([]);
+    render(layer, cameraOver(0, 136, 2.5));
+    expect(container.children).toHaveLength(0);
   });
 });

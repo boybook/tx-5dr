@@ -4,7 +4,8 @@ import type {
   QSORecord,
   StationInfo,
 } from '@tx5dr/contracts';
-import { gridToCoordinates } from '@tx5dr/core';
+import { CycleUtils, gridToCoordinates } from '@tx5dr/core';
+import { resolveRadioOperatorCurrentTransmissions } from '../components/radio/operators/radioOperatorPresentation';
 
 const REMOTE_POINT_COLOR = '#60a5fa';
 const HOME_POINT_COLOR = '#f97316';
@@ -348,6 +349,66 @@ export interface InProgressModelOptions {
    * where operators of one station may sit at different locations).
    */
   fromOperatorGrid?: boolean;
+  /**
+   * The slot on the air now, to tell the operator's transmit slots from its
+   * receive slots. Without it only an active PTT counts as transmitting.
+   */
+  slotClock?: { slotStartMs: number; slotMs: number } | null;
+}
+
+/** Whether an operator is sending or listening in the current slot. */
+export type InProgressPhase = 'tx' | 'rx';
+
+/**
+ * The message an operator is working a station with, shown on top of its
+ * in-progress arc. The arc's geometry is repeated so the label can follow it.
+ */
+export interface InProgressArcLabel {
+  id: string;
+  startLat: number;
+  startLng: number;
+  endLat: number;
+  endLng: number;
+  altitude: number;
+  text: string;
+  phase: InProgressPhase;
+  /** RGB triplet. */
+  rgb: string;
+  /**
+   * What the label points at: the arc's end (`partner`), or, for an operator
+   * calling CQ with no QSO partner, its own home marker: the station point
+   * (`station`) or its own grid where it differs (`operator`, see
+   * getOperatorHomes). Home labels have no arc: start and end are the same.
+   */
+  anchor: 'partner' | 'station' | 'operator';
+}
+
+/** The arc's dashes run towards the partner while sending and stand still while listening. */
+const IN_PROGRESS_ARC_STYLE: Record<InProgressPhase, { alpha: number; dashAnimateTime: number }> = {
+  tx: { alpha: 0.95, dashAnimateTime: 1100 },
+  rx: { alpha: 0.5, dashAnimateTime: 0 },
+};
+
+/** Same rule as the operator card (resolveRadioOperatorCyclePresentation). */
+export function resolveInProgressPhase(
+  op: OperatorStatus,
+  slotClock: InProgressModelOptions['slotClock'],
+  hasText: boolean,
+): InProgressPhase {
+  if (op.isInActivePTT === true) return 'tx';
+  if (!op.isTransmitting || !slotClock || !(op.hasTransmitIntent ?? hasText)) return 'rx';
+  return CycleUtils.isOperatorTransmitCycleFromMs(op.transmitCycles ?? [], slotClock.slotStartMs, slotClock.slotMs)
+    ? 'tx'
+    : 'rx';
+}
+
+/** The transmission addressed to the target (parallel QSOs send several), else the first. */
+function pickTransmissionText(op: OperatorStatus, target: string): string {
+  const texts = resolveRadioOperatorCurrentTransmissions(op)
+    .map(transmission => transmission.text?.trim() ?? '')
+    .filter(Boolean);
+  const wanted = target.trim().toUpperCase();
+  return texts.find(text => text.toUpperCase().split(/\s+/).includes(wanted)) ?? texts[0] ?? '';
 }
 
 /**
@@ -376,7 +437,7 @@ export function buildInProgressQSOGlobeModel(
   stationInfo?: StationInfo | null,
   home?: { lat: number; lng: number } | null,
   options: InProgressModelOptions = {},
-): { arcs: GlobeArc[]; rings: GlobeRing[] } {
+): { arcs: GlobeArc[]; rings: GlobeRing[]; labels: InProgressArcLabel[] } {
   const fallbackStationCoords = stationInfo?.qth?.latitude != null && stationInfo?.qth?.longitude != null
     ? { lat: stationInfo.qth.latitude, lon: stationInfo.qth.longitude }
     : null;
@@ -399,36 +460,46 @@ export function buildInProgressQSOGlobeModel(
           : null;
 
   if (!homePoint) {
-    return { arcs: [], rings: [] };
+    return { arcs: [], rings: [], labels: [] };
   }
 
   const arcs: GlobeArc[] = [];
   const rings: GlobeRing[] = [];
+  const labels: InProgressArcLabel[] = [];
 
   for (const op of operators) {
-    if (op.currentSlot === 'TX6') continue;
-    if (!op.context.targetCall || !op.context.targetGrid) continue;
-
-    const coords = gridToCoordinates(op.context.targetGrid);
-    if (!coords) continue;
+    const coords = op.currentSlot !== 'TX6' && op.context.targetCall && op.context.targetGrid
+      ? gridToCoordinates(op.context.targetGrid)
+      : null;
+    if (!coords) {
+      const label = buildHomeLabel(op, homePoint, options);
+      if (label) labels.push(label);
+      continue;
+    }
 
     const ownGrid = options.fromOperatorGrid && op.context.myGrid ? gridToCoordinates(op.context.myGrid) : null;
     const start = ownGrid ? { lat: ownGrid.lat, lng: ownGrid.lon } : homePoint;
     const rgb = options.operatorColors?.get(op.id);
     const distanceKm = haversineDistanceKm(start.lat, start.lng, coords.lat, coords.lon);
+    const text = pickTransmissionText(op, op.context.targetCall);
+    const phase = resolveInProgressPhase(op, options.slotClock, text !== '');
+    const style = IN_PROGRESS_ARC_STYLE[phase];
+    const altitude = getRenderedArcAltitude(distanceKm, true);
     arcs.push({
       startLat: start.lat,
       startLng: start.lng,
       endLat: coords.lat,
       endLng: coords.lon,
-      color: `rgba(${rgb ?? HIGHLIGHT_ARC_COLOR}, 0.85)`,
+      // Colour and dash speed follow the slot; both are mutable fields, so the
+      // tube is kept (see ARC_MUTABLE_FIELDS).
+      color: `rgba(${rgb ?? HIGHLIGHT_ARC_COLOR}, ${style.alpha})`,
       operatorId: op.id,
-      altitude: getRenderedArcAltitude(distanceKm, true),
+      altitude,
       stroke: getArcStroke(distanceKm, true),
       dashLength: 0.1,
       dashGap: 0.05,
-      dashAnimateTime: 2500,
-      grid: op.context.targetGrid,
+      dashAnimateTime: style.dashAnimateTime,
+      grid: op.context.targetGrid ?? '',
       callsign: op.context.targetCall,
       // Not yet a logged QSO: no start time or mode. Fixed values keep the
       // arc the same datum across operator updates (the strategy state moves
@@ -439,9 +510,55 @@ export function buildInProgressQSOGlobeModel(
     });
 
     rings.push(buildHighlightedRemoteRing(coords.lat, coords.lon, rgb));
+    if (text) {
+      labels.push({
+        id: `${op.id}:${op.context.targetCall.trim().toUpperCase()}`,
+        startLat: start.lat,
+        startLng: start.lng,
+        endLat: coords.lat,
+        endLng: coords.lon,
+        altitude,
+        text,
+        phase,
+        rgb: rgb ?? HIGHLIGHT_ARC_COLOR,
+        anchor: 'partner',
+      });
+    }
   }
 
-  return { arcs, rings };
+  return { arcs, rings, labels };
+}
+
+/**
+ * What an operator without a QSO partner sends (its CQ), above its own home
+ * marker. Only while it is set to transmit: an idle operator keeps its last
+ * text but sends nothing. Operators sharing a home stack their labels there.
+ */
+function buildHomeLabel(
+  op: OperatorStatus,
+  homePoint: { lat: number; lng: number },
+  options: InProgressModelOptions,
+): InProgressArcLabel | null {
+  if (!op.isTransmitting && op.isInActivePTT !== true) return null;
+  const text = pickTransmissionText(op, '');
+  if (!text) return null;
+  // Same rule as getOperatorHomes: a grid within a kilometre is the station point.
+  const grid = options.fromOperatorGrid ? op.context.myGrid?.trim().toUpperCase() : undefined;
+  const own = grid ? gridToCoordinates(grid) : null;
+  const atOwnGrid = !!own && haversineDistanceKm(homePoint.lat, homePoint.lng, own.lat, own.lon) >= 1;
+  const at = atOwnGrid && own ? { lat: own.lat, lng: own.lon } : homePoint;
+  return {
+    id: `${op.id}:home`,
+    startLat: at.lat,
+    startLng: at.lng,
+    endLat: at.lat,
+    endLng: at.lng,
+    altitude: 0,
+    text,
+    phase: resolveInProgressPhase(op, options.slotClock, true),
+    rgb: options.operatorColors?.get(op.id) ?? HIGHLIGHT_ARC_COLOR,
+    anchor: atOwnGrid ? 'operator' : 'station',
+  };
 }
 
 /**

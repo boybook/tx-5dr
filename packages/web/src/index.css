@@ -497,6 +497,128 @@ section[role="dialog"][data-placement="center"].w-full:not(.max-w-full) {
 }
 
 /*
+ * The message an operator sends its QSO partner, written above the arc's apex
+ * (or above the partner when the arc is short), with a pointer down to it.
+ * Both phases keep the arc's red: sending fills the bubble and pulses its
+ * badge; listening leaves it dark and outlined, with the text dimmed.
+ * Positioned each frame by globeMarkerLayer.ts.
+ */
+.globe-arc-label {
+  --arc-rgb: 244, 63, 94;
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 3px 8px 3px 4px;
+  margin-top: -5px;
+  border-radius: 7px;
+  /*
+   * Opaque enough that the pointer, painted over the bubble's bottom border,
+   * hides it: bubble and pointer read as one outline.
+   */
+  --bubble-bg: rgba(8, 12, 28, 0.9);
+  border: 1px solid rgba(var(--arc-rgb), 0.55);
+  background: var(--bubble-bg);
+  color: rgba(226, 232, 240, 0.78);
+  font: 600 11px/14px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  will-change: transform;
+  transition:
+    opacity 220ms ease-out,
+    background-color 260ms ease-out,
+    border-color 260ms ease-out,
+    color 260ms ease-out,
+    box-shadow 260ms ease-out;
+}
+
+/*
+ * The pointer down to the apex or the partner: the lower half of a turned
+ * square, its top edge laid over the bubble's bottom border so no line
+ * crosses where the two meet.
+ */
+.globe-arc-label::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--bubble-bg);
+  transition: background-color 260ms ease-out, border-color 260ms ease-out;
+  border-right: inherit;
+  border-bottom: inherit;
+  transform: rotate(45deg);
+  /* Only the half below the bubble, so the bubble's own background does not double up. */
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.globe-arc-label__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.globe-arc-label__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 9px;
+  line-height: 12px;
+  letter-spacing: 0.06em;
+  color: rgb(var(--arc-rgb));
+  background: rgba(var(--arc-rgb), 0.14);
+}
+
+.globe-arc-label__badge::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+}
+
+.globe-arc-label[data-phase='tx'] {
+  border-color: rgba(var(--arc-rgb), 0.95);
+  --bubble-bg: rgba(var(--arc-rgb), 0.92);
+  color: rgb(255, 255, 255);
+  box-shadow: 0 0 16px rgba(var(--arc-rgb), 0.5), 0 4px 14px rgba(2, 6, 23, 0.4);
+}
+
+.globe-arc-label[data-phase='tx'] .globe-arc-label__badge {
+  color: rgb(var(--arc-rgb));
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.globe-arc-label[data-phase='tx'] .globe-arc-label__badge::before {
+  background: currentColor;
+  animation: globe-arc-label-on-air 1s ease-in-out infinite;
+}
+
+@keyframes globe-arc-label-on-air {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-arc-label[data-phase='tx'] .globe-arc-label__badge::before {
+    animation: none;
+  }
+}
+
+/*
  * One enter/leave motion for the globe's own hover panels and cards, close to
  * the toolbar tooltips: a short fade with a slight grow from the side they
  * open from. Closed panels stay mounted so they can animate out.

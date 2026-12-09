@@ -3,7 +3,7 @@ import { Button, Popover, PopoverContent, PopoverTrigger, Select, SelectItem, Sp
 import type { LogBookWorkedGridItem, OperatorStatus, QSORecord, StationInfo } from '@tx5dr/contracts';
 import { api, ApiError, getBandFromFrequency } from '@tx5dr/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faCommentDots, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import Globe, { type GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
 import { feature } from 'topojson-client';
@@ -36,7 +36,7 @@ import { GLOBE_LAND_CAP_ALTITUDE, LAND_CAP_DEPTH_BIAS, applyGlobeLayerOrder, get
 import { intersectGlobe } from '../../utils/globePicking';
 import { createGlobeMapProjection, intersectFlatMap } from '../../utils/globeMapProjection';
 import { useGlobeMapView } from './useGlobeMapView';
-import { createGlobeMarkerLayer, type GlobeMarker } from '../../utils/globeMarkerLayer';
+import { createGlobeMarkerLayer, type GlobeArcLabel, type GlobeMarker } from '../../utils/globeMarkerLayer';
 import {
   buildLiveStations,
   getLiveStationOpacity,
@@ -190,6 +190,12 @@ type GlobeMarkerData =
 
 /** Current QSO partners: the size of a needed CQ caller, in the arc's red. */
 const PARTNER_MARKER_COLOR = 'rgb(244, 63, 94)';
+const PARTNER_MARKER_SIZE = 13;
+/** The station's home glyph, and the smaller one of an operator elsewhere. */
+const HOME_MARKER_SIZE = 16;
+const OPERATOR_HOME_MARKER_SIZE = 13;
+/** Glyph each kind of message label clears when docked above it. */
+const LABEL_GLYPH_SIZE = { partner: PARTNER_MARKER_SIZE, station: HOME_MARKER_SIZE, operator: OPERATOR_HOME_MARKER_SIZE } as const;
 
 /**
  * Glyph size of a worked grid: the model sizes points in globe units by how
@@ -298,8 +304,8 @@ const getArcDashLength = (arc: object): number => (arc as GlobeArc).dashLength ?
 const getArcDashGap = (arc: object): number => (arc as GlobeArc).dashGap ?? 0;
 const getArcDashAnimateTime = (arc: object): number => (arc as GlobeArc).dashAnimateTime ?? 0;
 
-/** An arc's opacity fades with the QSO's age; globe.gl recolours the same tube. */
-const ARC_MUTABLE_FIELDS: readonly (keyof GlobeArc)[] = ['color'];
+/** An arc's opacity fades with the QSO's age, and an in-progress arc's dashes move only while sending. */
+const ARC_MUTABLE_FIELDS: readonly (keyof GlobeArc)[] = ['color', 'dashAnimateTime'];
 const NO_MUTABLE_FIELDS: readonly never[] = [];
 
 /** The datums with the objects they had in the previous render kept (see keepDatumObjects). */
@@ -658,13 +664,47 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const operatorsCtx = useContext(OperatorsContext);
   // The logbook page shows history only; what is on air now is the live map's.
   const operators = isLive ? (operatorsProp ?? operatorsCtx?.operators ?? EMPTY_OPERATORS) : EMPTY_OPERATORS;
+  // The slot on the air, to tell each operator's transmit slots from its
+  // receive slots; it moves at slot boundaries while an operator is in a QSO
+  // or calling CQ.
+  const phaseSlotMs = liveDecodes?.slotMs;
+  const hasTargets = isLive && operators.some(op => op.isTransmitting || (op.currentSlot !== 'TX6' && !!op.context.targetCall));
+  const [phaseSlotStart, setPhaseSlotStart] = useState<number | null>(null);
+  useEffect(() => {
+    if (!hasTargets || !running || !phaseSlotMs) {
+      setPhaseSlotStart(null);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const now = Date.now();
+      setPhaseSlotStart(now - (now % phaseSlotMs));
+      timer = setTimeout(tick, phaseSlotMs - (now % phaseSlotMs) + LIVE_TICK_AFTER_BOUNDARY_MS);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [hasTargets, running, phaseSlotMs]);
+  const slotClock = useMemo(
+    () => (phaseSlotStart !== null && phaseSlotMs ? { slotStartMs: phaseSlotStart, slotMs: phaseSlotMs } : null),
+    [phaseSlotStart, phaseSlotMs],
+  );
   const inProgressModel = useMemo(
     () => buildInProgressQSOGlobeModel(operators, stationInfo, globeModel.homePoint, {
       operatorColors,
       fromOperatorGrid: isLive,
+      slotClock,
     }),
-    [operators, stationInfo, globeModel.homePoint, operatorColors, isLive],
+    [operators, stationInfo, globeModel.homePoint, operatorColors, isLive, slotClock],
   );
+  // What each operator is sending, in bubbles over its arc or its home.
+  const [showMessages, setShowMessages] = usePersistedGlobeLayer(variant, 'messages', true);
+  const arcLabels = useMemo<GlobeArcLabel[]>(
+    () => !showMessages ? [] : inProgressModel.labels.map(label => ({ ...label, endGlyphSize: LABEL_GLYPH_SIZE[label.anchor] })),
+    [inProgressModel.labels, showMessages],
+  );
+  useEffect(() => {
+    markerLayer.setArcLabels(arcLabels);
+  }, [markerLayer, arcLabels]);
   // Operators transmitting from elsewhere than the station point.
   const operatorHomes = useMemo(
     () => (isLive ? getOperatorHomes(operators, globeModel.homePoint) : []),
@@ -1128,14 +1168,14 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     const home = globeModel.homePoint;
     if (home) {
       markers.push({
-        id: 'home', lat: home.lat, lng: home.lng, shape: 'home', size: 16, color: home.color,
+        id: 'home', lat: home.lat, lng: home.lng, shape: 'home', size: HOME_MARKER_SIZE, color: home.color,
         opacity: 1, priority: 10, data: { kind: 'home', grid: home.grid },
       });
     }
     for (const operatorHome of operatorHomes) {
       const rgb = operatorColors?.get(operatorHome.operatorId);
       markers.push({
-        id: `home:${operatorHome.operatorId}`, lat: operatorHome.lat, lng: operatorHome.lng, shape: 'home', size: 13,
+        id: `home:${operatorHome.operatorId}`, lat: operatorHome.lat, lng: operatorHome.lng, shape: 'home', size: OPERATOR_HOME_MARKER_SIZE,
         color: rgb ? `rgb(${rgb})` : home?.color ?? '#f8fafc',
         opacity: 1, priority: 9, data: { kind: 'home', grid: operatorHome.grid },
       });
@@ -1196,7 +1236,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       if (!callsign || partners.has(callsign)) continue;
       partners.add(callsign);
       markers.push({
-        id: `partner:${callsign}`, lat: arc.endLat, lng: arc.endLng, shape: 'diamond', size: 13,
+        id: `partner:${callsign}`, lat: arc.endLat, lng: arc.endLng, shape: 'diamond', size: PARTNER_MARKER_SIZE,
         color: PARTNER_MARKER_COLOR, opacity: 1, hollow: false, priority: 9, label: callsign,
         data: { kind: 'partner', callsign, grid: arc.grid, station: partnerStations.get(callsign) ?? null },
       });
@@ -1868,28 +1908,35 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         {!isLive && <GlobeIconToggle
           active={showQsoHistory}
           icon={faClockRotateLeft}
-          label={showQsoHistory ? t('globe.hideQsoHistory') : t('globe.showQsoHistory')}
+          label={t('globe.layerQsoHistory')}
           onPress={() => setShowQsoHistory(value => !value)}
         />}
 
         <GlobeIconToggle
           active={showWorkedGrids}
           icon={faTableCells}
-          label={showWorkedGrids ? t('globe.hideWorkedGrids') : t('globe.showWorkedGrids')}
+          label={t('globe.layerWorkedGrids')}
           onPress={handleWorkedGridToggle}
         />
 
         {isLive && <GlobeIconToggle
           active={showLive}
           icon={faEarListen}
-          label={showLive ? t('globe.hideLive') : t('globe.showLive')}
+          label={t('globe.layerLive')}
           onPress={() => setShowLive(value => !value)}
+        />}
+
+        {isLive && <GlobeIconToggle
+          active={showMessages}
+          icon={faCommentDots}
+          label={t('globe.layerMessages')}
+          onPress={() => setShowMessages(value => !value)}
         />}
 
         <GlobeIconToggle
           active={showTerminator}
           icon={faCircleHalfStroke}
-          label={showTerminator ? t('globe.hideTerminator') : t('globe.showTerminator')}
+          label={t('globe.layerTerminator')}
           onPress={() => setShowTerminator(value => !value)}
         />
 

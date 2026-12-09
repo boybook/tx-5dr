@@ -129,12 +129,12 @@ describe('logbook globe GPU overlays', () => {
     expect(mocks.props.tilesData).toBeUndefined();
     expect(mocks.props.labelsData).toBeUndefined();
 
-    await act(async () => { fireEvent.click(rendered.getByLabelText('globe.showWorkedGrids')); });
+    await act(async () => { fireEvent.click(rendered.getByLabelText('globe.layerWorkedGrids')); });
     expect(mocks.getLogBookWorkedGrids).toHaveBeenCalledWith('fixture', { band: '20m', mode: 'FT4' });
     expect(gridLayer.mesh.visible).toBe(true);
     expect(rendered.getByText('globe.legendConfirmed')).toBeTruthy();
 
-    act(() => { fireEvent.click(rendered.getByLabelText('globe.hideTerminator')); });
+    act(() => { fireEvent.click(rendered.getByLabelText('globe.layerTerminator')); });
     expect(terminatorLayer.mesh.visible).toBe(false);
     // Toggling overlays never replaces the layer list, so globe.gl keeps the meshes.
     expect((mocks.props.customLayerData as ShellLayer[])[0]).toBe(gridLayer);
@@ -192,7 +192,7 @@ describe('logbook globe live stations', () => {
     expect(mocks.props.pointsData).toBeUndefined();
     expect(rendered.getByText('globe.liveSummary')).toBeTruthy();
 
-    act(() => { fireEvent.click(rendered.getByLabelText('globe.hideLive')); });
+    act(() => { fireEvent.click(rendered.getByLabelText('globe.layerLive')); });
     expect(rendered.queryByText('globe.liveSummary')).toBeNull();
   });
 });
@@ -204,8 +204,8 @@ describe('logbook page globe', () => {
     const onOpenLiveMap = vi.fn();
     const rendered = render(<RecentQSOGlobeCard {...props} onOpenLiveMap={onOpenLiveMap} />);
     await act(async () => {});
-    expect(rendered.queryByLabelText('globe.hideLive')).toBeNull();
-    expect(rendered.getByLabelText('globe.hideQsoHistory')).toBeTruthy();
+    expect(rendered.queryByLabelText('globe.layerLive')).toBeNull();
+    expect(rendered.getByLabelText('globe.layerQsoHistory')).toBeTruthy();
 
     act(() => { fireEvent.click(rendered.getByText('globe.openLiveMap')); });
     expect(onOpenLiveMap).toHaveBeenCalledOnce();

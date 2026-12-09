@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OperatorStatus, QSORecord } from '@tx5dr/contracts';
+import { gridToCoordinates } from '@tx5dr/core';
 import { buildInProgressQSOGlobeModel, buildPagedQSOGlobeModel, keepDatumObjects, type GlobeArc } from './logbookGlobe';
 
 const keepArcObjects = (previous: ReadonlyMap<string, GlobeArc>, next: GlobeArc[]) => {
@@ -30,6 +31,108 @@ describe('QSOs in progress on the logbook globe', () => {
   it('falls back to the station info without a home point', () => {
     const [arc] = buildInProgressQSOGlobeModel([calling], stationInfo).arcs;
     expect(arc).toMatchObject({ startLat: 21.4, startLng: 110.3 });
+  });
+});
+
+describe('the message on an arc in progress', () => {
+  const SLOT_MS = 15_000;
+  // Slot 0 of the epoch is even; slot 1 odd.
+  const evenSlot = { slotStartMs: 0, slotMs: SLOT_MS };
+  const oddSlot = { slotStartMs: SLOT_MS, slotMs: SLOT_MS };
+  const sending = {
+    ...calling,
+    isTransmitting: true,
+    transmitCycles: [0],
+    currentTransmissions: [{ streamId: 's', text: 'VK2JEH BG5AAA OM89', audioFrequencyHz: 1500 }],
+  } as unknown as OperatorStatus;
+
+  it('is on the air in the operator\'s transmit slots and waits in the others', () => {
+    const tx = buildInProgressQSOGlobeModel([sending], stationInfo, null, { slotClock: evenSlot });
+    const rx = buildInProgressQSOGlobeModel([sending], stationInfo, null, { slotClock: oddSlot });
+    expect(tx.labels[0]).toMatchObject({ text: 'VK2JEH BG5AAA OM89', phase: 'tx' });
+    expect(rx.labels[0]).toMatchObject({ text: 'VK2JEH BG5AAA OM89', phase: 'rx' });
+    // Same arc either way: only its colour and dash motion change.
+    expect(tx.arcs[0].dashAnimateTime).toBeGreaterThan(0);
+    expect(rx.arcs[0].dashAnimateTime).toBe(0);
+    const { color: _txColor, dashAnimateTime: _txDash, ...txIdentity } = tx.arcs[0];
+    const { color: _rxColor, dashAnimateTime: _rxDash, ...rxIdentity } = rx.arcs[0];
+    expect(txIdentity).toEqual(rxIdentity);
+  });
+
+  it('counts an active PTT as on the air without a slot clock', () => {
+    const model = buildInProgressQSOGlobeModel([{ ...sending, isInActivePTT: true }], stationInfo);
+    expect(model.labels[0].phase).toBe('tx');
+  });
+
+  it('waits while transmitting is switched off', () => {
+    const model = buildInProgressQSOGlobeModel([{ ...sending, isTransmitting: false }], stationInfo, null, { slotClock: evenSlot });
+    expect(model.labels[0].phase).toBe('rx');
+  });
+
+  it('shows the transmission addressed to the arc\'s partner', () => {
+    const parallel = {
+      ...sending,
+      currentTransmissions: [
+        { streamId: 'a', text: 'JA1XYZ BG5AAA -10', audioFrequencyHz: 1200 },
+        { streamId: 'b', text: 'VK2JEH BG5AAA R-05', audioFrequencyHz: 1500 },
+      ],
+    } as unknown as OperatorStatus;
+    expect(buildInProgressQSOGlobeModel([parallel], stationInfo).labels[0].text).toBe('VK2JEH BG5AAA R-05');
+  });
+
+  it('has no label without a message', () => {
+    expect(buildInProgressQSOGlobeModel([calling], stationInfo).labels).toEqual([]);
+  });
+
+  describe('while calling CQ', () => {
+    const cq = (id: string, myGrid: string, extra: Partial<OperatorStatus> = {}) => ({
+      id,
+      currentSlot: 'TX6',
+      isTransmitting: true,
+      transmitCycles: [0],
+      context: { targetCall: '', myGrid, myCall: id },
+      currentTransmissions: [{ streamId: 's', text: `CQ ${id} ${myGrid}`, audioFrequencyHz: 1500 }],
+      ...extra,
+    }) as unknown as OperatorStatus;
+    const home = { lat: 21.4, lng: 110.3 };
+
+    it('sits above the station with no arc', () => {
+      const model = buildInProgressQSOGlobeModel([cq('BG5AAA', 'OL61')], stationInfo, home, { slotClock: evenSlot });
+      expect(model.arcs).toEqual([]);
+      expect(model.labels).toEqual([expect.objectContaining({
+        text: 'CQ BG5AAA OL61', phase: 'tx', anchor: 'station',
+        startLat: home.lat, startLng: home.lng, endLat: home.lat, endLng: home.lng,
+      })]);
+    });
+
+    it('gives each operator its own label, at its own grid when elsewhere', () => {
+      const model = buildInProgressQSOGlobeModel(
+        [cq('BG5AAA', 'OL61'), cq('BG5BBB', 'OL61'), cq('BG5CCC', 'PM01')],
+        stationInfo,
+        home,
+        { slotClock: evenSlot, fromOperatorGrid: true, operatorColors: new Map([['BG5BBB', '1, 2, 3']]) },
+      );
+      expect(model.labels.map(label => [label.id, label.anchor, label.rgb])).toEqual([
+        ['BG5AAA:home', 'operator', '244, 63, 94'],
+        ['BG5BBB:home', 'operator', '1, 2, 3'],
+        ['BG5CCC:home', 'operator', '244, 63, 94'],
+      ]);
+      // Two operators on one grid share a point; the layer stacks their labels.
+      expect(model.labels[0].endLat).toBe(model.labels[1].endLat);
+      expect(model.labels[2].endLat).not.toBe(model.labels[0].endLat);
+    });
+
+    it('stays at the station point for an operator within a kilometre of it', () => {
+      const grid = gridToCoordinates('OL61jj')!;
+      const station = { lat: grid.lat + 0.001, lng: grid.lon };
+      const model = buildInProgressQSOGlobeModel([cq('BG5AAA', 'OL61jj')], stationInfo, station, { fromOperatorGrid: true });
+      expect(model.labels[0]).toMatchObject({ anchor: 'station', endLat: station.lat, endLng: station.lng });
+    });
+
+    it('shows nothing for an operator not set to transmit', () => {
+      const model = buildInProgressQSOGlobeModel([cq('BG5AAA', 'OL61', { isTransmitting: false })], stationInfo, home);
+      expect(model.labels).toEqual([]);
+    });
   });
 });
 

@@ -57,6 +57,37 @@ export interface GlobeMarker<T = unknown> {
   data: T;
 }
 
+/**
+ * A message written on top of an arc (what an operator sends its QSO
+ * partner). It sits above the arc's apex; on an arc too short on screen to
+ * carry it, it docks above the partner's glyph instead.
+ */
+export interface GlobeArcLabel {
+  id: string;
+  startLat: number;
+  startLng: number;
+  endLat: number;
+  endLng: number;
+  /** The arc's altitude, as given to globe.gl (share of the globe radius). */
+  altitude: number;
+  text: string;
+  /** `tx` while the text is on the air, `rx` while waiting for the reply. */
+  phase: 'tx' | 'rx';
+  /** RGB triplet, e.g. `244, 63, 94`. */
+  rgb: string;
+  /** Diameter of the glyph at the arc's end, which a docked label clears. */
+  endGlyphSize: number;
+}
+
+/** Arcs shorter than this on screen (pixels) put their label above the partner instead. */
+const ARC_LABEL_MIN_SPAN = 120;
+/** Gap between an arc's apex and its label's pointer, in pixels. */
+const ARC_LABEL_LIFT = 6;
+/** Gap between a docked label's pointer and the partner glyph, in pixels. */
+const ARC_LABEL_DOCK_GAP = 5;
+/** Vertical step between labels docked at the same partner, in pixels. */
+const ARC_LABEL_STACK_STEP = 24;
+
 /** Altitude of the marker anchors; markers draw above everything regardless. */
 const MARKER_ALTITUDE = 0.004;
 /** Room around a glyph for its halo, flash glow and antialiasing, in pixels. */
@@ -210,6 +241,8 @@ export interface GlobeMarkerLayer {
   pick(x: number, y: number): GlobeMarker | null;
   /** Element that receives one positioned child per labelled marker. */
   setLabelContainer(container: HTMLElement | null): void;
+  /** Messages written on top of arcs, placed in the same container. */
+  setArcLabels(labels: readonly GlobeArcLabel[]): void;
   dispose(): void;
 }
 
@@ -227,6 +260,66 @@ function toGlobePosition(lat: number, lng: number, radius: number): Vector3Like 
 
 type ScreenPoint = { x: number; y: number; facing: number };
 type LabelRecord = { element: HTMLDivElement; color: string; opacity: string; transform: string };
+type ArcLabelRecord = {
+  element: HTMLDivElement;
+  textElement: HTMLSpanElement;
+  badgeElement: HTMLSpanElement;
+  text: string;
+  phase: string;
+  rgb: string;
+  docked: string;
+  opacity: string;
+  transform: string;
+};
+
+/** Unit vector of a latitude and longitude, in globe.gl's axes. */
+function toUnit(lat: number, lng: number, out: Vector3Like): Vector3Like {
+  const p = toGlobePosition(lat, lng, 1);
+  out.x = p.x;
+  out.y = p.y;
+  out.z = p.z;
+  return out;
+}
+
+/**
+ * The midpoint of an arc as three-globe draws it: a cubic Bézier from the
+ * start to the end on the surface, with its control points a quarter and
+ * three quarters along the great circle, raised to 1.5 times the altitude.
+ */
+export function getArcApex(label: Pick<GlobeArcLabel, 'startLat' | 'startLng' | 'endLat' | 'endLng' | 'altitude'>, radius: number): Vector3Like {
+  const a = toUnit(label.startLat, label.startLng, { x: 0, y: 0, z: 0 });
+  const b = toUnit(label.endLat, label.endLng, { x: 0, y: 0, z: 0 });
+  const angle = Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)));
+  const slerp = (t: number): Vector3Like => {
+    if (angle < 1e-9) return { ...a };
+    const sin = Math.sin(angle);
+    const wa = Math.sin((1 - t) * angle) / sin;
+    const wb = Math.sin(t * angle) / sin;
+    return { x: a.x * wa + b.x * wb, y: a.y * wa + b.y * wb, z: a.z * wa + b.z * wb };
+  };
+  const lifted = radius * (1 + Math.max(0, label.altitude) * 1.5);
+  const m1 = slerp(0.25);
+  const m2 = slerp(0.75);
+  return {
+    x: (a.x * radius + 3 * m1.x * lifted + 3 * m2.x * lifted + b.x * radius) / 8,
+    y: (a.y * radius + 3 * m1.y * lifted + 3 * m2.y * lifted + b.y * radius) / 8,
+    z: (a.z * radius + 3 * m1.z * lifted + 3 * m2.z * lifted + b.z * radius) / 8,
+  };
+}
+
+/** Whether the globe hides a point from the eye: the sight line enters the sphere before reaching it. */
+function isBehindGlobe(point: Vector3Like, eye: Vector3Like, radius: number): boolean {
+  const dx = point.x - eye.x;
+  const dy = point.y - eye.y;
+  const dz = point.z - eye.z;
+  const a = dx * dx + dy * dy + dz * dz;
+  const b = 2 * (eye.x * dx + eye.y * dy + eye.z * dz);
+  const c = eye.x * eye.x + eye.y * eye.y + eye.z * eye.z - radius * radius;
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant <= 0 || a === 0) return false;
+  const near = (-b - Math.sqrt(discriminant)) / (2 * a);
+  return near > 0 && near < 0.999;
+}
 
 export function createGlobeMarkerLayer(projection: GlobeMapProjection = createGlobeMapProjection()): GlobeMarkerLayer {
   const geometry = new THREE.InstancedBufferGeometry();
@@ -290,10 +383,18 @@ export function createGlobeMarkerLayer(projection: GlobeMapProjection = createGl
   let labelsDirty = true;
   /** Labels keep fading until then (seconds), so they update every frame. */
   let labelsAnimateUntil = 0;
+  let arcLabels: readonly GlobeArcLabel[] = [];
+  const arcLabelElements = new Map<string, ArcLabelRecord>();
+  const arcStartPoint: ScreenPoint = { x: 0, y: 0, facing: 0 };
+  const arcEndPoint: ScreenPoint = { x: 0, y: 0, facing: 0 };
+  const arcApexPoint: ScreenPoint = { x: 0, y: 0, facing: 0 };
+  const docksAtEnd = new Map<string, number>();
 
   function removeAllLabels() {
     for (const label of labelElements.values()) label.element.remove();
     labelElements.clear();
+    for (const label of arcLabelElements.values()) label.element.remove();
+    arcLabelElements.clear();
   }
 
   function ensureCapacity(count: number) {
@@ -423,6 +524,106 @@ export function createGlobeMarkerLayer(projection: GlobeMapProjection = createGl
     return true;
   }
 
+  /** Screen position of a surface point, as for a marker; false when it faces away. */
+  function projectSurface(lat: number, lng: number, out: ScreenPoint): boolean {
+    return projectMarker({ lat, lng } as GlobeMarker, viewport.x, viewport.y, out);
+  }
+
+  /** Screen position of a raised point (an arc's apex); false when the globe hides it. */
+  function projectRaised(world: Vector3Like, out: ScreenPoint): boolean {
+    if (!lastCamera) return false;
+    const morph = projection.morph;
+    // Unrolled, nothing is on the far side.
+    if (morph < 0.5 && isBehindGlobe(world, lastCamera.position, globeRadius)) return false;
+    spherePoint.x = world.x;
+    spherePoint.y = world.y;
+    spherePoint.z = world.z;
+    if (!mapGlobePoint(spherePoint, lastCamera.position, morph, projection.uniforms.globeMapRadius.value, projection.shownHalfWidth, projected)) return false;
+    projected.project(lastCamera as never);
+    if (projected.z > 1) return false;
+    out.x = (projected.x + 1) / 2 * viewport.x;
+    out.y = (1 - projected.y) / 2 * viewport.y;
+    out.facing = 1;
+    return true;
+  }
+
+  function createArcLabel(): ArcLabelRecord {
+    const element = document.createElement('div');
+    element.className = 'globe-arc-label';
+    const badgeElement = document.createElement('span');
+    badgeElement.className = 'globe-arc-label__badge';
+    const textElement = document.createElement('span');
+    textElement.className = 'globe-arc-label__text';
+    element.append(badgeElement, textElement);
+    labelContainer?.appendChild(element);
+    return { element, textElement, badgeElement, text: '', phase: '', rgb: '', docked: '', opacity: '', transform: '' };
+  }
+
+  /**
+   * Writes each arc's message above its apex, or above the partner glyph when
+   * the arc is too short on screen (or its apex is hidden behind the globe).
+   * Labels of hidden arcs fade out in place instead of being removed, so an
+   * arc turning round the limb does not blink.
+   */
+  function placeArcLabels() {
+    docksAtEnd.clear();
+    for (const label of arcLabels) {
+      let record = arcLabelElements.get(label.id);
+      if (!record) {
+        record = createArcLabel();
+        arcLabelElements.set(label.id, record);
+      }
+      const hasStart = projectSurface(label.startLat, label.startLng, arcStartPoint);
+      const hasEnd = projectSurface(label.endLat, label.endLng, arcEndPoint);
+      const span = hasStart && hasEnd
+        ? Math.hypot(arcEndPoint.x - arcStartPoint.x, arcEndPoint.y - arcStartPoint.y)
+        : Infinity;
+      let x = 0;
+      let y = 0;
+      let docked = false;
+      let shown = true;
+      if (span >= ARC_LABEL_MIN_SPAN && projectRaised(getArcApex(label, globeRadius), arcApexPoint)) {
+        x = arcApexPoint.x;
+        y = arcApexPoint.y - ARC_LABEL_LIFT;
+      } else if (hasEnd) {
+        const key = `${label.endLat.toFixed(3)},${label.endLng.toFixed(3)}`;
+        const stacked = docksAtEnd.get(key) ?? 0;
+        docksAtEnd.set(key, stacked + 1);
+        x = arcEndPoint.x;
+        y = arcEndPoint.y - label.endGlyphSize / 2 - ARC_LABEL_DOCK_GAP - stacked * ARC_LABEL_STACK_STEP;
+        docked = true;
+      } else {
+        shown = false;
+      }
+      if (record.text !== label.text) {
+        record.textElement.textContent = record.text = label.text;
+      }
+      if (record.phase !== label.phase) {
+        record.phase = label.phase;
+        record.element.dataset.phase = label.phase;
+        record.badgeElement.textContent = label.phase === 'tx' ? 'TX' : 'RX';
+      }
+      if (record.rgb !== label.rgb) {
+        record.rgb = label.rgb;
+        record.element.style.setProperty('--arc-rgb', label.rgb);
+      }
+      const dockedValue = docked ? 'true' : 'false';
+      if (record.docked !== dockedValue) record.element.dataset.docked = record.docked = dockedValue;
+      const opacity = shown ? '1' : '0';
+      if (record.opacity !== opacity) record.element.style.opacity = record.opacity = opacity;
+      if (shown) {
+        const transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+        if (record.transform !== transform) record.element.style.transform = record.transform = transform;
+      }
+    }
+    for (const [id, record] of arcLabelElements) {
+      if (!arcLabels.some(label => label.id === id)) {
+        record.element.remove();
+        arcLabelElements.delete(id);
+      }
+    }
+  }
+
   function screenPosition(marker: GlobeMarker, width: number, height: number): ScreenPoint | null {
     const out = { x: 0, y: 0, facing: 0 };
     return projectMarker(marker, width, height, out) ? out : null;
@@ -510,6 +711,12 @@ export function createGlobeMarkerLayer(projection: GlobeMapProjection = createGl
         placeLabel(ghost.marker, Math.max(0, 1 - (nowSeconds - ghost.vanishAt) / VANISH_SECONDS), nowSeconds);
       }
     }
+    if (visible) {
+      placeArcLabels();
+    } else {
+      for (const record of arcLabelElements.values()) record.element.remove();
+      arcLabelElements.clear();
+    }
     if (sheenRestarts.length > 0) {
       // One layout read restarts every sheen of this frame together.
       void labelContainer.offsetWidth;
@@ -581,6 +788,11 @@ export function createGlobeMarkerLayer(projection: GlobeMapProjection = createGl
         }
       }
       return best;
+    },
+    setArcLabels(next) {
+      arcLabels = next;
+      invalidateLabels();
+      if (!visible) updateLabels();
     },
     setLabelContainer(container) {
       removeAllLabels();

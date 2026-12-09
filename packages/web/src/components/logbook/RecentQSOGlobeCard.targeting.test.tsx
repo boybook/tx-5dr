@@ -40,6 +40,7 @@ vi.mock('../../utils/globeMarkerLayer', () => ({
     setMarkers: (next: GlobeMarker[]) => { mocks.markers.current = next as never; },
     pick: () => mocks.markers.current.find(marker => marker.data.kind === 'live') ?? null,
     setLabelContainer: () => {},
+    setArcLabels: () => {},
     dispose: () => {},
   }),
 }));

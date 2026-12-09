@@ -40,7 +40,7 @@ describe('live map helpers', () => {
       { operatorColors: new Map([['a', '1, 2, 3']]), fromOperatorGrid: true },
     );
     expect(arcs.map(arc => [arc.operatorId, arc.color])).toEqual([
-      ['a', 'rgba(1, 2, 3, 0.85)'],
+      ['a', 'rgba(1, 2, 3, 0.5)'], // listening: no slot clock, no PTT
       ['b', expect.not.stringContaining('1, 2, 3')],
     ]);
     expect(arcs[1].startLat).not.toBe(arcs[0].startLat);
