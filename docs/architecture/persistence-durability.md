@@ -200,7 +200,7 @@ has accepted or unresolved QSO tasks. Engine stop alone retains those tasks.
 
 ## Platform Paths
 
-- Windows Electron: config in `%APPDATA%\\TX-5DR`, data/logbooks in `%LOCALAPPDATA%\\TX-5DR`; user data must not be stored under Program Files.
+- Windows desktop app: config in `%APPDATA%\\TX-5DR`, data/logbooks in `%LOCALAPPDATA%\\TX-5DR`; user data must not be stored under Program Files. Program files default to `%LOCALAPPDATA%\\Programs\\TX-5DR` and must never share a folder with config or data: the NSIS hooks (`packages/tauri-app/src-tauri/hooks.nsh`) redirect an install aimed at either folder, and on upgrade remove an Electron (≤ 1.0.2) install and early 1.0.3 program files left in the data folder with their own uninstallers, which keep app data.
 - macOS Electron: config/data in `~/Library/Application Support/TX-5DR`, logs in `~/Library/Logs/TX-5DR`.
 - Linux Electron: XDG config/data directories; Electron injects `TX5DR_CONFIG_DIR` / `TX5DR_DATA_DIR` / `TX5DR_LOGS_DIR` / `TX5DR_CACHE_DIR` into the embedded server so a desktop app never accidentally uses `/etc/tx5dr/config.env` headless-service paths.
 - Linux server: `/etc/tx5dr/config.env` sets `TX5DR_CONFIG_DIR=/var/lib/tx5dr/config`, `TX5DR_DATA_DIR=/var/lib/tx5dr`, `TX5DR_LOGS_DIR=/var/lib/tx5dr/logs`, and `TX5DR_CACHE_DIR=/var/lib/tx5dr/cache`.
