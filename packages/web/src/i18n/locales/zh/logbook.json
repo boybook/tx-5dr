@@ -240,6 +240,7 @@
     "liveLegendCq": "CQ",
     "liveLegendBusy": "通联中",
     "liveLegendApproximate": "位置估计",
+    "livePartner": "正在与本台通联",
     "liveNeedDxcc": "新 DXCC",
     "liveNeedGrid": "新网格",
     "liveNeedCallsign": "新呼号",

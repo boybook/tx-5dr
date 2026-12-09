@@ -10,17 +10,27 @@ import type { GlobeMethods } from 'react-globe.gl';
  * treats every wheel event as zoom, so trackpad drags and pinches are taken
  * over here before they reach the canvas: drags rotate the globe so the point
  * under the fingers follows them, pinches zoom, and both may happen at once.
- * Mouse wheels are left to OrbitControls, so other platforms keep their
- * behaviour. There is no reliable device signal, so the wheel source is
- * inferred from delta values, as map libraries do.
+ * Mouse wheels zoom, as in map apps. There is no reliable device signal, so
+ * the wheel source is inferred from delta values, as map libraries do; when
+ * the values do not tell, the timing does: a trackpad streams events, a
+ * wheel notch arrives alone (see WHEEL_PROBE_MS).
  */
 
 export type GlobeWheelKind = 'pinch' | 'trackpad' | 'mouse';
+/** `unknown`: the values do not tell; wait for the next event. */
+export type GlobeWheelClass = GlobeWheelKind | 'unknown';
 
 /** macOS mouse wheels report multiples of this delta (from MapLibre's scroll zoom). */
 const MAC_MOUSE_WHEEL_DELTA = 4.000244140625;
 /** Events of one gesture arrive in a stream; keep its first classification. */
 const WHEEL_SEQUENCE_GAP_MS = 200;
+/**
+ * A trackpad sends its next event within a frame or two; a wheel notch that
+ * the values do not identify is a mouse when nothing follows in this time.
+ * WebKit (Safari, the desktop app on macOS) reports mouse notches in pixels
+ * without the markers Chromium sets, so this is how it is recognised there.
+ */
+const WHEEL_PROBE_MS = 40;
 /**
  * macOS accelerates scroll deltas, so a strict "surface follows the fingers"
  * mapping overshoots on fast swipes; this scales it down to feel natural.
@@ -29,6 +39,11 @@ const PAN_SENSITIVITY = 0.55;
 const PINCH_ZOOM_RATE = 0.006;
 /** Bounds one event's zoom; Ctrl + mouse wheel notches report large deltas. */
 const MAX_PINCH_DELTA = 25;
+/** Zoom of one mouse wheel event, in log altitude, scaled by its delta. */
+const MOUSE_ZOOM_RATE = 0.003;
+const MIN_MOUSE_ZOOM = 0.12;
+const MAX_MOUSE_ZOOM = 0.35;
+const LINE_DELTA_PX = 33;
 /** Share of the remaining distance to the target covered per 60 Hz frame. */
 const SMOOTHING_PER_FRAME = 0.3;
 const FRAME_MS = 1000 / 60;
@@ -57,7 +72,7 @@ export function classifyGlobeWheel(
   event: WheelLike,
   previous: { kind: Exclude<GlobeWheelKind, 'pinch'>; at: number } | null,
   now: number,
-): GlobeWheelKind {
+): GlobeWheelClass {
   if (event.ctrlKey) return 'pinch';
   if (previous && now - previous.at < WHEEL_SEQUENCE_GAP_MS) return previous.kind;
   if (event.deltaMode !== 0) return 'mouse';
@@ -66,7 +81,14 @@ export function classifyGlobeWheel(
   if (delta > 0 && delta < 4) return 'trackpad';
   if (delta > 0 && delta % MAC_MOUSE_WHEEL_DELTA === 0) return 'mouse';
   if (event.wheelDeltaY && event.wheelDeltaY % 120 === 0) return 'mouse';
-  return 'trackpad';
+  return 'unknown';
+}
+
+/** Log-altitude change of one mouse wheel event: down zooms out. */
+export function getMouseWheelZoom(deltaY: number, deltaMode: number): number {
+  const pixels = Math.abs(deltaY) * (deltaMode === 1 ? LINE_DELTA_PX : deltaMode === 2 ? 800 : 1);
+  if (pixels === 0) return 0;
+  return Math.sign(deltaY) * Math.min(MAX_MOUSE_ZOOM, Math.max(MIN_MOUSE_ZOOM, pixels * MOUSE_ZOOM_RATE));
 }
 
 /** Radians of globe rotation per screen pixel, so the surface follows the fingers. */
@@ -113,6 +135,8 @@ export function useGlobeTrackpadGestures(
     let lastFrameAt = 0;
     let gestureActive = false;
     let gestureStartAltitude = 1;
+    /** An unidentified first event, held until the next one or the probe timeout. */
+    let pending: { deltaX: number; deltaY: number; deltaMode: number; timer: number } | null = null;
     /**
      * Gestures move this target; each frame eases the camera towards it, so
      * uneven event timing still renders as smooth motion at the display rate.
@@ -203,8 +227,32 @@ export function useGlobeTrackpadGestures(
       if (!frame) frame = window.requestAnimationFrame(step);
     };
 
+    const scrollBy = (kind: 'trackpad' | 'mouse', deltaX: number, deltaY: number, deltaMode: number) => {
+      if (kind === 'mouse') {
+        const next = ensureTarget();
+        if (next) next.altitude = clampAltitude(next.altitude * Math.exp(getMouseWheelZoom(deltaY, deltaMode)));
+      } else {
+        const scale = deltaMode === 1 ? 16 : 1;
+        panTarget(deltaX * scale, deltaY * scale);
+      }
+      schedule();
+    };
+
+    const resolvePending = (kind: 'trackpad' | 'mouse') => {
+      if (!pending) return;
+      const held = pending;
+      pending = null;
+      window.clearTimeout(held.timer);
+      previousScroll = { kind, at: performance.now() };
+      scrollBy(kind, held.deltaX, held.deltaY, held.deltaMode);
+    };
+
     // A direct drag hands the camera back to OrbitControls.
     const handlePointerDown = () => {
+      if (pending) {
+        window.clearTimeout(pending.timer);
+        pending = null;
+      }
       target = null;
       lastFrameAt = 0;
       if (frame) {
@@ -223,14 +271,25 @@ export function useGlobeTrackpadGestures(
 
     const handleWheel = (event: WheelEvent) => {
       if (!isOnGlobe(event)) return;
-      const now = performance.now();
-      const kind = classifyGlobeWheel(event as WheelEvent & { wheelDeltaY?: number }, previousScroll, now);
-      if (kind !== 'pinch') previousScroll = { kind, at: now };
-      if (kind === 'mouse') return;
-
       // Keep the event from OrbitControls, page zoom and history swipes.
       event.preventDefault();
       event.stopPropagation();
+      const now = performance.now();
+      // A second event while the first is held: a stream, so a trackpad.
+      if (pending && !event.ctrlKey) {
+        resolvePending('trackpad');
+      }
+      const kind = classifyGlobeWheel(event as WheelEvent & { wheelDeltaY?: number }, previousScroll, now);
+      if (kind === 'unknown') {
+        pending = {
+          deltaX: event.deltaX,
+          deltaY: event.deltaY,
+          deltaMode: event.deltaMode,
+          timer: window.setTimeout(() => resolvePending('mouse'), WHEEL_PROBE_MS),
+        };
+        return;
+      }
+      if (kind !== 'pinch') previousScroll = { kind, at: now };
       if (kind === 'pinch') {
         // Safari reports pinches as gesture events; avoid counting them twice.
         const next = gestureActive ? null : ensureTarget();
@@ -238,11 +297,10 @@ export function useGlobeTrackpadGestures(
           const delta = Math.max(-MAX_PINCH_DELTA, Math.min(MAX_PINCH_DELTA, event.deltaY));
           next.altitude = clampAltitude(next.altitude * Math.exp(delta * PINCH_ZOOM_RATE));
         }
+        schedule();
       } else {
-        const scale = event.deltaMode === 1 ? 16 : 1;
-        panTarget(event.deltaX * scale, event.deltaY * scale);
+        scrollBy(kind, event.deltaX, event.deltaY, event.deltaMode);
       }
-      schedule();
     };
 
     const handleGestureStart = (event: Event) => {
@@ -280,6 +338,7 @@ export function useGlobeTrackpadGestures(
       container.removeEventListener('gesturechange', handleGestureChange);
       container.removeEventListener('gestureend', handleGestureEnd);
       if (frame) window.cancelAnimationFrame(frame);
+      if (pending) window.clearTimeout(pending.timer);
     };
   }, [containerRef, globeRef]);
 }

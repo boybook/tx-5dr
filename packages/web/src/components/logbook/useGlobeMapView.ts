@@ -8,6 +8,7 @@ import {
   type GlobeMapProjection,
 } from '../../utils/globeMapProjection';
 import { createLogger } from '../../utils/logger';
+import { installGlobeDragFeel } from './globeDragFeel';
 
 const logger = createLogger('GlobeMapView');
 
@@ -110,6 +111,11 @@ export function useGlobeMapView(
         maxPolarAngle: controls.maxPolarAngle,
         maxDistance: controls.maxDistance,
       };
+      const uninstallDragFeel = installGlobeDragFeel(globe.controls() as unknown as Parameters<typeof installGlobeDragFeel>[0], {
+        getAltitude: () => camera.position.length() / radius - 1,
+        getFov: () => camera.fov,
+        isFlat: () => flatRef.current,
+      });
       const sceneSync = createGlobeMapSceneSync(projection);
       let root = findGlobeRoot(scene);
       uninstall = installGlobeMapPasses({
@@ -130,6 +136,11 @@ export function useGlobeMapView(
           return needsSidePasses(projection.morph, limits.halfWidth);
         },
       });
+      const uninstallPasses = uninstall;
+      uninstall = () => {
+        uninstallDragFeel();
+        uninstallPasses();
+      };
       logger.debug('Globe map projection installed');
     };
     install();

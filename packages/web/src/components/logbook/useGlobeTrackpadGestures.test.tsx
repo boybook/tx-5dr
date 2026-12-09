@@ -7,6 +7,7 @@ import type { GlobeMethods } from 'react-globe.gl';
 import {
   classifyGlobeWheel,
   getGlobeRadiansPerPixel,
+  getMouseWheelZoom,
   useGlobeTrackpadGestures,
   type GlobeView,
 } from './useGlobeTrackpadGestures';
@@ -27,12 +28,26 @@ describe('classifyGlobeWheel', () => {
     expect(classifyGlobeWheel(wheel({ deltaY: 4.000244140625 * 2 }), null, 0)).toBe('mouse');
     expect(classifyGlobeWheel(wheel({ deltaY: 100, wheelDeltaY: -120 }), null, 0)).toBe('mouse');
     expect(classifyGlobeWheel(wheel({ deltaMode: 1, deltaY: 3 }), null, 0)).toBe('mouse');
+    // WebKit mouse notches carry no marker: decided by timing.
+    expect(classifyGlobeWheel(wheel({ deltaY: 4 }), null, 0)).toBe('unknown');
+    expect(classifyGlobeWheel(wheel({ deltaY: 12, wheelDeltaY: -36 }), null, 0)).toBe('unknown');
   });
 
   it('keeps the kind of an ongoing sequence', () => {
     const previous = { kind: 'trackpad' as const, at: 1000 };
     expect(classifyGlobeWheel(wheel({ deltaY: 100, wheelDeltaY: -120 }), previous, 1100)).toBe('trackpad');
     expect(classifyGlobeWheel(wheel({ deltaY: 100, wheelDeltaY: -120 }), previous, 1400)).toBe('mouse');
+  });
+});
+
+describe('getMouseWheelZoom', () => {
+  it('zooms out on wheel down and in on wheel up, within bounds', () => {
+    expect(getMouseWheelZoom(100, 0)).toBeGreaterThan(0);
+    expect(getMouseWheelZoom(-4, 0)).toBeLessThan(0);
+    expect(Math.abs(getMouseWheelZoom(-4, 0))).toBeGreaterThanOrEqual(0.12);
+    expect(getMouseWheelZoom(10_000, 0)).toBeLessThanOrEqual(0.35);
+    expect(getMouseWheelZoom(3, 1)).toBeCloseTo(getMouseWheelZoom(99, 0));
+    expect(getMouseWheelZoom(0, 0)).toBe(0);
   });
 });
 
@@ -135,15 +150,58 @@ describe('useGlobeTrackpadGestures', () => {
     expect(pov).toEqual(afterFirstFrame);
   });
 
-  it('leaves mouse wheels and overlay scrolling alone', () => {
-    const rendered = render(<Harness />);
+  it('zooms on a mouse wheel instead of panning', () => {
+    render(<Harness />);
     const mouse = new WheelEvent('wheel', { deltaY: 4.000244140625 * 3, bubbles: true, cancelable: true });
     canvas.dispatchEvent(mouse);
+    flush();
+
+    expect(mouse.defaultPrevented).toBe(true);
+    expect(pov.altitude).toBeGreaterThan(1);
+    expect(pov.lat).toBe(30);
+    expect(pov.lng).toBe(120);
+  });
+
+  it('zooms on a lone unmarked notch once nothing follows it', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      const notch = new WheelEvent('wheel', { deltaY: -12, bubbles: true, cancelable: true });
+      canvas.dispatchEvent(notch);
+      expect(notch.defaultPrevented).toBe(true);
+      flush();
+      expect(views).toEqual([]);
+
+      act(() => { vi.advanceTimersByTime(50); });
+      flush();
+      expect(pov.altitude).toBeLessThan(1);
+      expect(pov.lat).toBe(30);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pans when an unmarked first event is followed by a stream', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 12, bubbles: true, cancelable: true }));
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 14, bubbles: true, cancelable: true }));
+      act(() => { vi.advanceTimersByTime(50); });
+      flush();
+      expect(pov.lat).toBeLessThan(30);
+      expect(pov.altitude).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves overlay scrolling alone', () => {
+    const rendered = render(<Harness />);
     const overlay = new WheelEvent('wheel', { deltaY: 2, bubbles: true, cancelable: true });
     rendered.getByTestId('overlay').dispatchEvent(overlay);
     flush();
 
-    expect(mouse.defaultPrevented).toBe(false);
     expect(overlay.defaultPrevented).toBe(false);
     expect(views).toEqual([]);
   });

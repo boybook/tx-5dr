@@ -240,6 +240,7 @@
     "liveLegendCq": "CQ",
     "liveLegendBusy": "In QSO",
     "liveLegendApproximate": "Approx. location",
+    "livePartner": "Working this station now",
     "liveNeedDxcc": "New DXCC",
     "liveNeedGrid": "New grid",
     "liveNeedCallsign": "New call",

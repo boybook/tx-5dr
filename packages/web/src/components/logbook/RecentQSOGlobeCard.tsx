@@ -184,7 +184,12 @@ type GlobeMarkerData =
   | { kind: 'home'; grid: string }
   | { kind: 'history'; point: GlobeStationPoint }
   | { kind: 'reception'; station: ReceptionStation }
-  | { kind: 'live'; station: LiveStation };
+  | { kind: 'live'; station: LiveStation }
+  /** A station an operator is working now, at the end of its in-progress arc. */
+  | { kind: 'partner'; callsign: string; grid: string; station: LiveStation | null };
+
+/** Current QSO partners: the size of a needed CQ caller, in the arc's red. */
+const PARTNER_MARKER_COLOR = 'rgb(244, 63, 94)';
 
 /**
  * Glyph size of a worked grid: the model sizes points in globe units by how
@@ -1098,10 +1103,18 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     schedule();
     return () => clearTimeout(timer);
   }, [showLive, running, liveHasSlots, liveSlotMs, liveDecodes]);
-  const liveStations = useMemo(
-    () => (showLive ? buildLiveStations(liveDecodes, liveNow, highlightSettings, receptionTargetCalls) : []),
-    [showLive, liveDecodes, liveNow, highlightSettings, receptionTargetCalls],
-  );
+  // Current QSO partners are drawn as partner markers at the end of their
+  // in-progress arc; their latest decode is kept for the hover card.
+  const { liveStations, partnerStations } = useMemo(() => {
+    const all = showLive ? buildLiveStations(liveDecodes, liveNow, highlightSettings) : [];
+    const partners = new Map<string, LiveStation>();
+    const others: LiveStation[] = [];
+    for (const station of all) {
+      if (receptionTargetCalls.has(station.callsign)) partners.set(station.callsign, station);
+      else others.push(station);
+    }
+    return { liveStations: others, partnerStations: partners };
+  }, [showLive, liveDecodes, liveNow, highlightSettings, receptionTargetCalls]);
   // Needed CQ callers pop in once when they first appear, and every fresh
   // decode (a new station, or a newer slot of a known one) flashes briefly.
   // A reload or the first snapshot shows everything settled.
@@ -1177,8 +1190,19 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       if (!tierOne.has(callsign)) pops.poppedAt.delete(callsign);
     }
     if (liveStations.length > 0) pops.primed = true;
+    const partners = new Set<string>();
+    for (const arc of inProgressModel.arcs) {
+      const callsign = arc.callsign.trim().toUpperCase();
+      if (!callsign || partners.has(callsign)) continue;
+      partners.add(callsign);
+      markers.push({
+        id: `partner:${callsign}`, lat: arc.endLat, lng: arc.endLng, shape: 'diamond', size: 13,
+        color: PARTNER_MARKER_COLOR, opacity: 1, hollow: false, priority: 9, label: callsign,
+        data: { kind: 'partner', callsign, grid: arc.grid, station: partnerStations.get(callsign) ?? null },
+      });
+    }
     return markers;
-  }, [globeModel.homePoint, globeModel.remotePoints, hasRenderableData, showQsoHistory, showReception, receptionModel.points, receptionTheme, liveStations, operatorHomes, operatorColors]);
+  }, [globeModel.homePoint, globeModel.remotePoints, hasRenderableData, showQsoHistory, showReception, receptionModel.points, receptionTheme, liveStations, partnerStations, inProgressModel.arcs, operatorHomes, operatorColors]);
   useEffect(() => {
     markerLayer.setMarkers(globeMarkers);
   }, [markerLayer, globeMarkers]);
@@ -1402,7 +1426,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     setPinned(null);
   };
 
-  // Trackpad drag pans and pinch zooms like a native map; they bypass
+  // Trackpad drag pans, pinch and mouse wheel zoom like a native map; they bypass
   // OrbitControls, so the view state is synced here instead of in onZoom.
   useGlobeTrackpadGestures(containerRef, globeRef, (view) => {
     closePinnedOnUserMove();
@@ -1429,6 +1453,10 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         return buildReceptionPointCardHtml(data.station, receptionTheme, Date.now(), t);
       case 'live':
         return buildLiveDecodeCardHtml(data.station, globeModel.homePoint, t);
+      case 'partner':
+        return data.station
+          ? buildLiveDecodeCardHtml(data.station, globeModel.homePoint, t)
+          : buildSimpleGlobeCardHtml([data.callsign, ...(data.grid ? [data.grid] : []), t('globe.livePartner')]);
     }
   };
   const describeGrid = (clientX: number, clientY: number, globe: GlobeMethods, canvasRect: DOMRect): string | null => {
@@ -1627,7 +1655,9 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       className="relative w-full overflow-hidden border-b border-default-200/10 bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.18),transparent_30%),radial-gradient(circle_at_bottom,rgba(249,115,22,0.16),transparent_26%),linear-gradient(180deg,rgba(2,6,23,0.98),rgba(6,10,20,1))] transition-[min-height,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
       style={{ minHeight: globeHeight, height: globeHeight }}
     >
-      <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.16),transparent_1.2%),radial-gradient(circle_at_82%_15%,rgba(255,255,255,0.12),transparent_1%),radial-gradient(circle_at_32%_76%,rgba(255,255,255,0.12),transparent_1%),radial-gradient(circle_at_70%_66%,rgba(255,255,255,0.10),transparent_1%),radial-gradient(circle_at_50%_50%,rgba(125,211,252,0.08),transparent_12%)] opacity-80" />
+      {/* Lens specks and the centre glow belong to the globe; they fade out
+          with the unrolling (MORPH_MS) and stay off the flat map. */}
+      <div className={`pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.16),transparent_1.2%),radial-gradient(circle_at_82%_15%,rgba(255,255,255,0.12),transparent_1%),radial-gradient(circle_at_32%_76%,rgba(255,255,255,0.12),transparent_1%),radial-gradient(circle_at_70%_66%,rgba(255,255,255,0.10),transparent_1%),radial-gradient(circle_at_50%_50%,rgba(125,211,252,0.08),transparent_12%)] transition-opacity duration-[800ms] ease-in-out ${globeView === 'flat' ? 'opacity-0' : 'opacity-80'}`} />
 
       <Globe
         ref={globeRef}

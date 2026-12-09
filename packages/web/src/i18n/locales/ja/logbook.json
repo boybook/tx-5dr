@@ -240,6 +240,7 @@
     "liveLegendCq": "CQ",
     "liveLegendBusy": "交信中",
     "liveLegendApproximate": "推定位置",
+    "livePartner": "現在交信中の相手",
     "liveNeedDxcc": "新 DXCC",
     "liveNeedGrid": "新グリッド",
     "liveNeedCallsign": "新コール",
