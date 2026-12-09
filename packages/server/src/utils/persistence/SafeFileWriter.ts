@@ -57,8 +57,18 @@ async function renameWithRetry(source: string, target: string, options: Required
   throw lastError;
 }
 
+/**
+ * Unit tests write thousands of small JSON files (plugin storage, settings)
+ * whose crash durability they do not exercise; fsync dominates their runtime,
+ * especially on macOS. Atomic temp+rename is kept either way. Set
+ * TX5DR_TEST_FSYNC=1 to run a test with real fsync.
+ */
+function durableSyncEnabled(): boolean {
+  return process.env.NODE_ENV !== 'test' || process.env.TX5DR_TEST_FSYNC === '1';
+}
+
 export async function fsyncDirectoryBestEffort(dirPath: string): Promise<void> {
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' || !durableSyncEnabled()) {
     return;
   }
 
@@ -106,7 +116,7 @@ export class SafeFileWriter {
     try {
       handle = await fs.open(tmpPath, 'w', options.mode ?? 0o600);
       await handle.writeFile(data);
-      if (options.fsync !== false) {
+      if (options.fsync !== false && durableSyncEnabled()) {
         await handle.sync();
       }
       await handle.close();

@@ -53,6 +53,15 @@ const TCI_METER_INTERVAL_MS = 300;
 const TCI_METER_MIN_FRESHNESS_MS = 1_000;
 const TCI_TUNE_RELEASE_TIMEOUT_MS = 1_500;
 
+/** Protocol timing knobs. Production uses the defaults; tests shorten them to exercise timeouts quickly. */
+export interface TciConnectionOptions {
+  writeTimeoutMs?: number;
+  commandTimeoutMs?: number;
+  tuneReleaseTimeoutMs?: number;
+  /** Time allowed after connecting to read back controls the radio did not announce. */
+  initialReadbackBudgetMs?: number;
+}
+
 /** A handle is scoped to one audio session, never to a later replacement. */
 export interface PreparedTciAudioTransmission {
   drain(timeoutMs: number): Promise<void>;
@@ -120,7 +129,7 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
   private txFallbackRequestedSamples = 0;
   private txFallbackCopiedSamples = 0;
   private txFallbackMissingSamples = 0;
-  private readonly options: { writeTimeoutMs?: number };
+  private readonly options: TciConnectionOptions;
   private tciIqSpectrumController: {
     getSupportedSpans(): Promise<readonly number[]>;
     getCurrentSpan(): Promise<number | null>;
@@ -131,7 +140,7 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
   } | null = null;
   private tciRxFilterBandReadPromise: Promise<[number, number] | null> | null = null;
 
-  constructor(options: { writeTimeoutMs?: number } = {}) {
+  constructor(options: TciConnectionOptions = {}) {
     super();
     this.options = options;
   }
@@ -219,7 +228,7 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
           vfo: tci.vfo ?? 0,
           connectTimeoutMs: TCI_CONNECT_TIMEOUT_MS,
           handshakeTimeoutMs: 10_000,
-          commandTimeoutMs: TCI_COMMAND_TIMEOUT_MS,
+          commandTimeoutMs: this.options.commandTimeoutMs ?? TCI_COMMAND_TIMEOUT_MS,
           writeAckMode: 'state',
           writeTimeoutMs: this.options.writeTimeoutMs ?? TCI_WRITE_TIMEOUT_MS,
           frequencyWriteSettleMs: TCI_FREQUENCY_WRITE_SETTLE_MS,
@@ -643,6 +652,7 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
       receiver: this.currentConfig?.tci?.receiver ?? 0,
       trx: this.currentConfig?.tci?.trx ?? 0,
       channel: this.currentConfig?.tci?.vfo ?? 0,
+      initialReadbackBudgetMs: this.options.initialReadbackBudgetMs,
       run: (name, task, observation, replacePending) => this.runTask(name, async () => {
         assertSession();
         return task();
@@ -806,7 +816,7 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
       vfo: tci.vfo ?? 0,
       connectTimeoutMs: TCI_CONNECT_TIMEOUT_MS,
       handshakeTimeoutMs: 10_000,
-      commandTimeoutMs: TCI_COMMAND_TIMEOUT_MS,
+      commandTimeoutMs: this.options.commandTimeoutMs ?? TCI_COMMAND_TIMEOUT_MS,
       dialect: dialect.id,
     };
   }
@@ -1091,7 +1101,7 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
       await Promise.race([
         this.setRadioTune(false),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('TCI tune release timed out')), TCI_TUNE_RELEASE_TIMEOUT_MS);
+          timer = setTimeout(() => reject(new Error('TCI tune release timed out')), this.options.tuneReleaseTimeoutMs ?? TCI_TUNE_RELEASE_TIMEOUT_MS);
         }),
       ]);
     } catch (error) {

@@ -112,21 +112,23 @@ describe('Wavelog identity and confirmations', () => {
 });
 
 describe.each(['v1', 'v2'] as const)('Wavelog %s synchronization', version => {
-  it('downloads more than 20000 records in pages, then performs no uploads on repeated sync', async () => {
-    const records = Array.from({ length: 20_010 }, (_, i) => qso(`q${i}`, i));
+  // The mock serves 1000 rows per page and the client uploads 100 per batch:
+  // a few full pages/batches plus a partial one cover the paging logic.
+  it('downloads several pages of records, then performs no uploads on repeated sync', async () => {
+    const records = Array.from({ length: 3_010 }, (_, i) => qso(`q${i}`, i));
     const f = fixture(version, [], records);
     const first = await f.run(); expect(first.state).toBe('completed'); expect(first.imported).toBe(records.length);
     expect(f.local).toHaveLength(records.length);
     expect(f.calls.filter(call => call.path.endsWith('/qso') && call.init?.body)).toHaveLength(0);
     expect((await f.run()).imported).toBe(0);
     expect(f.calls.filter(call => call.path.endsWith('/qso') && call.init?.body)).toHaveLength(0);
-  }, 30_000);
-  it('uploads 10000 new contacts as 100 batches, and never uploads them again', async () => {
-    const f = fixture(version, Array.from({ length: 10_000 }, (_, i) => qso(`q${i}`, i)));
-    expect((await f.run()).uploaded).toBe(10_000);
-    expect(f.calls.filter(call => call.path.endsWith('/qso') && call.init?.body)).toHaveLength(100);
+  });
+  it('uploads new contacts in batches of 100, and never uploads them again', async () => {
+    const f = fixture(version, Array.from({ length: 1_050 }, (_, i) => qso(`q${i}`, i)));
+    expect((await f.run()).uploaded).toBe(1_050);
+    expect(f.calls.filter(call => call.path.endsWith('/qso') && call.init?.body)).toHaveLength(11);
     expect((await f.run()).uploaded).toBe(0);
-  }, 30_000);
+  });
   it('uploads historical additions even after an automatic upload advances recent activity', async () => {
     const f = fixture(version);
     const recent = qso('recent', 50_000); f.addLocal(recent);

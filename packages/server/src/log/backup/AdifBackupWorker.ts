@@ -3,6 +3,8 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { copyAndScanAdifBackup, scanAdifBackup } from './adif-backup-core.js';
+
 export interface AdifBackupSummary {
   size: number;
   sha256: string;
@@ -54,18 +56,26 @@ export interface AdifBackupWorkerOptions {
   noProgressTimeoutMs?: number;
   workerFactory?: (entry: AdifBackupWorkerEntryResolution) => AdifBackupProcess;
   entry?: AdifBackupWorkerEntryResolution;
+  /**
+   * Run the copy/scan in this process instead of a forked worker. Defaults to
+   * on under unit tests (like LogbookScanWorker) unless a workerFactory is
+   * given; production always isolates the work in a child process.
+   */
+  useInline?: boolean;
 }
 
 export class AdifBackupWorker {
   private readonly noProgressTimeoutMs: number;
   private readonly workerFactory: (entry: AdifBackupWorkerEntryResolution) => AdifBackupProcess;
   private readonly entry: AdifBackupWorkerEntryResolution;
+  private readonly useInline: boolean;
   private nextId = 1;
 
   constructor(options: AdifBackupWorkerOptions = {}) {
     this.noProgressTimeoutMs = options.noProgressTimeoutMs ?? 30_000;
     this.workerFactory = options.workerFactory ?? defaultWorkerFactory;
     this.entry = options.entry ?? resolveAdifBackupWorkerEntry();
+    this.useInline = options.useInline ?? (process.env.NODE_ENV === 'test' && !options.workerFactory);
   }
 
   copyAndScan(
@@ -98,6 +108,7 @@ export class AdifBackupWorker {
     onProgress?: (progress: AdifBackupWorkerProgress) => void,
     onSourceOpened?: () => void,
   ): Promise<AdifBackupSummary> {
+    if (this.useInline) return this.runInline(request, onProgress, onSourceOpened);
     const id = request.id;
     return new Promise<AdifBackupSummary>((resolve, reject) => {
       let worker: AdifBackupProcess;
@@ -188,6 +199,25 @@ export class AdifBackupWorker {
       worker.stderr?.resume();
       resetTimer();
     });
+  }
+
+  private async runInline(
+    request: AdifBackupWorkerRequest,
+    onProgress?: (progress: AdifBackupWorkerProgress) => void,
+    onSourceOpened?: () => void,
+  ): Promise<AdifBackupSummary> {
+    let sourceOpened = false;
+    const hooks = {
+      onSourceOpened: () => {
+        if (sourceOpened) return;
+        sourceOpened = true;
+        onSourceOpened?.();
+      },
+      onProgress,
+    };
+    return request.type === 'copy-and-scan'
+      ? copyAndScanAdifBackup(request, hooks)
+      : scanAdifBackup(request, hooks);
   }
 }
 

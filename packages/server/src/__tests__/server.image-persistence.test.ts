@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, describe, it } from 'vitest';
 
 const exec = promisify(execFile);
 const dirs: string[] = [];
@@ -14,14 +14,15 @@ const serverRoot = fileURLToPath(new URL('../../', import.meta.url));
 const cases = [
   ['index.json', 'artifacts'], ['history.json', 'records'], ['templates.json', 'templates'],
   ['composer-backgrounds.json', 'backgrounds'], ['sstv-tx-preferences.json', 'preferences'],
-] as const;
+] satisfies Array<[string, string]>;
 
-afterEach(async () => {
+// Cases run concurrently (each in its own server process), so clean up once at the end.
+afterAll(async () => {
   await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })));
 });
 
 describe('server readiness with optional image persistence failures (isolated processes, no radio)', () => {
-  it.each(cases)('serves core/status endpoints with %s damaged or unsupported', async (file, collection) => {
+  it.concurrent.for<[string, string]>(cases)('serves core/status endpoints with %s damaged or unsupported', { timeout: 65000 }, async ([file, collection], { expect }) => {
     const dir = await mkdtemp(path.join(tmpdir(), 'tx5dr-startup-image-'));
     dirs.push(dir);
     for (const subdir of ['config', 'data/image-radio', 'cache', 'logs']) await mkdir(path.join(dir, subdir), { recursive: true });
@@ -59,5 +60,5 @@ describe('server readiness with optional image persistence failures (isolated pr
       expect(outcome).toMatchObject({ core: 200, status: 200, history: future ? 503 : 200, persistence: { available: !future }, mode });
       if (future) expect(await readFile(damagedPath, 'utf8')).toBe(raw);
     }
-  }, 65000);
+  });
 });

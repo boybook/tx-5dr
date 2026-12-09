@@ -468,7 +468,8 @@ describe('TciConnection', () => {
     server.onCommand(({ command }) => command.name === 'vfo');
     await server.start();
     const endpoint = new URL(server.url());
-    const connection = new TciConnection();
+    // The swallowed VFO write must time out; no need to wait the 3s production limit.
+    const connection = new TciConnection({ writeTimeoutMs: 50 });
 
     await connection.connect({
       type: 'tci',
@@ -594,11 +595,15 @@ describe('TciConnection radio tune', () => {
     'READY;',
   ];
 
-  async function connectTune(options: { startupCommands?: string[]; writeTimeoutMs?: number } = {}) {
+  async function connectTune(options: { startupCommands?: string[]; writeTimeoutMs?: number; tuneReleaseTimeoutMs?: number; commandTimeoutMs?: number } = {}) {
     server = new MockTciServer({ startupCommands: options.startupCommands ?? tuneStartup });
     await server.start();
     const endpoint = new URL(server.url());
-    const connection = new TciConnection({ writeTimeoutMs: options.writeTimeoutMs });
+    const connection = new TciConnection({
+      writeTimeoutMs: options.writeTimeoutMs,
+      tuneReleaseTimeoutMs: options.tuneReleaseTimeoutMs,
+      commandTimeoutMs: options.commandTimeoutMs,
+    });
     await connection.connect({ type: 'tci', tci: {
       host: endpoint.hostname, port: Number(endpoint.port), dialect: 'auto', autoDiscoverPorts: true, receiver: 0, trx: 0, vfo: 0,
       audioEnabled: true, audioSampleRate: 12000,
@@ -674,7 +679,7 @@ describe('TciConnection radio tune', () => {
   });
 
   it('poisons the session after an unconfirmed TUNE ON but still sends the safe OFF', async () => {
-    const connection = await connectTune({ writeTimeoutMs: 25 });
+    const connection = await connectTune({ writeTimeoutMs: 25, tuneReleaseTimeoutMs: 50, commandTimeoutMs: 100 });
     // Swallow the state echo and the readback: the ON was sent, its result is unknown.
     server!.onCommand(({ command }) => command.name === 'tune' && (command.args[1] === 'true' || command.args.length === 1));
 

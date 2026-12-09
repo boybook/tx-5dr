@@ -27,7 +27,10 @@ describe('AdifBackupWorker', () => {
     return directory;
   }
 
-  it('copies only the EOF fixed when the source handle opens', async () => {
+  it.each([
+    ['the isolated worker process', false],
+    ['the in-process test path', true],
+  ])('copies only the EOF fixed when the source handle opens (%s)', async (_label, useInline) => {
     const directory = await tempDirectory();
     const sourcePath = path.join(directory, 'main.adi');
     const targetPath = path.join(directory, 'latest.tmp');
@@ -37,7 +40,7 @@ describe('AdifBackupWorker', () => {
 
     let appendPromise: Promise<void> | undefined;
     let sourceOpened = 0;
-    const summary = await new AdifBackupWorker().copyAndScan(
+    const summary = await new AdifBackupWorker({ useInline }).copyAndScan(
       sourcePath,
       targetPath,
       undefined,

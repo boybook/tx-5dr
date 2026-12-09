@@ -76,18 +76,23 @@ const mappings: Mapping[] = [
   { control: 'tx_gain', id: 'tx_audio_gain', category: 'audio', normalized: true },
 ];
 
+/** After connecting, unannounced controls are read back for at most this long in total. */
+const INITIAL_READBACK_BUDGET_MS = 2000;
+
 interface BindingPort {
   sessionId: string;
   receiver: number;
   trx: number;
   channel: number;
+  /** Defaults to INITIAL_READBACK_BUDGET_MS. */
+  initialReadbackBudgetMs?: number;
   run<T>(name: string, task: () => Promise<T>, observation?: boolean, replacePending?: boolean): Promise<T>;
   assertIdle(): void;
 }
 
 /** Protocol-neutral UI mapping. Vendor command names/shapes are only interpreted by the library. */
 export function createTciCapabilityBindings(client: TciClient, port: BindingPort): RadioCapabilityBindings {
-  const initialDeadline = Date.now() + 2000;
+  const initialDeadline = Date.now() + (port.initialReadbackBudgetMs ?? INITIAL_READBACK_BUDGET_MS);
   let controls = new Map(client.getControlCapabilities().map((d) => [d.id, d]));
   const entries = mappings.filter((m) => controls.has(m.control)).map((mapping) => {
     const d = controls.get(mapping.control)!;

@@ -43,7 +43,9 @@ async function createRadio(vendor: 'expert' | 'thetis' | 'aether' = 'expert') {
   });
   await server.start();
   cleanup.push(() => server.stop());
-  const connection = new TciConnection();
+  // The mock answers only the controls these tests use; keep the readback
+  // budget for unanswered startup reads short instead of the 2s production value.
+  const connection = new TciConnection({ initialReadbackBudgetMs: 50 });
   const url = new URL(server.url());
   await connection.connect({ type: 'tci', tci: { host: url.hostname, port: Number(url.port), receiver: 0, trx: 0, vfo: 0 } } as RadioConnectionConfig);
   cleanup.push(() => connection.disconnect('test complete'));
