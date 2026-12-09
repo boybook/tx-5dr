@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { isElectron, isMacOS } from '../utils/config';
 
 /**
- * Horizontal space, in window points, that the macOS traffic lights occupy with
- * `titleBarStyle: 'hiddenInset'`. The buttons end at about 72pt on macOS 26/27
- * (the Electron binary links the macOS 26 SDK); the rest is a small visual gap.
+ * Horizontal space, in window points, that the macOS traffic lights occupy. The
+ * desktop app moves them to 16pt from the left, centred in the 48pt toolbar row
+ * (`with_toolbar_traffic_lights` in the Tauri shell), so the buttons end at 78pt
+ * on macOS 26/27; the rest is a small visual gap.
  */
-export const MAC_TRAFFIC_LIGHT_RESERVED_PT = 80;
+export const MAC_TRAFFIC_LIGHT_RESERVED_PT = 88;
 
 function readZoomFactor(): number {
   const zoomFactor = window.electronAPI?.window?.getZoomFactor?.();

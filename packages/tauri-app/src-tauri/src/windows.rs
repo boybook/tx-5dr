@@ -102,6 +102,27 @@ fn apply_platform_window_defaults<'a>(
     builder
 }
 
+/// Native macOS 26+ toolbar windows (Finder, Safari, System Settings) inset the
+/// traffic lights equally from the top and left edges so they sit centred in the
+/// toolbar. Our toolbar row is 48pt tall (centre at 24pt), so the 16pt buttons
+/// go at 16pt from the left with their centre at 24pt. Every window but the
+/// spectrum window, whose top-left overlay is laid out for the default position.
+fn with_toolbar_traffic_lights<'a>(
+    builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    #[cfg(target_os = "macos")]
+    {
+        // tao's offsets are not the button frame: on macOS 27 the close button's
+        // frame lands 1pt left of x and 10pt above y, measured through the
+        // accessibility API, so (17, 26) puts its frame at (16, 16).
+        builder.traffic_light_position(tauri::LogicalPosition::new(17.0, 26.0))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn enable_linux_media(window: &WebviewWindow) {
     let _ = window.with_webview(|webview| {
@@ -159,6 +180,7 @@ pub fn create_embedded_main_window(app: &AppHandle, initial_url: Option<String>)
         .initialization_script(&init_script);
 
     builder = apply_platform_window_defaults(app, builder, None);
+    builder = with_toolbar_traffic_lights(builder);
 
     let window = builder.build().map_err(|e| format!("window_build_failed:{e}"))?;
     enable_linux_media(&window);
@@ -288,6 +310,7 @@ pub fn open_about_window(app: &AppHandle, meta: &WindowBridgeMeta) -> Result<(),
         });
     }
 
+    builder = with_toolbar_traffic_lights(builder);
     let window = builder.build().map_err(|e| format!("about_window_failed:{e}"))?;
     enable_linux_media(&window);
 
@@ -333,6 +356,7 @@ pub async fn open_logbook_window(app: &AppHandle, meta: &WindowBridgeMeta, query
         });
     }
 
+    builder = with_toolbar_traffic_lights(builder);
     let window = builder.build().map_err(|e| format!("logbook_window_failed:{e}"))?;
     enable_linux_media(&window);
 
@@ -385,6 +409,7 @@ pub async fn open_live_map_window(app: &AppHandle, meta: &WindowBridgeMeta, quer
         });
     }
 
+    builder = with_toolbar_traffic_lights(builder);
     let window = builder.build().map_err(|e| format!("live_map_window_failed:{e}"))?;
     enable_linux_media(&window);
 
@@ -420,6 +445,7 @@ pub async fn open_plugin_page_window(app: &AppHandle, meta: &WindowBridgeMeta, q
 
     let isolation_id = (meta.kind == SenderKind::Remote).then_some(meta.station_id.as_str());
     builder = apply_platform_window_defaults(app, builder, isolation_id);
+    builder = with_toolbar_traffic_lights(builder);
 
     let window = builder.build().map_err(|e| format!("plugin_window_failed:{e}"))?;
     enable_linux_media(&window);
@@ -529,6 +555,7 @@ pub async fn open_station_manager_window(app: &AppHandle) -> Result<(), String> 
     .initialization_script(&init_script);
 
     builder = apply_platform_window_defaults(app, builder, None);
+    builder = with_toolbar_traffic_lights(builder);
     let window = builder.build().map_err(|e| format!("station_manager_window_failed:{e}"))?;
     enable_linux_media(&window);
 
@@ -625,6 +652,7 @@ pub async fn open_station_by_id(app: &AppHandle, station_id: &str) -> Result<(),
     });
 
     builder = apply_platform_window_defaults(app, builder, Some(station_id));
+    builder = with_toolbar_traffic_lights(builder);
     let window = builder.build().map_err(|e| format!("remote_window_failed:{e}"))?;
     enable_linux_media(&window);
 

@@ -8,11 +8,12 @@ import { useLanguage } from '../hooks/useLanguage';
 import { isElectron } from '../utils/config';
 import LiveMapGlobe from '../components/livemap/LiveMapGlobe';
 import { LiveFeedProvider } from '../components/livemap/feed/LiveFeedProvider';
+import { MAC_TRAFFIC_LIGHT_RESERVED_PT } from '../hooks/useMacTitlebarInset';
 
 /** Transparent drag strip for the macOS desktop window, which has no title bar. */
 const MacTitlebar: React.FC = () => (
   <div className="fixed left-0 right-0 top-0 z-50 flex" style={{ height: 28, pointerEvents: 'none' }}>
-    <div className="h-full" style={{ width: 80 }} />
+    <div className="h-full" style={{ width: MAC_TRAFFIC_LIGHT_RESERVED_PT }} />
     <div
       className="h-full flex-1"
       data-tauri-drag-region="deep"

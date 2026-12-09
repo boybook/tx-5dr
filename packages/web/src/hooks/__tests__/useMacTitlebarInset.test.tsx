@@ -47,7 +47,7 @@ describe('useMacTitlebarLeftInset', () => {
 
     zoom = 0.8;
     act(() => { window.dispatchEvent(new Event('resize')); });
-    expect(result.current).toBe(100);
+    expect(result.current).toBe(110);
   });
 
   it('falls back to zoom 1 when the preload does not expose the zoom factor', () => {

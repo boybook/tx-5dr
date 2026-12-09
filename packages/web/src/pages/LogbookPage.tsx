@@ -14,6 +14,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { AuthProvider, useAuth } from '../store/authStore';
 import { LoginPage } from './LoginPage';
 import { resolveLogbookPageParameters } from '../components/logbook/logbookRecoveryPolicy';
+import { MAC_TRAFFIC_LIGHT_RESERVED_PT } from '../hooks/useMacTitlebarInset';
 
 const logger = createLogger('LogbookPage');
 const LOGBOOK_GLOBE_THEME_COLOR = '#020617';
@@ -153,7 +154,7 @@ const LogbookContent: React.FC = () => {
         <div
           className="pointer-events-none fixed inset-x-0 top-0 z-40 flex h-8"
         >
-          <div className="h-full" style={{ width: 80 }} />
+          <div className="h-full" style={{ width: MAC_TRAFFIC_LIGHT_RESERVED_PT }} />
           <div
             className="h-full flex-1"
             data-tauri-drag-region="deep"
