@@ -99,6 +99,8 @@ export interface DesktopUpdateStatus extends UpdateSelection {
   autoUpdateTarget: string | null;
   autoUpdateInstallerFamily: string | null;
   autoUpdateReason: string | null;
+  requiredSystemVersion?: string | null;
+  currentSystemVersion?: string | null;
   downloadProgress: DesktopDownloadProgress | null;
   downloaded: boolean;
   pendingInstallIdentity: string | null;

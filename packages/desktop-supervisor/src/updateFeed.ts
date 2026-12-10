@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -88,6 +89,10 @@ export interface DesktopUpdateStatus extends UpdateSelection {
   autoUpdateTarget: string | null;
   autoUpdateInstallerFamily: string | null;
   autoUpdateReason: string | null;
+  /** Lowest OS version the latest release supports, when the manifest states one. */
+  requiredSystemVersion: string | null;
+  /** This machine's OS version, when known. */
+  currentSystemVersion: string | null;
   downloadProgress: DesktopDownloadProgress | null;
   downloaded: boolean;
   pendingInstallIdentity: string | null;
@@ -112,6 +117,30 @@ interface PendingUpdateInstall {
   version: string | null;
   commit: string | null;
   writtenAt: string;
+}
+
+const VERSION_PATTERN = /^\d+(\.\d+){0,2}$/;
+
+/** Numeric comparison of dotted versions; null when either is not a plain version. */
+export function compareSystemVersions(a: string, b: string): number | null {
+  if (!VERSION_PATTERN.test(a) || !VERSION_PATTERN.test(b)) return null;
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return Math.sign(d);
+  }
+  return 0;
+}
+
+/** macOS product version (e.g. "14.6.1"), or null when it cannot be read. */
+function detectMacosVersion(): string | null {
+  try {
+    const version = execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 5000 }).trim();
+    return VERSION_PATTERN.test(version) ? version : null;
+  } catch {
+    return null;
+  }
 }
 
 function currentPlatformName(platform: NodeJS.Platform = process.platform): string {
@@ -186,6 +215,7 @@ export class DesktopUpdateFeed {
   private latestManifest: ReleaseManifest | null = null;
   private latestPrepared: TauriUpdatePayload | null = null;
   private readonly pendingFilePath: string;
+  private readonly systemVersion: string | null;
   private readonly listeners = new Set<(status: DesktopUpdateStatus) => void>();
 
   constructor(
@@ -197,9 +227,16 @@ export class DesktopUpdateFeed {
       baseUrl?: string;
       platform?: NodeJS.Platform;
       arch?: string;
+      /** OS version override (tests). Defaults to sw_vers on macOS, otherwise unknown. */
+      systemVersion?: string | null;
     },
   ) {
     this.pendingFilePath = path.join(options.configDir ?? getAppConfigDir(), PENDING_UPDATE_FILE);
+    this.systemVersion = options.systemVersion !== undefined
+      ? options.systemVersion
+      : (options.platform ?? process.platform) === 'darwin' && process.platform === 'darwin'
+        ? detectMacosVersion()
+        : null;
     const pending = this.readPendingInstall();
     let lastInstallFailed = false;
     if (pending) {
@@ -244,6 +281,8 @@ export class DesktopUpdateFeed {
       autoUpdateTarget: null,
       autoUpdateInstallerFamily: null,
       autoUpdateReason: options.isPackaged ? null : 'unpackaged_build',
+      requiredSystemVersion: null,
+      currentSystemVersion: this.systemVersion,
       downloadProgress: null,
       downloaded: false,
       pendingInstallIdentity: null,
@@ -366,7 +405,27 @@ export class DesktopUpdateFeed {
       const autoMeta = autoAsset ? resolveTauriUpdateMeta(autoAsset) : null;
       const primaryAsset = autoAsset ?? matchingAssets[0] ?? manifest.assets[0] ?? null;
 
-      const downloadOptions: DesktopDownloadOption[] = matchingAssets.map((asset) => {
+      // A release built for a newer OS than this machine runs would install and
+      // then fail to open, so offer neither the automatic nor a manual package.
+      // An unknown or unparseable version on either side does not block.
+      const requiredSystemVersion = matchingAssets
+        .map(asset => asset.minimum_system_version)
+        .find((v): v is string => typeof v === 'string' && v.length > 0) ?? null;
+      const systemTooOld = Boolean(
+        updateAvailable
+        && requiredSystemVersion
+        && this.systemVersion
+        && compareSystemVersions(this.systemVersion, requiredSystemVersion) === -1,
+      );
+      if (systemTooOld) {
+        logger.info('Latest release requires a newer OS; not offering it', {
+          required: requiredSystemVersion,
+          current: this.systemVersion,
+          version: manifest.version,
+        });
+      }
+
+      const downloadOptions: DesktopDownloadOption[] = systemTooOld ? [] : matchingAssets.map((asset) => {
         const picked = pickAssetUrl(asset, source);
         const meta = resolveTauriUpdateMeta(asset);
         return {
@@ -383,17 +442,18 @@ export class DesktopUpdateFeed {
         };
       });
 
-      const pickedPrimary = primaryAsset ? pickAssetUrl(primaryAsset, source) : null;
+      const pickedPrimary = primaryAsset && !systemTooOld ? pickAssetUrl(primaryAsset, source) : null;
       const autoUpdateSignature = autoMeta?.signature ?? null;
 
       const autoSupported = Boolean(
         this.options.isPackaged
+        && !systemTooOld
         && autoAsset
         && autoMeta?.supported
         && autoUpdateSignature,
       );
 
-      this.latestPrepared = autoAsset && pickedPrimary
+      this.latestPrepared = autoAsset && pickedPrimary && !systemTooOld
         ? {
             identity,
             version: manifest.version,
@@ -433,17 +493,21 @@ export class DesktopUpdateFeed {
         metadataSource: source,
         downloadSource: pickedPrimary?.source ?? source,
         identity,
-        phase: updateAvailable ? 'available' : 'idle',
+        phase: systemTooOld ? 'unsupported' : updateAvailable ? 'available' : 'idle',
         autoUpdateSupported: autoSupported,
         autoUpdateTarget: autoMeta?.target ?? null,
         autoUpdateInstallerFamily: autoMeta?.installerFamily ?? null,
-        autoUpdateReason: !this.options.isPackaged
-          ? 'unpackaged_build'
-          : !autoAsset
-            ? 'no_auto_update_asset'
-            : !autoUpdateSignature
-              ? 'missing_updater_signature'
-              : null,
+        autoUpdateReason: systemTooOld
+          ? 'system_version_unsupported'
+          : !this.options.isPackaged
+            ? 'unpackaged_build'
+            : !autoAsset
+              ? 'no_auto_update_asset'
+              : !autoUpdateSignature
+                ? 'missing_updater_signature'
+                : null,
+        requiredSystemVersion,
+        currentSystemVersion: this.systemVersion,
         errorMessage: null,
       };
       this.emit();
@@ -478,6 +542,9 @@ export class DesktopUpdateFeed {
 
   resolveInstallPayload(requestInput: unknown): TauriUpdatePayload {
     const request = UpdateInstallRequestSchema.parse(requestInput);
+    if (this.status.autoUpdateReason === 'system_version_unsupported') {
+      throw new Error('system_version_unsupported');
+    }
     if (!this.latestPrepared || !this.latestManifest) {
       throw new Error('update_not_checked');
     }

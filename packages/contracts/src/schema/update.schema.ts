@@ -46,6 +46,11 @@ export const ReleaseAssetSchema = z.object({
   platform: z.string(),
   arch: z.string(),
   package_type: z.string(),
+  /**
+   * Lowest OS version the package runs on (macOS: product version, e.g. "14.0").
+   * Clients ignore a value they cannot parse rather than failing the manifest.
+   */
+  minimum_system_version: z.string().optional(),
   auto_update: z.object({
     supported: z.boolean(), target: z.string().optional(), installerFamily: z.string().optional(),
     sha512: z.string().optional(), blockMapSize: z.number().optional(), minimumSystemVersion: z.string().optional(),

@@ -5843,7 +5843,7 @@ __metadata:
     fast-jwt: "npm:^6.3.6"
     fastify: "npm:^5.12.8"
     fastify-plugin: "npm:^5.1.0"
-    hamlib: "npm:0.7.7"
+    hamlib: "npm:0.7.9"
     icom-wlan-node: "npm:0.8.1"
     mqtt: "npm:^5.16.1"
     node-datachannel: "npm:0.32.3"
@@ -5857,7 +5857,7 @@ __metadata:
     tsx: "npm:^4.23.15"
     typescript: "npm:^5.8.3"
     vitest: "npm:^4.1.12"
-    wsjtx-lib: "npm:2.2.0"
+    wsjtx-lib: "npm:2.2.1"
     xstate: "npm:^5.23.0"
     zod: "npm:^4.6.7"
   languageName: unknown
@@ -6722,7 +6722,7 @@ __metadata:
 
 "audify@patch:audify@npm%3A1.10.1#~/.yarn/patches/audify-npm-1.10.1-076cc4cf40.patch":
   version: 1.10.1
-  resolution: "audify@patch:audify@npm%3A1.10.1#~/.yarn/patches/audify-npm-1.10.1-076cc4cf40.patch::version=1.10.1&hash=75dd64"
+  resolution: "audify@patch:audify@npm%3A1.10.1#~/.yarn/patches/audify-npm-1.10.1-076cc4cf40.patch::version=1.10.1&hash=577af7"
   dependencies:
     bindings: "npm:^1.5.0"
     cmake-js: "npm:^7.3.1"
@@ -6730,7 +6730,7 @@ __metadata:
     node-addon-api: "npm:^8.5.0"
     node-gyp: "npm:latest"
     prebuild-install: "npm:^7.1.3"
-  checksum: 10c0/23ed7593805dcf1207c53bd476480a4cbc8787bab37db6e0ede00f59a2f616163a5461833888797cbb0faf9feac6622a96dc38229edf437772ccc5bbb7cd260b
+  checksum: 10c0/d4419ae66fce239d742ef56387c4c19eee77158c833a467fca5cbafbfe75730bd326616e356172ae0c29d8379eca949a85160e947ae4db684c480728cbeb1166
   languageName: node
   linkType: hard
 
@@ -8742,14 +8742,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"hamlib@npm:0.7.7":
-  version: 0.7.7
-  resolution: "hamlib@npm:0.7.7"
+"hamlib@npm:0.7.9":
+  version: 0.7.9
+  resolution: "hamlib@npm:0.7.9"
   dependencies:
     node-addon-api: "npm:^4.3.0"
     node-gyp: "npm:latest"
     node-gyp-build: "npm:^4.8.0"
-  checksum: 10c0/822dc32f5bc8e8aae7e7e53fa9ba9a163fd830cdf30dbea95ddfa00b37ec48985b5c9ba19efe88d24c5edd48d437d4c15851506a1d0baced43731acc92ab5dea
+  checksum: 10c0/0c9720193b28cd5f6f154b61f2fff96083a90c7b47e4622e7ee7d81432d8a68fcdccb16f3d866af9c1c2a2cc0d7091940a76519b5b72e0eff4ed8c011fe0e50a
   conditions: (os=linux | os=darwin | os=win32) & (cpu=x64 | cpu=arm64)
   languageName: node
   linkType: hard
@@ -13011,13 +13011,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"wsjtx-lib@npm:2.2.0":
-  version: 2.2.0
-  resolution: "wsjtx-lib@npm:2.2.0"
+"wsjtx-lib@npm:2.2.1":
+  version: 2.2.1
+  resolution: "wsjtx-lib@npm:2.2.1"
   dependencies:
     node-addon-api: "npm:^8.3.1"
     node-gyp-build: "npm:^4.8.0"
-  checksum: 10c0/96472f3bf6b91e96ea7f6ee036561a96593ed8f6679dd2c6857d3b7f17a1cc506e96c31e2e96f1e4d216e2645b8982df92acec9cf37e66868b50136ec33967b9
+  checksum: 10c0/79ad1ec4e3c2596c20b691d1b86db5b5b8c5fc8e8f42d05a40631fd2430b53a80139bf4155b0e4eca69695396b94777095096d101ab121707dc1358e13c7ff11
   conditions: (os=darwin | os=linux | os=win32) & (cpu=x64 | cpu=arm64)
   languageName: node
   linkType: hard

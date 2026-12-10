@@ -2,7 +2,20 @@
 
 import crypto from 'node:crypto';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+
+const TAURI_CONF_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../packages/tauri-app/src-tauri/tauri.conf.json');
+
+/**
+ * Minimum OS version each app platform declares, so update clients on older
+ * systems are not offered a package that installs and then cannot open.
+ */
+async function readAppMinimumSystemVersions(confPath = TAURI_CONF_PATH) {
+  const conf = JSON.parse(await readFile(confPath, 'utf8'));
+  const macos = conf?.bundle?.macOS?.minimumSystemVersion;
+  return macos ? { macos } : {};
+}
 
 const RECENT_COMMITS_LIMIT = 10;
 const AUTO_UPDATE_TARGETS = new Map([
@@ -119,6 +132,7 @@ async function buildAssetEntry({
   githubObjectPrefix,
   cnSource,
   globalSource,
+  minimumSystemVersions = {},
 }) {
   const fileName = path.basename(filePath);
   const [fileBuffer, fileStats] = await Promise.all([readFile(filePath), stat(filePath)]);
@@ -165,6 +179,9 @@ async function buildAssetEntry({
     sha512,
     size: fileStats.size,
     ...metadata,
+    ...(product === 'app' && minimumSystemVersions[metadata.platform]
+      ? { minimum_system_version: minimumSystemVersions[metadata.platform] }
+      : {}),
     ...(autoUpdateTarget && signature ? {
       // Emit Tauri Minisign metadata under `tauri_update` rather than legacy
       // `auto_update` so already-installed Electron (<= 1.0.2) clients still
@@ -274,6 +291,7 @@ async function main() {
   const recentCommits = parseRecentCommits(args['recent-commits-json']);
 
   const assetFiles = await listFiles(assetsDir);
+  const minimumSystemVersions = product === 'app' ? await readAppMinimumSystemVersions() : {};
   const assets = [];
   for (const filePath of assetFiles) {
     assets.push(await buildAssetEntry({
@@ -287,6 +305,7 @@ async function main() {
       githubObjectPrefix,
       cnSource,
       globalSource,
+      minimumSystemVersions,
     }));
   }
 

@@ -719,7 +719,7 @@
       "downloading": "ダウンロード中",
       "downloaded": "インストール可能",
       "installing": "インストール中",
-      "unsupported": "手動で更新する必要がある",
+      "unsupported": "OS が古すぎます",
       "error": "加工が必要です"
     },
     "desktopUpdateAutoReason": {
@@ -730,7 +730,8 @@
       "auto_update_download_url_unavailable": "自動更新パッケージに利用できるダウンロード リンクはありません。",
       "auto_update_metadata_incomplete": "自動更新メタデータが不完全です。手動ダウンロードを使用してください。",
       "auto_update_semver_not_newer": "アップデーターはパッケージを更新バージョンとして受け入れませんでした。必要に応じて手動でダウンロードしてください。",
-      "update_install_not_completed": "前回の更新が完了していないようです。再試行するか、手動ダウンロードを使用できます。"
+      "update_install_not_completed": "前回の更新が完了していないようです。再試行するか、手動ダウンロードを使用できます。",
+      "system_version_unsupported": "新しいバージョンには macOS {{required}} 以降が必要です（このMacは macOS {{current}}）。先に macOS をアップグレードしてから TX-5DR を更新してください。"
     },
     "updateTargetAndroidRuntime": "Android Runtime",
     "updateTargetChannel": "更新チャンネル",
