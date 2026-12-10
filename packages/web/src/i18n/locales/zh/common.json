@@ -719,7 +719,7 @@
       "downloading": "下载中",
       "downloaded": "可安装",
       "installing": "安装中",
-      "unsupported": "需手动更新",
+      "unsupported": "系统版本过低",
       "error": "需要处理"
     },
     "desktopUpdateAutoReason": {
@@ -730,7 +730,8 @@
       "auto_update_download_url_unavailable": "自动更新包没有可用下载链接。",
       "auto_update_metadata_incomplete": "自动更新元数据不完整，请使用手动下载。",
       "auto_update_semver_not_newer": "更新器未接受该包为更新版本。如有需要请手动下载。",
-      "update_install_not_completed": "上一次更新似乎没有完成。你可以重试或使用手动下载。"
+      "update_install_not_completed": "上一次更新似乎没有完成。你可以重试或使用手动下载。",
+      "system_version_unsupported": "新版本需要 macOS {{required}} 或更高版本，当前系统为 macOS {{current}}。请先升级 macOS，再更新 TX-5DR。"
     },
     "updateTargetAndroidRuntime": "Android Runtime",
     "updateTargetChannel": "订阅更新频道",

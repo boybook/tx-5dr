@@ -35,6 +35,8 @@ interface DesktopUpdateState extends Omit<SystemUpdateStatus, 'currentDigest' | 
   autoUpdateTarget?: string | null;
   autoUpdateInstallerFamily?: string | null;
   autoUpdateReason?: string | null;
+  requiredSystemVersion?: string | null;
+  currentSystemVersion?: string | null;
   downloadProgress?: DesktopUpdateStatus['downloadProgress'];
   downloaded?: boolean;
   pendingInstallIdentity?: string | null;
@@ -463,7 +465,11 @@ export function DesktopUpdateCard() {
           )}
 
           {desktopUpdateStatus?.updateAvailable && !desktopUpdateStatus?.autoUpdateSupported && desktopUpdateStatus?.autoUpdateReason && (
-            <Alert color="warning" variant="flat" title={t(`system.desktopUpdateAutoReason.${desktopUpdateStatus.autoUpdateReason}`, { defaultValue: t('system.desktopUpdateManualFallback') })} />
+            <Alert color="warning" variant="flat" title={t(`system.desktopUpdateAutoReason.${desktopUpdateStatus.autoUpdateReason}`, {
+              defaultValue: t('system.desktopUpdateManualFallback'),
+              required: desktopUpdateStatus.requiredSystemVersion ?? '-',
+              current: desktopUpdateStatus.currentSystemVersion ?? '-',
+            })} />
           )}
         </div>
 

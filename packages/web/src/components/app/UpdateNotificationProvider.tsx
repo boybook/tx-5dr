@@ -32,6 +32,8 @@ type UpdateStatusWithDownloads = SystemUpdateStatus & {
   autoUpdateTarget?: string | null;
   autoUpdateInstallerFamily?: string | null;
   autoUpdateReason?: string | null;
+  requiredSystemVersion?: string | null;
+  currentSystemVersion?: string | null;
   downloadProgress?: DesktopUpdateStatus['downloadProgress'];
   downloaded?: boolean;
   pendingInstallIdentity?: string | null;

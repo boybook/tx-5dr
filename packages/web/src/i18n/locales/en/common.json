@@ -719,7 +719,7 @@
       "downloading": "Downloading",
       "downloaded": "Ready to install",
       "installing": "Installing",
-      "unsupported": "Manual update",
+      "unsupported": "System too old",
       "error": "Needs attention"
     },
     "desktopUpdateAutoReason": {
@@ -730,7 +730,8 @@
       "auto_update_download_url_unavailable": "The automatic update package does not have a usable download URL.",
       "auto_update_metadata_incomplete": "The automatic update metadata is incomplete. Use the manual download instead.",
       "auto_update_semver_not_newer": "The updater did not accept this package as a newer version. Use the manual download if needed.",
-      "update_install_not_completed": "The previous update did not appear to finish. You can retry or use the manual download."
+      "update_install_not_completed": "The previous update did not appear to finish. You can retry or use the manual download.",
+      "system_version_unsupported": "The new version requires macOS {{required}} or later; this Mac runs macOS {{current}}. Upgrade macOS first, then update TX-5DR."
     },
     "updateTargetAndroidRuntime": "Android Runtime",
     "updateTargetChannel": "Update channel",
