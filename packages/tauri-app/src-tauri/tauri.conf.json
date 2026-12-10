@@ -31,7 +31,7 @@
     "macOS": {
       "entitlements": "../../../build/entitlements.mac.plist",
       "hardenedRuntime": true,
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "14.0"
     },
     "windows": {
       "webviewInstallMode": {

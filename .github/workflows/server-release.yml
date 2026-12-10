@@ -23,11 +23,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
+          # Native modules compiled here need this system's glibc and
+          # libstdc++, so build on the oldest supported Ubuntu. The package is
+          # checked against Debian 12 (glibc 2.36) below.
+          - os: ubuntu-22.04
             arch: amd64
             artifact_name: tx5dr-server-linux-amd64
 
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-22.04-arm
             arch: arm64
             artifact_name: tx5dr-server-linux-arm64
 
@@ -107,6 +110,8 @@ jobs:
           APP_ROOT="$EXTRACT_DIR/usr/share/tx5dr"
           export NODE_PATH="$APP_ROOT/node_modules"
           SOURCE_SHA="${{ inputs.source_ref }}" node scripts/smoke-packaged-server.mjs "$APP_ROOT"
+          # Every ELF file must run on Debian 12 (glibc 2.36, GCC 12).
+          node scripts/check-linux-glibc.mjs "$EXTRACT_DIR"
 
       - name: Prepare artifacts
         run: |

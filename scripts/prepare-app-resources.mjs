@@ -778,32 +778,6 @@ function assertPackagedImageRadioRuntime(nm, platform, arch) {
   console.log(`Image Radio runtime verified: pngjs, rasterwave-node, ${rasterwaveKeep}`);
 }
 
-function patchMacosWsjtxInstallNames(appRoot, arch) {
-  const prebuiltDir = path.join(appRoot, 'node_modules', 'wsjtx-lib', 'prebuilds', `darwin-${arch}`);
-  if (!fs.existsSync(prebuiltDir)) return;
-  console.log(`Patching macOS wsjtx-lib dylib install names in ${prebuiltDir}...`);
-  const homebrewPrefix = fs.existsSync('/opt/homebrew') ? '/opt/homebrew' : '/usr/local';
-  const runQuiet = (cmd) => {
-    try { execSync(cmd, { cwd: prebuiltDir, stdio: 'pipe' }); } catch { /* ignore */ }
-  };
-  runQuiet('install_name_tool -id @loader_path/libfftw3f.3.dylib libfftw3f.3.dylib');
-  runQuiet('install_name_tool -id @loader_path/libfftw3f_threads.3.dylib libfftw3f_threads.3.dylib');
-  runQuiet('install_name_tool -id @loader_path/libgfortran.5.dylib libgfortran.5.dylib');
-  if (fs.existsSync(path.join(prebuiltDir, 'libquadmath.0.dylib'))) {
-    runQuiet('install_name_tool -id @loader_path/libquadmath.0.dylib libquadmath.0.dylib');
-  }
-  if (fs.existsSync(path.join(prebuiltDir, 'libgcc_s.1.1.dylib'))) {
-    runQuiet('install_name_tool -id @loader_path/libgcc_s.1.1.dylib libgcc_s.1.1.dylib');
-  }
-  runQuiet(`install_name_tool -change ${homebrewPrefix}/opt/fftw/lib/libfftw3f.3.dylib @loader_path/libfftw3f.3.dylib wsjtx_lib_nodejs.node`);
-  runQuiet(`install_name_tool -change ${homebrewPrefix}/opt/fftw/lib/libfftw3f_threads.3.dylib @loader_path/libfftw3f_threads.3.dylib wsjtx_lib_nodejs.node`);
-  runQuiet(`install_name_tool -change ${homebrewPrefix}/opt/gcc@14/lib/gcc/14/libgfortran.5.dylib @loader_path/libgfortran.5.dylib wsjtx_lib_nodejs.node`);
-  runQuiet(`install_name_tool -change ${homebrewPrefix}/opt/gcc@14/lib/gcc/14/libquadmath.0.dylib @loader_path/libquadmath.0.dylib wsjtx_lib_nodejs.node`);
-  runQuiet(`install_name_tool -change ${homebrewPrefix}/opt/fftw/lib/libfftw3f.3.dylib @loader_path/libfftw3f.3.dylib libfftw3f_threads.3.dylib`);
-  runQuiet('install_name_tool -change @rpath/libquadmath.0.dylib @loader_path/libquadmath.0.dylib libgfortran.5.dylib');
-  runQuiet('install_name_tool -change @rpath/libgcc_s.1.1.dylib @loader_path/libgcc_s.1.1.dylib libgfortran.5.dylib');
-}
-
 function fixMacosRuntimeRpaths(appRoot) {
   console.log('Fixing macOS duplicate LC_RPATH entries...');
   const runtimeFiles = [
@@ -899,7 +873,6 @@ async function main() {
   stageExtraResources(STAGE_ROOT, platform, arch);
 
   if (platform === 'darwin') {
-    patchMacosWsjtxInstallNames(appRoot, arch);
     fixMacosRuntimeRpaths(appRoot);
     signMacosStagedBinaries(appRoot, STAGE_ROOT, arch);
   }

@@ -37,12 +37,15 @@ jobs:
             arch: x64
             artifact_name: tx-5dr-macos-x64
 
-          - os: ubuntu-24.04
+          # Linux binaries need the glibc and libstdc++ of the system they are
+          # linked on, so Linux builds run on the oldest supported Ubuntu. The
+          # packaged app is checked against Debian 12 (glibc 2.36) below.
+          - os: ubuntu-22.04
             platform: linux
             arch: x64
             artifact_name: tx-5dr-linux-x64
 
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-22.04-arm
             platform: linux
             arch: arm64
             artifact_name: tx-5dr-linux-arm64
@@ -80,7 +83,9 @@ jobs:
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
             libasound2-dev libpulse-dev libopus-dev portaudio19-dev libudev-dev libusb-1.0-0-dev \
-            libfuse2t64 file squashfs-tools build-essential python3-dev pkg-config xz-utils rpm cpio
+            file squashfs-tools build-essential python3-dev pkg-config xz-utils rpm cpio
+          # Ubuntu 24.04 renamed libfuse2 to libfuse2t64.
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
 
       - name: Install dependencies
         shell: bash
@@ -259,22 +264,6 @@ jobs:
           fi
           ls -la "resources/bin/${TRIPLET}"
 
-      - name: Copy Homebrew GCC runtime dylibs for wsjtx-lib (macOS)
-        if: matrix.platform == 'darwin'
-        shell: bash
-        run: |
-          set -euo pipefail
-          PREBUILT_DIR="$(pwd)/node_modules/wsjtx-lib/prebuilds/darwin-${{ matrix.arch }}"
-          if [ ! -d "$PREBUILT_DIR" ]; then
-            echo "wsjtx-lib prebuild dir not found: $PREBUILT_DIR"
-            exit 0
-          fi
-          GCC_PREFIX=$(brew --prefix gcc@14 2>/dev/null || brew --prefix gcc 2>/dev/null || true)
-          if [ -n "$GCC_PREFIX" ]; then
-            cp -Lv $(ls "$GCC_PREFIX"/lib/gcc/*/libquadmath.0.dylib 2>/dev/null | head -n1) "$PREBUILT_DIR" || true
-            cp -Lv $(ls "$GCC_PREFIX"/lib/gcc/*/libgcc_s.1.1.dylib 2>/dev/null | head -n1) "$PREBUILT_DIR" || true
-          fi
-
       - name: Stage and prune Tauri resources
         shell: bash
         run: node scripts/prepare-app-resources.mjs --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}"
@@ -337,6 +326,26 @@ jobs:
           if [ "$PLATFORM" = "darwin" ] && [ "${{ inputs.verify_only }}" != "true" ]; then
             codesign --verify --deep --strict --verbose=2 packages/tauri-app/src-tauri/target/release/bundle/macos/TX-5DR.app
           fi
+
+      # The app declares its minimum macOS in tauri.conf.json; macOS enforces
+      # only that. A bundled native module built for a newer macOS would still
+      # install and open on older systems, then fail when it loads.
+      - name: Verify every bundled binary supports the declared minimum macOS
+        if: matrix.platform == 'darwin'
+        shell: bash
+        run: node scripts/check-macos-minimum-version.mjs packages/tauri-app/src-tauri/target/release/bundle/macos/TX-5DR.app
+
+      # Every ELF file in the .deb must run on Debian 12 (glibc 2.36, GCC 12).
+      # A binary linked on a newer system needs that system's glibc and only
+      # fails when it starts or loads on an older one.
+      - name: Verify every bundled binary runs on glibc 2.36
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          deb=$(ls packages/tauri-app/src-tauri/target/release/bundle/deb/*.deb | head -n 1)
+          root="$RUNNER_TEMP/deb-root"
+          rm -rf "$root" && dpkg-deb -x "$deb" "$root"
+          node scripts/check-linux-glibc.mjs "$root"
 
       - name: Smoke test packaged server and desktop supervisor
         shell: bash

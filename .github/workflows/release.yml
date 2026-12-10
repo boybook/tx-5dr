@@ -77,7 +77,7 @@ jobs:
         run: yarn test --concurrency=1 --filter='!@tx5dr/server'
       - name: Test native server directly
         run: yarn workspace @tx5dr/server test
-      - run: node --test scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/plugin-market-gate.test.mjs scripts/tests/app-packaging-audit.test.mjs scripts/tests/windows-installer-hooks.test.mjs
+      - run: node --test scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/plugin-market-gate.test.mjs scripts/tests/app-packaging-audit.test.mjs scripts/tests/windows-installer-hooks.test.mjs scripts/tests/check-macos-minimum-version.test.mjs scripts/tests/check-linux-glibc.test.mjs
   app:
     needs: [plan, verify]
     if: needs.plan.outputs.build == 'true'
