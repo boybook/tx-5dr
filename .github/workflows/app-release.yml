@@ -110,6 +110,19 @@ jobs:
           CXX: ${{ matrix.platform != 'win32' && 'g++' || '' }}
           YARN_NODE_LINKER: node-modules
 
+      # node-datachannel's own Intel macOS binary targets macOS 15. Rebuild it
+      # from source, with a static OpenSSL, for the declared minimum.
+      - name: Cache node-datachannel build dependencies (macOS x64)
+        if: matrix.platform == 'darwin' && matrix.arch == 'x64'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/macos-ndc-deps
+          key: macos-ndc-deps-${{ matrix.arch }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('scripts/macos-build-node-datachannel.sh') }}
+
+      - name: Rebuild node-datachannel for the minimum macOS (macOS x64)
+        if: matrix.platform == 'darwin' && matrix.arch == 'x64'
+        shell: bash
+        run: scripts/macos-build-node-datachannel.sh x64 "$RUNNER_TEMP/macos-ndc-deps" "$MACOSX_DEPLOYMENT_TARGET"
       - name: Prepare desktop build metadata
         shell: bash
         env:
