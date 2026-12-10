@@ -70,6 +70,9 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: packages/tauri-app/src-tauri -> target
+          # The default key names only the OS and arch; artifacts built on
+          # another runner image (a different glibc) must not be reused.
+          key: ${{ matrix.os }}
 
       - name: Setup Python (for native modules)
         uses: actions/setup-python@v6
@@ -86,6 +89,16 @@ jobs:
             file squashfs-tools build-essential python3-dev pkg-config xz-utils rpm cpio
           # Ubuntu 24.04 renamed libfuse2 to libfuse2t64.
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+
+      # Native modules compiled during install (node-datachannel, audify) would
+      # otherwise target the runner's own macOS.
+      - name: Target the declared minimum macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          target=$(node -p "require('./packages/tauri-app/src-tauri/tauri.conf.json').bundle.macOS.minimumSystemVersion")
+          echo "MACOSX_DEPLOYMENT_TARGET=$target" >> "$GITHUB_ENV"
+          echo "MACOSX_DEPLOYMENT_TARGET=$target"
 
       - name: Install dependencies
         shell: bash
