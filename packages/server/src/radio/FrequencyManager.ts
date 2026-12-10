@@ -132,6 +132,7 @@ export class FrequencyManager {
     { band: '2m', mode: 'FT8', radioMode: 'USB', frequency: 144174000, description: '144.174 MHz 2m' },
     { band: '2m', mode: 'FT8', radioMode: 'USB', frequency: 144460000, description: '144.460 MHz 2m' },
     { band: '70cm', mode: 'FT8', radioMode: 'USB', frequency: 432174000, description: '432.174 MHz 70cm' },
+    { band: '23cm', mode: 'FT8', radioMode: 'USB', frequency: 1296174000, description: '1296.174 MHz 23cm' },
 
     // ===== VOICE 语音模式 =====
     // HF SSB - LSB below 10 MHz, USB above 10 MHz (ham radio convention)

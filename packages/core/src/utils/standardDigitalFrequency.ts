@@ -15,6 +15,7 @@ export const STANDARD_DIGITAL_FREQUENCIES_HZ = {
     144174000,
     144460000,
     432174000,
+    1296174000,
   ],
   FT4: [
     1842000,

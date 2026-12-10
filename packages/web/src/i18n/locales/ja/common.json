@@ -774,7 +774,7 @@
     "empty": "プリセット リストが空です。少なくとも 1 つの周波数プリセットを追加してください。",
     "duplicate": "同じ周波数のプリセットがすでに存在します",
     "invalidFrequency": "有効な周波数値を入力してください",
-    "frequencyRange": "周波数範囲: 0.1 ～ 1000 MHz",
+    "frequencyRange": "周波数範囲: 0.1 ～ {{max}} MHz",
     "unknownBand": "アマチュア バンドはこの周波数に基づいて識別できないため、カスタム プリセットとして保存されます。",
     "customBand": "カスタム",
     "bandAutoPending": "周波数に基づいて自動的に推測されます",

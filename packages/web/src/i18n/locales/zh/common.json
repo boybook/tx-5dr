@@ -774,7 +774,7 @@
     "empty": "预设列表为空，请添加至少一个频率预设。",
     "duplicate": "已存在相同频率的预设",
     "invalidFrequency": "请输入有效的频率值",
-    "frequencyRange": "频率范围: 0.1 - 1000 MHz",
+    "frequencyRange": "频率范围: 0.1 - {{max}} MHz",
     "unknownBand": "无法根据该频率识别业余频段，将作为自定义预设保存。",
     "customBand": "自定义",
     "bandAutoPending": "将根据频率自动推断",

@@ -12,7 +12,7 @@ import {
   SelectItem,
 } from '@heroui/react';
 import { getBandFromFrequency } from '@tx5dr/core';
-import type { PresetFrequency } from '@tx5dr/contracts';
+import { MAX_PRESET_FREQUENCY_HZ, type PresetFrequency } from '@tx5dr/contracts';
 import {
   CTCSS_TONE_TENTHS_HZ_OPTIONS,
   DCS_CODE_OPTIONS,
@@ -137,8 +137,8 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
       return;
     }
     const freqValue = frequencyHz / 1_000_000;
-    if (freqValue < 0.1 || freqValue > 1000) {
-      setAddError(t('freqPresets.frequencyRange'));
+    if (freqValue < 0.1 || freqValue > MAX_PRESET_FREQUENCY_HZ / 1_000_000) {
+      setAddError(t('freqPresets.frequencyRange', { max: MAX_PRESET_FREQUENCY_HZ / 1_000_000 }));
       return;
     }
 
@@ -304,7 +304,7 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
             type="number"
             inputMode="decimal"
             step="0.000001"
-            description={t('freqPresets.frequencyRange')}
+            description={t('freqPresets.frequencyRange', { max: MAX_PRESET_FREQUENCY_HZ / 1_000_000 })}
             isInvalid={!!addError}
             errorMessage={addError}
           />

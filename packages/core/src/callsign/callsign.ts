@@ -1231,6 +1231,7 @@ export function getBandFromFrequency(frequency: number): string {
   if (freqMHz >= 50 && freqMHz <= 54) return '6m';
   if (freqMHz >= 144 && freqMHz <= 148) return '2m';
   if (freqMHz >= 420 && freqMHz <= 450) return '70cm';
+  if (freqMHz >= 1240 && freqMHz <= 1300) return '23cm';
   
   return 'Unknown';
 }

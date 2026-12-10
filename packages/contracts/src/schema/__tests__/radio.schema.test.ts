@@ -158,6 +158,15 @@ describe('PresetFrequencySchema dial frequency precision', () => {
     expect(parsed.frequency).toBe(4_233_100);
   });
 
+  it('accepts the 23 cm FT8 dial frequency', () => {
+    expect(PresetFrequencySchema.safeParse({
+      band: '23cm',
+      mode: 'FT8',
+      radioMode: 'USB',
+      frequency: 1_296_174_000,
+    }).success).toBe(true);
+  });
+
   it('accepts marine FAX assigned-frequency and emission metadata', () => {
     const parsed = PresetFrequencySchema.parse({
       band: '4MHz',
@@ -183,7 +192,7 @@ describe('PresetFrequencySchema dial frequency precision', () => {
     expect(() => PresetFrequencySchema.parse({
       band: 'custom',
       mode: 'VOICE',
-      frequency: 1_000_000_001,
+      frequency: 1_300_000_001,
     })).toThrow();
   });
 });
