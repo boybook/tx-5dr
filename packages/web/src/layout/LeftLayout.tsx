@@ -13,8 +13,8 @@ import { SlotPacksMessageDisplay } from '../components/radio/digital/SlotPacksMe
 import { RadioMetersPanel } from '../components/radio/control/RadioMetersPanel';
 import { RemoteAccessPopover } from '../components/system/RemoteAccessPopover';
 import { ClockDisplay } from '../components/system/ClockDisplay';
-import { StationInfoPopover, useStationTagVisible } from '../components/station/StationInfoPopover';
-import { LiveMapButton } from '../components/livemap/LiveMapButton';
+import { useStationTagVisible } from '../components/station/StationInfoPopover';
+import { StationHeaderGroup } from '../components/station/StationHeaderGroup';
 import { AppBrandAboutLink } from '../components/common/AppBrandAboutLink';
 import { useRadioActions, useConnection } from '../store/radioStore';
 import { useHasMinRole } from '../store/authStore';
@@ -108,7 +108,7 @@ export const LeftLayout: React.FC = React.memo(() => {
     <div className="h-full flex flex-col">
       {/* 顶部空隙和UTC时间/清空按钮 */}
       <div
-        className="shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none"
+        className="shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none @container"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
@@ -127,7 +127,7 @@ export const LeftLayout: React.FC = React.memo(() => {
                   variant="ghost"
                   size="sm"
                   aria-label="Github"
-                  className="hidden md:inline-flex"
+                  className="hidden @lg:inline-flex"
                 >
                   <FontAwesomeIcon icon={faGithub} className="text-muted/75 text-sm" />
                 </Button>
@@ -140,10 +140,7 @@ export const LeftLayout: React.FC = React.memo(() => {
             data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <StationInfoPopover />
-              <LiveMapButton />
-            </div>
+            <StationHeaderGroup />
           </div>
         </div>
         <div

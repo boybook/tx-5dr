@@ -212,7 +212,7 @@ export const ClockDisplay: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="bg-surface dark:bg-surface-secondary rounded-md px-2 py-1 md:px-3 cursor-default whitespace-nowrap">
+      <div className="flex h-7 items-center bg-surface dark:bg-surface-secondary rounded-md px-2 md:px-3 cursor-default whitespace-nowrap">
         <div className="text-xs font-mono text-muted whitespace-nowrap">
           <span className="hidden md:inline">UTC </span>{currentTime}
         </div>
@@ -221,7 +221,7 @@ export const ClockDisplay: React.FC = () => {
   }
 
   const clockElement = (
-    <div className="bg-surface dark:bg-surface-secondary rounded-md px-2 py-1 md:px-3 flex items-center gap-1 md:gap-1.5 cursor-pointer whitespace-nowrap">
+    <div className="bg-surface dark:bg-surface-secondary rounded-md h-7 px-2 md:px-3 flex items-center gap-1 md:gap-1.5 cursor-pointer whitespace-nowrap">
       <div className="text-xs font-mono text-muted whitespace-nowrap">
         <span className="hidden md:inline">UTC </span>{currentTime}
       </div>
@@ -244,8 +244,9 @@ export const ClockDisplay: React.FC = () => {
         one element with it, and is off while the popover is open.
       */}
       <Tooltip delay={300} isDisabled={isOpen}>
-        <Tooltip.Trigger role="presentation" tabIndex={-1}>
-          <Popover.Trigger tabIndex={0}>{clockElement}</Popover.Trigger>
+        {/* Flex, not the default block and inline-block: a line box would push the card down. */}
+        <Tooltip.Trigger role="presentation" tabIndex={-1} className="flex">
+          <Popover.Trigger tabIndex={0} className="flex">{clockElement}</Popover.Trigger>
         </Tooltip.Trigger>
         <Tooltip.Content placement="bottom">{tooltipContent}</Tooltip.Content>
       </Tooltip>

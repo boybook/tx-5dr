@@ -58,7 +58,12 @@ const InfoRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label
   </div>
 );
 
-export const StationInfoPopover: React.FC = () => {
+interface StationInfoPopoverProps {
+  /** Joined to a button on its right (see StationHeaderGroup): square right corners. */
+  joined?: boolean;
+}
+
+export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined = false }) => {
   const { t } = useTranslation('stations');
   const stationInfo = useStationInfo();
   const isAdmin = useHasMinRole(UserRole.ADMIN);
@@ -109,17 +114,18 @@ export const StationInfoPopover: React.FC = () => {
         <Popover.Trigger
           tabIndex={0}
           aria-label={inDesktopShell ? `${kindLabel}: ${tagTitle}` : tagTitle ?? tagDetail ?? undefined}
-          className="flex max-w-[16rem] items-center gap-1.5 rounded-md bg-default px-2 py-1 text-xs
+          className={`flex min-w-0 max-w-[16rem] items-center gap-1.5 bg-default px-2 py-1 text-xs
+                     ${joined ? 'rounded-l-md rounded-r-none' : 'rounded-md'}
                      cursor-pointer select-none transition-[background-color,transform] duration-150
                      hover:bg-default-hover active:scale-[0.97] outline-hidden
-                     data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-focus focus-visible:ring-2 focus-visible:ring-focus"
+                     data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-focus focus-visible:ring-2 focus-visible:ring-focus`}
         >
-          <FontAwesomeIcon icon={kindIcon} className={`text-xs ${isRemote ? 'text-violet-500' : 'text-accent'}`} />
+          <FontAwesomeIcon icon={kindIcon} className={`shrink-0 text-xs ${isRemote ? 'text-violet-500' : 'text-accent'}`} />
           {tagTitle && (
-            <span className={`truncate text-foreground ${callsign ? 'font-bold' : 'font-medium'}`}>{tagTitle}</span>
+            <span className={`min-w-0 truncate text-foreground ${callsign ? 'font-bold' : 'font-medium'}`}>{tagTitle}</span>
           )}
           {tagDetail && (
-            <span className="shrink-0 text-muted/75 font-mono">{tagDetail}</span>
+            <span className={`text-muted/75 font-mono ${tagTitle ? 'hidden shrink-0 sm:inline' : 'min-w-0 truncate'}`}>{tagDetail}</span>
           )}
         </Popover.Trigger>
         <Popover.Content placement="bottom start">

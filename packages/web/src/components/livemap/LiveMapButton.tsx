@@ -7,14 +7,23 @@ import { UserRole } from '@tx5dr/contracts';
 import { useHasMinRole } from '../../store/authStore';
 import { openLiveMapWindow } from '../../utils/windowManager';
 
+/** Operators and administrators only, as the map's feed is. */
+export function useCanOpenLiveMap(): boolean {
+  return useHasMinRole(UserRole.OPERATOR);
+}
+
+interface LiveMapButtonProps {
+  /** Joined to the station tag on its left (see StationHeaderGroup): an icon, square left corners. */
+  joined?: boolean;
+}
+
 /**
- * The main window's entry to the live map, beside the station tag: the map is
- * the station's view, shared by all its operators. Operators and
- * administrators only, as the map's feed is.
+ * The main window's entry to the live map, after the station tag: the map is
+ * the station's view, shared by all its operators.
  */
-export const LiveMapButton: React.FC = () => {
+export const LiveMapButton: React.FC<LiveMapButtonProps> = ({ joined = false }) => {
   const { t } = useTranslation('logbook');
-  const canOperate = useHasMinRole(UserRole.OPERATOR);
+  const canOperate = useCanOpenLiveMap();
   if (!canOperate) return null;
 
   return (
@@ -24,11 +33,12 @@ export const LiveMapButton: React.FC = () => {
         variant="tertiary"
         onPress={() => openLiveMapWindow()}
         aria-label={t('liveMap.open')}
-        className="h-auto min-w-0 shrink-0 gap-1.5 rounded-md bg-default px-2 py-1 text-xs text-foreground
-                   select-none hover:bg-default-hover"
+        className={`h-auto min-w-0 shrink-0 gap-1.5 bg-default px-2 py-1 text-xs text-foreground
+                   select-none hover:bg-default-hover
+                   ${joined ? 'rounded-l-none rounded-r-md border-l border-foreground/10' : 'rounded-md'}`}
       >
         <FontAwesomeIcon icon={faEarthAsia} className="text-xs text-accent" />
-        <span className="hidden font-medium sm:inline">{t('liveMap.open')}</span>
+        {!joined && <span className="hidden font-medium sm:inline">{t('liveMap.open')}</span>}
       </Button>
       <Tooltip.Content placement="bottom start">{t('liveMap.openTooltip')}</Tooltip.Content>
     </Tooltip>

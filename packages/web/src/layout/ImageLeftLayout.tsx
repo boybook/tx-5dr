@@ -15,8 +15,8 @@ import { SpectrumDisplay } from '../components/radio/spectrum/SpectrumDisplay';
 import { AppBrandAboutLink } from '../components/common/AppBrandAboutLink';
 import { ClockDisplay } from '../components/system/ClockDisplay';
 import { RemoteAccessPopover } from '../components/system/RemoteAccessPopover';
-import { StationInfoPopover, useStationTagVisible } from '../components/station/StationInfoPopover';
-import { LiveMapButton } from '../components/livemap/LiveMapButton';
+import { useStationTagVisible } from '../components/station/StationInfoPopover';
+import { StationHeaderGroup } from '../components/station/StationHeaderGroup';
 import { useConnection, useRadioModeState } from '../store/radioStore';
 import { useHasMinRole } from '../store/authStore';
 import { isElectron } from '../utils/config';
@@ -84,7 +84,7 @@ export function ImageLeftLayout() {
         <div className="fixed inset-0 z-[9999] cursor-row-resize bg-transparent" />
       )}
       <div
-        className="flex shrink-0 items-center justify-between gap-2 p-1 px-2 cursor-default select-none md:p-2 md:px-3"
+        className="flex shrink-0 items-center justify-between gap-2 p-1 px-2 cursor-default select-none md:p-2 md:px-3 @container"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
@@ -102,7 +102,7 @@ export function ImageLeftLayout() {
                   variant="ghost"
                   size="sm"
                   aria-label="Github"
-                  className="hidden md:inline-flex"
+                  className="hidden @lg:inline-flex"
                 >
                   <FontAwesomeIcon icon={faGithub} className="text-sm text-muted/75" />
                 </Button>
@@ -115,10 +115,7 @@ export function ImageLeftLayout() {
             data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <StationInfoPopover />
-              <LiveMapButton />
-            </div>
+            <StationHeaderGroup />
           </div>
         </div>
         <div
