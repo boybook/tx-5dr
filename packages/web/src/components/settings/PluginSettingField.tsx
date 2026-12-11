@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Switch, Input, Select, SelectItem, Textarea } from '@heroui/react';
+import { Button, FieldError, Input, Label, ListBox, Select, Switch, TextArea, TextField } from '@heroui/react';
 import type { PluginSettingDescriptor } from '@tx5dr/contracts';
 import i18n from '../../i18n/index';
 import { resolvePluginLabel } from '../../utils/pluginLocales';
@@ -84,24 +84,27 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
         <Switch
           size="sm"
           isSelected={!!value}
-          onValueChange={onChange}
-        />
+          onChange={onChange}
+        >
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch>
       </div>
     );
   }
 
   if (descriptor.type === 'number') {
     return (
-      <Input
-        size="sm"
-        label={renderLabelWithHelp(label, description)}
+      <TextField
+        fullWidth
         type="number"
         value={String(value ?? descriptor.default ?? '')}
-        min={descriptor.min}
-        max={descriptor.max}
-        onValueChange={(v) => onChange(Number(v))}
-        variant="bordered"
-      />
+        onChange={(v) => onChange(Number(v))}
+      >
+        <Label>{renderLabelWithHelp(label, description)}</Label>
+        <Input min={descriptor.min} max={descriptor.max} />
+      </TextField>
     );
   }
 
@@ -110,30 +113,34 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
     const hasSelectedOption = descriptor.options.some((opt) => opt.value === selectedValue);
     return (
       <Select
-        size="sm"
-        label={(
+        fullWidth
+        value={hasSelectedOption ? selectedValue : null}
+        onChange={(key) => {
+          if (typeof key === 'string' && key) onChange(key);
+        }}
+      >
+        <Label className="pointer-events-auto">{(
           <PluginSettingLabelWithHelp
             label={label}
             description={description}
             helpLabel={description ? `${label}: ${description}` : undefined}
             stopPropagation
           />
-        )}
-        classNames={{
-          label: 'pointer-events-auto',
-        }}
-        selectedKeys={hasSelectedOption ? [selectedValue] : []}
-        onSelectionChange={(keys) => {
-          const val = Array.from(keys as Set<string>)[0];
-          if (val) onChange(val);
-        }}
-        variant="bordered"
-      >
-        {(descriptor.options ?? []).map(opt => (
-          <SelectItem key={opt.value}>
-            {resolvePluginLabel(opt.label, pluginName)}
-          </SelectItem>
-        ))}
+        )}</Label>
+        <Select.Trigger>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(descriptor.options ?? []).map(opt => (
+              <ListBox.Item key={opt.value} id={opt.value} textValue={resolvePluginLabel(opt.label, pluginName)}>
+                {resolvePluginLabel(opt.label, pluginName)}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
       </Select>
     );
   }
@@ -167,14 +174,14 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
           <div className="mb-2">
             {renderLabelWithHelp(label, description, 'text-sm font-medium text-foreground')}
           </div>
-          <Input
-            size="sm"
+          <TextField
+            fullWidth
             aria-label={i18n.t('common:search', { defaultValue: 'Search' })}
-            placeholder={i18n.t('common:search', { defaultValue: 'Search' })}
             value={optionSearch}
-            onValueChange={setOptionSearch}
-            variant="bordered"
-          />
+            onChange={setOptionSearch}
+          >
+            <Input placeholder={i18n.t('common:search', { defaultValue: 'Search' })} />
+          </TextField>
           <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted">
             <span>
               {i18n.t('settings:plugins.selectedCount', {
@@ -183,7 +190,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
               })}
             </span>
             {selectedValues.length > 0 && (
-              <Button size="sm" variant="light" className="h-6 min-w-0 px-2 text-xs" onPress={() => onChange([])}>
+              <Button size="sm" variant="ghost" className="h-6 min-w-0 px-2 text-xs" onPress={() => onChange([])}>
                 {i18n.t('common:button.clear', { defaultValue: 'Clear' })}
               </Button>
             )}
@@ -227,16 +234,16 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
           : '';
 
     return (
-      <Textarea
-        size="sm"
-        label={renderLabelWithHelp(label, description)}
+      <TextField
+        fullWidth
         value={currentValue}
-        onValueChange={onChange}
+        onChange={onChange}
         isInvalid={Boolean(validationMessage)}
-        errorMessage={validationMessage}
-        minRows={3}
-        variant="bordered"
-      />
+      >
+        <Label>{renderLabelWithHelp(label, description)}</Label>
+        <TextArea rows={3} />
+        <FieldError>{validationMessage}</FieldError>
+      </TextField>
     );
   }
 
@@ -267,24 +274,28 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
           <Switch
             size="sm"
             isSelected={Boolean(currentValue)}
-            onValueChange={(nextValue) => updateField(field.key, nextValue)}
-          />
+            onChange={(nextValue) => updateField(field.key, nextValue)}
+          >
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch>
         </div>
       );
     }
     return (
-      <Input
+      <TextField
+        fullWidth
         key={field.key}
-        size="sm"
-        label={renderLabelWithHelp(fieldLabel, fieldDescription)}
-        placeholder={field.placeholder}
         type={field.type === 'number' ? 'number' : 'text'}
         value={String(currentValue ?? '')}
-        onValueChange={(nextValue) =>
+        onChange={(nextValue) =>
           updateField(field.key, field.type === 'number' ? (nextValue === '' ? '' : Number(nextValue)) : nextValue)
         }
-        variant="bordered"
-      />
+      >
+        <Label>{renderLabelWithHelp(fieldLabel, fieldDescription)}</Label>
+        <Input placeholder={field.placeholder} />
+      </TextField>
     );
   };
 
@@ -370,7 +381,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                     {selectedValues.length > 0 && (
                       <Button
                         size="sm"
-                        variant="light"
+                        variant="ghost"
                         className="h-6 min-w-0 shrink-0 px-2 text-[11px]"
                         onPress={() => updateKeyArray(keyDescriptor.key, [])}
                       >
@@ -378,17 +389,17 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                       </Button>
                     )}
                   </div>
-                  <Input
-                    size="sm"
+                  <TextField
+                    fullWidth
                     aria-label={`${keyLabel} ${i18n.t('common:search', { defaultValue: 'Search' })}`}
-                    placeholder={i18n.t('common:search', { defaultValue: 'Search' })}
                     value={searchValue}
-                    onValueChange={(nextValue) => setKeyedOptionSearch((prev) => ({
+                    onChange={(nextValue) => setKeyedOptionSearch((prev) => ({
                       ...prev,
                       [keyDescriptor.key]: nextValue,
                     }))}
-                    variant="bordered"
-                  />
+                  >
+                    <Input placeholder={i18n.t('common:search', { defaultValue: 'Search' })} />
+                  </TextField>
                   <div className="mt-1.5 text-[11px] text-muted">
                     {i18n.t('settings:plugins.selectedCount', {
                       count: selectedValues.length,
@@ -423,17 +434,17 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
             }
 
             return (
-              <Textarea
+              <TextField
+                fullWidth
                 key={keyDescriptor.key}
-                size="sm"
-                label={renderLabelWithHelp(keyLabel, keyDescription)}
                 value={getTextValue(keyDescriptor.key)}
-                onValueChange={(nextValue) => updateKey(keyDescriptor.key, nextValue)}
+                onChange={(nextValue) => updateKey(keyDescriptor.key, nextValue)}
                 isInvalid={Boolean(isRowInvalid)}
-                errorMessage={isRowInvalid ? validationMessage : undefined}
-                minRows={2}
-                variant="bordered"
-              />
+              >
+                <Label>{renderLabelWithHelp(keyLabel, keyDescription)}</Label>
+                <TextArea rows={2} />
+                <FieldError>{validationMessage}</FieldError>
+              </TextField>
             );
           })}
         </div>
@@ -488,7 +499,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                   <div className="min-w-0">
                     {renderLabelWithHelp(keyLabel, keyDescription, 'text-xs font-medium text-foreground')}
                   </div>
-                  <Button size="sm" variant="flat" className="h-7 min-w-0 shrink-0 px-2 text-[11px]" onPress={addRow}>
+                  <Button size="sm" variant="tertiary" className="h-7 min-w-0 shrink-0 px-2 text-[11px]" onPress={addRow}>
                     {i18n.t('common:button.add', { defaultValue: 'Add' })}
                   </Button>
                 </div>
@@ -504,7 +515,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                           <span className="text-xs font-medium text-muted">
                             {i18n.t('settings:plugins.itemNumber', { index: index + 1, defaultValue: `Item ${index + 1}` })}
                           </span>
-                          <Button size="sm" color="danger" variant="light" onPress={() => removeRow(index)}>
+                          <Button size="sm" variant="danger-soft" onPress={() => removeRow(index)}>
                             {i18n.t('common:button.delete', { defaultValue: 'Delete' })}
                           </Button>
                         </div>
@@ -596,7 +607,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
           <div>
             {renderLabelWithHelp(label, description, 'text-sm font-medium text-foreground')}
           </div>
-          <Button size="sm" variant="flat" onPress={addRow}>
+          <Button size="sm" variant="tertiary" onPress={addRow}>
             {i18n.t('common:button.add', { defaultValue: 'Add' })}
           </Button>
         </div>
@@ -612,7 +623,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                   <span className="text-xs font-medium text-muted">
                     {i18n.t('settings:plugins.itemNumber', { index: index + 1, defaultValue: `Item ${index + 1}` })}
                   </span>
-                  <Button size="sm" color="danger" variant="light" onPress={() => removeRow(index)}>
+                  <Button size="sm" variant="danger-soft" onPress={() => removeRow(index)}>
                     {i18n.t('common:button.delete', { defaultValue: 'Delete' })}
                   </Button>
                 </div>
@@ -630,12 +641,13 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
   }
 
   return (
-    <Input
-      size="sm"
-      label={renderLabelWithHelp(label, description)}
+    <TextField
+      fullWidth
       value={String(value ?? descriptor.default ?? '')}
-      onValueChange={onChange}
-      variant="bordered"
-    />
+      onChange={onChange}
+    >
+      <Label>{renderLabelWithHelp(label, description)}</Label>
+      <Input />
+    </TextField>
   );
 };

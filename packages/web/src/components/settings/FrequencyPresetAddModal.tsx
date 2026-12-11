@@ -2,14 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Description,
+  FieldError,
   Input,
+  Label,
+  ListBox,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
   Select,
-  SelectItem,
+  Spinner,
+  TextField,
 } from '@heroui/react';
 import { getBandFromFrequency } from '@tx5dr/core';
 import { MAX_PRESET_FREQUENCY_HZ, type PresetFrequency } from '@tx5dr/contracts';
@@ -240,27 +241,30 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="md"
-      placement="center"
-      scrollBehavior="inside"
-    >
-      <ModalContent>
-        <ModalHeader>{editingPreset ? t('freqPresets.editTitle') : t('freqPresets.addTitle')}</ModalHeader>
-        <ModalBody>
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Modal.Container size="md" placement="center" scroll="inside">
+      <Modal.Dialog>
+        <Modal.CloseTrigger />
+        <Modal.Header>
+          <Modal.Heading>{editingPreset ? t('freqPresets.editTitle') : t('freqPresets.addTitle')}</Modal.Heading>
+        </Modal.Header>
+        <Modal.Body className="flex flex-col gap-3">
           <div className="flex gap-3">
-            <Input
-              label={t('freqPresets.band')}
+            <TextField
+              fullWidth
               value={bandLabel}
-              description={hasValidFrequencyInput && !inferredBand ? t('freqPresets.unknownBand') : undefined}
-              color={hasValidFrequencyInput && !inferredBand ? 'warning' : 'default'}
               isReadOnly
               className="flex-1"
-            />
+            >
+              <Label>{t('freqPresets.band')}</Label>
+              <Input />
+              {hasValidFrequencyInput && !inferredBand && <Description className="text-warning">{t('freqPresets.unknownBand')}</Description>}
+            </TextField>
             <Select
-              label={t('freqPresets.mode')}
-              selectedKeys={[newMode]}
-              onSelectionChange={(keys) => {
-                const val = Array.from(keys)[0] as string;
+              fullWidth
+              value={newMode}
+              onChange={(key) => {
+                const val = key as string;
                 if (val) {
                   setNewMode(val);
                   if (val !== 'VOICE' || newRadioMode !== 'FM') {
@@ -270,15 +274,24 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
               }}
               className="flex-1"
             >
-              {MODE_OPTIONS.map(mode => (
-                <SelectItem key={mode} textValue={mode}>{mode}</SelectItem>
-              ))}
+              <Label>{t('freqPresets.mode')}</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {MODE_OPTIONS.map(mode => (
+                    <ListBox.Item key={mode} id={mode} textValue={mode}>{mode}<ListBox.ItemIndicator /></ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
             <Select
-              label={t('freqPresets.radioMode')}
-              selectedKeys={[newRadioMode]}
-              onSelectionChange={(keys) => {
-                const val = Array.from(keys)[0] as string;
+              fullWidth
+              value={newRadioMode}
+              onChange={(key) => {
+                const val = key as string;
                 if (val) {
                   setNewRadioMode(val);
                   if (newMode !== 'VOICE' || val !== 'FM') {
@@ -288,33 +301,43 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
               }}
               className="flex-1"
             >
-              {radioModeOptions.map(mode => (
-                <SelectItem key={mode} textValue={mode}>{mode}</SelectItem>
-              ))}
+              <Label>{t('freqPresets.radioMode')}</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {radioModeOptions.map(mode => (
+                    <ListBox.Item key={mode} id={mode} textValue={mode}>{mode}<ListBox.ItemIndicator /></ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
           </div>
-          <Input
-            label={t('freqPresets.frequencyMHz')}
-            placeholder={t('freqPresets.freqPlaceholder')}
+          <TextField
+            fullWidth
             value={newFreqMHz}
-            onValueChange={(value) => {
+            onChange={(value) => {
               setNewFreqMHz(value);
               if (addError) setAddError('');
             }}
             type="number"
             inputMode="decimal"
-            step="0.000001"
-            description={t('freqPresets.frequencyRange', { max: MAX_PRESET_FREQUENCY_HZ / 1_000_000 })}
             isInvalid={!!addError}
-            errorMessage={addError}
-          />
+          >
+            <Label>{t('freqPresets.frequencyMHz')}</Label>
+            <Input placeholder={t('freqPresets.freqPlaceholder')} step="0.000001" />
+            <Description>{t('freqPresets.frequencyRange', { max: MAX_PRESET_FREQUENCY_HZ / 1_000_000 })}</Description>
+            <FieldError>{addError}</FieldError>
+          </TextField>
           {supportsFmOptions && (
             <div className="flex gap-3">
               <Select
-                label={t('freqPresets.repeaterShift')}
-                selectedKeys={[newRepeaterShift]}
-                onSelectionChange={(keys) => {
-                  const val = Array.from(keys)[0] as RepeaterShiftOption;
+                fullWidth
+                value={newRepeaterShift}
+                onChange={(key) => {
+                  const val = key as RepeaterShiftOption;
                   if (val) {
                     setNewRepeaterShift(val);
                     if (addError) setAddError('');
@@ -322,36 +345,46 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
                 }}
                 className="flex-1"
               >
-                {REPEATER_SHIFT_OPTIONS.map(shift => (
-                  <SelectItem key={shift} textValue={t(`freqPresets.repeaterShiftOptions.${shift}`)}>
-                    {t(`freqPresets.repeaterShiftOptions.${shift}`)}
-                  </SelectItem>
-                ))}
+                <Label>{t('freqPresets.repeaterShift')}</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {REPEATER_SHIFT_OPTIONS.map(shift => (
+                      <ListBox.Item key={shift} id={shift} textValue={t(`freqPresets.repeaterShiftOptions.${shift}`)}>
+                        {t(`freqPresets.repeaterShiftOptions.${shift}`)}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
               </Select>
-              <Input
-                label={t('freqPresets.repeaterOffsetKHz')}
-                placeholder={t('freqPresets.repeaterOffsetPlaceholder')}
+              <TextField
+                fullWidth
                 value={newRepeaterOffsetKHz}
-                onValueChange={(value) => {
+                onChange={(value) => {
                   setNewRepeaterOffsetKHz(value);
                   if (addError) setAddError('');
                 }}
                 type="number"
-                step="0.1"
-                min="0"
                 isDisabled={newRepeaterShift === 'none'}
-                description={newRepeaterShift === 'none' ? t('freqPresets.repeaterOffsetDisabled') : undefined}
                 className="flex-1"
-              />
+              >
+                <Label>{t('freqPresets.repeaterOffsetKHz')}</Label>
+                <Input placeholder={t('freqPresets.repeaterOffsetPlaceholder')} step="0.1" min="0" />
+                {newRepeaterShift === 'none' && <Description>{t('freqPresets.repeaterOffsetDisabled')}</Description>}
+              </TextField>
             </div>
           )}
           {supportsFmOptions && (
             <div className="flex gap-3">
               <Select
-                label={t('freqPresets.toneSquelch')}
-                selectedKeys={[newToneMode]}
-                onSelectionChange={(keys) => {
-                  const val = Array.from(keys)[0] as ToneSquelchOption;
+                fullWidth
+                value={newToneMode}
+                onChange={(key) => {
+                  const val = key as ToneSquelchOption;
                   if (val) {
                     setNewToneMode(val);
                     if (addError) setAddError('');
@@ -359,88 +392,122 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
                 }}
                 className="flex-1"
               >
-                {TONE_SQUELCH_OPTIONS.map(mode => (
-                  <SelectItem key={mode} textValue={t(`freqPresets.toneSquelchOptions.${mode}`)}>
-                    {t(`freqPresets.toneSquelchOptions.${mode}`)}
-                  </SelectItem>
-                ))}
+                <Label>{t('freqPresets.toneSquelch')}</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {TONE_SQUELCH_OPTIONS.map(mode => (
+                      <ListBox.Item key={mode} id={mode} textValue={t(`freqPresets.toneSquelchOptions.${mode}`)}>
+                        {t(`freqPresets.toneSquelchOptions.${mode}`)}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
               </Select>
               {newToneMode === 'ctcss' && (
                 <Select
-                  label={t('freqPresets.ctcssTone')}
+                  fullWidth
                   placeholder={t('freqPresets.ctcssTonePlaceholder')}
-                  selectedKeys={newCtcssToneTenthsHz ? [newCtcssToneTenthsHz] : []}
-                  onSelectionChange={(keys) => {
-                    const val = Array.from(keys)[0] as string;
+                  value={newCtcssToneTenthsHz ? newCtcssToneTenthsHz : null}
+                  onChange={(key) => {
+                    const val = key as string;
                     setNewCtcssToneTenthsHz(val || '');
                     if (addError) setAddError('');
                   }}
                   className="flex-1"
                 >
-                  {CTCSS_TONE_TENTHS_HZ_OPTIONS.map(tone => (
-                    <SelectItem key={String(tone)} textValue={formatCtcssTone(tone)}>
-                      {formatCtcssTone(tone)}
-                    </SelectItem>
-                  ))}
+                  <Label>{t('freqPresets.ctcssTone')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {CTCSS_TONE_TENTHS_HZ_OPTIONS.map(tone => (
+                        <ListBox.Item key={String(tone)} id={String(tone)} textValue={formatCtcssTone(tone)}>
+                          {formatCtcssTone(tone)}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
               )}
               {newToneMode === 'dcs' && (
                 <Select
-                  label={t('freqPresets.dcsCode')}
+                  fullWidth
                   placeholder={t('freqPresets.dcsCodePlaceholder')}
-                  selectedKeys={newDcsCode ? [newDcsCode] : []}
-                  onSelectionChange={(keys) => {
-                    const val = Array.from(keys)[0] as string;
+                  value={newDcsCode ? newDcsCode : null}
+                  onChange={(key) => {
+                    const val = key as string;
                     setNewDcsCode(val || '');
                     if (addError) setAddError('');
                   }}
                   className="flex-1"
                 >
-                  {DCS_CODE_OPTIONS.map(code => (
-                    <SelectItem key={String(code)} textValue={formatDcsCode(code)}>
-                      {formatDcsCode(code)}
-                    </SelectItem>
-                  ))}
+                  <Label>{t('freqPresets.dcsCode')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {DCS_CODE_OPTIONS.map(code => (
+                        <ListBox.Item key={String(code)} id={String(code)} textValue={formatDcsCode(code)}>
+                          {formatDcsCode(code)}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
               )}
             </div>
           )}
-          <Input
-            label={t('freqPresets.descriptionLabel')}
-            placeholder={t('freqPresets.descPlaceholder')}
+          <TextField
+            fullWidth
             value={newDescription}
-            onValueChange={setNewDescription}
+            onChange={setNewDescription}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !isSubmitting) {
                 void handleAdd();
               }
             }}
-          />
-        </ModalBody>
-        <ModalFooter className="justify-between">
+          >
+            <Label>{t('freqPresets.descriptionLabel')}</Label>
+            <Input placeholder={t('freqPresets.descPlaceholder')} />
+          </TextField>
+        </Modal.Body>
+        <Modal.Footer className="justify-between">
           <div>
             {editingPreset && onDelete && (
               <Button
-                color="danger"
-                variant="flat"
+                variant="danger-soft"
                 onPress={handleDelete}
-                isLoading={isDeleting}
+                isPending={isDeleting}
                 isDisabled={isSubmitting || presets.length <= 1}
               >
+                {isDeleting && <Spinner size="sm" color="current" />}
                 {t('freqPresets.delete')}
               </Button>
             )}
           </div>
           <div className="flex gap-2">
-            <Button variant="flat" onPress={onClose} isDisabled={isSubmitting || isDeleting}>
+            <Button variant="tertiary" onPress={onClose} isDisabled={isSubmitting || isDeleting}>
               {t('common:button.cancel')}
             </Button>
-            <Button color="primary" onPress={handleAdd} isLoading={isSubmitting} isDisabled={isDeleting}>
+            <Button variant="primary" onPress={handleAdd} isPending={isSubmitting} isDisabled={isDeleting}>
+              {isSubmitting && <Spinner size="sm" color="current" />}
               {editingPreset ? t('freqPresets.saveEdit') : t('freqPresets.add')}
             </Button>
           </div>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </Modal.Footer>
+      </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 };

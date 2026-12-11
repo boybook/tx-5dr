@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Select, SelectItem, Slider, Switch, Tooltip } from '@heroui/react';
+import { Button, Label, ListBox, Select, Slider, Spinner, Switch, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlay, faSliders, faVolumeHigh } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -53,12 +53,17 @@ export function ClientNotificationSettings() {
           className="shrink-0"
           isSelected={qsoState.preferenceEnabled}
           isDisabled={pending || (qsoState.status === 'unsupported' && !qsoState.preferenceEnabled)}
-          onValueChange={toggleQso}
+          onChange={(enabled) => void toggleQso(enabled)}
           aria-label={t('qsoNotifications.title')}
-        />
+        >
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch>
       </div>
       {qsoState.status === 'needs-permission' && (
-        <Button size="sm" variant="flat" onPress={() => void toggleQso(true)} isLoading={pending}>
+        <Button size="sm" variant="tertiary" onPress={() => void toggleQso(true)} isPending={pending}>
+          {pending && <Spinner size="sm" color="current" />}
           {t('qsoNotifications.requestPermission')}
         </Button>
       )}
@@ -66,7 +71,7 @@ export function ClientNotificationSettings() {
         <div className="space-y-2 text-xs text-warning-soft-foreground">
           <p>{t('qsoNotifications.blockedDescription')}</p>
           {typeof window !== 'undefined' && window.Tx5drAndroidNotifications?.openSettings && (
-            <Button size="sm" variant="flat" onPress={() => { openSystemNotificationSettings(); }}>
+            <Button size="sm" variant="tertiary" onPress={() => { openSystemNotificationSettings(); }}>
               {t('qsoNotifications.openSettings')}
             </Button>
           )}
@@ -78,30 +83,36 @@ export function ClientNotificationSettings() {
       <div className="border-t border-separator pt-3">
         <div className="flex items-center justify-between gap-2">
           <span className="min-w-0 flex-1 text-sm font-medium">{t('clientNotifications.replyTitle')}</span>
-          <Tooltip content={t('clientNotifications.soundSettings')}>
+          <Tooltip delay={300}>
             <Button
-              isIconOnly size="sm" variant="light" className="h-8 w-8 min-w-8 shrink-0 text-muted"
+              isIconOnly size="sm" variant="ghost" className="h-8 w-8 min-w-8 shrink-0 text-muted"
               aria-label={t('clientNotifications.soundSettings')} aria-expanded={expanded}
               onPress={() => setExpanded(value => !value)}
             ><FontAwesomeIcon icon={faSliders} /></Button>
+            <Tooltip.Content>{t('clientNotifications.soundSettings')}</Tooltip.Content>
           </Tooltip>
           <Switch
             size="sm" className="shrink-0" isSelected={preferences.replyEnabled}
             isDisabled={soundStatus === 'unsupported' && !preferences.replyEnabled}
-            onValueChange={value => saveResult(setReplyEnabled(value))}
+            onChange={value => saveResult(setReplyEnabled(value))}
             aria-label={t('clientNotifications.replyTitle')}
-          />
+          >
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch>
         </div>
       </div>
       {(needsAudio || soundStatus === 'error' || soundStatus === 'unsupported') && (
         <div className="flex items-center justify-between gap-2 text-xs text-warning-soft-foreground" role="status">
           <span>{t(`clientNotifications.audioStatus.${soundStatus}`)}</span>
           {soundStatus !== 'unsupported' && (
-            <Tooltip content={t('clientNotifications.activateAudio')}>
-              <Button isIconOnly size="sm" variant="flat" aria-label={t('clientNotifications.activateAudio')}
+            <Tooltip delay={300}>
+              <Button isIconOnly size="sm" variant="tertiary" aria-label={t('clientNotifications.activateAudio')}
                 onPress={() => { void player.unlock().then(() => player.prepare(preferences.replySound)); }}>
                 <FontAwesomeIcon icon={faVolumeHigh} />
               </Button>
+              <Tooltip.Content>{t('clientNotifications.activateAudio')}</Tooltip.Content>
             </Tooltip>
           )}
         </div>
@@ -110,30 +121,51 @@ export function ClientNotificationSettings() {
         <div className="flex flex-col gap-3 border-t border-separator pt-3">
           <div className="flex items-end gap-2">
             <Select
-              size="sm" className="min-w-0 flex-1" label={t('clientNotifications.sound')}
-              selectedKeys={[preferences.replySound]} disallowEmptySelection
-              onSelectionChange={keys => {
-                const sound = Array.from(keys)[0] as NotificationSoundId | undefined;
+              fullWidth
+              className="min-w-0 flex-1"
+              value={preferences.replySound}
+              onChange={key => {
+                const sound = key as NotificationSoundId | null;
                 if (sound) saveResult(update({ replySound: sound }));
               }}
             >
-              {NOTIFICATION_SOUND_IDS.map(sound => (
-                <SelectItem key={sound}>{t(`clientNotifications.sounds.${sound}`)}</SelectItem>
-              ))}
+              <Label>{t('clientNotifications.sound')}</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {NOTIFICATION_SOUND_IDS.map(sound => (
+                    <ListBox.Item key={sound} id={sound} textValue={t(`clientNotifications.sounds.${sound}`)}>
+                      {t(`clientNotifications.sounds.${sound}`)}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
-            <Tooltip content={t('clientNotifications.preview')}>
-              <Button isIconOnly size="sm" variant="flat" className="mb-2 h-8 w-8 min-w-8"
+            <Tooltip delay={300}>
+              <Button isIconOnly size="sm" variant="tertiary" className="h-8 w-8 min-w-8"
                 aria-busy={previewing} isDisabled={soundStatus === 'unsupported'}
                 aria-label={t('clientNotifications.preview')} onPress={() => void preview()}>
                 <FontAwesomeIcon icon={faPlay} className={previewing ? 'animate-pulse' : ''} />
               </Button>
+              <Tooltip.Content>{t('clientNotifications.preview')}</Tooltip.Content>
             </Tooltip>
           </div>
           <Slider
-            size="sm" label={t('clientNotifications.volume')} minValue={0} maxValue={100} step={1}
+            minValue={0} maxValue={100} step={1}
             value={Math.round(preferences.replyVolume * 100)}
             onChange={value => saveResult(update({ replyVolume: (Array.isArray(value) ? value[0] : value) / 100 }))}
-          />
+          >
+            <Label>{t('clientNotifications.volume')}</Label>
+            <Slider.Output />
+            <Slider.Track>
+              <Slider.Fill />
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider>
         </div>
       )}
       {error && <p className="text-xs text-danger-soft-foreground" role="alert">{error}</p>}

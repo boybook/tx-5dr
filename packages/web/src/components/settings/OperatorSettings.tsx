@@ -2,21 +2,18 @@ import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'rea
 import { useTranslation } from 'react-i18next';
 import {
   Button,
-  Input,
-  Switch,
-  Card,
-  CardBody,
-  CardHeader,
-  Chip,
-  Tooltip,
   ButtonGroup,
+  Card,
+  Chip,
+  Description,
+  Input,
+  Label,
   Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
+  Spinner,
+  Switch,
   Tabs,
-  Tab
+  TextField,
+  Tooltip,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faEdit, faTrash, faSave, faTimes, faUsers, faToggleOn, faToggleOff, faCog } from '@fortawesome/free-solid-svg-icons';
@@ -37,7 +34,7 @@ import {
 import { createLogger } from '../../utils/logger';
 import { OperatorPluginSettings } from './OperatorPluginSettings';
 import { getAuthHeaders } from '../../utils/authHeaders';
-import { SETTINGS_CARD_CLASS_NAMES, SETTINGS_CARD_PROPS } from './settingsCardStyles';
+import { SETTINGS_CARD_CLASS_NAME, SETTINGS_CARD_PROPS } from './settingsCardStyles';
 import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
 
 const logger = createLogger('OperatorSettings');
@@ -414,30 +411,29 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                 <span className="text-xs text-muted">{label}</span>
                 {isEditing ? (
                   <div className="mt-2 flex items-start gap-2">
-                    <Input
+                    <TextField
+                      fullWidth
                       aria-label={label}
-                      size="sm"
-                      placeholder={options?.placeholder}
                       value={draftValue}
-                      description={options?.description}
-                      onValueChange={(nextValue) => updateFieldDraft(operator.id, field, nextValue)}
+                      onChange={(nextValue) => updateFieldDraft(operator.id, field, nextValue)}
                       maxLength={options?.maxLength}
                       type={options?.type}
-                      min={options?.min}
-                      max={options?.max}
-                      autoCapitalize="characters"
-                    />
-                    <Button
-                      size="sm"
-                      color="primary"
-                      onPress={() => saveFieldEditing(operator, field)}
-                      isLoading={isSaving}
                     >
+                      <Input placeholder={options?.placeholder} min={options?.min} max={options?.max} autoCapitalize="characters" />
+                      {options?.description && <Description>{options.description}</Description>}
+                    </TextField>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onPress={() => saveFieldEditing(operator, field)}
+                      isPending={isSaving}
+                    >
+                      {isSaving && <Spinner size="sm" color="current" />}
                       {t('common:button.save')}
                     </Button>
                     <Button
                       size="sm"
-                      variant="flat"
+                      variant="tertiary"
                       onPress={() => cancelFieldEditing(operator.id, field)}
                       isDisabled={isSaving}
                     >
@@ -449,15 +445,17 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                 )}
               </div>
               {!isEditing && (
-                <Tooltip content={t('common:button.edit')}>
+                <Tooltip delay={300}>
                   <Button
                     isIconOnly
                     size="sm"
-                    variant="light"
+                    variant="ghost"
+                    aria-label={t('common:button.edit')}
                     onPress={() => startFieldEditing(operator, field)}
                   >
                     <FontAwesomeIcon icon={faEdit} />
                   </Button>
+                  <Tooltip.Content>{t('common:button.edit')}</Tooltip.Content>
                 </Tooltip>
               )}
             </div>
@@ -502,7 +500,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
               </div>
               <Button
                 size="sm"
-                variant="light"
+                variant="ghost"
                 onPress={() => openSyncModal(operator.myCallsign)}
               >
                 {t('settings.configure')}
@@ -520,44 +518,48 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
       return (
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <Input
-              label={t('settings.callsign')}
-              placeholder={t('settings.callsignPlaceholder')}
+            <TextField
+              fullWidth
               value={formData.myCallsign || ''}
-              onValueChange={(value) => {
+              onChange={(value) => {
                 setNewOperatorData({ ...newOperatorData, myCallsign: sanitizeCallsignInput(value) });
               }}
               maxLength={CALLSIGN_MAX_LENGTH}
-              autoCapitalize="characters"
               isRequired
-            />
+            >
+              <Label>{t('settings.callsign')}</Label>
+              <Input placeholder={t('settings.callsignPlaceholder')} autoCapitalize="characters" />
+            </TextField>
 
-            <Input
-              label={t('settings.grid')}
-              placeholder={t('settings.gridPlaceholder')}
+            <TextField
+              fullWidth
               value={formData.myGrid || ''}
-              description={t('settings.gridDesc')}
-              onValueChange={(value) => {
+              onChange={(value) => {
                 const normalizedGrid = sanitizeGridInput(value);
                 setNewOperatorData({ ...newOperatorData, myGrid: normalizedGrid });
               }}
               maxLength={8}
-            />
+            >
+              <Label>{t('settings.grid')}</Label>
+              <Input placeholder={t('settings.gridPlaceholder')} />
+              <Description>{t('settings.gridDesc')}</Description>
+            </TextField>
 
-            <Input
+            <TextField
+              fullWidth
               type="number"
-              min={1}
-              max={5}
-              label={t('settings.maxConcurrentStreams')}
-              description={t('settings.maxConcurrentStreamsDesc')}
               value={String(formData.maxConcurrentStreams ?? 3)}
-              onValueChange={(value) => {
+              onChange={(value) => {
                 const parsed = Number(value);
                 if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 5) {
                   setNewOperatorData({ ...newOperatorData, maxConcurrentStreams: parsed });
                 }
               }}
-            />
+            >
+              <Label>{t('settings.maxConcurrentStreams')}</Label>
+              <Input min={1} max={5} />
+              <Description>{t('settings.maxConcurrentStreamsDesc')}</Description>
+            </TextField>
           </div>
 
         </div>
@@ -569,33 +571,32 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
       return (
         <Card
           key={operator.id}
-          className="w-full"
           {...SETTINGS_CARD_PROPS}
-          classNames={SETTINGS_CARD_CLASS_NAMES}
+          className={`${SETTINGS_CARD_CLASS_NAME} w-full gap-0 p-0`}
         >
-          <CardHeader className="flex justify-between items-center gap-3 px-4 py-3">
+          <Card.Header className="flex justify-between items-center gap-3 px-4 py-3">
             <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{operator.myCallsign}</h4>
 
             <div className="flex gap-2">
-              <Tooltip content={t('settings.deleteOperator')}>
+              <Tooltip delay={300}>
                 <Button
-                  variant="flat"
-                  color="danger"
+                  variant="danger-soft"
                   onPress={() => {
                     setOperatorToDelete(operator);
                     setDeleteConfirmOpen(true);
                   }}
-                  startContent={<FontAwesomeIcon icon={faTrash} />}
                 >
+                  <FontAwesomeIcon icon={faTrash} />
                   {t('common:button.delete')}
                 </Button>
+                <Tooltip.Content>{t('settings.deleteOperator')}</Tooltip.Content>
               </Tooltip>
             </div>
-          </CardHeader>
+          </Card.Header>
           
-          <CardBody className="px-4 pt-0 pb-3">
+          <Card.Content className="px-4 pt-0 pb-3">
             {renderDisplayMode(operator)}
-          </CardBody>
+          </Card.Content>
         </Card>
       );
     };
@@ -617,14 +618,14 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                 <div className="flex items-center gap-2">
                   <FontAwesomeIcon icon={faUsers} className="text-accent" />
                   <span className="text-sm font-medium">{t('settings.operatorList')}</span>
-                  <Chip size="sm" variant="flat" color="primary">
-                    {t('settings.enabledCount', { enabled: enabledCount, total: totalCount })}
+                  <Chip size="sm" variant="soft" color="accent">
+                    <Chip.Label>{t('settings.enabledCount', { enabled: enabledCount, total: totalCount })}</Chip.Label>
                   </Chip>
                 </div>
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    variant="flat"
+                    variant="tertiary"
                     onPress={() => handleToggleAll(true)}
                     isDisabled={enabledCount === totalCount}
                   >
@@ -633,8 +634,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                   </Button>
                   <Button
                     size="sm"
-                    variant="flat"
-                    color="danger"
+                    variant="danger-soft"
                     onPress={() => handleToggleAll(false)}
                     isDisabled={enabledCount === 0}
                   >
@@ -667,8 +667,8 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                           </span>
                         )}
                         {operator.frequency && (
-                          <Chip size="sm" variant="flat" color="secondary">
-                            {operator.frequency} Hz
+                          <Chip size="sm" variant="soft" color="accent">
+                            <Chip.Label>{operator.frequency} Hz</Chip.Label>
                           </Chip>
                         )}
                       </span>
@@ -677,11 +677,14 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                     control={(
                       <Switch
                         isSelected={enabled}
-                        onValueChange={(checked) => handleOperatorToggle(operator.id, checked)}
+                        onChange={(checked) => handleOperatorToggle(operator.id, checked)}
                         size="sm"
-                        color="primary"
                         aria-label={operator.myCallsign || operator.id}
-                      />
+                      >
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch>
                     )}
                   />
                 );
@@ -714,35 +717,34 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
       return (
         <Card
           {...SETTINGS_CARD_PROPS}
-          className="w-full"
-          classNames={{ base: 'border border-dashed border-accent/30 bg-surface' }}
+          className="w-full gap-0 p-0 border border-dashed border-accent/30 bg-surface shadow-none"
         >
-          <CardHeader className="flex justify-between items-center gap-3 px-4 py-3">
+          <Card.Header className="flex justify-between items-center gap-3 px-4 py-3">
             <h4 className="text-sm font-semibold text-accent">{t('settings.newOperator')}</h4>
             <ButtonGroup size="sm">
               <Button
-                color="primary"
+                variant="primary"
                 onPress={createNewOperator}
                 isDisabled={!newOperatorData.myCallsign}
-                startContent={<FontAwesomeIcon icon={faSave} />}
               >
+                <FontAwesomeIcon icon={faSave} />
                 {t('common:button.create')}
               </Button>
               {showCancelButton && (
                 <Button
-                  variant="flat"
+                  variant="tertiary"
                   onPress={() => setIsCreating(false)}
-                  startContent={<FontAwesomeIcon icon={faTimes} />}
                 >
+                  <FontAwesomeIcon icon={faTimes} />
                   {t('common:button.cancel')}
                 </Button>
               )}
             </ButtonGroup>
-          </CardHeader>
+          </Card.Header>
           
-          <CardBody className="px-4 pt-0 pb-3">
+          <Card.Content className="px-4 pt-0 pb-3">
             {renderEditMode(newOperatorData)}
-          </CardBody>
+          </Card.Content>
         </Card>
       );
     };
@@ -758,12 +760,11 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
         </div>
         {showNewButton && (
           <Button
-            color="primary"
-            variant="flat"
+            variant="secondary"
             onPress={() => setIsCreating(true)}
-            startContent={<FontAwesomeIcon icon={faPlus} />}
             isDisabled={isCreating}
           >
+            <FontAwesomeIcon icon={faPlus} />
             {t('settings.newOperator')}
           </Button>
         )}
@@ -807,21 +808,32 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
           <Tabs
             selectedKey={activeTab}
             onSelectionChange={(key) => setActiveTab(key as 'manage' | 'preferences')}
-            size="md"
             className="w-full"
-            classNames={{
-              panel: 'pt-2',
-            }}
           >
-            <Tab
-              key="manage"
-              title={
-                <div className="flex items-center gap-2">
-                  <FontAwesomeIcon icon={faCog} />
-                  <span>{t('settings.tabManage')}</span>
-                </div>
-              }
-            >
+            <Tabs.ListContainer className="max-w-full self-start">
+              <Tabs.List aria-label={t('settings.title')}>
+                <Tabs.Tab id="manage">
+                  <div className="flex items-center gap-2">
+                    <FontAwesomeIcon icon={faCog} />
+                    <span>{t('settings.tabManage')}</span>
+                  </div>
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+                <Tabs.Tab id="preferences">
+                  <div className="flex items-center gap-2">
+                    <FontAwesomeIcon icon={faUsers} />
+                    <span>{t('settings.tabPreferences')}</span>
+                    {preferencesHasChanges && (
+                      <Chip size="sm" color="warning" variant="soft">
+                        <Chip.Label>{t('settings.hasChanges')}</Chip.Label>
+                      </Chip>
+                    )}
+                  </div>
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              </Tabs.List>
+            </Tabs.ListContainer>
+            <Tabs.Panel id="manage" className="mt-0 px-0 pb-0 pt-2">
             <section className="flex flex-col gap-2">
               {/* 当没有操作员且已在创建模式时，隐藏新建按钮 */}
               {renderOperatorListHeader(!(operators.length === 0 && isCreating))}
@@ -836,46 +848,33 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                 </div>
               )}
             </section>
-          </Tab>
-          
-          <Tab
-            key="preferences"
-            title={
-              <div className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faUsers} />
-                <span>{t('settings.tabPreferences')}</span>
-                {preferencesHasChanges && (
-                  <Chip size="sm" color="warning" variant="flat">
-                    {t('settings.hasChanges')}
-                  </Chip>
-                )}
-              </div>
-            }
-          >
+          </Tabs.Panel>
+
+          <Tabs.Panel id="preferences" className="mt-0 px-0 pb-0 pt-2">
             <div>
               {renderPreferencesTab()}
             </div>
-          </Tab>
+          </Tabs.Panel>
         </Tabs>
         )}
       </SettingsPage>
 
         {/* 删除确认对话框 */}
-        <Modal 
-          isOpen={deleteConfirmOpen} 
-          onClose={() => {
+        <Modal.Backdrop
+          isOpen={deleteConfirmOpen}
+          onOpenChange={(open) => {
+            if (open) return;
             setDeleteConfirmOpen(false);
             setOperatorToDelete(null);
           }}
-          size="sm"
-          placement="center"
-          scrollBehavior="inside"
         >
-          <ModalContent>
-            <ModalHeader className="flex flex-col gap-1">
-              <h3 className="text-lg font-semibold text-danger">{t('settings.deleteOperator')}</h3>
-            </ModalHeader>
-            <ModalBody>
+          <Modal.Container size="sm" placement="center" scroll="inside">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header className="gap-1">
+              <Modal.Heading className="text-lg font-semibold text-danger">{t('settings.deleteOperator')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
               {operatorToDelete && (
                 <div className="space-y-3">
                   <p className="text-muted">
@@ -888,10 +887,10 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                   </div>
                 </div>
               )}
-            </ModalBody>
-            <ModalFooter>
+            </Modal.Body>
+            <Modal.Footer>
               <Button
-                variant="flat"
+                variant="tertiary"
                 onPress={() => {
                   setDeleteConfirmOpen(false);
                   setOperatorToDelete(null);
@@ -900,7 +899,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                 {t('common:button.cancel')}
               </Button>
               <Button
-                color="danger"
+                variant="danger"
                 onPress={() => {
                   if (operatorToDelete) {
                     handleDelete(operatorToDelete.id);
@@ -910,9 +909,10 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
               >
                 {t('settings.confirmDelete')}
               </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
+            </Modal.Footer>
+          </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
 
         {/* 同步配置弹窗 */}
         <SyncConfigModal

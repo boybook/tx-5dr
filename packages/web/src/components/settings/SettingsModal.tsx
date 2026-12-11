@@ -3,16 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('SettingsModal');
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-  Tabs,
-  Tab
-} from '@heroui/react';
+import { Button, Modal, Tabs } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faHeart, faSave } from '@fortawesome/free-solid-svg-icons';
 import { OperatorSettings, type OperatorSettingsRef } from './OperatorSettings';
@@ -424,7 +415,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
               {t('modal.radioProfileDesc2')}
             </p>
             <Button
-              color="primary"
+              variant="primary"
               size="lg"
               className="mt-4"
               onPress={() => {
@@ -467,236 +458,197 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
     }
   };
 
+  const visibleTabs: SettingsTab[] = [
+    ...(isOperator ? ['operator' as const] : []),
+    ...(canRadioConfig ? ['radio_profile' as const] : []),
+    ...(isAdmin ? ['system' as const] : []),
+    ...(canRigctld ? ['rigctld' as const] : []),
+    ...(canFrequencyPresets ? ['frequency_presets' as const] : []),
+    'display',
+    ...(isOperator ? ['shortcuts' as const] : []),
+    ...(isAdmin ? ['tokens' as const] : []),
+    ...(canStationInfo ? ['station_info' as const] : []),
+    ...(isAdmin ? ['openwebrx' as const, 'plugins' as const, 'help_improve' as const] : []),
+    'about',
+  ];
+
   return (
     <>
       {/* 主设置弹窗 */}
-      <Modal
+      {/*
+        Opens without animation: the dialog is large and sits over WebGL
+        content, where the open animation stutters. `animate-none` on the
+        backdrop and container replaces v2's `disableAnimation`.
+      */}
+      <Modal.Backdrop
         isOpen={isOpen}
-        onClose={handleClose}
-        size={isMobile ? "full" : "5xl"}
-        scrollBehavior="inside"
-        placement="center"
-        backdrop="opaque"
-        disableAnimation
-        classNames={{
-          // Desktop: leave a small margin on narrow windows instead of HeroUI's
-          // large default one, and size the dialog to the window up to a cap.
-          base: isMobile
-            ? undefined
-            : 'sm:mx-3 sm:my-3 w-[calc(100vw-1.5rem)] max-w-5xl h-[min(800px,calc(100dvh-1.5rem))] max-h-[calc(100dvh-1.5rem)]',
-          body: `flex flex-col p-0 min-h-0 overflow-hidden ${isMobile || usesModalFooterSave ? 'rounded-none' : 'rounded-b-2xl'}`,
-          header: "border-b border-separator px-3 sm:px-6 py-3 sm:py-4",
-          footer: "border-t border-separator px-3 sm:px-6 py-3 sm:py-4",
+        onOpenChange={(open) => {
+          if (!open) handleClose();
         }}
+        variant="opaque"
+        className="animate-none"
       >
-        <ModalContent>
-          <ModalHeader className="flex flex-col gap-1">
-            <h2 className="text-xl font-bold">{t('modal.title')}</h2>
-            <p className="text-sm text-muted font-normal">
-              {t('modal.subtitle')}
-            </p>
-          </ModalHeader>
-          
-          <ModalBody>
-            {/* The dialog has a fixed height; tabs and content fill the body. */}
-            <div className={`min-h-0 ${isMobile ? 'flex flex-1 flex-col' : 'flex flex-1'}`}>
-              {/* 标签页菜单 */}
-              {/*
-                Mobile layout is a horizontal bar: the wrapper must allow the
-                flex child to shrink below its content (`min-w-0`) so the
-                inner tabList's `overflow-x-auto` actually takes effect. Without
-                `min-w-0` the wrapper auto-expands past the modal width and the
-                rightmost tabs are clipped off-screen.
-              */}
-              <div
-                className={
-                  isMobile
-                    ? 'min-w-0 w-full px-3 py-2 border-b border-separator'
-                    : 'py-5 pl-5 pr-0 min-h-0 overflow-y-auto overflow-x-hidden shrink-0 bg-surface scrollbar-hide self-stretch'
-                }
-                onWheel={isMobile ? (e) => {
-                  const tabList = e.currentTarget.querySelector('[role="tablist"]');
-                  if (tabList) {
-                    tabList.scrollLeft += e.deltaY;
-                  }
-                } : undefined}
-              >
-                <Tabs
-                  selectedKey={activeTab}
-                  onSelectionChange={handleTabChange}
-                  isVertical={!isMobile}
-                  size='md'
-                  className={isMobile ? 'w-full' : 'h-full min-h-0'}
-                  classNames={{
-                    tab: isMobile ? 'h-10 w-auto min-w-max flex-none px-3' : 'w-full h-10 sm:px-4',
-                    tabContent: `group-data-[selected=true]:text-accent-soft-foreground text-muted ${isMobile ? 'text-xl' : ''}`,
-                    tabList: isMobile ? 'w-full overflow-x-auto flex-nowrap scrollbar-hide' : 'max-h-full overflow-y-auto overflow-x-hidden flex-col scrollbar-hide',
-                  }}
-                >
-                  {isOperator && (
-                    <Tab
-                      key="operator"
-                      title={getTabTitle('operator', isMobile)}
-                    />
-                  )}
-                  {canRadioConfig && (
-                    <Tab
-                      key="radio_profile"
-                      title={getTabTitle('radio_profile', isMobile)}
-                    />
-                  )}
-                  {isAdmin && (
-                    <Tab
-                      key="system"
-                      title={getTabTitle('system', isMobile)}
-                    />
-                  )}
-                  {canRigctld && (
-                    <Tab
-                      key="rigctld"
-                      title={getTabTitle('rigctld', isMobile)}
-                    />
-                  )}
-                  {canFrequencyPresets && (
-                    <Tab
-                      key="frequency_presets"
-                      title={getTabTitle('frequency_presets', isMobile)}
-                    />
-                  )}
-                  <Tab
-                    key="display"
-                    title={getTabTitle('display', isMobile)}
-                  />
-                  {isOperator && (
-                    <Tab
-                      key="shortcuts"
-                      title={getTabTitle('shortcuts', isMobile)}
-                    />
-                  )}
-                  {isAdmin && (
-                    <Tab
-                      key="tokens"
-                      title={getTabTitle('tokens', isMobile)}
-                    />
-                  )}
-                  {canStationInfo && (
-                    <Tab
-                      key="station_info"
-                      title={getTabTitle('station_info', isMobile)}
-                    />
-                  )}
-                  {isAdmin && (
-                    <Tab
-                      key="openwebrx"
-                      title={getTabTitle('openwebrx', isMobile)}
-                    />
-                  )}
-                  {isAdmin && (
-                    <Tab
-                      key="plugins"
-                      title={getTabTitle('plugins', isMobile)}
-                    />
-                  )}
-                  {isAdmin && (
-                    <Tab
-                      key="help_improve"
-                      title={getTabTitle('help_improve', isMobile)}
-                    />
-                  )}
-                  <Tab
-                    key="about"
-                    title={getTabTitle('about', isMobile)}
-                  />
-                </Tabs>
-              </div>
+        <Modal.Container
+          placement="center"
+          scroll="inside"
+          size={isMobile ? 'full' : 'lg'}
+          // Desktop: leave a small margin on narrow windows instead of the
+          // large default one; the dialog below sizes itself to the window.
+          className={isMobile ? 'animate-none' : 'animate-none p-3 sm:w-auto sm:p-3'}
+        >
+          <Modal.Dialog
+            className={
+              isMobile
+                ? 'gap-0 p-0'
+                : 'gap-0 p-0 w-[calc(100vw-1.5rem)] max-w-5xl h-[min(800px,calc(100dvh-1.5rem))]'
+            }
+          >
+            <Modal.CloseTrigger />
+            <Modal.Header className="gap-1 border-b border-separator px-3 py-3 sm:px-6 sm:py-4">
+              <Modal.Heading className="text-xl font-bold">{t('modal.title')}</Modal.Heading>
+              <p className="text-sm text-muted font-normal">
+                {t('modal.subtitle')}
+              </p>
+            </Modal.Header>
 
-              {/* 内容区域 */}
-              {/*
-                The plugins tab fills the content height and scrolls its own
-                panes, so the marketplace list and details never nest inside
-                another scrolling page.
-              */}
-              <div className={activeTab === 'plugins' ? 'flex flex-1 min-h-0 flex-col overflow-hidden' : 'flex-1 min-h-0 overflow-auto'}>
+            <Modal.Body className="m-0 mt-0 flex flex-col overflow-hidden p-0">
+              {/* The dialog has a fixed height; tabs and content fill the body. */}
+              <div className={`min-h-0 ${isMobile ? 'flex flex-1 flex-col' : 'flex flex-1'}`}>
+                {/* 标签页菜单 */}
+                {/*
+                  Mobile layout is a horizontal bar: the wrapper must allow the
+                  flex child to shrink below its content (`min-w-0`) so the tab
+                  list's scroller can overflow horizontally instead of pushing
+                  the rightmost tabs off-screen. Tabs.ListContainer scrolls the
+                  overflow and shows chevrons; the wheel handler below maps a
+                  vertical mouse wheel to that horizontal scroll. React wheel
+                  listeners are passive, so it does not call preventDefault.
+                */}
                 <div
-                  className={activeTab === 'about'
-                    ? 'min-h-full'
-                    : activeTab === 'plugins'
-                      ? 'flex flex-1 min-h-0 flex-col px-3 pt-3 sm:px-6 sm:pt-4'
-                      : 'min-h-full p-3 sm:p-6 pb-8 sm:pb-10'}
+                  className={
+                    isMobile
+                      ? 'min-w-0 w-full px-3 py-2 border-b border-separator'
+                      : 'flex min-h-0 shrink-0 flex-col self-stretch bg-surface py-5 pl-5 pr-0'
+                  }
+                  onWheel={isMobile ? (e) => {
+                    const scroller = e.currentTarget.querySelector('[data-slot="tabs-list-container"] > [data-slot="scroll-shadow"]');
+                    if (scroller) {
+                      scroller.scrollLeft += e.deltaY;
+                    }
+                  } : undefined}
                 >
-                  <SurfaceProvider value="panel">{renderTabContent()}</SurfaceProvider>
-                </div>
-              </div>
-            </div>
-          </ModalBody>
-
-          {usesModalFooterSave && (
-            <ModalFooter>
-              <div className="flex justify-between items-center w-full">
-                <div className="text-sm text-muted/75">
-                  {hasUnsavedChanges && (
-                    <span className="text-warning-soft-foreground">{t('hasUnsavedChanges')}</span>
-                  )}
-                </div>
-                <div className="flex gap-3">
-                  <Button
-                    variant="flat"
-                    onPress={() => void handleSave()}
-                    isDisabled={!hasUnsavedChanges}
-                    className="bg-surface border border-separator hover:bg-surface-secondary"
+                  <Tabs
+                    selectedKey={activeTab}
+                    onSelectionChange={handleTabChange}
+                    orientation={isMobile ? 'horizontal' : 'vertical'}
+                    className={isMobile ? 'w-full' : 'min-h-0 flex-1'}
                   >
-                    <FontAwesomeIcon icon={faSave} className="mr-2" />
-                    {t('modal.saveSettings')}
-                  </Button>
+                    <Tabs.ListContainer className={isMobile ? 'w-full' : 'h-full'}>
+                      <Tabs.List aria-label={t('modal.title')}>
+                        {visibleTabs.map((tab) => (
+                          <Tabs.Tab
+                            key={tab}
+                            id={tab}
+                            className={isMobile ? 'h-10 w-auto min-w-max flex-none px-3 text-xl' : 'h-10 w-full sm:px-4'}
+                          >
+                            {getTabTitle(tab, isMobile)}
+                            <Tabs.Indicator />
+                          </Tabs.Tab>
+                        ))}
+                      </Tabs.List>
+                    </Tabs.ListContainer>
+                  </Tabs>
+                </div>
+
+                {/* 内容区域 */}
+                {/*
+                  Tabs only navigate: the active tab's content renders here,
+                  outside <Tabs>. The plugins tab fills the content height and
+                  scrolls its own panes, so the marketplace list and details
+                  never nest inside another scrolling page.
+                */}
+                <div className={activeTab === 'plugins' ? 'flex flex-1 min-h-0 flex-col overflow-hidden' : 'flex-1 min-h-0 overflow-auto'}>
+                  <div
+                    className={activeTab === 'about'
+                      ? 'min-h-full'
+                      : activeTab === 'plugins'
+                        ? 'flex flex-1 min-h-0 flex-col px-3 pt-3 sm:px-6 sm:pt-4'
+                        : 'min-h-full p-3 sm:p-6 pb-8 sm:pb-10'}
+                  >
+                    <SurfaceProvider value="panel">{renderTabContent()}</SurfaceProvider>
+                  </div>
                 </div>
               </div>
-            </ModalFooter>
-          )}
-        </ModalContent>
-      </Modal>
+            </Modal.Body>
+
+            {usesModalFooterSave && (
+              <Modal.Footer className="mt-0 border-t border-separator px-3 py-3 sm:px-6 sm:py-4">
+                <div className="flex justify-between items-center w-full">
+                  <div className="text-sm text-muted/75">
+                    {hasUnsavedChanges && (
+                      <span className="text-warning-soft-foreground">{t('hasUnsavedChanges')}</span>
+                    )}
+                  </div>
+                  <div className="flex gap-3">
+                    <Button
+                      variant="outline"
+                      onPress={() => void handleSave()}
+                      isDisabled={!hasUnsavedChanges}
+                    >
+                      <FontAwesomeIcon icon={faSave} />
+                      {t('modal.saveSettings')}
+                    </Button>
+                  </div>
+                </div>
+              </Modal.Footer>
+            )}
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
       {/* 确认对话框 */}
-      <Modal 
-        isOpen={isConfirmDialogOpen} 
-        onClose={handleConfirmCancel}
-        size="sm"
-        placement="center"
-        backdrop="opaque"
-        disableAnimation
-        scrollBehavior="inside"
+      <Modal.Backdrop
+        isOpen={isConfirmDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) handleConfirmCancel();
+        }}
+        variant="opaque"
+        className="animate-none"
       >
-        <ModalContent>
-          <ModalHeader>
-            <h3 className="text-lg font-semibold">{t('confirmDialog.title')}</h3>
-          </ModalHeader>
-          <ModalBody>
-            <p className="text-muted">
-              {t('confirmDialog.message')}
-            </p>
-          </ModalBody>
-          <ModalFooter>
-            <Button
-              variant="flat"
-              onPress={handleConfirmCancel}
-            >
-              {t('common:button.cancel')}
-            </Button>
-            <Button
-              color="danger"
-              variant="flat"
-              onPress={handleConfirmDiscard}
-            >
-              {t('confirmDialog.discard')}
-            </Button>
-            <Button
-              color="primary"
-              onPress={handleConfirmSave}
-            >
-              {t('common:button.save')}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+        <Modal.Container placement="center" size="sm" scroll="inside" className="animate-none">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading className="text-lg font-semibold">{t('confirmDialog.title')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <p className="text-muted">
+                {t('confirmDialog.message')}
+              </p>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button
+                variant="tertiary"
+                onPress={handleConfirmCancel}
+              >
+                {t('common:button.cancel')}
+              </Button>
+              <Button
+                variant="danger-soft"
+                onPress={handleConfirmDiscard}
+              >
+                {t('confirmDialog.discard')}
+              </Button>
+              <Button
+                variant="primary"
+                onPress={handleConfirmSave}
+              >
+                {t('common:button.save')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </>
   );
-} 
+}

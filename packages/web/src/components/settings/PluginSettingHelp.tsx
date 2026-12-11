@@ -40,28 +40,24 @@ export const PluginSettingHelpIcon: React.FC<PluginSettingHelpIconProps> = ({
   }, [stopPropagation]);
 
   return (
-    <Tooltip
-      content={(
-        <div className={cx('max-w-[260px] whitespace-pre-line text-xs leading-5', contentClassName)}>
-          {description}
-        </div>
-      )}
-      placement="top"
-      closeDelay={80}
-    >
-      <span
+    <Tooltip delay={300} closeDelay={80}>
+      <Tooltip.Trigger
         className={cx(
           'pointer-events-auto inline-flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full text-muted/75 transition-colors hover:text-muted focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent/50',
           className,
         )}
-        tabIndex={0}
         aria-label={label}
         onClick={stopIfNeeded}
         onMouseDown={stopIfNeeded}
         onPointerDown={stopIfNeeded}
       >
         <FontAwesomeIcon icon={faCircleInfo} className="text-[13px]" />
-      </span>
+      </Tooltip.Trigger>
+      <Tooltip.Content placement="top">
+        <div className={cx('max-w-[260px] whitespace-pre-line text-xs leading-5', contentClassName)}>
+          {description}
+        </div>
+      </Tooltip.Content>
     </Tooltip>
   );
 };

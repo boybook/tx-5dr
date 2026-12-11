@@ -310,24 +310,36 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
     return (
       <SettingsPage title={t('shortcuts.title')} description={t('shortcuts.description')}>
         <div className="flex flex-col gap-2">
-          <Alert color={isElectron ? 'primary' : 'warning'} variant="flat" className="text-xs">
-            {isReadOnly ? t('shortcuts.remoteReadOnly') : isElectron ? t('shortcuts.electronScope') : t('shortcuts.browserScope')}
+          <Alert status={isElectron ? 'accent' : 'warning'} className="text-xs">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{isReadOnly ? t('shortcuts.remoteReadOnly') : isElectron ? t('shortcuts.electronScope') : t('shortcuts.browserScope')}</Alert.Description>
+            </Alert.Content>
           </Alert>
 
           {errorMessage && (
-            <Alert color="danger" variant="flat" className="text-xs">
-              {errorMessage}
+            <Alert status="danger" className="text-xs">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{errorMessage}</Alert.Description>
+              </Alert.Content>
             </Alert>
           )}
 
           {conflicts.length > 0 && (
-            <Alert color="danger" variant="flat" className="text-xs">
-              {t('shortcuts.conflictError')}
+            <Alert status="danger" className="text-xs">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{t('shortcuts.conflictError')}</Alert.Description>
+              </Alert.Content>
             </Alert>
           )}
 
           {failedRegistrations.length > 0 && (
-            <Alert color="warning" variant="flat" className="text-xs">
+            <Alert status="warning" className="text-xs">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description className="block">
               <div className="space-y-1">
                 <div>{t('shortcuts.registrationFailed')}</div>
                 {failedRegistrations.map(item => (
@@ -336,6 +348,8 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
                   </div>
                 ))}
               </div>
+                </Alert.Description>
+              </Alert.Content>
             </Alert>
           )}
         </div>
@@ -347,12 +361,15 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
             control={(
               <Switch
                 size="sm"
-                color="primary"
                 aria-label={t('shortcuts.masterEnabled')}
                 isDisabled={isSaving || isReadOnly}
                 isSelected={draftToggles.enabled}
-                onValueChange={(isSelected) => updateToggles({ enabled: isSelected })}
-              />
+                onChange={(isSelected) => updateToggles({ enabled: isSelected })}
+              >
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
             )}
           />
           <SettingsRow
@@ -361,12 +378,15 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
             control={(
               <Switch
                 size="sm"
-                color="primary"
                 aria-label={t('shortcuts.globalEnabled')}
                 isDisabled={isSaving || isReadOnly || !isElectron || !draftToggles.enabled}
                 isSelected={draftToggles.globalEnabled}
-                onValueChange={(isSelected) => updateToggles({ globalEnabled: isSelected })}
-              />
+                onChange={(isSelected) => updateToggles({ globalEnabled: isSelected })}
+              >
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
             )}
           />
         </SettingsSection>
@@ -388,32 +408,26 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
                         <p className="mt-0.5 text-xs leading-5 text-muted">{t(`shortcuts.actionDescriptions.${actionId}`)}</p>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <Chip
-                          size="sm"
-                          variant="flat"
-                          color={binding.enabled ? 'primary' : 'default'}
-                          className="font-mono text-xs"
-                        >
-                          {isRecording
+                        <Chip size="sm" variant="soft" color={binding.enabled ? 'accent' : 'default'} className="font-mono text-xs">
+                          <Chip.Label>{isRecording
                             ? t('shortcuts.recording')
                             : binding.enabled
                               ? formatShortcutBinding(binding)
-                              : t('shortcuts.disabled')}
+                              : t('shortcuts.disabled')}</Chip.Label>
                         </Chip>
                         <Button
                           size="sm"
-                          variant={isRecording ? 'solid' : 'flat'}
-                          color={isRecording ? 'primary' : 'default'}
+                          variant={isRecording ? 'primary' : 'tertiary'}
                           isDisabled={isSaving || isReadOnly}
                           onPress={() => handleRecordButtonPress(actionId)}
                           className="h-7 min-w-0 px-2 text-xs"
-                          startContent={<FontAwesomeIcon icon={faKeyboard} className="text-xs" />}
                         >
+                          <FontAwesomeIcon icon={faKeyboard} className="text-xs" />
                           {isRecording ? t('shortcuts.pressShortcut') : t('shortcuts.record')}
                         </Button>
                         <Button
                           size="sm"
-                          variant="light"
+                          variant="ghost"
                           isIconOnly
                           isDisabled={isSaving || isReadOnly}
                           onPress={() => handleClearAction(actionId)}
@@ -434,11 +448,11 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            variant="flat"
+            variant="tertiary"
             onPress={handleResetDefaults}
             isDisabled={isSaving || isReadOnly}
-            startContent={<FontAwesomeIcon icon={faRotateLeft} />}
           >
+            <FontAwesomeIcon icon={faRotateLeft} />
             {t('shortcuts.restoreDefaults')}
           </Button>
         </div>

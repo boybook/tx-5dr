@@ -1,5 +1,5 @@
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from 'react';
-import { Input, Textarea } from '@heroui/react';
+import { Description, Input, Label, TextArea, TextField } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
 import { sanitizeGridInput, type StationInfo } from '@tx5dr/contracts';
@@ -80,77 +80,87 @@ export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInf
       <SettingsSection>
         <SettingsBlock>
           <div className="flex flex-col gap-3">
-            <Input
-              label={t('stationInfo.callsign')}
-              placeholder={t('stationInfo.callsignPlaceholder')}
+            <TextField
+              fullWidth
               value={localInfo.callsign ?? ''}
-              onValueChange={v => setLocalInfo(prev => ({ ...prev, callsign: v }))}
+              onChange={v => setLocalInfo(prev => ({ ...prev, callsign: v }))}
               isDisabled={isSaving}
-            />
-            <Input
-              label={t('stationInfo.name')}
-              placeholder={t('stationInfo.namePlaceholder')}
+            >
+              <Label>{t('stationInfo.callsign')}</Label>
+              <Input placeholder={t('stationInfo.callsignPlaceholder')} />
+            </TextField>
+            <TextField
+              fullWidth
               value={localInfo.name ?? ''}
-              onValueChange={v => setLocalInfo(prev => ({ ...prev, name: v }))}
+              onChange={v => setLocalInfo(prev => ({ ...prev, name: v }))}
               isDisabled={isSaving}
-            />
+            >
+              <Label>{t('stationInfo.name')}</Label>
+              <Input placeholder={t('stationInfo.namePlaceholder')} />
+            </TextField>
           </div>
         </SettingsBlock>
         <SettingsBlock>
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
-              <Input
-                label={t('stationInfo.qthGrid')}
-                placeholder="FN31"
+              <TextField
+                fullWidth
                 value={localInfo.qth?.grid ?? ''}
-                onValueChange={v => updateQth('grid', v)}
+                onChange={v => updateQth('grid', v)}
                 isDisabled={isSaving}
-                description={t('stationInfo.qthGridDesc')}
                 maxLength={8}
-              />
-              <Input
-                label={t('stationInfo.qthLocation')}
-                placeholder={t('stationInfo.qthLocationPlaceholder')}
+              >
+                <Label>{t('stationInfo.qthGrid')}</Label>
+                <Input placeholder="FN31" />
+                <Description>{t('stationInfo.qthGridDesc')}</Description>
+              </TextField>
+              <TextField
+                fullWidth
                 value={localInfo.qth?.location ?? ''}
-                onValueChange={v => updateQth('location', v)}
+                onChange={v => updateQth('location', v)}
                 isDisabled={isSaving}
-              />
+              >
+                <Label>{t('stationInfo.qthLocation')}</Label>
+                <Input placeholder={t('stationInfo.qthLocationPlaceholder')} />
+              </TextField>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input
-                label={t('stationInfo.qthLatitude')}
-                placeholder="39.9042"
+              <TextField
+                fullWidth
                 type="number"
-                step="any"
                 value={localInfo.qth?.latitude != null ? String(localInfo.qth.latitude) : ''}
-                onValueChange={v => updateQth('latitude', v)}
+                onChange={v => updateQth('latitude', v)}
                 isDisabled={isSaving}
-                description={t('stationInfo.qthLatitudeDesc')}
-              />
-              <Input
-                label={t('stationInfo.qthLongitude')}
-                placeholder="116.4074"
+              >
+                <Label>{t('stationInfo.qthLatitude')}</Label>
+                <Input placeholder="39.9042" step="any" />
+                <Description>{t('stationInfo.qthLatitudeDesc')}</Description>
+              </TextField>
+              <TextField
+                fullWidth
                 type="number"
-                step="any"
                 value={localInfo.qth?.longitude != null ? String(localInfo.qth.longitude) : ''}
-                onValueChange={v => updateQth('longitude', v)}
+                onChange={v => updateQth('longitude', v)}
                 isDisabled={isSaving}
-                description={t('stationInfo.qthLongitudeDesc')}
-              />
+              >
+                <Label>{t('stationInfo.qthLongitude')}</Label>
+                <Input placeholder="116.4074" step="any" />
+                <Description>{t('stationInfo.qthLongitudeDesc')}</Description>
+              </TextField>
             </div>
           </div>
         </SettingsBlock>
         <SettingsBlock>
-          <Textarea
-            label={t('stationInfo.description')}
-            placeholder={t('stationInfo.descriptionPlaceholder')}
+          <TextField
+            fullWidth
             value={localInfo.description ?? ''}
-            onValueChange={v => setLocalInfo(prev => ({ ...prev, description: v }))}
+            onChange={v => setLocalInfo(prev => ({ ...prev, description: v }))}
             isDisabled={isSaving}
-            minRows={4}
-            maxRows={10}
-            description={t('stationInfo.descriptionDesc')}
-          />
+          >
+            <Label>{t('stationInfo.description')}</Label>
+            <TextArea placeholder={t('stationInfo.descriptionPlaceholder')} rows={4} />
+            <Description>{t('stationInfo.descriptionDesc')}</Description>
+          </TextField>
         </SettingsBlock>
       </SettingsSection>
     </SettingsPage>

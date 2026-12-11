@@ -1,14 +1,6 @@
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Switch,
-  Button,
-  Input,
-  Tooltip,
-  Chip,
-  Select,
-  SelectItem,
-} from '@heroui/react';
+import { Button, Chip, InputGroup, ListBox, Select, Switch, TextField, Tooltip } from '@heroui/react';
 import { useLanguage, type LanguageMode } from '../../hooks/useLanguage';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRotateLeft, faPalette } from '@fortawesome/free-solid-svg-icons';
@@ -159,14 +151,20 @@ export const DisplayNotificationSettings = forwardRef<
             className="h-8 w-8 shrink-0 rounded-xl border border-separator"
             style={{ backgroundColor: currentColor }}
           />
-          <Input
-            size="sm"
+          <TextField
+            fullWidth
             value={currentColor}
-            onChange={(e) => onColorChange(e.target.value)}
+            onChange={onColorChange}
             className="flex-1"
-            placeholder="#000000"
-            startContent={<FontAwesomeIcon icon={faPalette} className="text-muted/75" />}
-          />
+            aria-label={t('common:colorPicker.selectColor')}
+          >
+            <InputGroup>
+              <InputGroup.Prefix>
+                <FontAwesomeIcon icon={faPalette} className="text-muted/75" />
+              </InputGroup.Prefix>
+              <InputGroup.Input placeholder="#000000" />
+            </InputGroup>
+          </TextField>
           <InteractiveColorPicker
             value={currentColor}
             onChange={onColorChange}
@@ -177,16 +175,18 @@ export const DisplayNotificationSettings = forwardRef<
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">{t('settings:display.presetColors')}</span>
             {PRESET_COLORS.map((color) => (
-              <Tooltip key={color} content={color}>
-                <button
-                  type="button"
+              <Tooltip key={color} delay={300}>
+                <Button
+                  isIconOnly
+                  variant="ghost"
                   aria-label={color}
-                  className={`h-5 w-5 rounded-sm border-2 transition-transform hover:scale-110 ${
+                  className={`h-5 w-5 min-w-5 rounded-sm border-2 p-0 transition-transform hover:scale-110 ${
                     currentColor === color ? 'border-border-tertiary' : 'border-transparent'
                   }`}
                   style={{ backgroundColor: color }}
-                  onClick={() => onColorChange(color)}
+                  onPress={() => onColorChange(color)}
                 />
+                <Tooltip.Content>{color}</Tooltip.Content>
               </Tooltip>
             ))}
           </div>
@@ -216,10 +216,14 @@ export const DisplayNotificationSettings = forwardRef<
           <Switch
             size="sm"
             isSelected={config.enabled}
-            onValueChange={(enabled) => handleHighlightToggle(type, enabled)}
+            onChange={(enabled) => handleHighlightToggle(type, enabled)}
             isDisabled={!settings.enabled}
             aria-label={highlightTypeLabels[type]}
-          />
+          >
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch>
         )}
       >
         {isEnabled
@@ -292,19 +296,28 @@ export const DisplayNotificationSettings = forwardRef<
           label={t('settings:language.label')}
           control={(
             <Select
-              size="sm"
+              fullWidth
               className="w-40"
               aria-label={t('settings:language.label')}
-              selectedKeys={new Set([languageMode])}
-              onSelectionChange={(keys) => {
-                const arr = Array.from(keys);
-                if (arr.length > 0) setLanguageMode(arr[0] as LanguageMode);
+              value={languageMode}
+              onChange={(key) => {
+                if (key != null) setLanguageMode(key as LanguageMode);
               }}
             >
-              <SelectItem key="system">{t('settings:language.system')}</SelectItem>
-              <SelectItem key="zh">{t('settings:language.zh')}</SelectItem>
-              <SelectItem key="en">{t('settings:language.en')}</SelectItem>
-              <SelectItem key="ja">{t('settings:language.ja')}</SelectItem>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(['system', 'zh', 'en', 'ja'] as const).map((mode) => (
+                    <ListBox.Item key={mode} id={mode} textValue={t(`settings:language.${mode}`)}>
+                      {t(`settings:language.${mode}`)}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
           )}
         />
@@ -327,9 +340,13 @@ export const DisplayNotificationSettings = forwardRef<
             <Switch
               size="sm"
               isSelected={settings.enabled}
-              onValueChange={handleGlobalToggle}
+              onChange={handleGlobalToggle}
               aria-label={t('settings:display.enableHighlight')}
-            />
+            >
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch>
           )}
         />
         {orderedHighlightTypes.map((type) => renderHighlightRow(type))}
@@ -346,10 +363,11 @@ export const DisplayNotificationSettings = forwardRef<
                     </span>
                     <Chip
                       size="sm"
-                      variant="bordered"
+                      variant="tertiary"
+                      className="border"
                       style={{ backgroundColor: `${config.color}20`, color: config.color, borderColor: config.color }}
                     >
-                      {highlightTypeLabels[type]}
+                      <Chip.Label>{highlightTypeLabels[type]}</Chip.Label>
                     </Chip>
                   </div>
                 );
@@ -370,9 +388,13 @@ export const DisplayNotificationSettings = forwardRef<
             <Switch
               size="sm"
               isSelected={settings.frameTableGroupHeaderEnabled}
-              onValueChange={handleFrameTableGroupHeaderToggle}
+              onChange={handleFrameTableGroupHeaderToggle}
               aria-label={t('settings:display.frameTable.groupHeader')}
-            />
+            >
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch>
           )}
         />
         {renderFrameTableThemeRow('light')}
@@ -382,11 +404,11 @@ export const DisplayNotificationSettings = forwardRef<
       <div className="flex items-center justify-between gap-4">
         <Button
           size="sm"
-          variant="flat"
-          startContent={<FontAwesomeIcon icon={faRotateLeft} />}
+          variant="tertiary"
           onPress={handleReset}
           isDisabled={isDefaultSettings(settings)}
         >
+          <FontAwesomeIcon icon={faRotateLeft} />
           {t('settings:display.resetToDefault')}
         </Button>
         <span className="text-xs text-muted">
