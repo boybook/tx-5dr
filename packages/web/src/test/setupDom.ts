@@ -1,7 +1,13 @@
 /**
- * jsdom has no `CSS.escape`, which react-aria calls when an overlay (Modal,
- * Popover) mounts. Install the CSSOM algorithm only where it is missing.
+ * jsdom lacks two DOM APIs react-aria overlays (Modal, Popover) call:
+ * `CSS.escape` when one mounts and `Element.getAnimations` when one closes.
+ * Install them only where they are missing. jsdom runs no animations, so
+ * `getAnimations` returns none.
  */
+if (typeof Element !== 'undefined' && typeof Element.prototype.getAnimations !== 'function') {
+  Element.prototype.getAnimations = () => [];
+}
+
 if (typeof globalThis.CSS === 'undefined') {
   Object.defineProperty(globalThis, 'CSS', { configurable: true, writable: true, value: {} });
 }
