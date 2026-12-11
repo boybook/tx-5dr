@@ -101,6 +101,8 @@
     "connection": "Connection",
     "address": "Address",
     "version": "Version",
-    "manage": "Manage Stations"
+    "manage": "Manage Stations",
+    "openMap": "Open station map",
+    "noPosition": "No station position set"
   }
 }

@@ -6,9 +6,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faCommentDots, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import Globe, { type GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
-import { feature } from 'topojson-client';
-import type { Feature, Geometry } from 'geojson';
-import landTopology from 'world-atlas/land-110m.json';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
 import { isElectron, isMacOS } from '../../utils/config';
@@ -23,21 +20,23 @@ import {
   type GlobeArc,
   type GlobeStationPoint,
 } from '../../utils/logbookGlobe';
-import {
-  GRID_SQUARE_SWITCH_ALTITUDE,
-  buildGridStatusData,
-  createMaidenheadGridLayer,
-  gridSquareAt,
-} from '../../utils/maidenheadGridLayer';
-import { createSolarTerminatorLayer, getSubsolarPoint, latLngToGlobeDirection } from '../../utils/solarTerminator';
-import { createGlobeHazeLayer } from '../../utils/globeAtmosphere';
-import { PixelRatioGovernor, getPixelRatioLevels } from '../../utils/adaptivePixelRatio';
-import { GLOBE_LAND_CAP_ALTITUDE, LAND_CAP_DEPTH_BIAS, applyGlobeLayerOrder, getCameraNear, type GlobeShellMesh } from '../../utils/globeShell';
+import { buildGridStatusData, gridSquareAt } from '../../utils/maidenheadGridLayer';
+import { applyGlobeLayerOrder } from '../../utils/globeShell';
 import { intersectGlobe } from '../../utils/globePicking';
-import { createGlobeMapProjection, intersectFlatMap } from '../../utils/globeMapProjection';
-import { useGlobeMapView } from './useGlobeMapView';
+import { intersectFlatMap } from '../../utils/globeMapProjection';
+import {
+  GLOBE_BACKDROP_CLASS,
+  GLOBE_LENS_CLASS,
+  LAND_TINT_DIMMED_LIFT,
+  LAND_TINT_LIFT,
+  getDimmedLandStrokeColor,
+  getLandStrokeColor,
+  setLandTint,
+  useGlobeScene,
+  type GlobeControls,
+} from '../globe/useGlobeScene';
 import type { LiveSlot } from '../livemap/feed/liveFeedStore';
-import { createGlobeMarkerLayer, type GlobeArcLabel, type GlobeMarker } from '../../utils/globeMarkerLayer';
+import type { GlobeArcLabel, GlobeMarker } from '../../utils/globeMarkerLayer';
 import {
   buildLiveStations,
   getLiveStationOpacity,
@@ -73,15 +72,10 @@ const logger = createLogger('RecentQSOGlobeCard');
 const GLOBE_HEIGHT_MIN = 360;
 const GLOBE_HEIGHT_MAX = 560;
 const GLOBE_WIDTH_FALLBACK = 1280;
-const STARFIELD_URL = '/globe/night-sky.png';
-const EARTH_TEXTURE_URL = '/globe/earth-night.jpg';
-const EARTH_BUMP_URL = '/globe/earth-topology.png';
 const INITIAL_POV_ANIMATION_MS = 900;
 const FOCUS_POV_ANIMATION_MS = 1400;
 const DEFAULT_POV_ALTITUDE = 1.0;
 const WORKED_GRID_CACHE_LIMIT = 4;
-/** The day/night shading moves 0.25 degrees a minute; a minute is smooth enough. */
-const TERMINATOR_TICK_MS = 60_000;
 const EMPTY_OPERATORS: OperatorStatus[] = [];
 const RECEPTION_TICK_MS = 30_000;
 /** A press that moves less than this and ends within CLICK_MAX_MS is a click, not a drag. */
@@ -123,10 +117,6 @@ const RECEPTION_FOG_PATCH_FRAMES = 30;
  */
 type SceneMaterial = { depthWrite: boolean; blending: number; needsUpdate: boolean };
 type SceneObject = { __globeObjType?: string; material?: SceneMaterial | SceneMaterial[] };
-/** Frames to keep re-applying the layer order after mount; land arrives a few frames late. */
-const LAND_ORDER_PATCH_FRAMES = 180;
-/** Frames to wait for globe.gl to load the night texture (about a minute). */
-const EARTH_TEXTURE_WAIT_FRAMES = 3600;
 
 function applyHeatmapGlowMaterial(globe: GlobeMethods | undefined): boolean {
   if (!globe || typeof globe.scene !== 'function') return false;
@@ -158,29 +148,6 @@ const EMPTY_HEAT_POINTS: ReceptionHeatPoint[] = [];
 const GLOBE_TOOLTIP_CLASS = 'border border-white/10 bg-[rgba(15,23,42,0.95)] text-[rgba(226,232,240,0.94)] shadow-[0_14px_36px_rgba(2,6,23,0.5)] backdrop-blur-xl';
 const GLOBE_TOOLTIP_MUTED_CLASS = 'text-[rgba(148,163,184,0.95)]';
 const GLOBE_TOOLTIP_FAINT_CLASS = 'text-[rgba(148,163,184,0.7)]';
-/**
- * The pale land tint is added light: blending towards white would flatten the
- * texture and the relief beneath it, adding keeps every difference in them.
- * It steps back while the reception glow is shown, so the glow and the night
- * texture both stay readable.
- */
-const LAND_TINT_RGB = [226, 232, 240] as const;
-const LAND_TINT_LIFT = 0.15;
-const LAND_TINT_DIMMED_LIFT = 0.1;
-/** Shaded relief of the terrain (Natural Earth, public domain); 8K where the GPU takes it. */
-const RELIEF_TEXTURE_URL = '/globe/relief-4k.jpg';
-const RELIEF_TEXTURE_HD_URL = '/globe/relief-8k.jpg';
-const RELIEF_TEXTURE_HD_MIN_SIZE = 8192;
-
-function setLandTint(material: { color: { setRGB(r: number, g: number, b: number, colorSpace: string): unknown } }, lift: number): void {
-  const [r, g, b] = LAND_TINT_RGB;
-  material.color.setRGB((r / 255) * lift, (g / 255) * lift, (b / 255) * lift, THREE.SRGBColorSpace);
-}
-const getLandStrokeColor = () => 'rgba(241, 245, 249, 0.2)';
-const getDimmedLandStrokeColor = () => 'rgba(241, 245, 249, 0.16)';
-// Stable accessors: a new function on every render makes globe.gl re-digest
-// all land polygons.
-const getLandSideColor = () => 'rgba(51, 65, 85, 0.08)';
 const RECEPTION_TOOLTIP_STATION_LIMIT = 5;
 const RECEPTION_PANEL_CLOSE_DELAY_MS = 200;
 const RECEPTION_CREDIT = 'Data from PSK Reporter by Philip Gladstone. Live spots from mqtt.pskreporter.info by Tom Fanning M0LTE.';
@@ -272,19 +239,6 @@ const GlobeIconToggle: React.FC<{
   </Tooltip>
 );
 
-type GlobeShellLayer = { mesh: GlobeShellMesh; altitude: number; setGlobeRadius?: (radius: number) => void };
-
-/** Places a shell layer at its altitude; layers placing their own geometry take the radius. */
-function getCustomLayerObject(layer: object, globeRadius: number): GlobeShellMesh {
-  const shell = layer as GlobeShellLayer;
-  if (shell.setGlobeRadius) {
-    shell.setGlobeRadius(globeRadius);
-  } else {
-    shell.mesh.scale.setScalar(globeRadius * (1 + shell.altitude));
-  }
-  return shell.mesh;
-}
-
 /**
  * Dash settings of an arc. globe.gl passes them to its arc shader as they
  * are, and a solid arc leaves them unset: an undefined uniform reaches the GPU
@@ -307,51 +261,6 @@ function useKeptObjects<T extends object>(items: T[], mutable: readonly (keyof T
     shownRef.current = kept.byKey;
     return kept.items;
   }, [items, mutable]);
-}
-
-/** Shell layers update themselves; the update hook only stops globe.gl from rebuilding them. */
-function keepCustomLayerObject(): void {}
-
-/**
- * Keeps depth precision steady across zoom levels (see getCameraNear): the
- * near plane follows the camera's height above the globe.
- */
-function syncCameraNear(globe: GlobeMethods | null | undefined, altitude: number): void {
-  if (!globe || typeof globe.camera !== 'function' || typeof globe.getGlobeRadius !== 'function') return;
-  const camera = globe.camera() as { near: number; updateProjectionMatrix(): void };
-  const near = getCameraNear(altitude * globe.getGlobeRadius());
-  if (Math.abs(camera.near - near) <= near * 0.05) return;
-  camera.near = near;
-  camera.updateProjectionMatrix();
-}
-
-type GlobeControls = {
-  autoRotate: boolean;
-  autoRotateSpeed: number;
-  enableZoom: boolean;
-  update?: () => void;
-};
-
-type LandTopology = {
-  type: 'Topology';
-  objects: {
-    land: unknown;
-  };
-};
-
-type GlobePolygonGeometry = {
-  type: string;
-  coordinates: number[];
-};
-
-type GlobePointOfView = {
-  lat?: number;
-  lng?: number;
-  altitude?: number;
-};
-
-function getLandGeometry(polygon: object): GlobePolygonGeometry {
-  return (polygon as Feature<Geometry>).geometry as unknown as GlobePolygonGeometry;
 }
 
 export interface RecentQSOGlobeCardProps {
@@ -454,13 +363,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const [workedGridLoading, setWorkedGridLoading] = useState(false);
   const [workedGridError, setWorkedGridError] = useState<string | null>(null);
   const [showTerminator, setShowTerminator] = usePersistedGlobeLayer(variant, 'terminator', true);
-  /** Coarse view state for the status text only; the shader follows the camera itself. */
-  const [showGridSquares, setShowGridSquares] = useState(DEFAULT_POV_ALTITUDE <= GRID_SQUARE_SWITCH_ALTITUDE);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const globeRef = useRef<GlobeMethods | undefined>(undefined);
-  const activeRef = useRef(active);
-  const refreshAnimationRef = useRef<(() => void) | null>(null);
-  activeRef.current = active;
   const hasInitialFocusRef = useRef(false);
   const lastFocusKeyRef = useRef<string | null>(null);
   const workedGridCacheRef = useRef<Map<string, LogBookWorkedGridItem[]>>(new Map());
@@ -481,181 +384,27 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const pointerDownRef = useRef<{ x: number; y: number; at: number } | null>(null);
   const hoverSizeRef = useRef({ width: 0, height: 0 });
   const [liveNow, setLiveNow] = useState(() => Date.now());
-  // Scrolled into view in a visible tab: clocks and animations run only then.
-  const [onScreen, setOnScreen] = useState(true);
-  const running = active && onScreen;
+  // The shared scene: textures, land, grid, day and night, map view (see useGlobeScene).
+  // Clocks and animations run only while it is scrolled into view in a visible tab.
+  const {
+    globeRef,
+    running,
+    mapProjection,
+    view: globeView,
+    setView: setGlobeView,
+    flatRef,
+    getPanLimits,
+    gridLayer,
+    markerLayer,
+    landCapMaterial,
+    showGridSquares,
+    setGridSquaresForAltitude,
+    syncViewportState: syncSceneViewport,
+    baseGlobeProps,
+  } = useGlobeScene({ containerRef, active, daylight: showTerminator, markerLabelsRef, logLabel: 'Page globe' });
   const { settings: highlightSettings } = useDisplayNotificationSettings();
   const viewportHeight = useViewportHeightValue();
 
-  useEffect(() => {
-    const globe = globeRef.current;
-    const container = containerRef.current;
-    if (!globe || !container) return;
-    let visible = true;
-    const updateAnimation = () => {
-      const shown = !document.hidden && visible;
-      setOnScreen(shown);
-      if (!activeRef.current || !shown) globe.pauseAnimation();
-      else globe.resumeAnimation();
-    };
-    refreshAnimationRef.current = updateAnimation;
-    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
-      visible = entries.some(entry => entry.isIntersecting);
-      updateAnimation();
-    });
-    observer?.observe(container);
-    document.addEventListener('visibilitychange', updateAnimation);
-    updateAnimation();
-    return () => {
-      refreshAnimationRef.current = null;
-      observer?.disconnect();
-      document.removeEventListener('visibilitychange', updateAnimation);
-    };
-  }, []);
-
-  useEffect(() => {
-    refreshAnimationRef.current?.();
-  }, [active]);
-  const globeMaterial = useMemo(() => {
-    const material = new THREE.MeshPhongMaterial({
-      color: new THREE.Color('#dbeafe'),
-      emissive: new THREE.Color('#0f172a'),
-      emissiveIntensity: 0.08,
-      shininess: 7,
-      specular: new THREE.Color('#475569'),
-      bumpScale: 0.004,
-    });
-    return material;
-  }, []);
-  // Unrolls every layer into a flat map and back (see globeMapProjection).
-  const mapProjection = useMemo(() => createGlobeMapProjection(), []);
-  const { view: globeView, setView: setGlobeView, flatRef, getPanLimits } = useGlobeMapView(globeRef, mapProjection, running);
-  // GPU overlays: each is one sphere shell shaded per pixel, so camera moves
-  // never rebuild meshes or re-render React.
-  const gridLayer = useMemo(() => createMaidenheadGridLayer(mapProjection), [mapProjection]);
-  const terminatorLayer = useMemo(() => createSolarTerminatorLayer(undefined, mapProjection), [mapProjection]);
-  const hazeLayer = useMemo(() => createGlobeHazeLayer(mapProjection), [mapProjection]);
-  const markerLayer = useMemo(() => createGlobeMarkerLayer(mapProjection), [mapProjection]);
-  const customLayers = useMemo(
-    () => [gridLayer, terminatorLayer, hazeLayer, markerLayer],
-    [gridLayer, terminatorLayer, hazeLayer, markerLayer],
-  );
-  useEffect(() => {
-    markerLayer.setLabelContainer(markerLabelsRef.current);
-    return () => markerLayer.setLabelContainer(null);
-  }, [markerLayer]);
-
-  // Rendering resolution follows the frame rate (see adaptivePixelRatio): it
-  // drops while frames are late and returns once they are on time.
-  const pixelRatioGovernorRef = useRef<PixelRatioGovernor | null>(null);
-  useEffect(() => {
-    const globe = globeRef.current;
-    if (!running || !globe || typeof globe.renderer !== 'function') return;
-    const renderer = globe.renderer() as { setPixelRatio?: (ratio: number) => void };
-    if (typeof renderer.setPixelRatio !== 'function') return;
-    const naturalRatio = Math.min(2, window.devicePixelRatio || 1);
-    pixelRatioGovernorRef.current ??= new PixelRatioGovernor(getPixelRatioLevels(naturalRatio));
-    const governor = pixelRatioGovernorRef.current;
-    const apply = (ratio: number) => {
-      renderer.setPixelRatio?.(ratio);
-      gridLayer.setPixelScale(ratio / naturalRatio);
-    };
-    let last = performance.now();
-    let frame = window.requestAnimationFrame(function measure(now: number) {
-      const ratio = governor.frame(now - last, now);
-      last = now;
-      if (ratio !== null) {
-        logger.debug('Page globe rendering resolution changed', { pixelRatio: ratio });
-        apply(ratio);
-      }
-      frame = window.requestAnimationFrame(measure);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [running, gridLayer]);
-
-  // The city lights read the globe's own night texture: one copy in memory,
-  // uploaded once. globe.gl sets it on the material once it has loaded.
-  useEffect(() => {
-    let frame = 0;
-    let remaining = EARTH_TEXTURE_WAIT_FRAMES;
-    const attach = () => {
-      const texture = (globeMaterial as { map?: unknown }).map;
-      if (texture) {
-        terminatorLayer.setEarthTexture(texture);
-        return;
-      }
-      if (--remaining > 0) frame = window.requestAnimationFrame(attach);
-    };
-    attach();
-    return () => window.cancelAnimationFrame(frame);
-  }, [globeMaterial, terminatorLayer]);
-
-  // The land tint: one material for every land cap, recoloured in place.
-  const landCapMaterial = useMemo(() => {
-    const material = new THREE.MeshBasicMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      polygonOffset: true,
-      polygonOffsetFactor: LAND_CAP_DEPTH_BIAS.factor,
-      polygonOffsetUnits: LAND_CAP_DEPTH_BIAS.units,
-    });
-    setLandTint(material, LAND_TINT_LIFT);
-    return material;
-  }, []);
-  useEffect(() => () => landCapMaterial.dispose(), [landCapMaterial]);
-
-  // Terrain relief, loaded once as a single channel (a quarter of the memory
-  // of colour). The ground shading reads it, so it shows in 3D and on the map.
-  useEffect(() => {
-    const renderer = globeRef.current && typeof globeRef.current.renderer === 'function'
-      ? globeRef.current.renderer() as { capabilities?: { maxTextureSize?: number } }
-      : null;
-    if (!renderer) return;
-    const url = (renderer.capabilities?.maxTextureSize ?? 0) >= RELIEF_TEXTURE_HD_MIN_SIZE
-      ? RELIEF_TEXTURE_HD_URL
-      : RELIEF_TEXTURE_URL;
-    let disposed = false;
-    let loaded: { dispose(): void } | null = null;
-    new THREE.TextureLoader().load(url, (texture: {
-      format: number;
-      colorSpace: string;
-      anisotropy: number;
-      needsUpdate: boolean;
-      dispose(): void;
-    }) => {
-      if (disposed) {
-        texture.dispose();
-        return;
-      }
-      texture.format = THREE.RedFormat;
-      texture.colorSpace = THREE.NoColorSpace;
-      texture.anisotropy = 4;
-      texture.needsUpdate = true;
-      loaded = texture;
-      terminatorLayer.setReliefTexture(texture);
-    }, undefined, () => logger.warn('Page globe relief texture failed to load', { url }));
-    return () => {
-      disposed = true;
-      terminatorLayer.setReliefTexture(null);
-      loaded?.dispose();
-    };
-  }, [terminatorLayer]);
-
-  useEffect(() => () => {
-    globeMaterial.dispose();
-    gridLayer.dispose();
-    terminatorLayer.dispose();
-    hazeLayer.dispose();
-    markerLayer.dispose();
-  }, [globeMaterial, gridLayer, terminatorLayer, hazeLayer, markerLayer]);
-
-  const landPolygons = useMemo(() => {
-    const land = feature(landTopology as LandTopology, (landTopology as LandTopology).objects.land);
-    return land.type === 'FeatureCollection'
-      ? land.features as Feature<Geometry>[]
-      : [land as Feature<Geometry>];
-  }, []);
 
   const globeModel = useMemo(() => buildPagedQSOGlobeModel(qsos, stationInfo), [qsos, stationInfo]);
   const operatorsCtx = useContext(OperatorsContext);
@@ -714,21 +463,6 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     gridLayer.mesh.visible = showWorkedGrids;
     if (!showWorkedGrids && hoverCardBodyRef.current) hoverCardBodyRef.current.dataset.open = 'false';
   }, [gridLayer, showWorkedGrids]);
-  useEffect(() => {
-    terminatorLayer.setDaylightVisible(showTerminator);
-    // The haze follows day and night only while they are shown.
-    if (!showTerminator) hazeLayer.setSunDirection(null);
-    if (!showTerminator || !running) return;
-    const tick = () => {
-      const now = new Date();
-      terminatorLayer.setTime(now);
-      const sun = getSubsolarPoint(now);
-      hazeLayer.setSunDirection(latLngToGlobeDirection(sun.lat, sun.lng));
-    };
-    tick();
-    const timer = window.setInterval(tick, TERMINATOR_TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [terminatorLayer, hazeLayer, showTerminator, running]);
   const [showReception, setShowReception] = usePersistedGlobeLayer(variant, 'reception', true);
   const [receptionNow, setReceptionNow] = useState(() => Date.now());
   const hasReceptionSpots = (reception?.spots.length ?? 0) > 0;
@@ -1053,11 +787,11 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       lng: globeModel.homePoint.lng,
       altitude: DEFAULT_POV_ALTITUDE,
     }, animationDuration);
-    setShowGridSquares(DEFAULT_POV_ALTITUDE <= GRID_SQUARE_SWITCH_ALTITUDE);
+    setGridSquaresForAltitude(DEFAULT_POV_ALTITUDE);
 
     hasInitialFocusRef.current = true;
     lastFocusKeyRef.current = focusKey;
-  }, [globeModel.homePoint, loading, flatRef]);
+  }, [globeModel.homePoint, loading, flatRef, globeRef, setGridSquaresForAltitude]);
 
   useEffect(() => {
     const globe = globeRef.current;
@@ -1328,24 +1062,6 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     patch();
     return () => window.cancelAnimationFrame(frame);
   }, [receptionHeatmaps]);
-  // globe.gl builds the land caps a few frames after mount and offers no
-  // render order option; order them before the night shade once they exist.
-  // Should they ever be rebuilt unordered, land merely shows undimmed at night.
-  useEffect(() => {
-    let frame = 0;
-    let remaining = LAND_ORDER_PATCH_FRAMES;
-    let settleFrames = 30;
-    const patch = () => {
-      const globe = globeRef.current;
-      const found = !!globe && typeof globe.scene === 'function' && applyGlobeLayerOrder(globe.scene());
-      if (found) settleFrames -= 1;
-      if (--remaining > 0 && settleFrames > 0) {
-        frame = window.requestAnimationFrame(patch);
-      }
-    };
-    patch();
-    return () => window.cancelAnimationFrame(frame);
-  }, [landPolygons]);
   const visibleReceptionRings = showReception ? receptionModel.targetRings : null;
   const visibleRings = useMemo(() => {
     const historyRings = showQsoHistory
@@ -1435,17 +1151,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
             precision: showGridSquares ? 4 : 2,
           });
 
-  // Camera moves call these every frame: React hears only actual changes.
-  const showGridSquaresRef = useRef(showGridSquares);
-  showGridSquaresRef.current = showGridSquares;
-  const syncViewportState = (pov: GlobePointOfView) => {
-    if (pov.altitude === undefined) return;
-    syncCameraNear(globeRef.current, pov.altitude);
-    const squares = pov.altitude <= GRID_SQUARE_SWITCH_ALTITUDE;
-    if (showGridSquaresRef.current === squares) return;
-    showGridSquaresRef.current = squares;
-    setShowGridSquares(squares);
-  };
+  // Camera moves call this every frame: React hears only actual changes.
+  const syncViewportState = syncSceneViewport;
 
   // Moving the view leaves a pinned card behind its station, so the user's own
   // drags, wheel and trackpad gestures close it. Auto-rotation does not: it
@@ -1683,37 +1390,18 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       onWheel={(event) => {
         if (event.target instanceof HTMLCanvasElement) closePinnedOnUserMove();
       }}
-      className="relative w-full overflow-hidden border-b border-border/10 bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.18),transparent_30%),radial-gradient(circle_at_bottom,rgba(249,115,22,0.16),transparent_26%),linear-gradient(180deg,rgba(2,6,23,0.98),rgba(6,10,20,1))] transition-[min-height,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      className={`relative w-full overflow-hidden border-b border-border/10 ${GLOBE_BACKDROP_CLASS} transition-[min-height,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]`}
       style={{ minHeight: globeHeight, height: globeHeight }}
     >
       {/* Lens specks and the centre glow belong to the globe; they fade out
           with the unrolling (MORPH_MS) and stay off the flat map. */}
-      <div className={`pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.16),transparent_1.2%),radial-gradient(circle_at_82%_15%,rgba(255,255,255,0.12),transparent_1%),radial-gradient(circle_at_32%_76%,rgba(255,255,255,0.12),transparent_1%),radial-gradient(circle_at_70%_66%,rgba(255,255,255,0.10),transparent_1%),radial-gradient(circle_at_50%_50%,rgba(125,211,252,0.08),transparent_12%)] transition-opacity duration-[800ms] ease-in-out ${globeView === 'flat' ? 'opacity-0' : 'opacity-80'}`} />
+      <div className={`${GLOBE_LENS_CLASS} ${globeView === 'flat' ? 'opacity-0' : 'opacity-80'}`} />
 
       <Globe
         ref={globeRef}
         width={effectiveGlobeWidth}
         height={globeHeight}
-        backgroundColor="rgba(0,0,0,0)"
-        backgroundImageUrl={STARFIELD_URL}
-        globeImageUrl={EARTH_TEXTURE_URL}
-        bumpImageUrl={EARTH_BUMP_URL}
-        waitForGlobeReady={false}
-        // globe.gl's own hover tracking raycasts the whole scene (land, arcs,
-        // rings) every 50 ms even while the pointer rests; markers and grid
-        // squares are picked in screen space instead (see handleGlobeHover).
-        enablePointerInteraction={false}
-        animateIn
-        globeMaterial={globeMaterial}
-        showGraticules={false}
-        showAtmosphere
-        atmosphereColor="#7dd3fc"
-        atmosphereAltitude={0.17}
-        polygonsData={landPolygons as object[]}
-        polygonGeoJsonGeometry={getLandGeometry}
-        polygonAltitude={GLOBE_LAND_CAP_ALTITUDE}
-        polygonCapMaterial={landCapMaterial}
-        polygonSideColor={getLandSideColor}
+        {...baseGlobeProps}
         polygonStrokeColor={receptionFogVisible ? getDimmedLandStrokeColor : getLandStrokeColor}
         heatmapsData={receptionHeatmaps}
         heatmapPoints="points"
@@ -1725,9 +1413,6 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         heatmapColorSaturation={1.6}
         heatmapBaseAltitude={RECEPTION_FOG_ALTITUDE}
         heatmapsTransitionDuration={RECEPTION_FOG_TRANSITION_MS}
-        customLayerData={customLayers}
-        customThreeObject={getCustomLayerObject}
-        customThreeObjectUpdate={keepCustomLayerObject}
         arcsData={visibleArcs}
         arcStartLat="startLat"
         arcStartLng="startLng"

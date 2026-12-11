@@ -101,6 +101,8 @@
     "connection": "接続",
     "address": "アドレス",
     "version": "バージョン",
-    "manage": "局を管理"
+    "manage": "局を管理",
+    "openMap": "局の位置の地図を開く",
+    "noPosition": "局の位置は未設定です"
   }
 }

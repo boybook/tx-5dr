@@ -101,6 +101,8 @@
     "connection": "连接",
     "address": "地址",
     "version": "版本",
-    "manage": "管理电台"
+    "manage": "管理电台",
+    "openMap": "查看电台位置地图",
+    "noPosition": "尚未设置电台位置"
   }
 }
