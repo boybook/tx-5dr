@@ -8,15 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Alert,
-  Button,
-  Chip,
-  Input,
-  Select,
-  SelectItem,
-  Switch,
-} from '@heroui/react';
+import { Alert, Button, Chip, Input, Label, ListBox, Select, Switch, TextField } from '@heroui/react';
 import { api, ApiError } from '@tx5dr/core';
 import type { RigctldBridgeConfig, RigctldStatus } from '@tx5dr/contracts';
 import { useCan } from '../../store/authStore';
@@ -213,8 +205,8 @@ export const RigctldBridgeSettings = forwardRef<
       title={t('rigctld.title')}
       description={t('rigctld.description')}
       actions={(
-        <Chip size="sm" color={running ? 'success' : 'default'} variant="flat">
-          {running ? t('rigctld.statusRunning') : t('rigctld.statusStopped')}
+        <Chip size="sm" color={running ? 'success' : 'default'} variant="soft">
+          <Chip.Label>{running ? t('rigctld.statusRunning') : t('rigctld.statusStopped')}</Chip.Label>
         </Chip>
       )}
     >
@@ -226,19 +218,23 @@ export const RigctldBridgeSettings = forwardRef<
               size="sm"
               isSelected={form.enabled}
               isDisabled={!canEdit || loading}
-              onValueChange={(v) => setForm((f) => ({ ...f, enabled: v }))}
+              onChange={(v) => setForm((f) => ({ ...f, enabled: v }))}
               aria-label={t('rigctld.enableLabel')}
-            />
+            >
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch>
           )}
         />
 
         <SettingsBlock>
           <div className="grid gap-3 md:grid-cols-2">
             <Select
-              label={t('rigctld.bindAddressLabel')}
-              selectedKeys={new Set([form.bindMode])}
-              onChange={(e) => {
-                const value = e.target.value as FormState['bindMode'] | '';
+              fullWidth
+              value={form.bindMode}
+              onChange={(key) => {
+                const value = key as FormState['bindMode'] | null;
                 if (!value) return;
                 setForm((f) => {
                   if (value === 'all') return { ...f, bindMode: 'all', bindAddress: '0.0.0.0' };
@@ -253,38 +249,63 @@ export const RigctldBridgeSettings = forwardRef<
               }}
               isDisabled={!canEdit || loading}
             >
-              <SelectItem key="all">{t('rigctld.bindAllInterfaces')}</SelectItem>
-              <SelectItem key="loopback">{t('rigctld.bindLoopback')}</SelectItem>
-              <SelectItem key="custom">{t('rigctld.bindCustom')}</SelectItem>
+              <Label>{t('rigctld.bindAddressLabel')}</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  <ListBox.Item id="all" textValue={t('rigctld.bindAllInterfaces')}>
+                    {t('rigctld.bindAllInterfaces')}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  <ListBox.Item id="loopback" textValue={t('rigctld.bindLoopback')}>
+                    {t('rigctld.bindLoopback')}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  <ListBox.Item id="custom" textValue={t('rigctld.bindCustom')}>
+                    {t('rigctld.bindCustom')}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                </ListBox>
+              </Select.Popover>
             </Select>
 
             {form.bindMode === 'custom' && (
-              <Input
-                label={t('rigctld.bindAddressCustom')}
-                placeholder={t('rigctld.bindAddressCustomPlaceholder')}
+              <TextField
+                fullWidth
                 value={form.bindAddress}
-                onValueChange={(v) => setForm((f) => ({ ...f, bindAddress: v }))}
+                onChange={(v) => setForm((f) => ({ ...f, bindAddress: v }))}
                 isDisabled={!canEdit || loading}
-              />
+              >
+                <Label>{t('rigctld.bindAddressCustom')}</Label>
+                <Input placeholder={t('rigctld.bindAddressCustomPlaceholder')} />
+              </TextField>
             )}
 
-            <Input
+            <TextField
+              fullWidth
               type="number"
-              label={t('rigctld.portLabel')}
-              min={1}
-              max={65535}
               value={String(form.port)}
-              onValueChange={(v) => {
+              onChange={(v) => {
                 const n = Number(v);
                 if (Number.isFinite(n)) setForm((f) => ({ ...f, port: n }));
               }}
               isDisabled={!canEdit || loading}
-            />
+            >
+              <Label>{t('rigctld.portLabel')}</Label>
+              <Input min={1} max={65535} />
+            </TextField>
           </div>
 
           {bindWarning && form.enabled && (
-            <Alert color="warning" className="mt-3" title={t('rigctld.lanExposureTitle')}>
-              {t('rigctld.lanExposureBody')}
+            <Alert status="warning" className="mt-3">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>{t('rigctld.lanExposureTitle')}</Alert.Title>
+                <Alert.Description>{t('rigctld.lanExposureBody')}</Alert.Description>
+              </Alert.Content>
             </Alert>
           )}
         </SettingsBlock>
@@ -297,9 +318,13 @@ export const RigctldBridgeSettings = forwardRef<
               size="sm"
               isSelected={form.readOnly}
               isDisabled={!canEdit || loading}
-              onValueChange={(v) => setForm((f) => ({ ...f, readOnly: v }))}
+              onChange={(v) => setForm((f) => ({ ...f, readOnly: v }))}
               aria-label={t('rigctld.readOnlyLabel')}
-            />
+            >
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch>
           )}
         >
           {!form.readOnly && form.enabled ? (
@@ -322,7 +347,7 @@ export const RigctldBridgeSettings = forwardRef<
           ? (address ? t('rigctld.listeningOn', { host: address.host, port: address.port }) : '')
           : t('rigctld.notListening')}
         actions={(
-          <Button size="sm" variant="flat" onPress={() => { void refresh(); }} isDisabled={loading}>
+          <Button size="sm" variant="tertiary" onPress={() => { void refresh(); }} isDisabled={loading}>
             {t('rigctld.refreshButton')}
           </Button>
         )}
@@ -335,8 +360,8 @@ export const RigctldBridgeSettings = forwardRef<
               {clients.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-foreground">{c.peer}</span>
-                  <Chip size="sm" variant="flat">
-                    {formatDuration(Date.now() - c.connectedAt, t)}
+                  <Chip size="sm" variant="soft">
+                    <Chip.Label>{formatDuration(Date.now() - c.connectedAt, t)}</Chip.Label>
                   </Chip>
                   {c.lastCommand && (
                     <span className="text-muted">

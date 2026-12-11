@@ -4,11 +4,17 @@ import type { TFunction } from 'i18next';
 import {
   Alert,
   Button,
-  Input,
-  Select,
-  SelectItem,
-  Switch,
   Chip,
+  Description,
+  FieldError,
+  Input,
+  InputGroup,
+  Label,
+  ListBox,
+  Select,
+  Spinner,
+  Switch,
+  TextField,
 } from '@heroui/react';
 import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -152,21 +158,21 @@ function NtpServerReorderItem({
       >
         <FontAwesomeIcon icon={faGripVertical} className="text-xs leading-none" />
       </button>
-      <Input
-        size="sm"
-        placeholder={t('system.ntpServerPlaceholder')}
+      <TextField
+        fullWidth
+        aria-label={t('system.ntpTitle')}
         value={item.value}
-        onValueChange={(value) => onValueChange(item.id, value)}
+        onChange={(value) => onValueChange(item.id, value)}
         isDisabled={isSaving}
         isInvalid={isInvalid}
-        errorMessage={isInvalid ? t('system.ntpServerInvalid') : undefined}
         className="flex-1"
-        classNames={{ input: 'font-mono text-sm' }}
-      />
+      >
+        <Input className="font-mono text-sm" placeholder={t('system.ntpServerPlaceholder')} />
+        <FieldError>{t('system.ntpServerInvalid')}</FieldError>
+      </TextField>
       <Button
         size="sm"
-        variant="light"
-        color="danger"
+        variant="danger-soft"
         isIconOnly
         isDisabled={isSaving || total <= 1}
         onPress={() => onRemove(item.id)}
@@ -219,12 +225,12 @@ function buildDecodeWindowState(settings?: DecodeWindowSettings): DecodeWindowSt
   };
 }
 
-function getCpuProfileChipColor(state: ServerCpuProfileStatus['state']): 'default' | 'warning' | 'success' | 'danger' | 'primary' {
+function getCpuProfileChipColor(state: ServerCpuProfileStatus['state']): 'default' | 'warning' | 'success' | 'danger' | 'accent' {
   switch (state) {
     case 'armed':
       return 'warning';
     case 'running':
-      return 'primary';
+      return 'accent';
     case 'completed':
       return 'success';
     case 'interrupted':
@@ -306,10 +312,10 @@ function getCpuProfileRecommendedAction(
   }
 }
 
-function getCpuLoadInfo(count: number, t: (key: string) => string): { label: string; color: 'success' | 'primary' | 'warning' | 'danger' } {
+function getCpuLoadInfo(count: number, t: (key: string) => string): { label: string; color: 'success' | 'accent' | 'warning' | 'danger' } {
   if (count <= 1) return { label: t('system.cpuVeryLow'), color: 'success' };
   if (count <= 2) return { label: t('system.cpuLow'), color: 'success' };
-  if (count <= 3) return { label: t('system.cpuMedium'), color: 'primary' };
+  if (count <= 3) return { label: t('system.cpuMedium'), color: 'accent' };
   if (count <= 5) return { label: t('system.cpuHigh'), color: 'warning' };
   return { label: t('system.cpuVeryHigh'), color: 'danger' };
 }
@@ -1342,8 +1348,8 @@ export const SystemSettings = forwardRef<
         title={(
           <span className="flex flex-wrap items-center gap-2">
             {t('system.loggingTitle')}
-            <Chip size="sm" color="default" variant="flat">
-              {t('system.loggingEffectiveLevel', { level: loggingSettings.effectiveLevel })}
+            <Chip size="sm" color="default" variant="soft">
+              <Chip.Label>{t('system.loggingEffectiveLevel', { level: loggingSettings.effectiveLevel })}</Chip.Label>
             </Chip>
           </span>
         )}
@@ -1351,24 +1357,33 @@ export const SystemSettings = forwardRef<
       >
         <SettingsBlock>
           <Select
-            label={t('system.loggingLevel')}
-            selectedKeys={[logLevel]}
-            onSelectionChange={(keys) => {
-              const value = Array.from(keys)[0] as SystemLogLevel | undefined;
+            fullWidth
+            value={logLevel}
+            onChange={(key) => {
+              const value = key as SystemLogLevel | undefined;
               if (value && LOG_LEVEL_OPTIONS.includes(value)) {
                 setLogLevel(value);
               }
             }}
             isDisabled={isSaving}
-            variant="bordered"
             className="max-w-md"
-            description={t(`system.loggingLevel${logLevel.charAt(0).toUpperCase()}${logLevel.slice(1)}Desc`)}
           >
-            {LOG_LEVEL_OPTIONS.map((level) => (
-              <SelectItem key={level} textValue={t(`system.loggingLevel${level.charAt(0).toUpperCase()}${level.slice(1)}`)}>
-                {t(`system.loggingLevel${level.charAt(0).toUpperCase()}${level.slice(1)}`)}
-              </SelectItem>
-            ))}
+            <Label>{t('system.loggingLevel')}</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Description>{t(`system.loggingLevel${logLevel.charAt(0).toUpperCase()}${logLevel.slice(1)}Desc`)}</Description>
+            <Select.Popover>
+              <ListBox>
+                {LOG_LEVEL_OPTIONS.map((level) => (
+                  <ListBox.Item key={level} id={level} textValue={t(`system.loggingLevel${level.charAt(0).toUpperCase()}${level.slice(1)}`)}>
+                    {t(`system.loggingLevel${level.charAt(0).toUpperCase()}${level.slice(1)}`)}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
           </Select>
         </SettingsBlock>
 
@@ -1382,19 +1397,19 @@ export const SystemSettings = forwardRef<
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
-                variant="flat"
-                startContent={<FontAwesomeIcon icon={logsDirCopied ? faCheck : faCopy} />}
+                variant="tertiary"
                 onPress={() => void handleCopyLogsDir()}
               >
+                <FontAwesomeIcon icon={logsDirCopied ? faCheck : faCopy} />
                 {logsDirCopied ? t('system.loggingCopied') : t('system.loggingCopyPath')}
               </Button>
               {isElectron && window.electronAPI?.shell?.openPath && (
                 <Button
                   size="sm"
-                  variant="flat"
-                  startContent={<FontAwesomeIcon icon={faFolderOpen} />}
+                  variant="tertiary"
                   onPress={() => void handleOpenLogsDir()}
                 >
+                  <FontAwesomeIcon icon={faFolderOpen} />
                   {t('system.loggingOpenFolder')}
                 </Button>
               )}
@@ -1411,8 +1426,8 @@ export const SystemSettings = forwardRef<
         title={(
           <span className="flex flex-wrap items-center gap-2">
             {t('system.cpuProfile.title', 'Performance Diagnostics')}
-            <Chip size="sm" color={getCpuProfileChipColor(cpuProfileState)} variant="flat">
-              {getCpuProfileStateLabel(cpuProfileState, t)}
+            <Chip size="sm" color={getCpuProfileChipColor(cpuProfileState)} variant="soft">
+              <Chip.Label>{getCpuProfileStateLabel(cpuProfileState, t)}</Chip.Label>
             </Chip>
           </span>
         )}
@@ -1424,8 +1439,8 @@ export const SystemSettings = forwardRef<
           <>
             {cpuProfileState === 'idle' && (
               <Button
+                variant="primary"
                 size="sm"
-                color="primary"
                 onPress={() => void runCpuProfileAction(
                   () => api.armServerCpuProfile(),
                   t('system.cpuProfile.armedToast', 'CPU profile capture armed'),
@@ -1438,7 +1453,7 @@ export const SystemSettings = forwardRef<
             {cpuProfileState === 'armed' && (
               <Button
                 size="sm"
-                variant="flat"
+                variant="tertiary"
                 onPress={() => void runCpuProfileAction(
                   () => api.cancelServerCpuProfile(),
                   t('system.cpuProfile.cancelledToast', 'CPU profile capture cancelled'),
@@ -1451,7 +1466,7 @@ export const SystemSettings = forwardRef<
             {(cpuProfileState === 'completed' || cpuProfileState === 'interrupted' || cpuProfileState === 'missing') && (
               <Button
                 size="sm"
-                variant="flat"
+                variant="tertiary"
                 onPress={() => void runCpuProfileAction(
                   () => api.dismissServerCpuProfile(),
                   t('system.cpuProfile.dismissedToast', 'CPU profile status cleared'),
@@ -1479,75 +1494,81 @@ export const SystemSettings = forwardRef<
             </div>
 
             {cpuProfileState === 'idle' && (
-              <Alert
-                color="default"
-                variant="flat"
-                title={t('system.cpuProfile.idleTitle', 'Ready to record one slow moment')}
-                description={t(
+              <Alert status="default">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t('system.cpuProfile.idleTitle', 'Ready to record one slow moment')}</Alert.Title>
+                  <Alert.Description>{t(
                   'system.cpuProfile.idleDesc',
                   'Start here, restart TX5DR when prompted, then reproduce the sluggishness or high CPU usage.',
-                )}
-              />
+                )}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             )}
 
             {cpuProfileState === 'armed' && (
-              <Alert
-                color="warning"
-                variant="flat"
-                title={t('system.cpuProfile.armedTitle', 'Diagnosis will start after restart')}
-                description={t(
+              <Alert status="warning">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t('system.cpuProfile.armedTitle', 'Diagnosis will start after restart')}</Alert.Title>
+                  <Alert.Description>{t(
                   'system.cpuProfile.armedDesc',
                   'Restart TX5DR normally. After it starts again, TX5DR will record the problem while you reproduce it.',
-                )}
-              />
+                )}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             )}
 
             {cpuProfileState === 'running' && (
-              <Alert
-                color="primary"
-                variant="flat"
-                title={t('system.cpuProfile.runningTitle', 'Recording the problem now')}
-                description={t(
+              <Alert status="accent">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t('system.cpuProfile.runningTitle', 'Recording the problem now')}</Alert.Title>
+                  <Alert.Description>{t(
                   'system.cpuProfile.runningDesc',
                   'Reproduce the sluggishness, slow response, or high CPU usage now. When done, use the recommended action below to finish the diagnosis.',
-                )}
-              />
+                )}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             )}
 
             {(cpuProfileState === 'interrupted' || cpuProfileState === 'missing') && (
-              <Alert
-                color="danger"
-                variant="flat"
-                title={t('system.cpuProfile.failedTitle', 'This diagnosis did not produce a usable result')}
-                description={t(
+              <Alert status="danger">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t('system.cpuProfile.failedTitle', 'This diagnosis did not produce a usable result')}</Alert.Title>
+                  <Alert.Description>{t(
                   'system.cpuProfile.failedDesc',
                   'This usually happens when TX5DR did not close normally. Start again and use the buttons on this page to restart and finish.',
-                )}
-              />
+                )}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             )}
 
             {cpuProfileState === 'env-override' && (
-              <Alert
-                color="warning"
-                variant="flat"
-                title={t('system.cpuProfile.overrideTitle', 'Diagnosis is enabled by external configuration')}
-                description={t(
+              <Alert status="warning">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t('system.cpuProfile.overrideTitle', 'Diagnosis is enabled by external configuration')}</Alert.Title>
+                  <Alert.Description>{t(
                   'system.cpuProfile.overrideDesc',
                   'This environment has diagnosis enabled outside the app, so the guided flow on this page is read-only.',
-                )}
-              />
+                )}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             )}
 
             {cpuProfileState === 'completed' && (
-              <Alert
-                color="success"
-                variant="flat"
-                title={t('system.cpuProfile.completedTitle', 'Diagnosis file generated')}
-                description={t(
+              <Alert status="success">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t('system.cpuProfile.completedTitle', 'Diagnosis file generated')}</Alert.Title>
+                  <Alert.Description>{t(
                   'system.cpuProfile.completedDesc',
                   'Download or copy this file, then include what you were doing, how long the slowdown lasted, and roughly how high CPU usage was when reporting the issue.',
-                )}
-              />
+                )}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             )}
           </div>
         </SettingsBlock>
@@ -1581,8 +1602,7 @@ export const SystemSettings = forwardRef<
             {isCpuProfileElectronFlow && (
               <Button
                 size="sm"
-                color="primary"
-                variant="flat"
+                variant="secondary"
                 className="mt-3"
                 onPress={() => void handleRestartAppForCpuProfile()}
                 isDisabled={cpuProfileBusy}
@@ -1610,27 +1630,26 @@ export const SystemSettings = forwardRef<
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
-                  color="primary"
-                  variant="flat"
-                  startContent={<FontAwesomeIcon icon={faDownload} />}
+                  variant="secondary"
                   onPress={() => void handleDownloadCpuProfile()}
                   isDisabled={cpuProfileDownloadBusy}
-                  isLoading={cpuProfileDownloadBusy}
+                  isPending={cpuProfileDownloadBusy}
                 >
+                  {cpuProfileDownloadBusy ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faDownload} />}
                   {t('system.cpuProfile.download', 'Download')}
                 </Button>
                 <Button
                   size="sm"
-                  variant="flat"
-                  startContent={<FontAwesomeIcon icon={cpuProfilePathCopied ? faCheck : faCopy} />}
+                  variant="tertiary"
                   onPress={() => void handleCopyCpuProfilePath(cpuProfileStatus.profilePath)}
                 >
+                  <FontAwesomeIcon icon={cpuProfilePathCopied ? faCheck : faCopy} />
                   {cpuProfilePathCopied ? t('system.cpuProfile.copied', 'Copied') : t('system.cpuProfile.copyPath', 'Copy path')}
                 </Button>
                 {cpuProfileState === 'completed' && isElectron && window.electronAPI?.shell?.openPath && (
                   <Button
                     size="sm"
-                    variant="flat"
+                    variant="tertiary"
                     onPress={() => void handleOpenCpuProfileFolder()}
                   >
                     {t('system.cpuProfile.openFolder', 'Open Folder')}
@@ -1681,7 +1700,7 @@ export const SystemSettings = forwardRef<
             <>
               <Button
                 size="sm"
-                variant="flat"
+                variant="tertiary"
                 onPress={handleRestoreDefaultNtpServers}
                 isDisabled={isSaving || defaultNtpServers.length === 0 || !ntpCanRestoreDefaults}
               >
@@ -1689,12 +1708,11 @@ export const SystemSettings = forwardRef<
               </Button>
               <Button
                 size="sm"
-                color="primary"
-                variant="flat"
-                startContent={<FontAwesomeIcon icon={faPlus} />}
+                variant="secondary"
                 onPress={handleAddNtpServer}
                 isDisabled={isSaving}
               >
+                <FontAwesomeIcon icon={faPlus} />
                 {t('system.ntpAddServer')}
               </Button>
             </>
@@ -1744,8 +1762,11 @@ export const SystemSettings = forwardRef<
                     <p className={`mt-0.5 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.desktopHttpsDesc')}</p>
                   </div>
 
-                  <Alert color="primary" variant="flat" className="mt-3 text-xs">
-                    {t('system.desktopHttpsPurpose')}
+                  <Alert status="accent" className="mt-3 text-xs">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{t('system.desktopHttpsPurpose')}</Alert.Description>
+                    </Alert.Content>
                   </Alert>
                 </SettingsBlock>
 
@@ -1780,17 +1801,22 @@ export const SystemSettings = forwardRef<
                           </div>
                           <Switch
                             isSelected={desktopHttpsEnabled}
-                            onValueChange={setDesktopHttpsEnabled}
+                            onChange={setDesktopHttpsEnabled}
                             isDisabled={isSaving || desktopHttpsBusy}
                             size="sm"
-                          />
+                          >
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                          </Switch>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                           <Select
-                            selectedKeys={[desktopHttpsMode]}
-                            onSelectionChange={(keys) => {
-                              const value = Array.from(keys)[0] as DesktopHttpsMode | undefined;
+                            fullWidth
+                            value={desktopHttpsMode}
+                            onChange={(key) => {
+                              const value = key as DesktopHttpsMode | undefined;
                               if (value) {
                                 setDesktopHttpsMode(value);
                                 if (value !== 'imported-pem') {
@@ -1801,23 +1827,30 @@ export const SystemSettings = forwardRef<
                               }
                             }}
                             isDisabled={isSaving || desktopHttpsBusy}
-                            size="sm"
-                            variant="bordered"
-                            label={t('system.desktopHttpsMode')}
                           >
-                            <SelectItem key="self-signed">{t('system.desktopHttpsModeSelfSigned')}</SelectItem>
-                            <SelectItem key="imported-pem">{t('system.desktopHttpsModeImported')}</SelectItem>
+                            <Label>{t('system.desktopHttpsMode')}</Label>
+                            <Select.Trigger>
+                              <Select.Value />
+                              <Select.Indicator />
+                            </Select.Trigger>
+                            <Select.Popover>
+                              <ListBox>
+                                <ListBox.Item key="self-signed" id="self-signed">{t('system.desktopHttpsModeSelfSigned')}<ListBox.ItemIndicator /></ListBox.Item>
+                                <ListBox.Item key="imported-pem" id="imported-pem">{t('system.desktopHttpsModeImported')}<ListBox.ItemIndicator /></ListBox.Item>
+                              </ListBox>
+                            </Select.Popover>
                           </Select>
 
-                          <Input
-                            label={t('system.desktopHttpsPort')}
+                          <TextField
+                            fullWidth
                             value={desktopHttpsPort}
-                            onValueChange={setDesktopHttpsPort}
+                            onChange={setDesktopHttpsPort}
                             isDisabled={isSaving || desktopHttpsBusy}
-                            size="sm"
-                            variant="bordered"
                             type="number"
-                          />
+                          >
+                            <Label>{t('system.desktopHttpsPort')}</Label>
+                            <Input />
+                          </TextField>
                         </div>
 
                         <div className="space-y-3 rounded-xl bg-surface px-3 py-3">
@@ -1835,33 +1868,36 @@ export const SystemSettings = forwardRef<
                           </div>
 
                           {desktopHttpsMode === 'self-signed' ? (
-                            <Alert color="primary" variant="flat" className="text-xs">
-                              {t('system.desktopHttpsSelfSignedAuto')}
+                            <Alert status="accent" className="text-xs">
+                              <Alert.Indicator />
+                              <Alert.Content>
+                                <Alert.Description>{t('system.desktopHttpsSelfSignedAuto')}</Alert.Description>
+                              </Alert.Content>
                             </Alert>
                           ) : (
                             <div className="space-y-3">
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <Button
                                   size="sm"
-                                  variant={hasDesktopHttpsCertificateFile() ? 'solid' : 'flat'}
-                                  color={hasDesktopHttpsCertificateFile() ? 'success' : 'secondary'}
+                                  variant={hasDesktopHttpsCertificateFile() ? 'primary' : 'secondary'}
+                                  className={hasDesktopHttpsCertificateFile() ? 'bg-success text-success-foreground' : undefined}
                                   isDisabled={isSaving || desktopHttpsBusy}
-                                  startContent={hasDesktopHttpsCertificateFile() ? <FontAwesomeIcon icon={faCheck} /> : undefined}
                                   onPress={() => void handleSelectDesktopCertificateFile()}
                                 >
+                                  {hasDesktopHttpsCertificateFile() ? <FontAwesomeIcon icon={faCheck} /> : undefined}
                                   {hasDesktopHttpsCertificateFile()
                                     ? t('system.desktopHttpsCertSelected')
                                     : t('system.desktopHttpsSelectCertButton')}
                                 </Button>
                                 <Button
                                   size="sm"
-                                  variant={hasDesktopHttpsPrivateKeyFile() ? 'solid' : 'flat'}
-                                  color={hasDesktopHttpsPrivateKeyFile() ? 'success' : 'secondary'}
-                                  isLoading={desktopHttpsBusy}
+                                  variant={hasDesktopHttpsPrivateKeyFile() ? 'primary' : 'secondary'}
+                                  className={hasDesktopHttpsPrivateKeyFile() ? 'bg-success text-success-foreground' : undefined}
+                                  isPending={desktopHttpsBusy}
                                   isDisabled={isSaving || desktopHttpsBusy}
-                                  startContent={hasDesktopHttpsPrivateKeyFile() ? <FontAwesomeIcon icon={faCheck} /> : undefined}
                                   onPress={() => void handleSelectDesktopCertificateKey()}
                                 >
+                                  {desktopHttpsBusy ? <Spinner size="sm" color="current" /> : hasDesktopHttpsPrivateKeyFile() ? <FontAwesomeIcon icon={faCheck} /> : undefined}
                                   {hasDesktopHttpsPrivateKeyFile()
                                     ? t('system.desktopHttpsKeySelected')
                                     : t('system.desktopHttpsSelectKeyButton')}
@@ -1871,18 +1907,27 @@ export const SystemSettings = forwardRef<
                                 {t('system.desktopHttpsImportSplitHint')}
                               </p>
                               {hasValidImportedDesktopHttpsCertificate() && (
-                                <Alert color="success" variant="flat" className="text-xs">
-                                  {t('system.desktopHttpsImportVerified')}
+                                <Alert status="success" className="text-xs">
+                                  <Alert.Indicator />
+                                  <Alert.Content>
+                                    <Alert.Description>{t('system.desktopHttpsImportVerified')}</Alert.Description>
+                                  </Alert.Content>
                                 </Alert>
                               )}
                               {!hasValidImportedDesktopHttpsCertificate() && hasPartialDesktopHttpsImportDraft() && (
-                                <Alert color="warning" variant="flat" className="text-xs">
-                                  {t('system.desktopHttpsImportPartial')}
+                                <Alert status="warning" className="text-xs">
+                                  <Alert.Indicator />
+                                  <Alert.Content>
+                                    <Alert.Description>{t('system.desktopHttpsImportPartial')}</Alert.Description>
+                                  </Alert.Content>
                                 </Alert>
                               )}
                               {requiresImportedDesktopHttpsCertificate() && (
-                                <Alert color="warning" variant="flat" className="text-xs">
-                                  {t('system.desktopHttpsImportRequired')}
+                                <Alert status="warning" className="text-xs">
+                                  <Alert.Indicator />
+                                  <Alert.Content>
+                                    <Alert.Description>{t('system.desktopHttpsImportRequired')}</Alert.Description>
+                                  </Alert.Content>
                                 </Alert>
                               )}
                             </div>
@@ -1892,18 +1937,26 @@ export const SystemSettings = forwardRef<
                         <div className="border-t border-separator pt-4">
                           <Switch
                             isSelected={desktopHttpsRedirectExternalHttp}
-                            onValueChange={setDesktopHttpsRedirectExternalHttp}
+                            onChange={setDesktopHttpsRedirectExternalHttp}
                             isDisabled={isSaving || desktopHttpsBusy}
                             size="sm"
                           >
-                            {t('system.desktopHttpsRedirect')}
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                            <Switch.Content>
+                              <Label className="text-sm">{t('system.desktopHttpsRedirect')}</Label>
+                            </Switch.Content>
                           </Switch>
                         </div>
                       </div>
 
                       {desktopHttpsMode === 'self-signed' && desktopHttpsStatus?.usingSelfSigned && (
-                        <Alert color="warning" variant="flat" className="text-xs">
-                          {t('system.desktopHttpsSelfSignedLimitations')}
+                        <Alert status="warning" className="text-xs">
+                          <Alert.Indicator />
+                          <Alert.Content>
+                            <Alert.Description>{t('system.desktopHttpsSelfSignedLimitations')}</Alert.Description>
+                          </Alert.Content>
                         </Alert>
                       )}
 
@@ -1916,16 +1969,16 @@ export const SystemSettings = forwardRef<
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <Chip size="sm" color={getDesktopHttpsStatusColor(desktopHttpsStatus?.certificateStatus)} variant="flat">
-                          {t(`system.desktopHttpsCertificateStatusValue.${desktopHttpsStatus?.certificateStatus ?? 'missing'}`)}
+                        <Chip size="sm" color={getDesktopHttpsStatusColor(desktopHttpsStatus?.certificateStatus)} variant="soft">
+                          <Chip.Label>{t(`system.desktopHttpsCertificateStatusValue.${desktopHttpsStatus?.certificateStatus ?? 'missing'}`)}</Chip.Label>
                         </Chip>
                         {desktopHttpsStatus?.usingSelfSigned && (
-                          <Chip size="sm" color="warning" variant="flat">
-                            {t('system.desktopHttpsSelfSignedBadge')}
+                          <Chip size="sm" color="warning" variant="soft">
+                            <Chip.Label>{t('system.desktopHttpsSelfSignedBadge')}</Chip.Label>
                           </Chip>
                         )}
-                        <Chip size="sm" color={desktopHttpsStatus?.activeScheme === 'https' ? 'success' : 'default'} variant="flat">
-                          {desktopHttpsStatus?.activeScheme?.toUpperCase() || 'HTTP'}
+                        <Chip size="sm" color={desktopHttpsStatus?.activeScheme === 'https' ? 'success' : 'default'} variant="soft">
+                          <Chip.Label>{desktopHttpsStatus?.activeScheme?.toUpperCase() || 'HTTP'}</Chip.Label>
                         </Chip>
                       </div>
 
@@ -1946,11 +1999,11 @@ export const SystemSettings = forwardRef<
                           {desktopHttpsStatus?.browserAccessUrl && (
                             <Button
                               size="sm"
-                              variant="flat"
-                              startContent={<FontAwesomeIcon icon={desktopHttpsUrlCopied ? faCheck : faCopy} />}
+                              variant="tertiary"
                               isDisabled={isSaving || desktopHttpsBusy}
                               onPress={() => void copyDesktopHttpsUrl()}
                             >
+                              <FontAwesomeIcon icon={desktopHttpsUrlCopied ? faCheck : faCopy} />
                               {desktopHttpsUrlCopied ? t('system.desktopHttpsCopied') : t('system.desktopHttpsCopyUrl')}
                             </Button>
                           )}
@@ -1978,13 +2031,21 @@ export const SystemSettings = forwardRef<
         >
           <SettingsBlock>
             <div className="space-y-3">
-              <Alert color="default" variant="flat" className="text-xs">
-                {t('system.realtimeSettingsSimpleGuide')}
+              <Alert status="default" className="text-xs">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>{t('system.realtimeSettingsSimpleGuide')}</Alert.Description>
+                </Alert.Content>
               </Alert>
 
-              <Alert color="primary" variant="flat" className="text-xs">
+              <Alert status="accent" className="text-xs">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description className="block">
                 <p>{t('system.realtimeRtcDataAudioBenefitsTitle')}</p>
                 <p className="mt-1">{t('system.realtimeRtcDataAudioBenefitsDesc')}</p>
+                  </Alert.Description>
+                </Alert.Content>
               </Alert>
             </div>
           </SettingsBlock>
@@ -1998,15 +2059,11 @@ export const SystemSettings = forwardRef<
                   <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.realtimeBrowserEntryDesc')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Chip size="sm" color="primary" variant="flat">rtc-data-audio</Chip>
-                  <Chip
-                    size="sm"
-                    color={(runtimeHints?.signalingUrl || '').startsWith('wss:') ? 'success' : 'default'}
-                    variant="flat"
-                  >
-                    {(runtimeHints?.signalingUrl || '').startsWith('wss:') ? 'WSS' : 'WS'}
+                  <Chip size="sm" color="accent" variant="soft"><Chip.Label>rtc-data-audio</Chip.Label></Chip>
+                  <Chip size="sm" color={(runtimeHints?.signalingUrl || '').startsWith('wss:') ? 'success' : 'default'} variant="soft">
+                    <Chip.Label>{(runtimeHints?.signalingUrl || '').startsWith('wss:') ? 'WSS' : 'WS'}</Chip.Label>
                   </Chip>
-                  <Chip size="sm" color="default" variant="flat">fallback: ws-compat</Chip>
+                  <Chip size="sm" color="default" variant="soft"><Chip.Label>fallback: ws-compat</Chip.Label></Chip>
                 </div>
                 <div className="space-y-2">
                   <p className={SETTINGS_SUBDESC_CLASS}>{t('system.realtimeBrowserEntryCurrentLabel')}</p>
@@ -2024,19 +2081,27 @@ export const SystemSettings = forwardRef<
                   <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.realtimeTransportPolicyDesc')}</p>
                 </div>
                 <Select
-                  selectedKeys={[realtimeTransportPolicy]}
-                  onSelectionChange={(keys) => {
-                    const value = Array.from(keys)[0] as RealtimeTransportPolicy | undefined;
+                  fullWidth
+                  aria-label={t('system.realtimeTransportPolicy')}
+                  value={realtimeTransportPolicy}
+                  onChange={(key) => {
+                    const value = key as RealtimeTransportPolicy | undefined;
                     if (value) {
                       setRealtimeTransportPolicy(value);
                     }
                   }}
                   isDisabled={isSaving}
-                  size="sm"
-                  variant="bordered"
                 >
-                  <SelectItem key="auto">{t('system.realtimeTransportPolicyAuto')}</SelectItem>
-                  <SelectItem key="force-compat">{t('system.realtimeTransportPolicyCompat')}</SelectItem>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      <ListBox.Item key="auto" id="auto">{t('system.realtimeTransportPolicyAuto')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item key="force-compat" id="force-compat">{t('system.realtimeTransportPolicyCompat')}<ListBox.ItemIndicator /></ListBox.Item>
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
                 <p className={SETTINGS_MUTED_CLASS}>
                   {realtimeTransportPolicy === 'force-compat'
@@ -2052,43 +2117,37 @@ export const SystemSettings = forwardRef<
                   <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.rtcDataAudioPublicUdpDesc')}</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_180px]">
-                  <Input
+                  <TextField
+                    fullWidth
                     value={rtcDataAudioPublicHost}
-                    onValueChange={setRtcDataAudioPublicHost}
-                    placeholder={t('system.rtcDataAudioPublicHostPlaceholder')}
+                    onChange={setRtcDataAudioPublicHost}
                     isDisabled={isSaving}
-                    size="sm"
-                    variant="bordered"
-                    label={t('system.rtcDataAudioPublicHostLabel')}
-                  />
-                  <Input
+                  >
+                    <Label>{t('system.rtcDataAudioPublicHostLabel')}</Label>
+                    <Input placeholder={t('system.rtcDataAudioPublicHostPlaceholder')} />
+                  </TextField>
+                  <TextField
+                    fullWidth
                     value={rtcDataAudioPublicUdpPort}
-                    onValueChange={setRtcDataAudioPublicUdpPort}
-                    placeholder={String(rtcDataAudioRuntime?.localUdpPort ?? 50110)}
+                    onChange={setRtcDataAudioPublicUdpPort}
                     isDisabled={isSaving}
-                    size="sm"
-                    variant="bordered"
                     type="number"
-                    min={1}
-                    max={65535}
-                    label={t('system.rtcDataAudioPublicUdpPortLabel')}
-                  />
+                  >
+                    <Label>{t('system.rtcDataAudioPublicUdpPortLabel')}</Label>
+                    <Input placeholder={String(rtcDataAudioRuntime?.localUdpPort ?? 50110)} min={1} max={65535} />
+                  </TextField>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Chip
-                    size="sm"
-                    color={rtcDataAudioRuntime?.publicCandidateEnabled ? 'success' : 'default'}
-                    variant="flat"
-                  >
-                    {rtcDataAudioRuntime?.publicCandidateEnabled
+                  <Chip size="sm" color={rtcDataAudioRuntime?.publicCandidateEnabled ? 'success' : 'default'} variant="soft">
+                    <Chip.Label>{rtcDataAudioRuntime?.publicCandidateEnabled
                       ? t('system.rtcDataAudioPublicCandidateEnabled')
-                      : t('system.rtcDataAudioPublicCandidateDisabled')}
+                      : t('system.rtcDataAudioPublicCandidateDisabled')}</Chip.Label>
                   </Chip>
-                  <Chip size="sm" color="primary" variant="flat">
-                    {t('system.rtcDataAudioLocalUdpPort', { port: rtcDataAudioRuntime?.localUdpPort ?? 50110 })}
+                  <Chip size="sm" color="accent" variant="soft">
+                    <Chip.Label>{t('system.rtcDataAudioLocalUdpPort', { port: rtcDataAudioRuntime?.localUdpPort ?? 50110 })}</Chip.Label>
                   </Chip>
-                  <Chip size="sm" color="default" variant="flat">
-                    {t('system.rtcDataAudioPublicEndpoint', { endpoint: rtcPublicEndpointLabel })}
+                  <Chip size="sm" color="default" variant="soft">
+                    <Chip.Label>{t('system.rtcDataAudioPublicEndpoint', { endpoint: rtcPublicEndpointLabel })}</Chip.Label>
                   </Chip>
                 </div>
                 <p className={SETTINGS_MUTED_CLASS}>
@@ -2105,13 +2164,21 @@ export const SystemSettings = forwardRef<
 
           <SettingsBlock>
             <div className="space-y-3">
-              <Alert color="warning" variant="flat" className="text-xs">
+              <Alert status="warning" className="text-xs">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description className="block">
                 <p>{t('system.realtimeFrpHintTitle')}</p>
                 <p className="mt-1">{t('system.realtimeFrpHintDesc')}</p>
+                  </Alert.Description>
+                </Alert.Content>
               </Alert>
 
-              <Alert color="default" variant="flat" className="text-xs">
-                {t('system.realtimeRtcDataAudioApplyHint')}
+              <Alert status="default" className="text-xs">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>{t('system.realtimeRtcDataAudioApplyHint')}</Alert.Description>
+                </Alert.Content>
               </Alert>
             </div>
           </SettingsBlock>
@@ -2123,7 +2190,7 @@ export const SystemSettings = forwardRef<
                   <h5 className={SETTINGS_SUBTITLE_CLASS}>{t('system.realtimeAdminGuideTitle')}</h5>
                   <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.realtimeAdminGuideDesc')}</p>
                 </div>
-                <Chip size="sm" color="default" variant="flat">{t('system.realtimeAdminOnly')}</Chip>
+                <Chip size="sm" color="default" variant="soft"><Chip.Label>{t('system.realtimeAdminOnly')}</Chip.Label></Chip>
               </summary>
 
               <div className="mt-4 space-y-3">
@@ -2131,14 +2198,10 @@ export const SystemSettings = forwardRef<
                   <div className={`${SETTINGS_PANEL_CLASS} py-2`}>
                     <p className={SETTINGS_SUBDESC_CLASS}>{t('system.realtimeCurrentPolicyLabel')}</p>
                     <div className="mt-2">
-                      <Chip
-                        size="sm"
-                        color={realtimeTransportPolicy === 'force-compat' ? 'warning' : 'primary'}
-                        variant="flat"
-                      >
-                        {realtimeTransportPolicy === 'force-compat'
+                      <Chip size="sm" color={realtimeTransportPolicy === 'force-compat' ? 'warning' : 'accent'} variant="soft">
+                        <Chip.Label>{realtimeTransportPolicy === 'force-compat'
                           ? t('system.realtimeTransportPolicyCompat')
-                          : t('system.realtimeTransportPolicyAuto')}
+                          : t('system.realtimeTransportPolicyAuto')}</Chip.Label>
                       </Chip>
                     </div>
                   </div>
@@ -2146,12 +2209,8 @@ export const SystemSettings = forwardRef<
                   <div className={`${SETTINGS_PANEL_CLASS} py-2`}>
                     <p className={SETTINGS_SUBDESC_CLASS}>{t('system.realtimeCurrentPathLabel')}</p>
                     <div className="mt-2">
-                      <Chip
-                        size="sm"
-                        color={(realtimeRuntime?.radioReceiveTransport ?? 'ws-compat') === 'rtc-data-audio' ? 'primary' : 'warning'}
-                        variant="flat"
-                      >
-                        {getRealtimeTransportLabel(realtimeRuntime?.radioReceiveTransport ?? null, t)}
+                      <Chip size="sm" color={(realtimeRuntime?.radioReceiveTransport ?? 'ws-compat') === 'rtc-data-audio' ? 'accent' : 'warning'} variant="soft">
+                        <Chip.Label>{getRealtimeTransportLabel(realtimeRuntime?.radioReceiveTransport ?? null, t)}</Chip.Label>
                       </Chip>
                     </div>
                     <p className={`mt-2 ${SETTINGS_MUTED_CLASS}`}>{t('system.realtimeCurrentPathHint')}</p>
@@ -2160,14 +2219,10 @@ export const SystemSettings = forwardRef<
                   <div className={`${SETTINGS_PANEL_CLASS} py-2`}>
                     <p className={SETTINGS_SUBDESC_CLASS}>{t('system.rtcDataAudioPublicUdpTitle')}</p>
                     <div className="mt-2">
-                      <Chip
-                        size="sm"
-                        color={rtcDataAudioRuntime?.publicCandidateEnabled ? 'success' : 'default'}
-                        variant="flat"
-                      >
-                        {rtcDataAudioRuntime?.publicCandidateEnabled
+                      <Chip size="sm" color={rtcDataAudioRuntime?.publicCandidateEnabled ? 'success' : 'default'} variant="soft">
+                        <Chip.Label>{rtcDataAudioRuntime?.publicCandidateEnabled
                           ? t('system.rtcDataAudioPublicCandidateEnabled')
-                          : t('system.rtcDataAudioPublicCandidateDisabled')}
+                          : t('system.rtcDataAudioPublicCandidateDisabled')}</Chip.Label>
                       </Chip>
                     </div>
                     <p className={`mt-2 ${SETTINGS_MUTED_CLASS}`}>{rtcPublicEndpointLabel}</p>
@@ -2233,11 +2288,14 @@ export const SystemSettings = forwardRef<
             control={(
               <Switch
                 isSelected={decodeWhileTransmitting}
-                onValueChange={setDecodeWhileTransmitting}
+                onChange={setDecodeWhileTransmitting}
                 isDisabled={isSaving}
                 size="sm"
-                color={decodeWhileTransmitting ? 'warning' : 'success'}
-              />
+              >
+                <Switch.Control className={decodeWhileTransmitting ? 'bg-warning' : undefined}>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
             )}
           />
         </SettingsSection>
@@ -2254,20 +2312,19 @@ export const SystemSettings = forwardRef<
                   {t('system.maxSameTransmissionCountDesc')}
                 </p>
               </div>
-              <Input
+              <TextField
+                fullWidth
                 type="number"
-                min={MIN_MAX_SAME_TRANSMISSION_COUNT}
-                max={MAX_MAX_SAME_TRANSMISSION_COUNT}
-                step={1}
                 value={maxSameTransmissionCountDraft}
-                onValueChange={handleMaxSameTransmissionCountChange}
+                onChange={handleMaxSameTransmissionCountChange}
                 onBlur={commitMaxSameTransmissionCountDraft}
                 isDisabled={isSaving}
-                label={t('system.maxSameTransmissionCountField')}
-                description={t('system.maxSameTransmissionCountHint')}
                 className="w-full md:w-72"
-                variant="bordered"
-              />
+              >
+                <Label>{t('system.maxSameTransmissionCountField')}</Label>
+                <Input min={MIN_MAX_SAME_TRANSMISSION_COUNT} max={MAX_MAX_SAME_TRANSMISSION_COUNT} step={1} />
+                <Description>{t('system.maxSameTransmissionCountHint')}</Description>
+              </TextField>
             </div>
           </SettingsBlock>
         </SettingsSection>
@@ -2291,11 +2348,14 @@ export const SystemSettings = forwardRef<
             control={(
               <Switch
                 isSelected={spectrumWhileTransmitting}
-                onValueChange={setSpectrumWhileTransmitting}
+                onChange={setSpectrumWhileTransmitting}
                 isDisabled={isSaving}
                 size="sm"
-                color={spectrumWhileTransmitting ? 'success' : 'warning'}
-              />
+              >
+                <Switch.Control className={spectrumWhileTransmitting ? 'bg-success' : undefined}>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
             )}
           />
         </SettingsSection>
@@ -2310,21 +2370,29 @@ export const SystemSettings = forwardRef<
           <SettingsBlock>
             <div className="flex items-center gap-3">
               <Select
-                label={t('system.decodeDepth')}
-                selectedKeys={[String(decodeWindowState.decodeDepth)]}
-                onSelectionChange={(keys) => {
-                  const value = Number(Array.from(keys)[0]);
+                fullWidth
+                value={String(decodeWindowState.decodeDepth)}
+                onChange={(key) => {
+                  const value = Number(key);
                   if (Number.isInteger(value) && value >= 1 && value <= 3) {
                     setDecodeWindowState(prev => ({ ...prev, decodeDepth: value }));
                   }
                 }}
                 isDisabled={isSaving}
-                variant="bordered"
                 className="flex-1"
               >
-                <SelectItem key="1" textValue={t('system.decodeDepthFast')}>{t('system.decodeDepthFast')}</SelectItem>
-                <SelectItem key="2" textValue={t('system.decodeDepthNormal')}>{t('system.decodeDepthNormal')}</SelectItem>
-                <SelectItem key="3" textValue={t('system.decodeDepthDeep')}>{t('system.decodeDepthDeep')}</SelectItem>
+                <Label>{t('system.decodeDepth')}</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    <ListBox.Item key="1" id="1" textValue={t('system.decodeDepthFast')}>{t('system.decodeDepthFast')}<ListBox.ItemIndicator /></ListBox.Item>
+                    <ListBox.Item key="2" id="2" textValue={t('system.decodeDepthNormal')}>{t('system.decodeDepthNormal')}<ListBox.ItemIndicator /></ListBox.Item>
+                    <ListBox.Item key="3" id="3" textValue={t('system.decodeDepthDeep')}>{t('system.decodeDepthDeep')}<ListBox.ItemIndicator /></ListBox.Item>
+                  </ListBox>
+                </Select.Popover>
               </Select>
             </div>
           </SettingsBlock>
@@ -2334,10 +2402,10 @@ export const SystemSettings = forwardRef<
             <div className="space-y-2">
               <div className="flex items-center gap-3">
                 <Select
-                  label={t('system.ft8DecodeWindow')}
-                  selectedKeys={[decodeWindowState.ft8Preset]}
-                  onSelectionChange={(keys) => {
-                    const value = Array.from(keys)[0] as string;
+                  fullWidth
+                  value={decodeWindowState.ft8Preset}
+                  onChange={(key) => {
+                    const value = key as string;
                     if (value) {
                       setDecodeWindowState(prev => ({
                         ...prev,
@@ -2349,14 +2417,22 @@ export const SystemSettings = forwardRef<
                     }
                   }}
                   isDisabled={isSaving}
-                  variant="bordered"
                   className="flex-1"
                 >
-                  <SelectItem key="maximum" textValue={t('system.presetMaximum')}>{t('system.presetMaximum')}</SelectItem>
-                  <SelectItem key="balanced" textValue={`${t('system.presetBalanced')}${t('system.presetDefault')}`}>{t('system.presetBalanced')}{t('system.presetDefault')}</SelectItem>
-                  <SelectItem key="lightweight" textValue={t('system.presetLightweight')}>{t('system.presetLightweight')}</SelectItem>
-                  <SelectItem key="minimum" textValue={t('system.presetMinimum')}>{t('system.presetMinimum')}</SelectItem>
-                  <SelectItem key="custom" textValue={t('system.presetCustom')}>{t('system.presetCustom')}</SelectItem>
+                  <Label>{t('system.ft8DecodeWindow')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      <ListBox.Item key="maximum" id="maximum" textValue={t('system.presetMaximum')}>{t('system.presetMaximum')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item key="balanced" id="balanced" textValue={`${t('system.presetBalanced')}${t('system.presetDefault')}`}>{t('system.presetBalanced')}{t('system.presetDefault')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item key="lightweight" id="lightweight" textValue={t('system.presetLightweight')}>{t('system.presetLightweight')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item key="minimum" id="minimum" textValue={t('system.presetMinimum')}>{t('system.presetMinimum')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item key="custom" id="custom" textValue={t('system.presetCustom')}>{t('system.presetCustom')}<ListBox.ItemIndicator /></ListBox.Item>
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
               </div>
               {(() => {
@@ -2365,7 +2441,7 @@ export const SystemSettings = forwardRef<
                 return (
                   <div className="flex items-center gap-2 text-xs text-muted">
                     <span>{t('system.decodesPerSlot', { count })}</span>
-                    <Chip size="sm" color={cpuInfo.color} variant="flat">{cpuInfo.label}</Chip>
+                    <Chip size="sm" color={cpuInfo.color} variant="soft"><Chip.Label>{cpuInfo.label}</Chip.Label></Chip>
                   </div>
                 );
               })()}
@@ -2377,10 +2453,10 @@ export const SystemSettings = forwardRef<
             <div className="space-y-2">
               <div className="flex items-center gap-3">
                 <Select
-                  label={t('system.ft4DecodeWindow')}
-                  selectedKeys={[decodeWindowState.ft4Preset]}
-                  onSelectionChange={(keys) => {
-                    const value = Array.from(keys)[0] as string;
+                  fullWidth
+                  value={decodeWindowState.ft4Preset}
+                  onChange={(key) => {
+                    const value = key as string;
                     if (value) {
                       setDecodeWindowState(prev => ({
                         ...prev,
@@ -2392,12 +2468,20 @@ export const SystemSettings = forwardRef<
                     }
                   }}
                   isDisabled={isSaving}
-                  variant="bordered"
                   className="flex-1"
                 >
-                  <SelectItem key="maximum" textValue={t('system.presetMaximum')}>{t('system.presetMaximum')}</SelectItem>
-                  <SelectItem key="balanced" textValue={`${t('system.presetBalanced')}${t('system.presetDefault')}`}>{t('system.presetBalanced')}{t('system.presetDefault')}</SelectItem>
-                  <SelectItem key="custom" textValue={t('system.presetCustom')}>{t('system.presetCustom')}</SelectItem>
+                  <Label>{t('system.ft4DecodeWindow')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      <ListBox.Item key="maximum" id="maximum" textValue={t('system.presetMaximum')}>{t('system.presetMaximum')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item key="balanced" id="balanced" textValue={`${t('system.presetBalanced')}${t('system.presetDefault')}`}>{t('system.presetBalanced')}{t('system.presetDefault')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item key="custom" id="custom" textValue={t('system.presetCustom')}>{t('system.presetCustom')}<ListBox.ItemIndicator /></ListBox.Item>
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
               </div>
               {(() => {
@@ -2406,7 +2490,7 @@ export const SystemSettings = forwardRef<
                 return (
                   <div className="flex items-center gap-2 text-xs text-muted">
                     <span>{t('system.decodesPerSlot', { count })}</span>
-                    <Chip size="sm" color={cpuInfo.color} variant="flat">{cpuInfo.label}</Chip>
+                    <Chip size="sm" color={cpuInfo.color} variant="soft"><Chip.Label>{cpuInfo.label}</Chip.Label></Chip>
                   </div>
                 );
               })()}
@@ -2420,11 +2504,11 @@ export const SystemSettings = forwardRef<
                 <p className={SETTINGS_SUBTITLE_CLASS}>FT8 {t('system.presetCustom')}</p>
                 {decodeWindowState.ft8CustomWindows.map((offset, idx) => (
                   <div key={idx} className="flex items-center gap-2">
-                    <Input
-                      label={t('system.windowOffset', { idx: idx + 1 })}
+                    <TextField
+                      fullWidth
                       type="number"
                       value={String(offset)}
-                      onValueChange={(v) => {
+                      onChange={(v) => {
                         const val = parseInt(v) || 0;
                         setDecodeWindowState(prev => {
                           const windows = [...prev.ft8CustomWindows];
@@ -2433,15 +2517,17 @@ export const SystemSettings = forwardRef<
                         });
                       }}
                       isDisabled={isSaving}
-                      size="sm"
-                      variant="bordered"
                       className="flex-1"
-                      endContent={<span className="text-xs text-muted/75">{t('system.offsetUnit')}</span>}
-                    />
+                    >
+                      <Label>{t('system.windowOffset', { idx: idx + 1 })}</Label>
+                      <InputGroup>
+                        <InputGroup.Input />
+                        <InputGroup.Suffix>{<span className="text-xs text-muted/75">{t('system.offsetUnit')}</span>}</InputGroup.Suffix>
+                      </InputGroup>
+                    </TextField>
                     <Button
                       size="sm"
-                      variant="light"
-                      color="danger"
+                      variant="danger-soft"
                       isIconOnly
                       isDisabled={isSaving || decodeWindowState.ft8CustomWindows.length <= 1}
                       onPress={() => {
@@ -2450,7 +2536,7 @@ export const SystemSettings = forwardRef<
                           ft8CustomWindows: prev.ft8CustomWindows.filter((_, i) => i !== idx),
                         }));
                       }}
-                      title={t('system.removeWindow')}
+                      aria-label={t('system.removeWindow')}
                     >
                       ×
                     </Button>
@@ -2459,7 +2545,7 @@ export const SystemSettings = forwardRef<
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    variant="flat"
+                    variant="tertiary"
                     isDisabled={isSaving || decodeWindowState.ft8CustomWindows.length >= 8}
                     onPress={() => {
                       setDecodeWindowState(prev => ({
@@ -2472,7 +2558,7 @@ export const SystemSettings = forwardRef<
                   </Button>
                   <Button
                     size="sm"
-                    variant="flat"
+                    variant="tertiary"
                     isDisabled={isSaving}
                     onPress={() => {
                       setDecodeWindowState(prev => ({
@@ -2498,11 +2584,11 @@ export const SystemSettings = forwardRef<
                 <p className={SETTINGS_SUBTITLE_CLASS}>FT4 {t('system.presetCustom')}</p>
                 {decodeWindowState.ft4CustomWindows.map((offset, idx) => (
                   <div key={idx} className="flex items-center gap-2">
-                    <Input
-                      label={t('system.windowOffset', { idx: idx + 1 })}
+                    <TextField
+                      fullWidth
                       type="number"
                       value={String(offset)}
-                      onValueChange={(v) => {
+                      onChange={(v) => {
                         const val = parseInt(v) || 0;
                         setDecodeWindowState(prev => {
                           const windows = [...prev.ft4CustomWindows];
@@ -2511,15 +2597,17 @@ export const SystemSettings = forwardRef<
                         });
                       }}
                       isDisabled={isSaving}
-                      size="sm"
-                      variant="bordered"
                       className="flex-1"
-                      endContent={<span className="text-xs text-muted/75">{t('system.offsetUnit')}</span>}
-                    />
+                    >
+                      <Label>{t('system.windowOffset', { idx: idx + 1 })}</Label>
+                      <InputGroup>
+                        <InputGroup.Input />
+                        <InputGroup.Suffix>{<span className="text-xs text-muted/75">{t('system.offsetUnit')}</span>}</InputGroup.Suffix>
+                      </InputGroup>
+                    </TextField>
                     <Button
                       size="sm"
-                      variant="light"
-                      color="danger"
+                      variant="danger-soft"
                       isIconOnly
                       isDisabled={isSaving || decodeWindowState.ft4CustomWindows.length <= 1}
                       onPress={() => {
@@ -2528,7 +2616,7 @@ export const SystemSettings = forwardRef<
                           ft4CustomWindows: prev.ft4CustomWindows.filter((_, i) => i !== idx),
                         }));
                       }}
-                      title={t('system.removeWindow')}
+                      aria-label={t('system.removeWindow')}
                     >
                       ×
                     </Button>
@@ -2537,7 +2625,7 @@ export const SystemSettings = forwardRef<
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    variant="flat"
+                    variant="tertiary"
                     isDisabled={isSaving || decodeWindowState.ft4CustomWindows.length >= 8}
                     onPress={() => {
                       setDecodeWindowState(prev => ({
@@ -2550,7 +2638,7 @@ export const SystemSettings = forwardRef<
                   </Button>
                   <Button
                     size="sm"
-                    variant="flat"
+                    variant="tertiary"
                     isDisabled={isSaving}
                     onPress={() => {
                       setDecodeWindowState(prev => ({
@@ -2581,13 +2669,13 @@ export const SystemSettings = forwardRef<
                 {pskrConfig?.enabled && pskrStatus && (
                   <span className="flex flex-wrap gap-1">
                     {pskrStatus.configValid ? (
-                      <Chip size="sm" color="success" variant="flat">{t('system.configValid')}</Chip>
+                      <Chip size="sm" color="success" variant="soft"><Chip.Label>{t('system.configValid')}</Chip.Label></Chip>
                     ) : (
-                      <Chip size="sm" color="warning" variant="flat">{t('system.configIncomplete')}</Chip>
+                      <Chip size="sm" color="warning" variant="soft"><Chip.Label>{t('system.configIncomplete')}</Chip.Label></Chip>
                     )}
                     {pskrStatus.pendingSpots > 0 && (
-                      <Chip size="sm" color="primary" variant="flat">
-                        {t('system.pendingSpots', { count: pskrStatus.pendingSpots })}
+                      <Chip size="sm" color="accent" variant="soft">
+                        <Chip.Label>{t('system.pendingSpots', { count: pskrStatus.pendingSpots })}</Chip.Label>
                       </Chip>
                     )}
                   </span>
@@ -2613,11 +2701,14 @@ export const SystemSettings = forwardRef<
             control={(
               <Switch
                 isSelected={pskrConfig?.enabled ?? false}
-                onValueChange={(enabled) => updatePskrConfig({ enabled })}
+                onChange={(enabled) => updatePskrConfig({ enabled })}
                 isDisabled={isSaving || !pskrConfig}
                 size="sm"
-                color={pskrConfig?.enabled ? 'success' : 'default'}
-              />
+              >
+                <Switch.Control className={pskrConfig?.enabled ? 'bg-success' : undefined}>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
             )}
           />
 
@@ -2632,30 +2723,30 @@ export const SystemSettings = forwardRef<
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <Input
-                      label={t('system.rxCallsign')}
-                      placeholder={t('system.rxCallsignPlaceholder')}
+                    <TextField
+                      fullWidth
                       value={pskrConfig.receiverCallsign}
-                      onValueChange={(v) => updatePskrConfig({ receiverCallsign: v.toUpperCase() })}
+                      onChange={(v) => updatePskrConfig({ receiverCallsign: v.toUpperCase() })}
                       isDisabled={isSaving}
-                      size="sm"
-                      variant="bordered"
-                      description={pskrStatus?.activeCallsign && !pskrConfig.receiverCallsign
-                        ? t('system.willUse', { val: pskrStatus.activeCallsign })
-                        : undefined}
-                    />
-                    <Input
-                      label={t('system.rxLocator')}
-                      placeholder={t('system.rxLocatorPlaceholder')}
+                    >
+                      <Label>{t('system.rxCallsign')}</Label>
+                      <Input placeholder={t('system.rxCallsignPlaceholder')} />
+                      {pskrStatus?.activeCallsign && !pskrConfig.receiverCallsign && (
+                        <Description>{t('system.willUse', { val: pskrStatus.activeCallsign })}</Description>
+                      )}
+                    </TextField>
+                    <TextField
+                      fullWidth
                       value={pskrConfig.receiverLocator}
-                      onValueChange={(v) => updatePskrConfig({ receiverLocator: v.toUpperCase() })}
+                      onChange={(v) => updatePskrConfig({ receiverLocator: v.toUpperCase() })}
                       isDisabled={isSaving}
-                      size="sm"
-                      variant="bordered"
-                      description={pskrStatus?.activeLocator && !pskrConfig.receiverLocator
-                        ? t('system.willUse', { val: pskrStatus.activeLocator })
-                        : undefined}
-                    />
+                    >
+                      <Label>{t('system.rxLocator')}</Label>
+                      <Input placeholder={t('system.rxLocatorPlaceholder')} />
+                      {pskrStatus?.activeLocator && !pskrConfig.receiverLocator && (
+                        <Description>{t('system.willUse', { val: pskrStatus.activeLocator })}</Description>
+                      )}
+                    </TextField>
                   </div>
                 </div>
 
@@ -2665,12 +2756,8 @@ export const SystemSettings = forwardRef<
                       <p className={SETTINGS_MUTED_CLASS}>03</p>
                       <h5 className={SETTINGS_SUBTITLE_CLASS}>{t('system.runningStatus')}</h5>
                     </div>
-                    <Chip
-                      size="sm"
-                      color={pskrStatus?.isReporting ? 'primary' : 'default'}
-                      variant="flat"
-                    >
-                      {pskrStatus?.isReporting ? t('system.reporting') : t('system.waiting')}
+                    <Chip size="sm" color={pskrStatus?.isReporting ? 'accent' : 'default'} variant="soft">
+                      <Chip.Label>{pskrStatus?.isReporting ? t('system.reporting') : t('system.waiting')}</Chip.Label>
                     </Chip>
                   </div>
 
@@ -2714,34 +2801,41 @@ export const SystemSettings = forwardRef<
                     <h5 className={SETTINGS_SUBTITLE_CLASS}>{t('system.optionalConfig')}</h5>
                   </div>
 
-                  <Input
-                    label={t('system.antennaInfo')}
-                    placeholder={t('system.antennaInfoPlaceholder')}
+                  <TextField
+                    fullWidth
                     value={pskrConfig.antennaInformation}
-                    onValueChange={(v) => updatePskrConfig({ antennaInformation: v })}
+                    onChange={(v) => updatePskrConfig({ antennaInformation: v })}
                     isDisabled={isSaving}
-                    size="sm"
-                    variant="bordered"
                     maxLength={64}
-                  />
+                  >
+                    <Label>{t('system.antennaInfo')}</Label>
+                    <Input placeholder={t('system.antennaInfoPlaceholder')} />
+                  </TextField>
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <Select
-                      label={t('system.reportInterval')}
-                      selectedKeys={[String(pskrConfig.reportIntervalSeconds)]}
-                      onSelectionChange={(keys) => {
-                        const value = Array.from(keys)[0] as string;
+                      fullWidth
+                      value={String(pskrConfig.reportIntervalSeconds)}
+                      onChange={(key) => {
+                        const value = key as string;
                         if (value) {
                           updatePskrConfig({ reportIntervalSeconds: parseInt(value) });
                         }
                       }}
                       isDisabled={isSaving}
-                      size="sm"
-                      variant="bordered"
                     >
-                      {REPORT_INTERVAL_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value}>{opt.label}</SelectItem>
-                      ))}
+                      <Label>{t('system.reportInterval')}</Label>
+                      <Select.Trigger>
+                        <Select.Value />
+                        <Select.Indicator />
+                      </Select.Trigger>
+                      <Select.Popover>
+                        <ListBox>
+                          {REPORT_INTERVAL_OPTIONS.map((opt) => (
+                            <ListBox.Item key={opt.value} id={opt.value}>{opt.label}<ListBox.ItemIndicator /></ListBox.Item>
+                          ))}
+                        </ListBox>
+                      </Select.Popover>
                     </Select>
 
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-3">
@@ -2751,11 +2845,14 @@ export const SystemSettings = forwardRef<
                       </div>
                       <Switch
                         isSelected={pskrConfig.useTestServer}
-                        onValueChange={(v) => updatePskrConfig({ useTestServer: v })}
+                        onChange={(v) => updatePskrConfig({ useTestServer: v })}
                         isDisabled={isSaving}
                         size="sm"
-                        color="warning"
-                      />
+                      >
+                        <Switch.Control className={pskrConfig.useTestServer ? 'bg-warning' : undefined}>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch>
                     </div>
                   </div>
                 </div>
@@ -2774,11 +2871,14 @@ export const SystemSettings = forwardRef<
             control={(
               <Switch
                 isSelected={pskrReception?.enabled ?? false}
-                onValueChange={(enabled) => setPskrReception((current) => (current ? { ...current, enabled } : current))}
+                onChange={(enabled) => setPskrReception((current) => (current ? { ...current, enabled } : current))}
                 isDisabled={isSaving || !pskrReception}
                 size="sm"
-                color={pskrReception?.enabled ? 'success' : 'default'}
-              />
+              >
+                <Switch.Control className={pskrReception?.enabled ? 'bg-success' : undefined}>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
             )}
           />
         </SettingsSection>
@@ -2793,18 +2893,27 @@ export const SystemSettings = forwardRef<
               description={t('system.closeBehaviorDesc')}
             >
               <Select
-                selectedKeys={[closeBehavior]}
-                onSelectionChange={(keys) => {
-                  const value = Array.from(keys)[0] as string;
+                fullWidth
+                aria-label={t('system.closeBehavior')}
+                value={closeBehavior}
+                onChange={(key) => {
+                  const value = key as string;
                   if (value) setCloseBehavior(value);
                 }}
                 isDisabled={isSaving}
-                variant="bordered"
                 className="max-w-xs"
               >
-                <SelectItem key="ask">{t('system.closeBehaviorAsk')}</SelectItem>
-                <SelectItem key="tray">{t('system.closeBehaviorTray')}</SelectItem>
-                <SelectItem key="quit">{t('system.closeBehaviorQuit')}</SelectItem>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    <ListBox.Item key="ask" id="ask">{t('system.closeBehaviorAsk')}<ListBox.ItemIndicator /></ListBox.Item>
+                    <ListBox.Item key="tray" id="tray">{t('system.closeBehaviorTray')}<ListBox.ItemIndicator /></ListBox.Item>
+                    <ListBox.Item key="quit" id="quit">{t('system.closeBehaviorQuit')}<ListBox.ItemIndicator /></ListBox.Item>
+                  </ListBox>
+                </Select.Popover>
               </Select>
             </SettingsRow>
             {hasDesktopCapability('stations') && (
@@ -2813,7 +2922,7 @@ export const SystemSettings = forwardRef<
                 description={t('system.desktopStationsDesc')}
               >
                 <Button
-                  variant="bordered"
+                  variant="outline"
                   onPress={() => { void openStationManager(); }}
                 >
                   {t('system.desktopStationsOpen')}

@@ -30,15 +30,15 @@ export const ReceiptIdField: React.FC<{ uploadId: string; size?: 'sm' | 'md' }> 
       </code>
       <Button
         size="sm"
-        variant="flat"
-        color={copied ? 'success' : copied === false ? 'danger' : 'default'}
+        variant={copied === false ? 'danger-soft' : 'tertiary'}
+        className={copied ? 'text-success' : undefined}
         isIconOnly={size === 'sm'}
         aria-label={t('helpImprove.receiptCopy')}
-        startContent={size === 'sm' ? undefined : <FontAwesomeIcon icon={copied ? faCheck : faCopy} />}
         onPress={() => void handleCopy()}
       >
+        <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
         {size === 'sm'
-          ? <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
+          ? null
           : copied
             ? t('helpImprove.receiptCopied')
             : copied === false
@@ -73,7 +73,8 @@ export const DiagnosticUploadHistoryList: React.FC<DiagnosticUploadHistoryListPr
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-danger">
         <span>{t('helpImprove.history.loadFailed')}</span>
-        <Button size="sm" variant="flat" color="danger" startContent={<FontAwesomeIcon icon={faArrowRotateRight} />} onPress={onRetry}>
+        <Button size="sm" variant="danger-soft" onPress={onRetry}>
+          <FontAwesomeIcon icon={faArrowRotateRight} />
           {t('helpImprove.retry')}
         </Button>
       </div>
@@ -95,10 +96,12 @@ export const DiagnosticUploadHistoryList: React.FC<DiagnosticUploadHistoryListPr
               <span className="text-muted">
                 {t('helpImprove.history.summary', { source: sourceLabel(entry), lines: entry.lineCount })}
               </span>
-              <Chip size="sm" variant="flat" color={expired ? 'default' : 'success'}>
-                {expired
-                  ? t('helpImprove.history.expired')
-                  : t('helpImprove.history.retainedUntil', { until: new Date(entry.retainedUntil).toLocaleDateString() })}
+              <Chip size="sm" variant="soft" color={expired ? 'default' : 'success'}>
+                <Chip.Label>
+                  {expired
+                    ? t('helpImprove.history.expired')
+                    : t('helpImprove.history.retainedUntil', { until: new Date(entry.retainedUntil).toLocaleDateString() })}
+                </Chip.Label>
               </Chip>
             </div>
             {entry.feedback && (

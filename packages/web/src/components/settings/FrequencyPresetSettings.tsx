@@ -1,23 +1,7 @@
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  Button,
-  Chip,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Tab,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-  Tabs,
-} from '@heroui/react';
+import { Button, Chip, Modal, Table, Tabs } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faTrash, faArrowUp, faArrowDown, faUndo, faEdit } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
@@ -30,6 +14,9 @@ import { formatToneSquelch } from '../../utils/toneSquelch';
 import { formatFrequencyMHz } from '../../utils/frequencyMHz';
 
 const logger = createLogger('FrequencyPresetSettings');
+
+// Compact rows, matching the denser table the settings tab used before.
+const CELL_CLASS = 'h-10 py-1.5';
 
 export interface FrequencyPresetSettingsRef {
   hasUnsavedChanges: () => boolean;
@@ -316,115 +303,113 @@ export const FrequencyPresetSettings = forwardRef<
       realIndex: indices[filteredIdx],
     }));
 
+    // The settings content area is the scroll container: the table must not
+    // create its own (overflow-visible), so the sticky header pins to the top
+    // of the dialog content while the presets scroll under it.
     return (
-      <Table
-        aria-label={t('freqPresets.title')}
-        isCompact
-        isHeaderSticky
-        removeWrapper
-        classNames={{
-          base: 'overflow-visible',
-          table: 'min-w-full',
-          thead: 'sticky top-0 z-20 [&>tr:first-child]:shadow-sm [&>tr:last-child]:hidden',
-          th: 'h-9 bg-default-soft py-1.5 text-muted',
-          td: 'h-10 py-1.5',
-        }}
-      >
-        <TableHeader columns={columns}>
-          {(column) => (
-            <TableColumn key={column.key} align={column.key === 'actions' ? 'end' : 'start'}>
-              {column.label}
-            </TableColumn>
-          )}
-        </TableHeader>
-        <TableBody items={rows} emptyContent={t('freqPresets.empty')}>
-          {(row) => (
-            <TableRow key={row.key}>
-              {(columnKey) => {
-                const preset = row.preset;
-                const realIndex = row.realIndex;
-                const isFirst = row.filteredIdx === 0;
-                const isLast = row.filteredIdx === items.length - 1;
+      <Table variant="secondary" className="overflow-visible">
+        <Table.ScrollContainer className="overflow-visible">
+          <Table.Content aria-label={t('freqPresets.title')} className="min-w-full">
+            <Table.Header columns={columns} className="sticky top-0 z-20 [&>tr]:shadow-sm">
+              {(column) => (
+                <Table.Column
+                  id={column.key}
+                  isRowHeader={column.key === 'frequency'}
+                  className={`h-9 bg-default-soft py-1.5 text-muted ${column.key === 'actions' ? 'text-end' : ''}`}
+                >
+                  {column.label}
+                </Table.Column>
+              )}
+            </Table.Header>
+            <Table.Body items={rows} renderEmptyState={() => t('freqPresets.empty')}>
+              {(row) => (
+                <Table.Row id={row.key} columns={columns}>
+                  {(column) => {
+                    const preset = row.preset;
+                    const realIndex = row.realIndex;
+                    const isFirst = row.filteredIdx === 0;
+                    const isLast = row.filteredIdx === items.length - 1;
 
-                switch (columnKey) {
-                  case 'band':
-                    return (
-                      <TableCell>
-                        <Chip size="sm" variant="flat" color="default">{formatBandLabel(preset.band)}</Chip>
-                      </TableCell>
-                    );
-                  case 'mode':
-                    return (
-                      <TableCell>
-                        <Chip size="sm" variant="flat" color={preset.mode === 'FT8' ? 'primary' : 'secondary'}>{preset.mode}</Chip>
-                      </TableCell>
-                    );
-                  case 'frequency':
-                    return <TableCell className="font-mono">{formatFrequency(preset.frequency)}</TableCell>;
-                  case 'repeaterDuplex':
-                    return <TableCell className="font-mono text-xs text-muted">{formatRepeaterDuplex(preset, t)}</TableCell>;
-                  case 'toneSquelch':
-                    return <TableCell className="font-mono text-xs text-muted">{preset.mode === 'VOICE' && preset.radioMode === 'FM' ? formatToneSquelch(preset, t) : t('freqPresets.toneSquelchOptions.none')}</TableCell>;
-                  case 'description':
-                    return <TableCell className="text-muted">{preset.description || ''}</TableCell>;
-                  case 'actions':
-                    return (
-                      <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="light"
-                            onPress={() => openEditModal(realIndex)}
-                            aria-label={t('freqPresets.edit')}
-                            className="h-8 min-w-8 w-8"
-                          >
-                            <FontAwesomeIcon icon={faEdit} className="text-xs" />
-                          </Button>
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="light"
-                            isDisabled={isFirst}
-                            onPress={() => handleMoveUp(realIndex, row.filteredIdx)}
-                            aria-label={t('freqPresets.moveUp')}
-                            className="h-8 min-w-8 w-8"
-                          >
-                            <FontAwesomeIcon icon={faArrowUp} className="text-xs" />
-                          </Button>
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="light"
-                            isDisabled={isLast}
-                            onPress={() => handleMoveDown(realIndex, row.filteredIdx)}
-                            aria-label={t('freqPresets.moveDown')}
-                            className="h-8 min-w-8 w-8"
-                          >
-                            <FontAwesomeIcon icon={faArrowDown} className="text-xs" />
-                          </Button>
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="light"
-                            color="danger"
-                            isDisabled={presets.length <= 1}
-                            onPress={() => handleRemove(realIndex)}
-                            aria-label={t('freqPresets.remove')}
-                            className="h-8 min-w-8 w-8"
-                          >
-                            <FontAwesomeIcon icon={faTrash} className="text-xs" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    );
-                  default:
-                    return <TableCell>{null}</TableCell>;
-                }
-              }}
-            </TableRow>
-          )}
-        </TableBody>
+                    switch (column.key) {
+                      case 'band':
+                        return (
+                          <Table.Cell className={CELL_CLASS}>
+                            <Chip size="sm" variant="soft" color="default"><Chip.Label>{formatBandLabel(preset.band)}</Chip.Label></Chip>
+                          </Table.Cell>
+                        );
+                      case 'mode':
+                        return (
+                          <Table.Cell className={CELL_CLASS}>
+                            <Chip size="sm" variant="soft" color={preset.mode === 'FT8' ? 'accent' : 'default'}><Chip.Label>{preset.mode}</Chip.Label></Chip>
+                          </Table.Cell>
+                        );
+                      case 'frequency':
+                        return <Table.Cell className={`${CELL_CLASS} font-mono`}>{formatFrequency(preset.frequency)}</Table.Cell>;
+                      case 'repeaterDuplex':
+                        return <Table.Cell className={`${CELL_CLASS} font-mono text-xs text-muted`}>{formatRepeaterDuplex(preset, t)}</Table.Cell>;
+                      case 'toneSquelch':
+                        return <Table.Cell className={`${CELL_CLASS} font-mono text-xs text-muted`}>{preset.mode === 'VOICE' && preset.radioMode === 'FM' ? formatToneSquelch(preset, t) : t('freqPresets.toneSquelchOptions.none')}</Table.Cell>;
+                      case 'description':
+                        return <Table.Cell className={`${CELL_CLASS} text-muted`}>{preset.description || ''}</Table.Cell>;
+                      case 'actions':
+                        return (
+                          <Table.Cell className={CELL_CLASS}>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                onPress={() => openEditModal(realIndex)}
+                                aria-label={t('freqPresets.edit')}
+                                className="h-8 min-w-8 w-8"
+                              >
+                                <FontAwesomeIcon icon={faEdit} className="text-xs" />
+                              </Button>
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                isDisabled={isFirst}
+                                onPress={() => handleMoveUp(realIndex, row.filteredIdx)}
+                                aria-label={t('freqPresets.moveUp')}
+                                className="h-8 min-w-8 w-8"
+                              >
+                                <FontAwesomeIcon icon={faArrowUp} className="text-xs" />
+                              </Button>
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                isDisabled={isLast}
+                                onPress={() => handleMoveDown(realIndex, row.filteredIdx)}
+                                aria-label={t('freqPresets.moveDown')}
+                                className="h-8 min-w-8 w-8"
+                              >
+                                <FontAwesomeIcon icon={faArrowDown} className="text-xs" />
+                              </Button>
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                isDisabled={presets.length <= 1}
+                                onPress={() => handleRemove(realIndex)}
+                                aria-label={t('freqPresets.remove')}
+                                className="h-8 min-w-8 w-8 text-danger"
+                              >
+                                <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                              </Button>
+                            </div>
+                          </Table.Cell>
+                        );
+                      default:
+                        return <Table.Cell className={CELL_CLASS}>{null}</Table.Cell>;
+                    }
+                  }}
+                </Table.Row>
+              )}
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
       </Table>
     );
   };
@@ -434,8 +419,8 @@ export const FrequencyPresetSettings = forwardRef<
       title={t('freqPresets.title')}
       description={t('freqPresets.description')}
       actions={(
-        <Chip size="sm" variant="flat" color="default">
-          {t('freqPresets.presetCount', { count: presets.length })}
+        <Chip size="sm" variant="soft" color="default">
+          <Chip.Label>{t('freqPresets.presetCount', { count: presets.length })}</Chip.Label>
         </Chip>
       )}
     >
@@ -444,30 +429,30 @@ export const FrequencyPresetSettings = forwardRef<
         <Tabs
           selectedKey={modeFilter}
           onSelectionChange={(key) => setModeFilter(key as string)}
-          size="sm"
+          className="self-start max-w-full"
         >
-          <Tab
-            key={FILTER_ALL}
-            title={
-              <div className="flex items-center gap-1.5">
-                <span>{t('freqPresets.allModes')}</span>
-                <Chip size="sm" variant="flat" color="default">{presets.length}</Chip>
-              </div>
-            }
-          />
-          {availableModes.map(mode => (
-            <Tab
-              key={mode}
-              title={
+          <Tabs.ListContainer>
+            <Tabs.List aria-label={t('freqPresets.mode')}>
+              <Tabs.Tab id={FILTER_ALL} className="w-auto">
                 <div className="flex items-center gap-1.5">
-                  <span>{mode}</span>
-                  <Chip size="sm" variant="flat" color={mode === 'FT8' ? 'primary' : 'secondary'}>
-                    {modeCounts[mode] || 0}
-                  </Chip>
+                  <span>{t('freqPresets.allModes')}</span>
+                  <Chip size="sm" variant="soft" color="default"><Chip.Label>{presets.length}</Chip.Label></Chip>
                 </div>
-              }
-            />
-          ))}
+                <Tabs.Indicator />
+              </Tabs.Tab>
+              {availableModes.map(mode => (
+                <Tabs.Tab key={mode} id={mode} className="w-auto">
+                  <div className="flex items-center gap-1.5">
+                    <span>{mode}</span>
+                    <Chip size="sm" variant="soft" color={mode === 'FT8' ? 'accent' : 'default'}>
+                      <Chip.Label>{modeCounts[mode] || 0}</Chip.Label>
+                    </Chip>
+                  </div>
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs.ListContainer>
         </Tabs>
 
         {/* 预设列表 */}
@@ -477,20 +462,18 @@ export const FrequencyPresetSettings = forwardRef<
         <div className="flex items-center justify-between gap-2">
           <Button
             size="sm"
-            variant="flat"
-            color="primary"
-            startContent={<FontAwesomeIcon icon={faPlus} />}
+            variant="secondary"
             onPress={openAddModal}
           >
+            <FontAwesomeIcon icon={faPlus} />
             {t('freqPresets.add')}
           </Button>
           <Button
             size="sm"
-            variant="flat"
-            color="default"
-            startContent={<FontAwesomeIcon icon={faUndo} />}
+            variant="tertiary"
             onPress={() => setIsResetConfirmOpen(true)}
           >
+            <FontAwesomeIcon icon={faUndo} />
             {t('freqPresets.resetToDefault')}
           </Button>
         </div>
@@ -508,25 +491,27 @@ export const FrequencyPresetSettings = forwardRef<
       />
 
       {/* 恢复默认确认模态框 */}
-      <Modal isOpen={isResetConfirmOpen} onClose={() => setIsResetConfirmOpen(false)} size="sm"
-        placement="center"
-        scrollBehavior="inside"
-      >
-        <ModalContent>
-          <ModalHeader>{t('freqPresets.resetToDefault')}</ModalHeader>
-          <ModalBody>
-            <p className="text-sm text-muted">{t('freqPresets.resetConfirm')}</p>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="flat" onPress={() => setIsResetConfirmOpen(false)}>
-              {t('common:button.cancel')}
-            </Button>
-            <Button color="danger" onPress={handleReset}>
-              {t('common:button.confirm')}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <Modal.Backdrop isOpen={isResetConfirmOpen} onOpenChange={(open) => { if (!open) setIsResetConfirmOpen(false); }}>
+        <Modal.Container size="sm" placement="center" scroll="inside">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>{t('freqPresets.resetToDefault')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <p className="text-sm text-muted">{t('freqPresets.resetConfirm')}</p>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => setIsResetConfirmOpen(false)}>
+                {t('common:button.cancel')}
+              </Button>
+              <Button variant="danger" onPress={handleReset}>
+                {t('common:button.confirm')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </SettingsPage>
   );
 });

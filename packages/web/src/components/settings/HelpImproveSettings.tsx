@@ -1,6 +1,18 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Input, Select, SelectItem, Switch, Textarea } from '@heroui/react';
+import {
+  Alert,
+  Button,
+  Description,
+  Input,
+  Label,
+  ListBox,
+  Select,
+  Spinner,
+  Switch,
+  TextArea,
+  TextField,
+} from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowRotateRight,
@@ -329,22 +341,34 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
               <Switch
                 size="sm"
                 isSelected={observabilityEnabled}
-                onValueChange={setObservabilityEnabled}
+                onChange={setObservabilityEnabled}
                 isDisabled={!observabilityStatus}
                 aria-label={t('helpImprove.telemetryTitle')}
-              />
+              >
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
             )}
           />
           {(observabilityStatus?.noticeRequired || observabilityError) && (
             <SettingsBlock>
               <div className="flex flex-col gap-2">
                 {observabilityStatus?.noticeRequired && (
-                  <Alert color="warning" variant="flat">
-                    {t('common:system.anonymousTelemetryConsent')}
+                  <Alert status="warning">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{t('common:system.anonymousTelemetryConsent')}</Alert.Description>
+                    </Alert.Content>
                   </Alert>
                 )}
                 {observabilityError && (
-                  <Alert color="danger" variant="flat">{t('common:system.loadFailed')}</Alert>
+                  <Alert status="danger">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{t('common:system.loadFailed')}</Alert.Description>
+                    </Alert.Content>
+                  </Alert>
                 )}
               </div>
             </SettingsBlock>
@@ -377,28 +401,39 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
         >
           <SettingsBlock>
             <div className="flex flex-col gap-2">
-              <Alert color="warning" variant="flat" icon={<FontAwesomeIcon icon={faShieldHalved} />}>
-                {t('helpImprove.privacyNotice')}
+              <Alert status="warning">
+                <Alert.Indicator>
+                  <FontAwesomeIcon icon={faShieldHalved} />
+                </Alert.Indicator>
+                <Alert.Content>
+                  <Alert.Description>{t('helpImprove.privacyNotice')}</Alert.Description>
+                </Alert.Content>
               </Alert>
 
               {sourcesError && (
-                <Alert color="danger" variant="flat">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span>{t('helpImprove.status.sourcesUnavailable')}</span>
-                    <Button
-                      size="sm"
-                      color="danger"
-                      variant="flat"
-                      startContent={<FontAwesomeIcon icon={faArrowRotateRight} />}
-                      onPress={() => void retrySources()}
-                    >
-                      {t('helpImprove.retry')}
-                    </Button>
-                  </div>
+                <Alert status="danger">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description>{t('helpImprove.status.sourcesUnavailable')}</Alert.Description>
+                  </Alert.Content>
+                  <Button
+                    size="sm"
+                    variant="danger-soft"
+                    className="shrink-0"
+                    onPress={() => void retrySources()}
+                  >
+                    <FontAwesomeIcon icon={faArrowRotateRight} />
+                    {t('helpImprove.retry')}
+                  </Button>
                 </Alert>
               )}
               {!sourcesLoading && !sourcesError && sources.length === 0 && (
-                <Alert color="warning" variant="flat">{t('helpImprove.status.noSources')}</Alert>
+                <Alert status="warning">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description>{t('helpImprove.status.noSources')}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
               )}
             </div>
           </SettingsBlock>
@@ -407,61 +442,86 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
             <div className="flex flex-col gap-3">
               <div className="grid gap-3 md:grid-cols-2">
                 <Select
-                  label={t('helpImprove.logSource')}
-                  selectedKeys={sourceId ? new Set([sourceId]) : new Set()}
-                  onSelectionChange={(keys) => {
-                    const next = Array.from(keys)[0];
-                    setSourceId(typeof next === 'string' ? next as DiagnosticLogSourceId : null);
+                  fullWidth
+                  value={sourceId}
+                  onChange={(key) => {
+                    setSourceId(typeof key === 'string' ? key as DiagnosticLogSourceId : null);
                     setUploadState(null);
                   }}
                   isDisabled={sourcesLoading || sources.length === 0 || uploading}
-                  isLoading={sourcesLoading}
-                  description={sourceId ? sourceDescription(sourceId) : undefined}
                 >
-                  {sources.map((source) => (
-                    <SelectItem key={source.id} textValue={sourceLabel(source.id)}>
-                      <div className="flex flex-col">
-                        <span>{sourceLabel(source.id)}</span>
-                        <span className="text-xs text-muted/75">{source.fileName}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
+                  <Label>{t('helpImprove.logSource')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    {sourcesLoading ? <Spinner size="sm" /> : <Select.Indicator />}
+                  </Select.Trigger>
+                  {sourceId && <Description>{sourceDescription(sourceId)}</Description>}
+                  <Select.Popover>
+                    <ListBox>
+                      {sources.map((source) => (
+                        <ListBox.Item key={source.id} id={source.id} textValue={sourceLabel(source.id)}>
+                          <div className="flex flex-col">
+                            <Label>{sourceLabel(source.id)}</Label>
+                            <Description>{source.fileName}</Description>
+                          </div>
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
 
                 <Select
-                  label={t('helpImprove.timeRange')}
-                  selectedKeys={new Set([timePreset])}
-                  onSelectionChange={(keys) => {
-                    const next = Array.from(keys)[0];
-                    if (typeof next === 'string') setTimePreset(next as DiagnosticTimePreset);
+                  fullWidth
+                  value={timePreset}
+                  onChange={(key) => {
+                    if (typeof key === 'string') setTimePreset(key as DiagnosticTimePreset);
                     setUploadState(null);
                   }}
                   isDisabled={uploading}
                 >
-                  {(['15m', '1h', '6h', '24h', 'custom'] as DiagnosticTimePreset[]).map((preset) => (
-                    <SelectItem key={preset}>{presetLabel(preset)}</SelectItem>
-                  ))}
+                  <Label>{t('helpImprove.timeRange')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {(['15m', '1h', '6h', '24h', 'custom'] as DiagnosticTimePreset[]).map((preset) => (
+                        <ListBox.Item key={preset} id={preset} textValue={presetLabel(preset)}>
+                          {presetLabel(preset)}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
               </div>
 
               {timePreset === 'custom' && (
                 <div className="grid gap-3 md:grid-cols-2">
-                  <Input
+                  <TextField
+                    fullWidth
                     type="datetime-local"
-                    label={t('helpImprove.customFrom')}
                     value={customFrom}
-                    onValueChange={(value) => { setCustomFrom(value); setUploadState(null); }}
+                    onChange={(value) => { setCustomFrom(value); setUploadState(null); }}
                     isDisabled={uploading}
                     isInvalid={!selectedRange}
-                  />
-                  <Input
+                  >
+                    <Label>{t('helpImprove.customFrom')}</Label>
+                    <Input />
+                  </TextField>
+                  <TextField
+                    fullWidth
                     type="datetime-local"
-                    label={t('helpImprove.customTo')}
                     value={customTo}
-                    onValueChange={(value) => { setCustomTo(value); setUploadState(null); }}
+                    onChange={(value) => { setCustomTo(value); setUploadState(null); }}
                     isDisabled={uploading}
                     isInvalid={!selectedRange}
-                  />
+                  >
+                    <Label>{t('helpImprove.customTo')}</Label>
+                    <Input />
+                  </TextField>
                 </div>
               )}
 
@@ -487,21 +547,23 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
 
           <SettingsBlock>
             <div className="flex flex-col gap-3">
-              <Textarea
-                label={t('helpImprove.feedbackLabel')}
-                placeholder={t('helpImprove.feedbackPlaceholder')}
+              <TextField
+                fullWidth
                 value={feedback}
-                onValueChange={(value) => { setFeedback(value); setUploadState(null); }}
+                onChange={(value) => { setFeedback(value); setUploadState(null); }}
                 maxLength={2000}
-                minRows={3}
                 isDisabled={uploading}
-                description={t('helpImprove.feedbackCount', { count: feedback.length })}
-              />
+              >
+                <Label>{t('helpImprove.feedbackLabel')}</Label>
+                <TextArea rows={3} placeholder={t('helpImprove.feedbackPlaceholder')} />
+                <Description>{t('helpImprove.feedbackCount', { count: feedback.length })}</Description>
+              </TextField>
 
               {uploadState?.kind === 'error' && (
-                <Alert color="danger" variant="flat">
-                  <div className="min-w-0">
-                    <p>{uploadState.message}</p>
+                <Alert status="danger">
+                  <Alert.Indicator />
+                  <Alert.Content className="min-w-0">
+                    <Alert.Description>{uploadState.message}</Alert.Description>
                     {uploadState.details && (
                       <div className="mt-3 border-t border-danger/60 pt-3 text-xs leading-5 dark:border-danger/50">
                         <p className="font-semibold">{t('helpImprove.status.errorDetailsTitle')}</p>
@@ -521,14 +583,17 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                         </dl>
                       </div>
                     )}
-                  </div>
+                  </Alert.Content>
                 </Alert>
               )}
               {uploadState?.kind === 'success' && (
                 <>
-                  <Alert color="success" variant="flat" icon={<FontAwesomeIcon icon={faCheckCircle} />}>
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <p className="font-medium">{t('helpImprove.status.success')}</p>
+                  <Alert status="success">
+                    <Alert.Indicator>
+                      <FontAwesomeIcon icon={faCheckCircle} />
+                    </Alert.Indicator>
+                    <Alert.Content className="min-w-0 gap-1">
+                      <Alert.Title>{t('helpImprove.status.success')}</Alert.Title>
                       <p className="mt-1 text-xs text-muted">{t('helpImprove.status.receiptLabel')}</p>
                       <ReceiptIdField uploadId={uploadState.receipt.uploadId} />
                       <p className="text-xs text-muted">
@@ -537,35 +602,33 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                           until: new Date(uploadState.receipt.retainedUntil).toLocaleString(),
                         })}
                       </p>
-                    </div>
+                    </Alert.Content>
                   </Alert>
-                  <Alert
-                    color="warning"
-                    variant="flat"
-                    icon={<FontAwesomeIcon icon={faShieldHalved} />}
-                    title={t('helpImprove.status.anonymousTitle')}
-                    description={t('helpImprove.status.anonymousNotice')}
-                    endContent={(
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        color="warning"
-                        className="shrink-0"
-                        endContent={<FontAwesomeIcon icon={faArrowUpRightFromSquare} />}
-                        onPress={() => openExternal(ISSUES_URL)}
-                      >
-                        {t('helpImprove.status.reportIssue')}
-                      </Button>
-                    )}
-                  />
+                  <Alert status="warning">
+                    <Alert.Indicator>
+                      <FontAwesomeIcon icon={faShieldHalved} />
+                    </Alert.Indicator>
+                    <Alert.Content>
+                      <Alert.Title>{t('helpImprove.status.anonymousTitle')}</Alert.Title>
+                      <Alert.Description>{t('helpImprove.status.anonymousNotice')}</Alert.Description>
+                    </Alert.Content>
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      className="shrink-0 text-warning"
+                      onPress={() => openExternal(ISSUES_URL)}
+                    >
+                      {t('helpImprove.status.reportIssue')}
+                      <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                    </Button>
+                  </Alert>
                 </>
               )}
 
               <div className="flex justify-end">
                 <Button
-                  color="primary"
-                  startContent={!uploading ? <FontAwesomeIcon icon={faCloudArrowUp} /> : undefined}
-                  isLoading={uploading}
+                  variant="primary"
+                  isPending={uploading}
                   isDisabled={!canSubmitDiagnosticUpload({
                     sourceId,
                     sourcesLoading,
@@ -576,6 +639,7 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                   })}
                   onPress={() => void handleUpload()}
                 >
+                  {uploading ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faCloudArrowUp} />}
                   {uploading ? t('helpImprove.uploading') : t('helpImprove.uploadButton')}
                 </Button>
               </div>
