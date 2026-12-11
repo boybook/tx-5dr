@@ -822,7 +822,19 @@
   "liveMap": {
     "title": "实时地图",
     "open": "实时地图",
-    "openTooltip": "在独立窗口中查看实时地图：正在听到的电台、谁收到了你、进行中的通联",
+    "card": {
+      "live": "实时",
+      "tagline": "独立窗口 · 全站共享",
+      "heard": "听到的电台",
+      "heardHint": "本时隙解码",
+      "reception": "谁收到了你",
+      "receptionHint": "接收报告",
+      "qso": "进行中的通联",
+      "qsoHint": "呼叫与连线",
+      "lens": "操作员视角",
+      "lensHint": "按人切换",
+      "openHint": "点击在新窗口打开"
+    },
     "lensLabel": "操作员视角",
     "lensAll": "全部",
     "lensBusy": "通联中",

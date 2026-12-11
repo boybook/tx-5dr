@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Popover, Button, Chip, Separator, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGlobe, faCopy, faCheck, faHouseLaptop, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
+import { faLink, faCopy, faCheck, faHouseLaptop, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '@tx5dr/core';
 import type { NetworkInfo, RemoteAccessPreset, RemoteAccessSecurityStatus } from '@tx5dr/contracts';
@@ -72,11 +72,12 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
     >
       <Popover.Trigger
         tabIndex={0}
-        className="bg-surface dark:bg-surface-secondary rounded-md px-2 md:px-3 h-6 flex shrink-0 items-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
+        className="bg-surface dark:bg-surface-secondary rounded-md px-1.5 h-6 flex shrink-0 items-center gap-1 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
         aria-label={t('common:remoteAccess.title')}
         title={t('common:remoteAccess.title')}
       >
-        <FontAwesomeIcon icon={faGlobe} className="text-muted/75 text-xs" />
+        {/* A link: this page is what remote users open. The globe belongs to the live map. */}
+        <FontAwesomeIcon icon={faLink} className="text-muted/75 text-xs" />
         {clientCount > 1 && (
           <div className="text-xs font-mono text-muted">
             {clientCount}

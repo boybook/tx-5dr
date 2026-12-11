@@ -822,7 +822,19 @@
   "liveMap": {
     "title": "ライブマップ",
     "open": "ライブマップ",
-    "openTooltip": "ライブマップを別ウィンドウで表示：受信中の局、自局を受信した局、進行中の QSO",
+    "card": {
+      "live": "ライブ",
+      "tagline": "別ウィンドウ・局で共有",
+      "heard": "受信中の局",
+      "heardHint": "このスロットのデコード",
+      "reception": "あなたを受信した局",
+      "receptionHint": "受信レポート",
+      "qso": "進行中の交信",
+      "qsoHint": "呼び出しと弧線",
+      "lens": "オペレーター視点",
+      "lensHint": "人ごとに切替",
+      "openHint": "クリックで新しいウィンドウに開く"
+    },
     "lensLabel": "オペレーター表示",
     "lensAll": "すべて",
     "lensBusy": "QSO 中",
