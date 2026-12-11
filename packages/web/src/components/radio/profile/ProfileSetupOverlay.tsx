@@ -88,6 +88,28 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
       .catch(() => { /* silently ignore */ });
   }, [radioConfig.serial?.rigModel, radioConfig.type, rigs]);
 
+  // Radio-audio modes default to their virtual radio audio device
+  const resetAudioForType = (type: RadioType) => {
+    autoAudioAppliedRef.current = null;
+    userManuallyChangedAudioRef.current = false;
+    if (type === 'icom-wlan' || type === 'tci') {
+      const deviceName = type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
+      setAudioConfig({ ...NEW_PROFILE_AUDIO_DEFAULTS, inputDeviceName: deviceName, outputDeviceName: deviceName });
+    } else {
+      setAudioConfig(NEW_PROFILE_AUDIO_DEFAULTS);
+    }
+  };
+
+  // Step 1 repeats the connection picker: a type changed there must update
+  // everything step 0 set up, or the default name and audio follow the old type.
+  const handleRadioConfigChange = (config: HamlibConfig) => {
+    if (config.type !== radioConfig.type) {
+      setSelectedType(config.type);
+      resetAudioForType(config.type);
+    }
+    setRadioConfig(config);
+  };
+
   // 步骤1：选择类型后
   const handleSelectType = (type: RadioType) => {
     setSelectedType(type);
@@ -98,15 +120,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
         tci: { ...DEFAULT_TCI_RADIO_CONFIG },
       }),
     });
-    autoAudioAppliedRef.current = null;
-    userManuallyChangedAudioRef.current = false;
-    // Radio-audio modes default to their virtual radio audio device
-    if (type === 'icom-wlan' || type === 'tci') {
-      const deviceName = type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
-      setAudioConfig({ ...NEW_PROFILE_AUDIO_DEFAULTS, inputDeviceName: deviceName, outputDeviceName: deviceName });
-    } else {
-      setAudioConfig(NEW_PROFILE_AUDIO_DEFAULTS);
-    }
+    resetAudioForType(type);
     if (type === 'none') {
       // 无电台模式直接跳到音频
       setStep(2);
@@ -223,7 +237,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
       <RadioDeviceSettings
         ref={radioSettingsRef}
         initialConfig={radioConfig}
-        onChange={setRadioConfig}
+        onChange={handleRadioConfigChange}
       />
     </div>
   );

@@ -536,7 +536,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
           <span className="flex items-center gap-2">
             {option.device ? formatDeviceText(t, option.device) : option.deviceName}
             {option.device && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default text-muted dark:bg-foreground dark:text-muted/50">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default text-muted">
                 {t(`audio.deviceCategory.${getAudioDeviceCategory(option.device)}`)}
               </span>
             )}
@@ -672,7 +672,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         </Select>
         {selectedStatusDevice && (
           <div className="flex flex-wrap items-center gap-1.5" aria-label={t('audio.selectedDeviceStatus')}>
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default text-muted dark:bg-foreground dark:text-muted/50">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default text-muted">
               {t(`audio.deviceCategory.${getAudioDeviceCategory(selectedStatusDevice)}`)}
             </span>
             {getAudioDeviceStatusBadges(selectedStatusDevice).map((badge) => (
@@ -1044,7 +1044,7 @@ export function audioSettingsEqual(
 
 function getStatusBadgeClassName(tone: 'default' | 'primary' | 'success' | 'warning' | 'danger'): string {
   const colorClass = {
-    default: 'bg-default text-muted dark:bg-foreground dark:text-muted/50',
+    default: 'bg-default text-muted',
     primary: 'bg-accent-soft text-accent-soft-foreground dark:text-accent',
     success: 'bg-success-soft text-success-soft-foreground dark:text-success',
     warning: 'bg-warning-soft text-warning-soft-foreground dark:text-warning',

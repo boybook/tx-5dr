@@ -37,12 +37,12 @@ export const ConnectionTypePicker: React.FC<{
         <Radio
           key={type}
           value={type}
-          className="m-0 flex cursor-pointer items-start gap-3 rounded-xl border border-separator p-3 transition-colors hover:bg-default-soft data-[selected=true]:border-accent data-[selected=true]:bg-accent-soft/40"
+          className="m-0 flex flex-row cursor-pointer items-start gap-3 rounded-xl border border-separator p-3 transition-colors hover:bg-default-soft data-[selected=true]:border-accent data-[selected=true]:bg-accent-soft/40"
         >
           <Radio.Control className="mt-0.5 shrink-0">
             <Radio.Indicator />
           </Radio.Control>
-          <Radio.Content className="min-w-0 flex-1">
+          <Radio.Content className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
             <Label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
               <FontAwesomeIcon icon={icon} className="w-3.5 text-xs text-muted" aria-hidden="true" />
               {t(`radioType.${key}`)}

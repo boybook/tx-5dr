@@ -22,7 +22,7 @@ import { api, ApiError } from '@tx5dr/core';
 import type { CWKeyActiveLevel, DigitalModeRadioModePreference, HamlibConfig, HamlibConfigField, PttMethod, RigConfigSchemaResponse } from '@tx5dr/contracts';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleCheck, faCircleExclamation, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { buildRadioTypeSelectionPatch } from './profileDefaults';
+import { buildRadioTypeSelectionPatch, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
 import { AdvancedItem, ConnectionTypePicker, PresetChips, TxCompensationField } from './RadioSettingsParts';
 import { SettingsBlock, SettingsSection } from '../../settings/SettingsLayout';
 
@@ -1339,7 +1339,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           <AdvancedItem
             title={t('radio.digitalModeRadioModeTitle')}
             summary={t(`radio.digitalModeRadioModeOptions.${digitalMode}`)}
-            modified={digitalMode !== 'none'}
+            modified={digitalMode !== (NEW_PROFILE_RADIO_DEFAULTS.digitalModeRadioMode ?? 'none')}
           >
             <Select
               fullWidth

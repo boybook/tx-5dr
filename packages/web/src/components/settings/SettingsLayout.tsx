@@ -32,7 +32,7 @@ interface SettingsPageProps {
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ title, description, actions, children }) => (
   <div className="flex flex-col gap-6">
-    <header className="flex items-start justify-between gap-4">
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
         <h3 className="text-lg font-semibold text-foreground">{title}</h3>
         {description && <p className="mt-1 text-sm text-muted">{description}</p>}
@@ -54,7 +54,7 @@ interface SettingsSectionProps {
 export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, description, actions, children }) => (
   <section className="flex flex-col gap-2">
     {(title || description || actions) && (
-      <div className="flex items-end justify-between gap-4 px-1">
+      <div className="flex flex-col gap-2 px-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0">
           {title && <h4 className="text-sm font-semibold text-foreground">{title}</h4>}
           {description && <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>}

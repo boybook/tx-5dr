@@ -218,7 +218,7 @@ const ProfileList: React.FC<ProfileListProps> = ({ canManage, isRedacted, onCrea
               const manageable = canManage && !isRedacted(profile);
               return (
                 <Reorder.Item key={profile.id} value={profile} as="div" dragListener={canReorder} className="bg-surface first:rounded-t-2xl last:rounded-b-2xl">
-                  <div className="flex items-center gap-3 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                     {canReorder && (
                       <FontAwesomeIcon icon={faGripVertical} className="shrink-0 cursor-grab text-xs text-muted/50 active:cursor-grabbing" aria-hidden="true" />
                     )}
@@ -226,7 +226,7 @@ const ProfileList: React.FC<ProfileListProps> = ({ canManage, isRedacted, onCrea
                       aria-hidden="true"
                       className={`size-2 shrink-0 rounded-full ${!isActive ? 'bg-default-hover' : radioConnectionStatus === RadioConnectionStatus.CONNECTED ? 'bg-success' : 'bg-accent'}`}
                     />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-40 flex-1">
                       <div className="flex min-w-0 items-center gap-2">
                         {manageable ? (
                           <button
@@ -244,7 +244,7 @@ const ProfileList: React.FC<ProfileListProps> = ({ canManage, isRedacted, onCrea
                       <p className="mt-0.5 truncate text-xs text-muted">{getRadioTypeLabel(profile.radio, tRadio)}</p>
                     </div>
                     {manageable && (
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="ml-auto flex shrink-0 items-center gap-1">
                         <PowerControlButton profileId={profile.id} compact />
                         <Button
                           size="sm"
