@@ -620,8 +620,6 @@
     "statusAutoDisabled": "临时禁用",
     "errorCount": "{{count}} 次错误",
     "reload": "重载插件",
-    "marketplaceTitle": "插件市场",
-    "marketDescription": "浏览官方插件市场。TX-5DR 会按内置 Plugin API 版本自动选择可用的插件版本；对于由官方市场管理的插件，可直接在这里安装、更新和卸载。",
     "marketBrowseOnlyBadge": "仅浏览",
     "marketRefresh": "刷新",
     "marketSearchPlaceholder": "按标题、描述、分类或关键词搜索",
@@ -979,8 +977,6 @@
       }
     },
     "marketPage": {
-      "title": "插件市场与管理",
-      "description": "安装、更新和卸载插件，查看插件目录与运行日志。插件的开启和设置在“自动化插件”与“其他插件”页面。",
       "installedTitle": "已安装的社区插件",
       "installedDescription": "来自插件市场或手动放入插件目录的插件。",
       "installedEmpty": "还没有安装社区插件。",
@@ -994,6 +990,10 @@
       "label": "插件设置",
       "description": "已开启 {{count}} 个插件，在 插件 › 自动化插件 中查看和设置。",
       "open": "打开"
+    },
+    "managePage": {
+      "title": "插件管理",
+      "description": "已安装的社区插件、插件目录、加载失败与运行日志。"
     }
   },
   "serverHealth": {
@@ -1275,7 +1275,8 @@
       "data_sharing": "数据共享",
       "plugins_automation": "自动化插件",
       "plugins_other": "其他插件",
-      "plugins_market": "插件市场与管理",
+      "plugins_market": "插件市场",
+      "plugins_manage": "插件管理",
       "display": "显示与提醒",
       "shortcuts": "快捷键",
       "remote_access": "远程访问",
@@ -1295,7 +1296,8 @@
       "data_sharing": "PSKReporter 上报 接收 共享 日志 同步 QRZ LoTW Club Log UDP",
       "plugins_automation": "自动化 守候 自动起呼 呼叫 CQ 定时 过滤 选台 策略 通联机制",
       "plugins_other": "日志同步 UDP 广播 WSJT-X 联动 插件",
-      "plugins_market": "插件 市场 安装 更新 卸载 目录 日志 加载失败",
+      "plugins_market": "插件 市场 安装 更新 卸载 社区 下载",
+      "plugins_manage": "插件 管理 已安装 目录 日志 加载失败 重载 手动安装",
       "display": "主题 颜色 高亮 通知 提醒 声音 桌面 关闭 托盘",
       "shortcuts": "快捷键 键盘 按键",
       "remote_access": "远程 访问 局域网 公网 HTTPS 证书 端口 密码",

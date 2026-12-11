@@ -620,8 +620,6 @@
     "statusAutoDisabled": "Temporarily disabled",
     "errorCount": "{{count}} errors",
     "reload": "Reload plugins",
-    "marketplaceTitle": "Marketplace",
-    "marketDescription": "Browse the official plugin marketplace. TX-5DR picks the plugin version that matches its bundled Plugin API; marketplace-managed plugins can be installed, updated, and uninstalled here.",
     "marketBrowseOnlyBadge": "Browse only",
     "marketRefresh": "Refresh",
     "marketSearchPlaceholder": "Search by title, description, category, or keyword",
@@ -979,8 +977,6 @@
       }
     },
     "marketPage": {
-      "title": "Marketplace and management",
-      "description": "Install, update and uninstall plugins, and see the plugin directory and logs. Plugins are turned on and set up on the Automation and Other plugin pages.",
       "installedTitle": "Installed community plugins",
       "installedDescription": "Plugins from the marketplace or placed in the plugin directory by hand.",
       "installedEmpty": "No community plugins are installed.",
@@ -994,6 +990,10 @@
       "label": "Plugin settings",
       "description": "{{count}} plugins on. See and set them up under Plugins › Automation plugins.",
       "open": "Open"
+    },
+    "managePage": {
+      "title": "Plugin management",
+      "description": "Installed community plugins, the plugin directory, load failures and the runtime log."
     }
   },
   "serverHealth": {
@@ -1275,7 +1275,8 @@
       "data_sharing": "Data sharing",
       "plugins_automation": "Automation plugins",
       "plugins_other": "Other plugins",
-      "plugins_market": "Marketplace & management",
+      "plugins_market": "Plugin marketplace",
+      "plugins_manage": "Plugin management",
       "display": "Display & alerts",
       "shortcuts": "Shortcuts",
       "remote_access": "Remote access",
@@ -1295,7 +1296,8 @@
       "data_sharing": "PSKReporter report reception sharing logbook sync QRZ LoTW Club Log UDP",
       "plugins_automation": "automation watch auto call CQ schedule filter strategy QSO mechanism",
       "plugins_other": "logbook sync UDP broadcast WSJT-X integration plugin",
-      "plugins_market": "plugin marketplace install update uninstall directory log load failure",
+      "plugins_market": "plugin marketplace install update uninstall community download",
+      "plugins_manage": "plugin management installed directory log load failure reload manual install",
       "display": "theme color highlight notification alert sound desktop close tray",
       "shortcuts": "shortcut keyboard hotkey key",
       "remote_access": "remote access LAN internet HTTPS certificate port password",

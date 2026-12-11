@@ -36,11 +36,11 @@ describe('settings navigation', () => {
     const viewerGroups = getVisibleSettingsGroups(viewer).map((group) => group.id);
     expect(viewerGroups).toEqual(['interface', 'advanced']);
     expect(getVisibleSettingsGroups(viewer).find((group) => group.id === 'advanced')?.pages).toEqual(['about']);
-    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(18);
+    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(19);
   });
 
   it('keeps the footer save bar off the pages that act at once', () => {
-    for (const tab of ['radio_profile', 'tokens', 'openwebrx', 'about', 'plugins_automation', 'plugins_other', 'plugins_market'] as const) {
+    for (const tab of ['radio_profile', 'tokens', 'openwebrx', 'about', 'plugins_automation', 'plugins_other', 'plugins_market', 'plugins_manage'] as const) {
       expect(settingsPageUsesFooterSave(tab)).toBe(false);
     }
     expect(settingsPageUsesFooterSave('remote_access')).toBe(true);

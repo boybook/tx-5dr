@@ -61,6 +61,11 @@ interface PluginMarketplaceProps {
   onOpenPlugin?: (pluginName: string) => void;
   /** Selects this plugin in the list; a new `key` selects it again. */
   focusRequest?: { name: string; key: number } | null;
+  /**
+   * Fills its container edge to edge, without the rounded border: for a page that is
+   * only the marketplace.
+   */
+  bare?: boolean;
 }
 
 type PluginAction = 'install' | 'update' | 'uninstall';
@@ -125,7 +130,7 @@ function sortMarketItems(items: MarketItemState[]): MarketItemState[] {
   });
 }
 
-export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest }: PluginMarketplaceProps) {
+export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest, bare = false }: PluginMarketplaceProps) {
   const { t, i18n } = useTranslation('settings');
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const pluginSnapshot = usePluginSnapshot();
@@ -547,7 +552,8 @@ export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest }: Plug
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col">
+      {/* Bare, the list fills the page; loading, error and empty states keep the page's padding. */}
+      <div className={`flex min-h-0 flex-1 flex-col ${bare && !ready ? 'p-4 sm:p-6' : ''}`}>
         {isLoading && (
           <div className="flex flex-1 items-center justify-center py-12">
             <Spinner size="md" />
@@ -574,7 +580,7 @@ export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest }: Plug
         )}
 
         {ready && (
-          <div className="grid min-h-0 flex-1 overflow-hidden rounded-2xl border border-separator bg-surface max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)]">
+          <div className={`grid min-h-0 flex-1 overflow-hidden max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)] ${bare ? '' : 'rounded-2xl border border-separator bg-surface'}`}>
             <aside className="flex min-h-0 flex-col border-separator max-lg:border-b lg:border-r">
               <div className="flex shrink-0 items-center gap-1 p-2">
                 <SearchField

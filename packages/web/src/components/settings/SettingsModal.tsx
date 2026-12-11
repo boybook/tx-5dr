@@ -50,6 +50,12 @@ const PluginOtherPage = React.lazy(() =>
 const PluginMarketPage = React.lazy(() =>
   import('../plugins/PluginMarketPage').then((m) => ({ default: m.PluginMarketPage })),
 );
+const PluginManagePage = React.lazy(() =>
+  import('../plugins/PluginManagePage').then((m) => ({ default: m.PluginManagePage })),
+);
+
+/** Pages that fill the content area edge to edge and scroll their own panes. */
+const FULL_BLEED_PAGES = new Set<SettingsTab>(['plugins_market']);
 
 export type { SettingsTab, SettingsTabRequest } from './settingsNavigation';
 
@@ -263,7 +269,16 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
       case 'plugins_market':
         return (
           <React.Suspense fallback={pluginPageFallback}>
-            <PluginMarketPage onOpenPlugin={openPluginPage} />
+            <PluginMarketPage focusPluginName={focusPluginName} onOpenPlugin={openPluginPage} />
+          </React.Suspense>
+        );
+      case 'plugins_manage':
+        return (
+          <React.Suspense fallback={pluginPageFallback}>
+            <PluginManagePage
+              onOpenPlugin={openPluginPage}
+              onShowInMarket={(name) => navigate({ kind: 'page', tab: 'plugins_market', pluginName: name })}
+            />
           </React.Suspense>
         );
       case 'display':
@@ -306,14 +321,21 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
     />
   );
 
-  const content = (
+  const page = (
+    <SurfaceProvider value="panel">
+      <SettingsDraftProvider key={activeTab} scopeRef={draftScopeRef} onDirtyChange={setHasUnsavedChanges}>
+        {renderPage()}
+      </SettingsDraftProvider>
+    </SurfaceProvider>
+  );
+
+  const content = FULL_BLEED_PAGES.has(activeTab) ? (
+    // Desktop leaves room at the top for the dialog's close button.
+    <div className="flex min-h-0 flex-1 flex-col md:pt-12">{page}</div>
+  ) : (
     <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto">
       <div className={activeTab === 'about' ? 'min-h-full' : 'mx-auto min-h-full max-w-4xl p-4 pb-10 sm:p-6 sm:pr-14 sm:pb-12'}>
-        <SurfaceProvider value="panel">
-          <SettingsDraftProvider key={activeTab} scopeRef={draftScopeRef} onDirtyChange={setHasUnsavedChanges}>
-            {renderPage()}
-          </SettingsDraftProvider>
-        </SurfaceProvider>
+        {page}
       </div>
     </div>
   );

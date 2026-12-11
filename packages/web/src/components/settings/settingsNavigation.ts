@@ -15,6 +15,7 @@ export type SettingsTab =
   | 'plugins_automation'
   | 'plugins_other'
   | 'plugins_market'
+  | 'plugins_manage'
   | 'display'
   | 'shortcuts'
   | 'remote_access'
@@ -85,6 +86,7 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
       { id: 'plugins_automation', usesFooterSave: false, visible: (p) => p.isOperator },
       { id: 'plugins_other', usesFooterSave: false, visible: (p) => p.isOperator },
       { id: 'plugins_market', usesFooterSave: false, visible: (p) => p.isAdmin },
+      { id: 'plugins_manage', usesFooterSave: false, visible: (p) => p.isAdmin },
     ],
   },
   {

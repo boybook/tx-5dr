@@ -620,8 +620,6 @@
     "statusAutoDisabled": "一時無効",
     "errorCount": "{{count}} エラー",
     "reload": "プラグインのリロード",
-    "marketplaceTitle": "プラグイン市場",
-    "marketDescription": "公式プラグインマーケットを閲覧します。TX-5DR は内蔵 Plugin API に合うプラグインバージョンを自動で選びます。マーケット管理のプラグインはここでインストール、更新、アンインストールできます。",
     "marketBrowseOnlyBadge": "閲覧のみ",
     "marketRefresh": "更新",
     "marketSearchPlaceholder": "タイトル、説明、カテゴリ、またはキーワードで検索します",
@@ -979,8 +977,6 @@
       }
     },
     "marketPage": {
-      "title": "マーケットと管理",
-      "description": "プラグインのインストール・更新・アンインストールや、プラグインディレクトリとログの確認を行います。プラグインのオンと設定は「自動化プラグイン」と「その他のプラグイン」ページで行います。",
       "installedTitle": "インストール済みのコミュニティプラグイン",
       "installedDescription": "マーケットから、または手動でプラグインディレクトリに置いたプラグインです。",
       "installedEmpty": "コミュニティプラグインはインストールされていません。",
@@ -994,6 +990,10 @@
       "label": "プラグイン設定",
       "description": "{{count}} 個のプラグインがオンです。プラグイン › 自動化プラグイン で確認・設定できます。",
       "open": "開く"
+    },
+    "managePage": {
+      "title": "プラグイン管理",
+      "description": "インストール済みのコミュニティプラグイン、プラグインディレクトリ、読み込み失敗、実行ログです。"
     }
   },
   "serverHealth": {
@@ -1275,7 +1275,8 @@
       "data_sharing": "データ共有",
       "plugins_automation": "自動化プラグイン",
       "plugins_other": "その他のプラグイン",
-      "plugins_market": "マーケットと管理",
+      "plugins_market": "プラグインマーケット",
+      "plugins_manage": "プラグイン管理",
       "display": "表示と通知",
       "shortcuts": "ショートカット",
       "remote_access": "リモートアクセス",
@@ -1295,7 +1296,8 @@
       "data_sharing": "PSKReporter 報告 受信 共有 ログ 同期 QRZ LoTW Club Log UDP",
       "plugins_automation": "自動化 待ち受け 自動呼び出し CQ スケジュール フィルター ストラテジー 交信方式",
       "plugins_other": "ログ同期 UDP ブロードキャスト WSJT-X 連携 プラグイン",
-      "plugins_market": "プラグイン マーケット インストール 更新 アンインストール ディレクトリ ログ 読み込み失敗",
+      "plugins_market": "プラグイン マーケット インストール 更新 アンインストール コミュニティ ダウンロード",
+      "plugins_manage": "プラグイン 管理 インストール済み ディレクトリ ログ 読み込み失敗 再読み込み 手動インストール",
       "display": "テーマ 色 ハイライト 通知 アラート サウンド デスクトップ 閉じる トレイ",
       "shortcuts": "ショートカット キーボード キー",
       "remote_access": "リモート アクセス LAN インターネット HTTPS 証明書 ポート パスワード",
