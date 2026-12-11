@@ -3,22 +3,19 @@ import { Card } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRadio, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import type { StationInfo } from '@tx5dr/contracts';
+import { summarizeContent } from '../content/contentSummary';
 
 interface StationInfoCardProps {
   stationInfo: StationInfo;
 }
 
 export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo }) => {
-  const { name, callsign, description, qth } = stationInfo;
+  const { name, callsign, description, descriptionFormat, qth } = stationInfo;
 
   const hasContent = callsign || name || description || qth?.grid || qth?.location;
   if (!hasContent) return null;
 
-  const descPreview = description
-    ? description.length > 120
-      ? description.slice(0, 120) + '…'
-      : description
-    : null;
+  const descPreview = description ? summarizeContent(description, descriptionFormat, 120) : null;
 
   return (
     <Card className="w-full max-w-md mx-4 mb-3 gap-0 p-0 border border-border bg-surface">
@@ -56,7 +53,7 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
         )}
 
         {descPreview && (
-          <p className="text-xs text-muted/75 leading-relaxed mt-1 whitespace-pre-line">
+          <p className="text-xs text-muted/75 leading-relaxed mt-1">
             {descPreview}
           </p>
         )}

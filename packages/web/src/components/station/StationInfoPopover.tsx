@@ -3,7 +3,6 @@ import { Popover, Button, Separator, Skeleton } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faRadio, faLocationDot, faPencil, faComputer, faTowerBroadcast, faSliders } from '@fortawesome/free-solid-svg-icons';
-import ReactMarkdown from 'react-markdown';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
 import { useStationInfo } from '../../store/radioStore';
@@ -15,6 +14,7 @@ import { displayHost } from '../stations/stationText';
 import { StationMapSnapshot } from './StationMapSnapshot';
 import { StationProfileModal } from './StationProfileModal';
 import { getStationMapPosition } from './stationMapPosition';
+import { summarizeContent } from '../content/contentSummary';
 
 /** The map picture fills the card's width: w-72 (288 px) less p-3 on both sides. */
 const MAP_WIDTH = 264;
@@ -88,7 +88,9 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
 
   if (!tagVisible) return null;
 
-  const { callsign, name, description, qth } = stationInfo ?? {};
+  const { callsign, name, description, descriptionFormat, qth } = stationInfo ?? {};
+  // The card has room for a few lines; the whole introduction belongs on the station page.
+  const descriptionSummary = description ? summarizeContent(description, descriptionFormat, 240) : '';
   // The shell reports this window's kind synchronously; the label and address arrive with getCurrent.
   const isRemote = (desktopStation?.kind ?? getDesktopStationKind()) === 'remote';
   const kindIcon: IconDefinition = !inDesktopShell ? faRadio : isRemote ? faTowerBroadcast : faComputer;
@@ -185,11 +187,8 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
                 </div>
               )}
 
-              {description && (
-                <div className="prose prose-sm dark:prose-invert max-w-none text-xs text-muted leading-relaxed
-                                [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>h1]:text-sm [&>h2]:text-sm [&>h3]:text-xs">
-                  <ReactMarkdown>{description}</ReactMarkdown>
-                </div>
+              {descriptionSummary && (
+                <p className="line-clamp-4 text-xs leading-relaxed text-muted">{descriptionSummary}</p>
               )}
 
               {(inDesktopShell || showVersion) && (

@@ -1,14 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Button, Input, Switch, TextArea, TextField } from '@heroui/react';
+import { Button, Input, Switch, TextField } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
-import { PUBLIC_STATION_GRID_LENGTH, sanitizeCallsignInput, type StationInfo } from '@tx5dr/contracts';
+import {
+  PUBLIC_STATION_GRID_LENGTH,
+  STATION_DESCRIPTION_MAX_LENGTH,
+  sanitizeCallsignInput,
+  type StationInfo,
+} from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import { formatCoordinates } from '../../utils/parseCoordinates';
 import { useRadioActions } from '../../store/radioStore';
 import { SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
 import { useSettingsDraft } from './settingsDraft';
 import { StationLocationModal, type StationPosition } from './StationLocationModal';
+import { StationDescriptionEditor } from './StationDescriptionEditor';
 
 const logger = createLogger('StationInfoSettings');
 
@@ -21,6 +27,7 @@ export const StationInfoSettings: React.FC = () => {
   const [savedInfo, setSavedInfo] = useState<StationInfo>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isLocationOpen, setIsLocationOpen] = useState(false);
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
 
   useEffect(() => {
     api.getStationInfo().then(resp => {
@@ -92,6 +99,39 @@ export const StationInfoSettings: React.FC = () => {
       {t('stationInfo.locationGridOnly')}
     </>
   ) : t('stationInfo.locationNotSet');
+
+  const description = localInfo.description ?? '';
+  const descriptionFormat = localInfo.descriptionFormat ?? 'markdown';
+
+  if (isEditingDescription) {
+    return (
+      <StationDescriptionEditor
+        description={description}
+        format={descriptionFormat}
+        callsign={localInfo.callsign || localInfo.name || ''}
+        isDisabled={isSaving}
+        onChange={(next, format) => setLocalInfo(prev => ({
+          ...prev,
+          // Written out even when empty or Markdown: the server merges updates, so a
+          // field left out would keep its old value.
+          description: next,
+          descriptionFormat: format,
+        }))}
+        onBack={() => setIsEditingDescription(false)}
+      />
+    );
+  }
+
+  const descriptionSummary = description.trim() === ''
+    ? t('stationInfo.descriptionEmpty')
+    : (
+      <span className={description.length > STATION_DESCRIPTION_MAX_LENGTH ? 'text-danger' : undefined}>
+        {t('stationInfo.descriptionSummary', {
+          format: descriptionFormat === 'html' ? 'HTML' : 'Markdown',
+          count: description.length.toLocaleString(),
+        })}
+      </span>
+    );
 
   return (
     <SettingsPage
@@ -177,16 +217,16 @@ export const StationInfoSettings: React.FC = () => {
         />
       </SettingsSection>
 
-      <SettingsSection bare title={t('stationInfo.description')} description={t('stationInfo.descriptionDesc')}>
-        <TextField
-          fullWidth
-          aria-label={t('stationInfo.description')}
-          value={localInfo.description ?? ''}
-          onChange={v => setLocalInfo(prev => ({ ...prev, description: v }))}
-          isDisabled={isSaving}
-        >
-          <TextArea placeholder={t('stationInfo.descriptionPlaceholder')} rows={5} />
-        </TextField>
+      <SettingsSection title={t('stationInfo.descriptionSection')}>
+        <SettingsRow
+          label={t('stationInfo.description')}
+          description={descriptionSummary}
+          control={(
+            <Button size="sm" variant="outline" onPress={() => setIsEditingDescription(true)} isDisabled={isSaving}>
+              {t('stationInfo.descriptionEdit')}
+            </Button>
+          )}
+        />
       </SettingsSection>
 
       <StationLocationModal

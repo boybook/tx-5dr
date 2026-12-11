@@ -26,9 +26,15 @@ export const StationQthSchema = z.object({
   publicPrecise: z.boolean().optional(),
 });
 
+/** Longest description accepted, in characters: room for a styled HTML page. */
+export const STATION_DESCRIPTION_MAX_LENGTH = 65536;
+
+export const StationDescriptionFormatSchema = z.enum(['markdown', 'html']);
+export type StationDescriptionFormat = z.infer<typeof StationDescriptionFormatSchema>;
+
 /**
  * Public station profile shown to clients and exposed through plugin settings.
- * It contains optional display identity, callsign, Markdown description and QTH
+ * It contains optional display identity, callsign, description (Markdown or HTML) and QTH
  * coordinates/grid; it never contains authentication or radio credentials.
  */
 export const StationInfoSchema = z.object({
@@ -36,8 +42,13 @@ export const StationInfoSchema = z.object({
   name: z.string().max(100).optional(),
   /** Owner callsign, e.g. "BG7XXX" */
   callsign: z.string().max(20).optional(),
-  /** Markdown-formatted description (antenna, power, radio model, etc.) */
-  description: z.string().max(2000).optional(),
+  /** Introduction of the station (antenna, power, radio model, etc.), in `descriptionFormat`. */
+  description: z.string().max(STATION_DESCRIPTION_MAX_LENGTH).optional(),
+  /**
+   * How `description` is written; Markdown when absent. HTML is a whole page, scripts
+   * included, and clients show it only inside a sandboxed frame with no origin.
+   */
+  descriptionFormat: StationDescriptionFormatSchema.optional(),
   /** Station QTH location */
   qth: StationQthSchema.optional(),
 });
