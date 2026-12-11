@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Spinner } from '@heroui/react';
+import { Button, Card, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faServer, faRotateRight, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -201,24 +201,26 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
           </p>
         )}
 
-        {/* 诊断建议 */}
-        <div className="w-full text-left space-y-3 border border-border rounded-lg p-4 bg-default-soft">
-          <p className="text-xs font-medium text-muted uppercase tracking-wide">
-            {t('common:serverStatus.diagnoseTitle')}
-          </p>
-          {hints.map((group) => (
-            <div key={group.label}>
-              <p className="text-xs font-semibold text-muted mb-1">{group.label}</p>
-              <ul className="space-y-1">
-                {group.items.map((item) => (
-                  <li key={item} className="text-xs text-muted font-mono bg-default rounded-sm px-2 py-1 break-all">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        {/* 诊断建议：卡片圆角 24px、内边距 16px，命令框取 8px 与之同心 */}
+        <Card className="w-full text-left">
+          <Card.Header>
+            <Card.Title>{t('common:serverStatus.diagnoseTitle')}</Card.Title>
+          </Card.Header>
+          <Card.Content className="gap-3">
+            {hints.map((group) => (
+              <div key={group.label}>
+                <p className="mb-1.5 text-xs font-medium text-muted">{group.label}</p>
+                <ul className="space-y-1.5">
+                  {group.items.map((item) => (
+                    <li key={item} className="break-all rounded-lg bg-default px-3 py-1.5 font-mono text-xs text-foreground">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </Card.Content>
+        </Card>
       </div>
     </div>
   );
