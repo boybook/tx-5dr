@@ -6,21 +6,20 @@ import { useTranslation } from 'react-i18next';
 import {
   Button,
   Card,
-  CardBody,
   Chip,
+  Description,
   Input,
+  Label,
+  ListBox,
   Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
   Radio,
   RadioGroup,
   Checkbox,
   CheckboxGroup,
   Spinner,
   Select,
-  SelectItem,
+  TextField,
+  Tooltip,
 } from '@heroui/react';
 import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -38,12 +37,11 @@ import {
 } from '@tx5dr/contracts';
 import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest } from '@tx5dr/contracts';
 import { useOperators } from '../../store/radioStore';
-import { SETTINGS_CARD_CLASS_NAMES, SETTINGS_CARD_PROPS } from '../settings/settingsCardStyles';
 import { SettingsPage } from '../settings/SettingsLayout';
 
-const ROLE_COLORS: Record<string, 'default' | 'primary' | 'warning'> = {
+const ROLE_COLORS: Record<string, 'default' | 'accent' | 'warning'> = {
   viewer: 'default',
-  operator: 'primary',
+  operator: 'accent',
   admin: 'warning',
 };
 const CUSTOM_BAND = 'custom';
@@ -186,18 +184,19 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
     } catch { /* ignore */ }
   }, []);
   return (
-    <Card {...SETTINGS_CARD_PROPS} classNames={SETTINGS_CARD_CLASS_NAMES} className={token.revoked ? 'opacity-50' : ''}>
-      <CardBody className="gap-2 px-4 py-3">
+    <Card className={`gap-0 rounded-lg border border-separator bg-surface p-0 shadow-none ${token.revoked ? 'opacity-50' : ''}`}>
+      <Card.Content className="gap-2 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${token.revoked ? 'bg-danger' : 'bg-success'}`} />
             <span className="text-sm font-medium text-foreground">{token.label}</span>
-            <Chip size="sm" variant="flat" color={ROLE_COLORS[token.role]}>
-              {roleLabels[token.role]}
+            <Chip size="sm" variant="soft" color={ROLE_COLORS[token.role]}>
+              <Chip.Label>{roleLabels[token.role]}</Chip.Label>
             </Chip>
             {token.system && (
-              <Chip size="sm" variant="flat" color="default" startContent={<FontAwesomeIcon icon={faLock} className="text-[10px]" />}>
-                {t('auth:token.system')}
+              <Chip size="sm" variant="soft" color="default">
+                <FontAwesomeIcon icon={faLock} className="text-[10px]" />
+                <Chip.Label>{t('auth:token.system')}</Chip.Label>
               </Chip>
             )}
             {token.operatorIds.length > 0 && (
@@ -213,52 +212,61 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {token.token && !token.revoked && (
-              <Button
-                size="sm"
-                variant="flat"
-                color="primary"
-                isIconOnly
-                onPress={() => onShare(token)}
-                title={t('auth:token.share')}
-              >
-                <FontAwesomeIcon icon={faShareNodes} />
-              </Button>
+              <Tooltip>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isIconOnly
+                  onPress={() => onShare(token)}
+                  aria-label={t('auth:token.share')}
+                >
+                  <FontAwesomeIcon icon={faShareNodes} />
+                </Button>
+                <Tooltip.Content>{t('auth:token.share')}</Tooltip.Content>
+              </Tooltip>
             )}
             {token.system && !token.revoked && (
-              <Button
-                size="sm"
-                variant="flat"
-                color="warning"
-                isIconOnly
-                onPress={() => onRegenerate(token.id)}
-                title={t('auth:token.regenerate')}
-              >
-                <FontAwesomeIcon icon={faRotate} />
-              </Button>
+              <Tooltip>
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  className="text-warning"
+                  isIconOnly
+                  onPress={() => onRegenerate(token.id)}
+                  aria-label={t('auth:token.regenerate')}
+                >
+                  <FontAwesomeIcon icon={faRotate} />
+                </Button>
+                <Tooltip.Content>{t('auth:token.regenerate')}</Tooltip.Content>
+              </Tooltip>
             )}
             {!token.revoked && (
-              <Button
-                size="sm"
-                variant="flat"
-                color="default"
-                isIconOnly
-                onPress={() => onEdit(token)}
-                title={t('auth:token.edit')}
-              >
-                <FontAwesomeIcon icon={faPen} />
-              </Button>
+              <Tooltip>
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  isIconOnly
+                  onPress={() => onEdit(token)}
+                  aria-label={t('auth:token.edit')}
+                >
+                  <FontAwesomeIcon icon={faPen} />
+                </Button>
+                <Tooltip.Content>{t('auth:token.edit')}</Tooltip.Content>
+              </Tooltip>
             )}
             {!token.revoked && !token.system && (
-              <Button
-                size="sm"
-                variant="flat"
-                color="danger"
-                isIconOnly
-                onPress={() => onRevoke(token.id)}
-                title={t('auth:token.revoke')}
-              >
-                <FontAwesomeIcon icon={faTrash} />
-              </Button>
+              <Tooltip>
+                <Button
+                  size="sm"
+                  variant="danger-soft"
+                  isIconOnly
+                  onPress={() => onRevoke(token.id)}
+                  aria-label={t('auth:token.revoke')}
+                >
+                  <FontAwesomeIcon icon={faTrash} />
+                </Button>
+                <Tooltip.Content>{t('auth:token.revoke')}</Tooltip.Content>
+              </Tooltip>
             )}
           </div>
         </div>
@@ -283,25 +291,25 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
         {token.permissionGrants && token.permissionGrants.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {token.permissionGrants.map((grant, index) => (
-              <Chip key={`${grant.permission}-${index}`} size="sm" variant="flat" color="secondary" className="h-5 text-xs">
-                {t(`auth:permissions.${grant.permission.replace(':', '.')}`)}
+              <Chip key={`${grant.permission}-${index}`} size="sm" variant="soft" color="default" className="h-5 text-xs">
+                <Chip.Label>{t(`auth:permissions.${grant.permission.replace(':', '.')}`)}</Chip.Label>
               </Chip>
             ))}
           </div>
         )}
         <div className="flex flex-wrap gap-1.5">
           {token.loginCredential ? (
-            <Chip size="sm" variant="flat" color="success" className="h-5 text-xs">
-              {t('auth:token.loginCredential.cardConfigured', { username: token.loginCredential.username })}
+            <Chip size="sm" variant="soft" color="success" className="h-5 text-xs">
+              <Chip.Label>{t('auth:token.loginCredential.cardConfigured', { username: token.loginCredential.username })}</Chip.Label>
             </Chip>
           ) : (
-            <Chip size="sm" variant="flat" color="default" className="h-5 text-xs">
-              {t('auth:token.loginCredential.cardNotConfigured')}
+            <Chip size="sm" variant="soft" color="default" className="h-5 text-xs">
+              <Chip.Label>{t('auth:token.loginCredential.cardNotConfigured')}</Chip.Label>
             </Chip>
           )}
           {token.allowSelfLoginCredential && (
-            <Chip size="sm" variant="flat" color="primary" className="h-5 text-xs">
-              {t('auth:token.loginCredential.cardSelfService')}
+            <Chip size="sm" variant="soft" color="accent" className="h-5 text-xs">
+              <Chip.Label>{t('auth:token.loginCredential.cardSelfService')}</Chip.Label>
             </Chip>
           )}
         </div>
@@ -310,35 +318,41 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
             <code className="flex-1 text-xs break-all text-muted select-all">
               {tokenVisible ? token.token : '•'.repeat(Math.min(token.token.length, 32))}
             </code>
-            <Button
-              size="sm"
-              variant="light"
-              isIconOnly
-              className="min-w-6 w-6 h-6 shrink-0"
-              onPress={() => setTokenVisible(v => !v)}
-              title={tokenVisible ? t('auth:token.hide') : t('auth:token.show')}
-            >
-              <FontAwesomeIcon
-                icon={tokenVisible ? faEyeSlash : faEye}
-                className="text-muted/75 text-xs"
-              />
-            </Button>
-            <Button
-              size="sm"
-              variant="light"
-              isIconOnly
-              className="min-w-6 w-6 h-6 shrink-0"
-              onPress={() => handleCopyToken(token.token!)}
-              title={t('auth:token.copy')}
-            >
-              <FontAwesomeIcon
-                icon={tokenCopied ? faCheck : faCopy}
-                className={tokenCopied ? 'text-success text-xs' : 'text-muted/75 text-xs'}
-              />
-            </Button>
+            <Tooltip>
+              <Button
+                size="sm"
+                variant="ghost"
+                isIconOnly
+                className="min-w-6 w-6 h-6 shrink-0"
+                onPress={() => setTokenVisible(v => !v)}
+                aria-label={tokenVisible ? t('auth:token.hide') : t('auth:token.show')}
+              >
+                <FontAwesomeIcon
+                  icon={tokenVisible ? faEyeSlash : faEye}
+                  className="text-muted/75 text-xs"
+                />
+              </Button>
+              <Tooltip.Content>{tokenVisible ? t('auth:token.hide') : t('auth:token.show')}</Tooltip.Content>
+            </Tooltip>
+            <Tooltip>
+              <Button
+                size="sm"
+                variant="ghost"
+                isIconOnly
+                className="min-w-6 w-6 h-6 shrink-0"
+                onPress={() => handleCopyToken(token.token!)}
+                aria-label={t('auth:token.copy')}
+              >
+                <FontAwesomeIcon
+                  icon={tokenCopied ? faCheck : faCopy}
+                  className={tokenCopied ? 'text-success text-xs' : 'text-muted/75 text-xs'}
+                />
+              </Button>
+              <Tooltip.Content>{t('auth:token.copy')}</Tooltip.Content>
+            </Tooltip>
           </div>
         )}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 }
@@ -794,10 +808,10 @@ export function TokenManagement() {
       actions={(
         <Button
           size="sm"
-          color="primary"
-          startContent={<FontAwesomeIcon icon={faPlus} />}
+          variant="primary"
           onPress={() => setCreateModalOpen(true)}
         >
+          <FontAwesomeIcon icon={faPlus} />
           {t('auth:token.createNew')}
         </Button>
       )}
@@ -855,34 +869,44 @@ export function TokenManagement() {
       })()}
 
       {/* 创建 Token 弹窗 */}
-      <Modal isOpen={createModalOpen} onClose={closeFormModal} size="lg" scrollBehavior="inside"
-        placement="center"
-      >
-        <ModalContent>
-          <ModalHeader>{editingToken ? t('auth:token.editModal.title') : t('auth:token.createModal.title')}</ModalHeader>
-          <ModalBody className="gap-4">
-            <Input
-              size="sm"
-              label={t('auth:token.createModal.labelName')}
-              placeholder={t('auth:token.createModal.labelPlaceholder')}
-              value={newLabel}
-              onValueChange={setNewLabel}
-              isRequired
-            />
+      <Modal.Backdrop isOpen={createModalOpen} onOpenChange={(open) => !open && closeFormModal()}>
+        <Modal.Container placement="center" size="lg" scroll="inside">
+          <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{editingToken ? t('auth:token.editModal.title') : t('auth:token.createModal.title')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body className="flex flex-col gap-4">
+            <TextField fullWidth value={newLabel} onChange={setNewLabel} isRequired>
+              <Label>{t('auth:token.createModal.labelName')}</Label>
+              <Input placeholder={t('auth:token.createModal.labelPlaceholder')} />
+            </TextField>
             {/* 角色 */}
             <div>
               <p className="text-sm font-medium">{t('auth:token.createModal.roleLabel')}</p>
               <p className="text-xs text-muted/75 mb-2">{t('auth:token.createModal.roleDesc')}</p>
               <div className="border border-border rounded-lg p-3">
                 <RadioGroup
-                  size="sm"
+                  aria-label={t('auth:token.createModal.roleLabel')}
                   value={newRole}
-                  onValueChange={(v) => setNewRole(v as UserRole)}
+                  onChange={(v) => setNewRole(v as UserRole)}
                   isDisabled={!!editingToken?.system}
                 >
-                  <Radio value={UserRole.VIEWER} description={t('auth:token.createModal.roleViewerDesc')}>{t('auth:token.createModal.roleViewer')}</Radio>
-                  <Radio value={UserRole.OPERATOR} description={t('auth:token.createModal.roleOperatorDesc')}>{t('auth:token.createModal.roleOperator')}</Radio>
-                  <Radio value={UserRole.ADMIN} description={t('auth:token.createModal.roleAdminDesc')}>{t('auth:token.createModal.roleAdmin')}</Radio>
+                  {([
+                    [UserRole.VIEWER, t('auth:token.createModal.roleViewer'), t('auth:token.createModal.roleViewerDesc')],
+                    [UserRole.OPERATOR, t('auth:token.createModal.roleOperator'), t('auth:token.createModal.roleOperatorDesc')],
+                    [UserRole.ADMIN, t('auth:token.createModal.roleAdmin'), t('auth:token.createModal.roleAdminDesc')],
+                  ] as const).map(([value, label, description]) => (
+                    <Radio key={value} value={value}>
+                      <Radio.Content className="text-sm">
+                        <Radio.Control>
+                          <Radio.Indicator />
+                        </Radio.Control>
+                        {label}
+                      </Radio.Content>
+                      <Description>{description}</Description>
+                    </Radio>
+                  ))}
                 </RadioGroup>
               </div>
             </div>
@@ -894,13 +918,18 @@ export function TokenManagement() {
                 <p className="text-xs text-muted/75 mb-2">{t('auth:token.createModal.authorizedOperatorsDesc')}</p>
                 <div className="border border-border rounded-lg p-3">
                   <CheckboxGroup
-                    size="sm"
+                    aria-label={t('auth:token.createModal.authorizedOperators')}
                     value={newOperatorIds}
-                    onValueChange={setNewOperatorIds}
+                    onChange={setNewOperatorIds}
                   >
                     {operators.map((op) => (
                       <Checkbox key={op.id} value={op.id}>
-                        {op.context.myCall} ({op.context.frequency} Hz)
+                        <Checkbox.Content className="text-sm">
+                          <Checkbox.Control>
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                          {op.context.myCall} ({op.context.frequency} Hz)
+                        </Checkbox.Content>
                       </Checkbox>
                     ))}
                   </CheckboxGroup>
@@ -931,45 +960,48 @@ export function TokenManagement() {
                 {!editingToken ? (
                   <>
                     <RadioGroup
-                      size="sm"
+                      aria-label={t('auth:token.loginCredential.sectionTitle')}
                       value={loginCredentialInitMode}
-                      onValueChange={(value) => setLoginCredentialInitMode(value as CreateLoginCredentialInitMode)}
+                      onChange={(value) => setLoginCredentialInitMode(value as CreateLoginCredentialInitMode)}
                     >
-                      <Radio value="none" description={t('auth:token.loginCredential.initNoneDesc')}>
-                        {t('auth:token.loginCredential.initNone')}
-                      </Radio>
-                      <Radio value="admin" description={t('auth:token.loginCredential.initAdminDesc')}>
-                        {t('auth:token.loginCredential.initAdmin')}
-                      </Radio>
-                      <Radio value="self-service" description={t('auth:token.loginCredential.initSelfServiceDesc')}>
-                        {t('auth:token.loginCredential.initSelfService')}
-                      </Radio>
+                      {([
+                        ['none', t('auth:token.loginCredential.initNone'), t('auth:token.loginCredential.initNoneDesc')],
+                        ['admin', t('auth:token.loginCredential.initAdmin'), t('auth:token.loginCredential.initAdminDesc')],
+                        ['self-service', t('auth:token.loginCredential.initSelfService'), t('auth:token.loginCredential.initSelfServiceDesc')],
+                      ] as const).map(([value, label, description]) => (
+                        <Radio key={value} value={value}>
+                          <Radio.Content className="text-sm">
+                            <Radio.Control>
+                              <Radio.Indicator />
+                            </Radio.Control>
+                            {label}
+                          </Radio.Content>
+                          <Description>{description}</Description>
+                        </Radio>
+                      ))}
                     </RadioGroup>
 
                     {loginCredentialInitMode === 'admin' && (
                       <>
-                        <Input
-                          size="sm"
-                          label={t('auth:token.loginCredential.usernameLabel')}
-                          placeholder={t('auth:token.loginCredential.usernamePlaceholder')}
-                          value={loginCredentialUsername}
-                          onValueChange={setLoginCredentialUsername}
-                        />
-                        <Input
-                          size="sm"
-                          type="password"
-                          label={t('auth:token.loginCredential.passwordLabel')}
-                          placeholder={t('auth:token.loginCredential.passwordPlaceholderRequired')}
-                          description={t('auth:token.loginCredential.passwordDescriptionRequired')}
-                          value={loginCredentialPassword}
-                          onValueChange={setLoginCredentialPassword}
-                        />
+                        <TextField fullWidth value={loginCredentialUsername} onChange={setLoginCredentialUsername}>
+                          <Label>{t('auth:token.loginCredential.usernameLabel')}</Label>
+                          <Input placeholder={t('auth:token.loginCredential.usernamePlaceholder')} />
+                        </TextField>
+                        <TextField fullWidth type="password" value={loginCredentialPassword} onChange={setLoginCredentialPassword}>
+                          <Label>{t('auth:token.loginCredential.passwordLabel')}</Label>
+                          <Input placeholder={t('auth:token.loginCredential.passwordPlaceholderRequired')} />
+                          <Description>{t('auth:token.loginCredential.passwordDescriptionRequired')}</Description>
+                        </TextField>
                         <Checkbox
-                          size="sm"
                           isSelected={allowSelfLoginCredential}
-                          onValueChange={setAllowSelfLoginCredential}
+                          onChange={setAllowSelfLoginCredential}
                         >
-                          {t('auth:token.loginCredential.allowSelfService')}
+                          <Checkbox.Content className="text-sm">
+                            <Checkbox.Control>
+                              <Checkbox.Indicator />
+                            </Checkbox.Control>
+                            {t('auth:token.loginCredential.allowSelfService')}
+                          </Checkbox.Content>
                         </Checkbox>
                       </>
                     )}
@@ -983,40 +1015,40 @@ export function TokenManagement() {
                 ) : (
                   <>
                     <Checkbox
-                      size="sm"
                       isSelected={allowSelfLoginCredential}
-                      onValueChange={setAllowSelfLoginCredential}
+                      onChange={setAllowSelfLoginCredential}
                     >
-                      {t('auth:token.loginCredential.allowSelfService')}
+                      <Checkbox.Content className="text-sm">
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        {t('auth:token.loginCredential.allowSelfService')}
+                      </Checkbox.Content>
                     </Checkbox>
 
                     {shouldShowCredentialInputs ? (
                       <>
-                        <Input
-                          size="sm"
-                          label={t('auth:token.loginCredential.usernameLabel')}
-                          placeholder={t('auth:token.loginCredential.usernamePlaceholder')}
-                          value={loginCredentialUsername}
-                          onValueChange={setLoginCredentialUsername}
-                        />
-                        <Input
-                          size="sm"
-                          type="password"
-                          label={t('auth:token.loginCredential.passwordLabel')}
-                          placeholder={editingToken.loginCredential
-                            ? t('auth:token.loginCredential.passwordPlaceholderOptional')
-                            : t('auth:token.loginCredential.passwordPlaceholderRequired')}
-                          description={editingToken.loginCredential
-                            ? t('auth:token.loginCredential.passwordDescriptionOptional')
-                            : t('auth:token.loginCredential.passwordDescriptionRequired')}
-                          value={loginCredentialPassword}
-                          onValueChange={setLoginCredentialPassword}
-                        />
+                        <TextField fullWidth value={loginCredentialUsername} onChange={setLoginCredentialUsername}>
+                          <Label>{t('auth:token.loginCredential.usernameLabel')}</Label>
+                          <Input placeholder={t('auth:token.loginCredential.usernamePlaceholder')} />
+                        </TextField>
+                        <TextField fullWidth type="password" value={loginCredentialPassword} onChange={setLoginCredentialPassword}>
+                          <Label>{t('auth:token.loginCredential.passwordLabel')}</Label>
+                          <Input
+                            placeholder={editingToken.loginCredential
+                              ? t('auth:token.loginCredential.passwordPlaceholderOptional')
+                              : t('auth:token.loginCredential.passwordPlaceholderRequired')}
+                          />
+                          <Description>
+                            {editingToken.loginCredential
+                              ? t('auth:token.loginCredential.passwordDescriptionOptional')
+                              : t('auth:token.loginCredential.passwordDescriptionRequired')}
+                          </Description>
+                        </TextField>
                         {editingToken.loginCredential && !clearExistingCredential && (
                           <Button
                             size="sm"
-                            variant="flat"
-                            color="danger"
+                            variant="danger-soft"
                             onPress={() => {
                               setClearExistingCredential(true);
                               setShowCredentialEditor(false);
@@ -1032,8 +1064,7 @@ export function TokenManagement() {
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
-                          variant="flat"
-                          color={editingToken.loginCredential ? 'default' : 'primary'}
+                          variant={editingToken.loginCredential ? 'tertiary' : 'secondary'}
                           onPress={() => {
                             setShowCredentialEditor(true);
                             setClearExistingCredential(false);
@@ -1048,8 +1079,7 @@ export function TokenManagement() {
                         {editingToken.loginCredential && (
                           <Button
                             size="sm"
-                            variant="flat"
-                            color="danger"
+                            variant="danger-soft"
                             onPress={() => {
                               setClearExistingCredential(true);
                               setShowCredentialEditor(false);
@@ -1086,9 +1116,8 @@ export function TokenManagement() {
                         {group.permissions.map((perm) => (
                           <div key={perm}>
                             <Checkbox
-                              size="sm"
                               isSelected={selectedPermissions.includes(perm)}
-                              onValueChange={(checked) => {
+                              onChange={(checked) => {
                                 if (checked) {
                                   setSelectedPermissions((prev) => [...prev, perm]);
                                 } else {
@@ -1100,7 +1129,12 @@ export function TokenManagement() {
                                 }
                               }}
                             >
-                              <span className="text-sm">{t(`auth:permissions.${perm.replace(':', '.')}`)}</span>
+                              <Checkbox.Content>
+                                <Checkbox.Control>
+                                  <Checkbox.Indicator />
+                                </Checkbox.Control>
+                                <span className="text-sm">{t(`auth:permissions.${perm.replace(':', '.')}`)}</span>
+                              </Checkbox.Content>
                             </Checkbox>
                             {/* 频率限制条件编辑器 */}
                             {perm === Permission.RADIO_SET_FREQUENCY && selectedPermissions.includes(perm) && (
@@ -1111,13 +1145,18 @@ export function TokenManagement() {
                                   <Spinner size="sm" />
                                 ) : frequencyPresets.length > 0 ? (
                                   <CheckboxGroup
-                                    size="sm"
+                                    aria-label={t('auth:permissions.frequencyPresetRestriction')}
                                     value={selectedPresetFrequencies}
-                                    onValueChange={setSelectedPresetFrequencies}
+                                    onChange={setSelectedPresetFrequencies}
                                   >
                                     {frequencyPresets.map((preset) => (
                                       <Checkbox key={String(preset.frequency)} value={String(preset.frequency)}>
-                                        <span className="text-xs">{preset.description || `${(preset.frequency / 1e6).toFixed(3)} MHz`} — {formatBandLabel(preset.band)} {preset.mode}</span>
+                                        <Checkbox.Content>
+                                          <Checkbox.Control>
+                                            <Checkbox.Indicator />
+                                          </Checkbox.Control>
+                                          <span className="text-xs">{preset.description || `${(preset.frequency / 1e6).toFixed(3)} MHz`} — {formatBandLabel(preset.band)} {preset.mode}</span>
+                                        </Checkbox.Content>
                                       </Checkbox>
                                     ))}
                                   </CheckboxGroup>
@@ -1129,7 +1168,7 @@ export function TokenManagement() {
                                     <p className="text-xs text-muted/75">{t('auth:permissions.frequencyRangeRestriction')}</p>
                                     <Button
                                       size="sm"
-                                      variant="flat"
+                                      variant="tertiary"
                                       onPress={() => setFrequencyRangeDrafts((prev) => [...prev, createFrequencyRangeDraft()])}
                                     >
                                       {t('auth:permissions.frequencyRangeAdd')}
@@ -1138,12 +1177,11 @@ export function TokenManagement() {
                                   {frequencyRangeDrafts.map((range) => (
                                     <div key={range.id} className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-end">
                                       <Select
-                                        size="sm"
-                                        label={t('auth:permissions.frequencyRangeBand')}
-                                        selectedKeys={new Set([range.bandKey])}
-                                        onSelectionChange={(keys) => {
-                                          const key = Array.from(keys)[0] as string | undefined;
-                                          if (!key) return;
+                                        fullWidth
+                                        value={range.bandKey}
+                                        onChange={(value) => {
+                                          if (value == null || Array.isArray(value)) return;
+                                          const key = String(value);
                                           setFrequencyRangeDrafts((prev) => prev.map((item) => {
                                             if (item.id !== range.id) return item;
                                             const presetRange = FREQUENCY_PERMISSION_BAND_RANGES[key];
@@ -1158,35 +1196,52 @@ export function TokenManagement() {
                                           }));
                                         }}
                                       >
-                                        {[
-                                          ...FREQUENCY_RANGE_BAND_OPTIONS.map((option) => (
-                                            <SelectItem key={option.key}>{option.label}</SelectItem>
-                                          )),
-                                          <SelectItem key={CUSTOM_RANGE_BAND}>{t('auth:permissions.frequencyRangeCustom')}</SelectItem>,
-                                        ]}
+                                        <Label>{t('auth:permissions.frequencyRangeBand')}</Label>
+                                        <Select.Trigger>
+                                          <Select.Value />
+                                          <Select.Indicator />
+                                        </Select.Trigger>
+                                        <Select.Popover>
+                                          <ListBox>
+                                            {FREQUENCY_RANGE_BAND_OPTIONS.map((option) => (
+                                              <ListBox.Item key={option.key} id={option.key} textValue={option.label}>
+                                                {option.label}
+                                                <ListBox.ItemIndicator />
+                                              </ListBox.Item>
+                                            ))}
+                                            <ListBox.Item id={CUSTOM_RANGE_BAND} textValue={t('auth:permissions.frequencyRangeCustom')}>
+                                              {t('auth:permissions.frequencyRangeCustom')}
+                                              <ListBox.ItemIndicator />
+                                            </ListBox.Item>
+                                          </ListBox>
+                                        </Select.Popover>
                                       </Select>
-                                      <Input
-                                        size="sm"
+                                      <TextField
+                                        fullWidth
                                         type="number"
-                                        label={t('auth:permissions.frequencyRangeMin')}
                                         value={range.minMHz}
-                                        onValueChange={(value) => setFrequencyRangeDrafts((prev) => prev.map((item) => (
+                                        onChange={(value) => setFrequencyRangeDrafts((prev) => prev.map((item) => (
                                           item.id === range.id ? { ...item, bandKey: CUSTOM_RANGE_BAND, minMHz: value } : item
                                         )))}
-                                      />
-                                      <Input
-                                        size="sm"
+                                      >
+                                        <Label>{t('auth:permissions.frequencyRangeMin')}</Label>
+                                        <Input step="any" inputMode="decimal" />
+                                      </TextField>
+                                      <TextField
+                                        fullWidth
                                         type="number"
-                                        label={t('auth:permissions.frequencyRangeMax')}
                                         value={range.maxMHz}
-                                        onValueChange={(value) => setFrequencyRangeDrafts((prev) => prev.map((item) => (
+                                        onChange={(value) => setFrequencyRangeDrafts((prev) => prev.map((item) => (
                                           item.id === range.id ? { ...item, bandKey: CUSTOM_RANGE_BAND, maxMHz: value } : item
                                         )))}
-                                      />
+                                      >
+                                        <Label>{t('auth:permissions.frequencyRangeMax')}</Label>
+                                        <Input step="any" inputMode="decimal" />
+                                      </TextField>
                                       <Button
                                         size="sm"
-                                        variant="light"
-                                        color="danger"
+                                        variant="ghost"
+                                        className="text-danger"
                                         isIconOnly
                                         onPress={() => setFrequencyRangeDrafts((prev) => prev.filter((item) => item.id !== range.id))}
                                         aria-label={t('common:button.delete')}
@@ -1219,69 +1274,81 @@ export function TokenManagement() {
 
             {!editingToken && (
               <Select
-                size="sm"
-                label={t('auth:token.createModal.expiryLabel')}
-                selectedKeys={new Set([newExpiry])}
-                onSelectionChange={(keys) => {
-                  const arr = Array.from(keys);
-                  if (arr.length > 0) setNewExpiry(arr[0] as string);
+                fullWidth
+                value={newExpiry}
+                onChange={(value) => {
+                  if (value != null && !Array.isArray(value)) setNewExpiry(String(value));
                 }}
               >
-                {EXPIRY_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.key}>{opt.label}</SelectItem>
-                ))}
+                <Label>{t('auth:token.createModal.expiryLabel')}</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {EXPIRY_OPTIONS.map((opt) => (
+                      <ListBox.Item key={opt.key} id={opt.key} textValue={opt.label}>
+                        {opt.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
               </Select>
             )}
 
             {newRole !== UserRole.ADMIN && (
-              <Input
-                size="sm"
-                type="number"
-                label={t('auth:token.createModal.maxOperatorsLabel')}
-                description={t('auth:token.createModal.maxOperatorsDesc')}
-                value={newMaxOperators}
-                onValueChange={setNewMaxOperators}
-                min={0}
-              />
+              <TextField fullWidth type="number" value={newMaxOperators} onChange={setNewMaxOperators}>
+                <Label>{t('auth:token.createModal.maxOperatorsLabel')}</Label>
+                <Input min={0} />
+                <Description>{t('auth:token.createModal.maxOperatorsDesc')}</Description>
+              </TextField>
             )}
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="flat" onPress={closeFormModal}>{t('common:button.cancel')}</Button>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="tertiary" onPress={closeFormModal}>{t('common:button.cancel')}</Button>
             <Button
-              color="primary"
+              variant="primary"
               onPress={editingToken ? handleUpdate : handleCreate}
-              isLoading={creating}
+              isPending={creating}
               isDisabled={!newLabel.trim() || !isCredentialFormValid || hasInvalidFrequencyRanges}
             >
+              {creating && <Spinner size="sm" color="current" />}
               {editingToken ? t('common:button.save') : t('auth:token.create')}
             </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+          </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
       {/* 分享 / 创建成功 弹窗（合并） */}
-      <Modal isOpen={!!sharingToken} onClose={closeShareModal} size="md"
-        placement="center"
-        scrollBehavior="inside"
-      >
-        <ModalContent>
-          <ModalHeader>{justCreatedTokenValue ? t('auth:token.created.title') : t('auth:token.shareModal.title')}</ModalHeader>
-          <ModalBody className="gap-4">
+      <Modal.Backdrop isOpen={!!sharingToken} onOpenChange={(open) => !open && closeShareModal()}>
+        <Modal.Container placement="center" size="md" scroll="inside">
+          <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{justCreatedTokenValue ? t('auth:token.created.title') : t('auth:token.shareModal.title')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body className="flex flex-col gap-4">
             {/* 创建成功时显示令牌明文 */}
             {justCreatedTokenValue && (
               <>
                 <p className="text-sm text-muted">{t('auth:token.created.warning')}</p>
                 <div className="flex items-center gap-2 bg-default rounded-lg p-3">
                   <code className="flex-1 text-sm break-all">{justCreatedTokenValue}</code>
-                  <Button
-                    size="sm"
-                    variant="flat"
-                    isIconOnly
-                    onPress={() => handleCopy(justCreatedTokenValue)}
-                    title={t('auth:token.copy')}
-                  >
-                    <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
-                  </Button>
+                  <Tooltip>
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      isIconOnly
+                      onPress={() => handleCopy(justCreatedTokenValue)}
+                      aria-label={t('auth:token.copy')}
+                    >
+                      <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
+                    </Button>
+                    <Tooltip.Content>{t('auth:token.copy')}</Tooltip.Content>
+                  </Tooltip>
                 </div>
                 <div className="text-xs text-muted/75">
                   <p>{t('auth:token.created.labelInfo', { label: sharingToken?.label })}</p>
@@ -1300,17 +1367,27 @@ export function TokenManagement() {
             {/* 地址选择（多网卡时显示） */}
             {networkInfo && networkInfo.addresses.length > 1 && (
               <Select
-                label={t('auth:token.shareModal.selectAddress')}
-                selectedKeys={new Set([String(selectedAddressIndex)])}
-                onSelectionChange={(keys) => {
-                  const arr = Array.from(keys);
-                  if (arr.length > 0) setSelectedAddressIndex(Number(arr[0]));
+                fullWidth
+                value={String(selectedAddressIndex)}
+                onChange={(value) => {
+                  if (value != null && !Array.isArray(value)) setSelectedAddressIndex(Number(value));
                 }}
-                size="sm"
               >
-                {networkInfo.addresses.map((addr, i) => (
-                  <SelectItem key={String(i)}>{addr.url}</SelectItem>
-                ))}
+                <Label>{t('auth:token.shareModal.selectAddress')}</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {networkInfo.addresses.map((addr, i) => (
+                      <ListBox.Item key={String(i)} id={String(i)} textValue={addr.url}>
+                        {addr.url}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
               </Select>
             )}
 
@@ -1322,39 +1399,42 @@ export function TokenManagement() {
                 </div>
                 <div className="flex items-center gap-2 w-full bg-default rounded-lg px-3 py-2">
                   <code className="flex-1 text-xs break-all text-muted">{shareUrl}</code>
-                  <Button
-                    size="sm"
-                    variant="light"
-                    isIconOnly
-                    className="min-w-6 w-6 h-6 shrink-0"
-                    onPress={handleCopyShareLink}
-                    title={t('auth:token.shareModal.copyLink')}
-                  >
-                    <FontAwesomeIcon
-                      icon={shareLinkCopied ? faCheck : faCopy}
-                      className={shareLinkCopied ? 'text-success text-xs' : 'text-muted/75 text-xs'}
-                    />
-                  </Button>
+                  <Tooltip>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      isIconOnly
+                      className="min-w-6 w-6 h-6 shrink-0"
+                      onPress={handleCopyShareLink}
+                      aria-label={t('auth:token.shareModal.copyLink')}
+                    >
+                      <FontAwesomeIcon
+                        icon={shareLinkCopied ? faCheck : faCopy}
+                        className={shareLinkCopied ? 'text-success text-xs' : 'text-muted/75 text-xs'}
+                      />
+                    </Button>
+                    <Tooltip.Content>{t('auth:token.shareModal.copyLink')}</Tooltip.Content>
+                  </Tooltip>
                 </div>
               </div>
             ) : (
               <p className="text-sm text-warning-soft-foreground text-center py-4">{t('auth:token.shareModal.noToken')}</p>
             )}
-          </ModalBody>
-          <ModalFooter>
+          </Modal.Body>
+          <Modal.Footer>
             <Button
-              color="primary"
-              variant="flat"
-              startContent={<FontAwesomeIcon icon={shareLinkCopied ? faCheck : faCopy} />}
+              variant="secondary"
               onPress={handleCopyShareLink}
               isDisabled={!shareUrl}
             >
+              <FontAwesomeIcon icon={shareLinkCopied ? faCheck : faCopy} />
               {shareLinkCopied ? t('auth:token.shareModal.linkCopied') : t('auth:token.shareModal.copyLink')}
             </Button>
-            <Button color="primary" onPress={closeShareModal}>{t('auth:token.created.done')}</Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+            <Button variant="primary" onPress={closeShareModal}>{t('auth:token.created.done')}</Button>
+          </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </SettingsPage>
   );
 }

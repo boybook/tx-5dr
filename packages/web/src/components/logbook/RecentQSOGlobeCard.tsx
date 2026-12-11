@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Popover, PopoverContent, PopoverTrigger, Select, SelectItem, Spinner, Tooltip } from '@heroui/react';
+import { Button, ListBox, Popover, Select, Spinner, Tooltip } from '@heroui/react';
 import type { LogBookWorkedGridItem, OperatorStatus, QSORecord, StationInfo } from '@tx5dr/contracts';
 import { api, ApiError, getBandFromFrequency } from '@tx5dr/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -151,9 +151,11 @@ const EMPTY_HEATMAPS: object[] = [];
 const RECEPTION_FOG_MIN_INTERVAL_MS = 3000;
 const EMPTY_HEAT_POINTS: ReceptionHeatPoint[] = [];
 // The globe is always dark, so its hover panels stay dark in the light theme too.
-const GLOBE_TOOLTIP_CLASSNAMES = {
-  content: 'border border-white/10 bg-[rgba(15,23,42,0.95)] text-[rgba(226,232,240,0.94)] shadow-[0_14px_36px_rgba(2,6,23,0.5)] backdrop-blur-xl',
-};
+/**
+ * Dark glass look for the globe's tooltips and popovers. It is explicit, not a
+ * theme token: the card always sits on the dark globe, in light theme too.
+ */
+const GLOBE_TOOLTIP_CLASS = 'border border-white/10 bg-[rgba(15,23,42,0.95)] text-[rgba(226,232,240,0.94)] shadow-[0_14px_36px_rgba(2,6,23,0.5)] backdrop-blur-xl';
 const GLOBE_TOOLTIP_MUTED_CLASS = 'text-[rgba(148,163,184,0.95)]';
 const GLOBE_TOOLTIP_FAINT_CLASS = 'text-[rgba(148,163,184,0.7)]';
 /**
@@ -235,32 +237,16 @@ function getLiveMarkerStyle(station: LiveStation): Pick<GlobeMarker, 'shape' | '
 }
 
 const GLOBE_ALL_BANDS_KEY = '__all__';
-const GLOBE_SELECT_LISTBOX_PROPS = {
-  itemClasses: {
-    base: 'text-[rgba(248,250,252,0.94)] [&_svg]:text-[rgba(248,250,252,0.94)] data-[hover=true]:bg-white/10 data-[selectable=true]:focus:bg-white/10',
-    title: 'text-[rgba(248,250,252,0.94)] group-data-[selected=true]:text-white',
-  },
-};
-const GLOBE_SELECT_CLASSNAMES = {
-  base: 'min-w-0',
-  trigger: 'h-10 min-h-10 border-0 bg-transparent pl-0 pr-0 shadow-none data-[hover=true]:bg-transparent data-[open=true]:bg-transparent',
-  innerWrapper: 'shadow-none',
-  mainWrapper: 'shadow-none',
-  value: 'pl-0 pr-0 text-sm text-[rgba(248,250,252,0.94)]',
-  popoverContent: 'border border-white/10 bg-[rgba(15,23,42,0.92)] text-[rgba(248,250,252,0.94)] backdrop-blur-xl',
-  selectorIcon: 'text-[rgba(226,232,240,0.72)]',
-  listboxWrapper: 'max-h-60',
-};
-// HeroUI sizes the popover to the trigger; band labels such as
+// Dark glass Select for the globe controls (explicit colours, see GLOBE_TOOLTIP_CLASS).
+const GLOBE_SELECT_TRIGGER_CLASS = 'h-10 min-h-10 w-full border-0 bg-transparent px-0 py-0 shadow-none hover:bg-transparent data-[hovered]:bg-transparent data-[open]:bg-transparent data-[focus-visible]:bg-transparent';
+const GLOBE_SELECT_VALUE_CLASS = 'text-sm text-[rgba(248,250,252,0.94)]';
+const GLOBE_SELECT_INDICATOR_CLASS = 'text-[rgba(226,232,240,0.72)]';
+const GLOBE_SELECT_POPOVER_CLASS = 'border border-white/10 bg-[rgba(15,23,42,0.92)] text-[rgba(248,250,252,0.94)] backdrop-blur-xl';
+// The popover is at least as wide as the trigger; band labels such as
 // "1.25m (222MHz)" need more room than the compact trigger.
-const GLOBE_BAND_SELECT_CLASSNAMES = {
-  ...GLOBE_SELECT_CLASSNAMES,
-  popoverContent: `${GLOBE_SELECT_CLASSNAMES.popoverContent} min-w-[168px]`,
-};
-// `className` styles the popover element that receives the inline width;
-// passing `classNames` here would replace Select's own content slot styles.
-const GLOBE_BAND_SELECT_POPOVER_PROPS = { className: 'min-w-[168px]' };
-const GLOBE_SELECT_ITEM_CLASS = 'text-[rgba(248,250,252,0.94)] [&_svg]:text-[rgba(248,250,252,0.94)]';
+const GLOBE_BAND_SELECT_POPOVER_CLASS = `${GLOBE_SELECT_POPOVER_CLASS} min-w-[168px]`;
+const GLOBE_SELECT_LISTBOX_CLASS = 'max-h-60 overflow-y-auto';
+const GLOBE_SELECT_ITEM_CLASS = 'text-[rgba(248,250,252,0.94)] [&_svg]:text-[rgba(248,250,252,0.94)] data-[hovered]:bg-white/10 data-[focused]:bg-white/10 data-[selected]:text-white';
 
 /** Round icon toggle for the globe controls; the label appears on hover. */
 const GlobeIconToggle: React.FC<{
@@ -269,9 +255,10 @@ const GlobeIconToggle: React.FC<{
   label: string;
   onPress: () => void;
 }> = ({ active, icon, label, onPress }) => (
-  <Tooltip content={label} placement="top" delay={150} closeDelay={0} classNames={GLOBE_TOOLTIP_CLASSNAMES}>
-    <button
-      type="button"
+  <Tooltip delay={150} closeDelay={0}>
+    {/* A native button (no press/ripple overhead) rendered as the tooltip trigger. */}
+    <Tooltip.Trigger<'button'>
+      render={(props) => <button {...props} type="button" />}
       onClick={onPress}
       aria-pressed={active}
       aria-label={label}
@@ -280,7 +267,8 @@ const GlobeIconToggle: React.FC<{
         : 'border-white/10 bg-[rgba(15,23,42,0.52)] text-[rgba(226,232,240,0.5)] hover:border-white/20 hover:bg-[rgba(15,23,42,0.68)] hover:text-[rgba(226,232,240,0.8)]'}`}
     >
       <FontAwesomeIcon icon={icon} className="h-3.5 w-3.5" />
-    </button>
+    </Tooltip.Trigger>
+    <Tooltip.Content placement="top" className={GLOBE_TOOLTIP_CLASS}>{label}</Tooltip.Content>
   </Tooltip>
 );
 
@@ -1662,9 +1650,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       return nextValue;
     });
   };
-  const handlePageSizeChange = (keys: 'all' | Set<React.Key>) => {
-    const selectedKey = keys === 'all' ? null : Array.from(keys)[0];
-    const nextValue = Number(selectedKey);
+  const handlePageSizeChange = (value: React.Key | React.Key[] | null) => {
+    const nextValue = value == null || Array.isArray(value) ? Number.NaN : Number(value);
     if (!Number.isFinite(nextValue) || nextValue <= 0 || nextValue === pageSize) {
       return;
     }
@@ -1838,30 +1825,31 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         {!isLive && <div className="flex h-10 items-center rounded-full border border-white/10 bg-[rgba(15,23,42,0.52)] pl-4 pr-2 text-sm text-[rgba(226,232,240,0.84)] shadow-[0_10px_30px_rgba(2,6,23,0.28)] backdrop-blur-md transition-all duration-300 hover:border-white/20 hover:bg-[rgba(15,23,42,0.68)]">
           <Select
             aria-label={t('globe.displayCount')}
-            selectedKeys={[String(pageSize)]}
-            disallowEmptySelection
-            selectionMode="single"
-            variant="flat"
-            size="sm"
+            value={String(pageSize)}
             className="w-[116px] min-w-[116px]"
-            listboxProps={GLOBE_SELECT_LISTBOX_PROPS}
-            classNames={GLOBE_SELECT_CLASSNAMES}
-            onSelectionChange={handlePageSizeChange}
-            renderValue={() => (
-              <span className="text-sm text-[rgba(248,250,252,0.94)]">
-                {t('globe.displayCountOption', { count: pageSize })}
-              </span>
-            )}
+            onChange={handlePageSizeChange}
           >
-            {pageSizeOptions.map((option) => (
-              <SelectItem
-                key={String(option)}
-                textValue={t('globe.displayCountOption', { count: option })}
-                className={GLOBE_SELECT_ITEM_CLASS}
-              >
-                {t('globe.displayCountOption', { count: option })}
-              </SelectItem>
-            ))}
+            <Select.Trigger className={GLOBE_SELECT_TRIGGER_CLASS}>
+              <Select.Value className={GLOBE_SELECT_VALUE_CLASS}>
+                {t('globe.displayCountOption', { count: pageSize })}
+              </Select.Value>
+              <Select.Indicator className={GLOBE_SELECT_INDICATOR_CLASS} />
+            </Select.Trigger>
+            <Select.Popover className={GLOBE_SELECT_POPOVER_CLASS}>
+              <ListBox className={GLOBE_SELECT_LISTBOX_CLASS}>
+                {pageSizeOptions.map((option) => (
+                  <ListBox.Item
+                    key={String(option)}
+                    id={String(option)}
+                    textValue={t('globe.displayCountOption', { count: option })}
+                    className={GLOBE_SELECT_ITEM_CLASS}
+                  >
+                    {t('globe.displayCountOption', { count: option })}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
           </Select>
         </div>}
 
@@ -1872,39 +1860,38 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           >
             <Select
               aria-label={t('globe.bandFilter')}
-              selectedKeys={[bandFilter || GLOBE_ALL_BANDS_KEY]}
-              disallowEmptySelection
-              selectionMode="single"
-              variant="flat"
-              size="sm"
+              value={bandFilter || GLOBE_ALL_BANDS_KEY}
               className="w-[92px] min-w-[92px]"
-              listboxProps={GLOBE_SELECT_LISTBOX_PROPS}
-              classNames={GLOBE_BAND_SELECT_CLASSNAMES}
-              popoverProps={GLOBE_BAND_SELECT_POPOVER_PROPS}
-              onSelectionChange={(keys) => {
-                const selected = keys === 'all' ? undefined : String(Array.from(keys)[0] ?? '');
+              onChange={(value) => {
+                if (value == null || Array.isArray(value)) return;
+                const selected = String(value);
                 if (!selected) return;
                 const next = selected === GLOBE_ALL_BANDS_KEY ? undefined : selected;
                 if (next === bandFilter) return;
                 logger.info('Page globe band filter changed', { band: next ?? null });
                 onBandFilterChange(next);
               }}
-              renderValue={() => (
-                <span className="text-sm text-[rgba(248,250,252,0.94)]">
-                  {bandFilter || t('globe.allBands')}
-                </span>
-              )}
             >
-              {[
-                <SelectItem key={GLOBE_ALL_BANDS_KEY} textValue={t('globe.allBands')} className={GLOBE_SELECT_ITEM_CLASS}>
-                  {t('globe.allBands')}
-                </SelectItem>,
-                ...LOGBOOK_BAND_OPTIONS.map(option => (
-                  <SelectItem key={option.key} textValue={option.label} className={GLOBE_SELECT_ITEM_CLASS}>
-                    {option.label}
-                  </SelectItem>
-                )),
-              ]}
+              <Select.Trigger className={GLOBE_SELECT_TRIGGER_CLASS}>
+                <Select.Value className={GLOBE_SELECT_VALUE_CLASS}>
+                  {bandFilter || t('globe.allBands')}
+                </Select.Value>
+                <Select.Indicator className={GLOBE_SELECT_INDICATOR_CLASS} />
+              </Select.Trigger>
+              <Select.Popover className={GLOBE_BAND_SELECT_POPOVER_CLASS}>
+                <ListBox className={GLOBE_SELECT_LISTBOX_CLASS}>
+                  <ListBox.Item id={GLOBE_ALL_BANDS_KEY} textValue={t('globe.allBands')} className={GLOBE_SELECT_ITEM_CLASS}>
+                    {t('globe.allBands')}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  {LOGBOOK_BAND_OPTIONS.map(option => (
+                    <ListBox.Item key={option.key} id={option.key} textValue={option.label} className={GLOBE_SELECT_ITEM_CLASS}>
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
           </div>
         )}
@@ -2018,7 +2005,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
               data-open={receptionPanelOpen}
               aria-hidden={!receptionPanelOpen}
             >
-              <div className={`w-[300px] rounded-xl p-2.5 ${GLOBE_TOOLTIP_CLASSNAMES.content}`}>
+              <div className={`w-[300px] rounded-xl p-2.5 ${GLOBE_TOOLTIP_CLASS}`}>
                 {receptionTooltip}
                 <div className="mt-2 border-t border-white/10 px-1 pt-2.5 text-xs">
                   <p className={GLOBE_TOOLTIP_MUTED_CLASS}>
@@ -2054,25 +2041,21 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 
         {showReceptionOffEntry && (
           <Popover
-            placement="top-start"
             isOpen={receptionEnableOpen}
             onOpenChange={(open) => {
               setReceptionEnableOpen(open);
               if (!open) setReceptionEnableError(null);
             }}
-            classNames={{ content: GLOBE_TOOLTIP_CLASSNAMES.content }}
           >
-            <PopoverTrigger>
-              <button
-                type="button"
-                aria-label={t('globe.receptionOffTitle')}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[rgba(15,23,42,0.52)] text-[rgba(226,232,240,0.5)] shadow-[0_10px_30px_rgba(2,6,23,0.28)] backdrop-blur-md transition-all duration-300 hover:border-[rgba(45,212,191,0.36)] hover:bg-[rgba(15,23,42,0.68)] hover:text-[rgb(94,234,212)]"
-              >
-                <FontAwesomeIcon icon={faTowerBroadcast} className="h-3.5 w-3.5" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent>
-              <div className="w-[300px] space-y-3 px-1.5 py-2 text-xs">
+            <Popover.Trigger<'button'>
+              render={(props) => <button {...props} type="button" />}
+              aria-label={t('globe.receptionOffTitle')}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[rgba(15,23,42,0.52)] text-[rgba(226,232,240,0.5)] shadow-[0_10px_30px_rgba(2,6,23,0.28)] backdrop-blur-md transition-all duration-300 hover:border-[rgba(45,212,191,0.36)] hover:bg-[rgba(15,23,42,0.68)] hover:text-[rgb(94,234,212)]"
+            >
+              <FontAwesomeIcon icon={faTowerBroadcast} className="h-3.5 w-3.5" />
+            </Popover.Trigger>
+            <Popover.Content placement="top start" className={`rounded-xl ${GLOBE_TOOLTIP_CLASS}`}>
+              <Popover.Dialog aria-label={t('globe.receptionOffTitle')} className="w-[300px] space-y-3 px-3 py-3 text-xs">
                 <div className="flex items-center gap-2">
                   <FontAwesomeIcon icon={faTowerBroadcast} className="h-3.5 w-3.5 text-[rgb(94,234,212)]" />
                   <p className="text-sm font-medium">{t('globe.receptionOffTitle')}</p>
@@ -2084,11 +2067,13 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
                   <div className="space-y-2">
                     <Button
                       size="sm"
-                      radius="full"
-                      className="w-full bg-[rgba(45,212,191,0.9)] font-medium text-[rgb(4,47,46)]"
-                      isLoading={receptionEnabling}
+                      variant="primary"
+                      fullWidth
+                      className="rounded-full bg-[rgba(45,212,191,0.9)] font-medium text-[rgb(4,47,46)]"
+                      isPending={receptionEnabling}
                       onPress={() => { void handleEnableReception(); }}
                     >
+                      {receptionEnabling && <Spinner size="sm" color="current" />}
                       {t('globe.receptionEnable')}
                     </Button>
                     {receptionEnableError && (
@@ -2100,8 +2085,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
                   <p className="text-[rgba(253,230,138,0.9)]">{t('globe.receptionEnableAdminOnly')}</p>
                 )}
                 <p className={`text-[10px] leading-snug ${GLOBE_TOOLTIP_FAINT_CLASS}`}>{RECEPTION_CREDIT}</p>
-              </div>
-            </PopoverContent>
+              </Popover.Dialog>
+            </Popover.Content>
           </Popover>
         )}
 
@@ -2189,9 +2174,9 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         ] as const).map((option) => {
           const selected = globeView === option.view;
           return (
-            <Tooltip key={option.view} content={option.label} placement="top" delay={150} closeDelay={0} classNames={GLOBE_TOOLTIP_CLASSNAMES}>
-              <button
-                type="button"
+            <Tooltip key={option.view} delay={150} closeDelay={0}>
+              <Tooltip.Trigger<'button'>
+                render={(props) => <button {...props} type="button" />}
                 role="radio"
                 aria-checked={selected}
                 aria-label={option.label}
@@ -2202,7 +2187,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
               >
                 <FontAwesomeIcon icon={option.icon} className="h-3 w-3" />
                 <span>{option.short}</span>
-              </button>
+              </Tooltip.Trigger>
+              <Tooltip.Content placement="top" className={GLOBE_TOOLTIP_CLASS}>{option.label}</Tooltip.Content>
             </Tooltip>
           );
         })}

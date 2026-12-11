@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Input, Tab, Tabs } from '@heroui/react';
+import { Button, InputGroup, Label, Spinner, Tabs, TextField } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faKey, faLock, faUser } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,10 @@ interface AuthLoginFormProps {
   initialMethod?: AuthLoginMethod;
   compact?: boolean;
   autoFocus?: boolean;
-  /** Field style; the full-screen login page uses the filled `flat` style. */
+  /**
+   * Field style; the full-screen login page uses the filled `flat` style.
+   * `bordered` maps to the v3 `primary` field, `flat` to the lower-emphasis `secondary` field.
+   */
   inputVariant?: 'bordered' | 'flat';
   onSuccess?: () => void;
 }
@@ -30,7 +33,8 @@ export function AuthLoginForm({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
-  const inputSize = compact ? 'sm' : 'md';
+  const fieldVariant = inputVariant === 'flat' ? 'secondary' : 'primary';
+  const fieldTextClass = compact ? 'text-sm' : undefined;
 
   const clearError = useCallback(() => {
     dispatch({ type: 'CLEAR_LOGIN_ERROR' });
@@ -83,63 +87,84 @@ export function AuthLoginForm({
   return (
     <div className="flex flex-col gap-3">
       <Tabs
-        size={compact ? 'sm' : 'md'}
+        className="w-full"
         selectedKey={method}
         onSelectionChange={(key) => setMethod(key as AuthLoginMethod)}
-        fullWidth
       >
-        <Tab key="token" title={t('auth:login.methods.token')} />
-        <Tab key="password" title={t('auth:login.methods.password')} />
+        <Tabs.ListContainer>
+          <Tabs.List aria-label={t('auth:login.methods.label')} className="w-full">
+            <Tabs.Tab id="token" className={compact ? 'flex-1 text-sm' : 'flex-1'}>
+              {t('auth:login.methods.token')}
+              <Tabs.Indicator />
+            </Tabs.Tab>
+            <Tabs.Tab id="password" className={compact ? 'flex-1 text-sm' : 'flex-1'}>
+              {t('auth:login.methods.password')}
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.ListContainer>
       </Tabs>
 
       {method === 'token' ? (
-        <Input
-          size={inputSize}
-          label={t('auth:login.tokenLabel')}
-          placeholder={t('auth:login.tokenPlaceholder')}
+        <TextField
+          fullWidth
           type="password"
           value={token}
-          onValueChange={(value) => {
+          onChange={(value) => {
             setToken(value);
             if (state.loginError) clearError();
           }}
           onKeyDown={handleTokenKeyDown}
           isDisabled={state.loginLoading}
           autoFocus={autoFocus}
-          startContent={<FontAwesomeIcon icon={faKey} className="text-muted/75" />}
-          variant={inputVariant}
-        />
+        >
+          <Label className={fieldTextClass}>{t('auth:login.tokenLabel')}</Label>
+          <InputGroup variant={fieldVariant}>
+            <InputGroup.Prefix>
+              <FontAwesomeIcon icon={faKey} className="text-muted/75" />
+            </InputGroup.Prefix>
+            <InputGroup.Input className={fieldTextClass} placeholder={t('auth:login.tokenPlaceholder')} />
+          </InputGroup>
+        </TextField>
       ) : (
         <>
-          <Input
-            size={inputSize}
-            label={t('auth:login.usernameLabel')}
-            placeholder={t('auth:login.usernamePlaceholder')}
+          <TextField
+            fullWidth
             value={username}
-            onValueChange={(value) => {
+            onChange={(value) => {
               setUsername(value);
               if (state.loginError) clearError();
             }}
             isDisabled={state.loginLoading}
             autoFocus={autoFocus}
-            startContent={<FontAwesomeIcon icon={faUser} className="text-muted/75" />}
-            variant={inputVariant}
-          />
-          <Input
-            size={inputSize}
-            label={t('auth:login.passwordLabel')}
-            placeholder={t('auth:login.passwordPlaceholder')}
+          >
+            <Label className={fieldTextClass}>{t('auth:login.usernameLabel')}</Label>
+            <InputGroup variant={fieldVariant}>
+              <InputGroup.Prefix>
+                <FontAwesomeIcon icon={faUser} className="text-muted/75" />
+              </InputGroup.Prefix>
+              <InputGroup.Input className={fieldTextClass} placeholder={t('auth:login.usernamePlaceholder')} />
+            </InputGroup>
+          </TextField>
+          <TextField
+            fullWidth
             type="password"
             value={password}
-            onValueChange={(value) => {
+            onChange={(value) => {
               setPassword(value);
               if (state.loginError) clearError();
             }}
             onKeyDown={handlePasswordKeyDown}
             isDisabled={state.loginLoading}
-            startContent={<FontAwesomeIcon icon={faLock} className="text-muted/75" />}
-            variant={inputVariant}
-          />
+          >
+            <Label className={fieldTextClass}>{t('auth:login.passwordLabel')}</Label>
+            <InputGroup variant={fieldVariant}>
+              <InputGroup.Prefix>
+                <FontAwesomeIcon icon={faLock} className="text-muted/75" />
+              </InputGroup.Prefix>
+              <InputGroup.Input className={fieldTextClass} placeholder={t('auth:login.passwordPlaceholder')} />
+            </InputGroup>
+          </TextField>
         </>
       )}
 
@@ -148,12 +173,13 @@ export function AuthLoginForm({
       )}
 
       <Button
-        color="primary"
+        variant="primary"
         fullWidth
-        isLoading={state.loginLoading}
+        isPending={state.loginLoading}
         isDisabled={!canSubmit}
         onPress={() => void handleSubmit()}
       >
+        {state.loginLoading && <Spinner size="sm" color="current" />}
         {method === 'token' ? t('auth:login.submitToken') : t('auth:login.submitPassword')}
       </Button>
     </div>

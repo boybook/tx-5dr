@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Tabs,
-  Tab,
   Card,
-  CardBody,
   Spinner,
 } from '@heroui/react';
 import { PluginIframeHost } from '../plugins/PluginIframeHost';
@@ -64,27 +62,29 @@ export function LogbookSyncSettings({ callsign, initialTab }: LogbookSyncSetting
   const activeProvider = providers.find(p => p.id === activeTab);
 
   return (
-    <Card>
-      <CardBody className="p-0">
+    <Card className="gap-0 p-0">
+      <Card.Content className="p-0">
         <Tabs
+          variant="secondary"
+          className="w-full"
           selectedKey={activeTab}
           onSelectionChange={(key) => setActiveTab(key as string)}
-          size="md"
-          fullWidth
-          classNames={{
-            tabList: "gap-0 w-full relative rounded-none p-0 border-b border-separator",
-            tab: "max-w-fit px-6 h-12 rounded-none",
-            tabContent: "group-data-[selected=true]:text-accent-soft-foreground",
-            panel: "p-6"
-          }}
         >
-          {providers.map((provider) => (
-            <Tab
-              key={provider.id}
-              title={
-                <span className="text-sm font-medium">{provider.displayName}</span>
-              }
+          <Tabs.ListContainer>
+            <Tabs.List
+              aria-label={t('logbookSyncSettings.title')}
+              className="w-full justify-start border-b border-separator"
             >
+              {providers.map((provider) => (
+                <Tabs.Tab key={provider.id} id={provider.id} className="h-12 max-w-fit px-6">
+                  <span className="text-sm font-medium">{provider.displayName}</span>
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs.ListContainer>
+          {providers.map((provider) => (
+            <Tabs.Panel key={provider.id} id={provider.id} className="p-6">
               {activeProvider?.id === provider.id && (
                 <PluginIframeHost
                   pluginName={provider.pluginName}
@@ -93,10 +93,10 @@ export function LogbookSyncSettings({ callsign, initialTab }: LogbookSyncSetting
                   minHeight={400}
                 />
               )}
-            </Tab>
+            </Tabs.Panel>
           ))}
         </Tabs>
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 }

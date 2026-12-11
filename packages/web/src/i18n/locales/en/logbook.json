@@ -317,7 +317,10 @@
     "firstPage": "First Page",
     "firstPageShort": "First",
     "lastPage": "Last Page",
-    "lastPageShort": "Last"
+    "lastPageShort": "Last",
+    "previous": "Previous page",
+    "next": "Next page",
+    "label": "Pages"
   },
   "sync": {
     "sync": "Sync",

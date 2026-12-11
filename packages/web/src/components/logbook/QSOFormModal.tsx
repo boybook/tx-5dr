@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
   Button,
   Input,
-  Textarea,
+  InputGroup,
+  Label,
+  ListBox,
+  TextArea,
+  TextField,
   Select,
-  SelectItem,
   Checkbox,
   Alert,
+  Spinner,
 } from '@heroui/react';
 import type { QSORecord } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
@@ -97,93 +97,131 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
     : !formData.callsign || !formData.frequency;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="2xl" scrollBehavior="inside"
-      placement="center"
-    >
-      <ModalContent>
-        <ModalHeader>
-          <h3 className="text-lg font-semibold">{title}</h3>
-        </ModalHeader>
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <Modal.Container placement="center" size="lg" scroll="inside">
+        <Modal.Dialog className="max-w-2xl">
+        <Modal.CloseTrigger />
+        <Modal.Header>
+          <Modal.Heading className="text-lg font-semibold">{title}</Modal.Heading>
+        </Modal.Header>
 
-        <ModalBody>
+        <Modal.Body>
           <div className="space-y-4">
             {/* 通联时间（全行） */}
-            <Input
-              label={t('addQso.startTime')}
+            <TextField
+              fullWidth
               type="datetime-local"
               value={startTimeLocal}
-              onChange={e => handleStartTimeChange(e.target.value)}
+              onChange={handleStartTimeChange}
               isRequired={isAdd}
-            />
+            >
+              <Label>{t('addQso.startTime')}</Label>
+              <Input />
+            </TextField>
 
             {/* 呼号 + 网格 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label={t('editQso.callsign')}
+              <TextField
+                fullWidth
                 value={formData.callsign || ''}
-                onChange={e => onChange({ ...formData, callsign: e.target.value })}
-                endContent={<QrzCallsignLink callsign={formData.callsign} size="md" className="mr-1" />}
+                onChange={value => onChange({ ...formData, callsign: value })}
                 isRequired
-              />
-              <Input
-                label={t('editQso.grid')}
+              >
+                <Label>{t('editQso.callsign')}</Label>
+                <InputGroup>
+                  <InputGroup.Input />
+                  <InputGroup.Suffix>
+                    <QrzCallsignLink callsign={formData.callsign} size="md" className="mr-1" />
+                  </InputGroup.Suffix>
+                </InputGroup>
+              </TextField>
+              <TextField
+                fullWidth
                 value={formData.grid || ''}
-                onChange={e => onChange({ ...formData, grid: e.target.value || undefined })}
-              />
+                onChange={value => onChange({ ...formData, grid: value || undefined })}
+              >
+                <Label>{t('editQso.grid')}</Label>
+                <Input />
+              </TextField>
             </div>
 
             {/* 我的呼号 + 我的网格 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label={t('editQso.myCallsign')}
+              <TextField
+                fullWidth
                 value={formData.myCallsign || ''}
-                onChange={e => onChange({ ...formData, myCallsign: e.target.value })}
-              />
-              <Input
-                label={t('editQso.myGrid')}
+                onChange={value => onChange({ ...formData, myCallsign: value })}
+              >
+                <Label>{t('editQso.myCallsign')}</Label>
+                <Input />
+              </TextField>
+              <TextField
+                fullWidth
                 value={formData.myGrid || ''}
-                onChange={e => onChange({ ...formData, myGrid: e.target.value })}
-              />
+                onChange={value => onChange({ ...formData, myGrid: value })}
+              >
+                <Label>{t('editQso.myGrid')}</Label>
+                <Input />
+              </TextField>
             </div>
 
             {/* 频率(MHz) + 模式 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label={t('addQso.frequency')}
+              {/* 频率保持字符串草稿（MHz），只在可解析时换算成 Hz 回写，避免受控数字输入丢失精度 */}
+              <TextField
+                fullWidth
                 type="number"
-                step="0.001"
-                placeholder={t('addQso.frequencyPlaceholder')}
                 value={freqMHz}
-                onChange={e => handleFreqChange(e.target.value)}
+                onChange={handleFreqChange}
                 isRequired
-              />
+              >
+                <Label>{t('addQso.frequency')}</Label>
+                <Input step="0.001" inputMode="decimal" placeholder={t('addQso.frequencyPlaceholder')} />
+              </TextField>
               <Select
-                label={t('editQso.mode')}
-                selectedKeys={formData.mode ? [formData.mode] : []}
-                onSelectionChange={keys => {
-                  const selected = Array.from(keys as Set<string>)[0];
-                  if (selected) onChange({ ...formData, mode: selected });
+                fullWidth
+                value={formData.mode ?? null}
+                onChange={value => {
+                  if (value != null && !Array.isArray(value)) onChange({ ...formData, mode: String(value) });
                 }}
                 isRequired
               >
-                {MODES.map(m => (
-                  <SelectItem key={m}>{m}</SelectItem>
-                ))}
+                <Label>{t('editQso.mode')}</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {MODES.map(m => (
+                      <ListBox.Item key={m} id={m} textValue={m}>
+                        {m}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
               </Select>
             </div>
 
             {/* 信号报告 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label={t('editQso.reportSent')}
+              <TextField
+                fullWidth
                 value={formData.reportSent ?? ''}
-                onChange={e => onChange({ ...formData, reportSent: e.target.value || undefined })}
-              />
-              <Input
-                label={t('editQso.reportReceived')}
+                onChange={value => onChange({ ...formData, reportSent: value || undefined })}
+              >
+                <Label>{t('editQso.reportSent')}</Label>
+                <Input />
+              </TextField>
+              <TextField
+                fullWidth
                 value={formData.reportReceived ?? ''}
-                onChange={e => onChange({ ...formData, reportReceived: e.target.value || undefined })}
-              />
+                onChange={value => onChange({ ...formData, reportReceived: value || undefined })}
+              >
+                <Label>{t('editQso.reportReceived')}</Label>
+                <Input />
+              </TextField>
             </div>
 
             <div className="border-t border-border dark:border-separator pt-4">
@@ -232,19 +270,24 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <Alert color="default" variant="flat" className="text-sm">
-                  {t('editQso.dxccMissing')}
+                <Alert status="default" className="text-sm">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description>{t('editQso.dxccMissing')}</Alert.Description>
+                  </Alert.Content>
                 </Alert>
               )}
             </div>
 
             {/* 备注（全行） */}
-            <Textarea
-              label={t('editQso.comment')}
+            <TextField
+              fullWidth
               value={formData.comment || ''}
-              onChange={e => onChange({ ...formData, comment: e.target.value || undefined })}
-              minRows={2}
-            />
+              onChange={value => onChange({ ...formData, comment: value || undefined })}
+            >
+              <Label>{t('editQso.comment')}</Label>
+              <TextArea rows={2} />
+            </TextField>
 
             {/* QSL 确认状态（两种模式均显示） */}
             <div className="border-t border-border dark:border-separator pt-4">
@@ -257,26 +300,32 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
                   <span className="text-sm font-medium text-muted">LoTW</span>
                   <div className="flex items-center gap-4">
                     <Checkbox
-                      size="sm"
                       isSelected={formData.lotwQslSent === 'Y'}
-                      onValueChange={checked =>
+                      onChange={checked =>
                         onChange({ ...formData, lotwQslSent: checked ? 'Y' : 'N' })
                       }
-                      color="primary"
                     >
-                      <span className="text-sm">{t('editQso.uploaded')}</span>
+                      <Checkbox.Content>
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        <span className="text-sm">{t('editQso.uploaded')}</span>
+                      </Checkbox.Content>
                     </Checkbox>
                     <Checkbox
-                      size="sm"
                       isSelected={
                         formData.lotwQslReceived === 'Y' || formData.lotwQslReceived === 'V'
                       }
-                      onValueChange={checked =>
+                      onChange={checked =>
                         onChange({ ...formData, lotwQslReceived: checked ? 'Y' : 'N' })
                       }
-                      color="success"
                     >
-                      <span className="text-sm">{t('editQso.confirmed')}</span>
+                      <Checkbox.Content>
+                        <Checkbox.Control className="before:bg-success">
+                          <Checkbox.Indicator className="**:data-[slot=checkbox-default-indicator--checkmark]:text-success-foreground" />
+                        </Checkbox.Control>
+                        <span className="text-sm">{t('editQso.confirmed')}</span>
+                      </Checkbox.Content>
                     </Checkbox>
                   </div>
                 </div>
@@ -285,24 +334,30 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
                   <span className="text-sm font-medium text-muted">QRZ</span>
                   <div className="flex items-center gap-4">
                     <Checkbox
-                      size="sm"
                       isSelected={formData.qrzQslSent === 'Y'}
-                      onValueChange={checked =>
+                      onChange={checked =>
                         onChange({ ...formData, qrzQslSent: checked ? 'Y' : 'N' })
                       }
-                      color="primary"
                     >
-                      <span className="text-sm">{t('editQso.uploaded')}</span>
+                      <Checkbox.Content>
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        <span className="text-sm">{t('editQso.uploaded')}</span>
+                      </Checkbox.Content>
                     </Checkbox>
                     <Checkbox
-                      size="sm"
                       isSelected={formData.qrzQslReceived === 'Y'}
-                      onValueChange={checked =>
+                      onChange={checked =>
                         onChange({ ...formData, qrzQslReceived: checked ? 'Y' : 'N' })
                       }
-                      color="success"
                     >
-                      <span className="text-sm">{t('editQso.confirmed')}</span>
+                      <Checkbox.Content>
+                        <Checkbox.Control className="before:bg-success">
+                          <Checkbox.Indicator className="**:data-[slot=checkbox-default-indicator--checkmark]:text-success-foreground" />
+                        </Checkbox.Control>
+                        <span className="text-sm">{t('editQso.confirmed')}</span>
+                      </Checkbox.Content>
                     </Checkbox>
                   </div>
                 </div>
@@ -311,28 +366,33 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
 
             {/* edit 独有：操作警告 */}
             {!isAdd && (
-              <Alert color="warning" variant="flat" className="text-sm">
-                {t('editQso.editWarning')}
+              <Alert status="warning" className="text-sm">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>{t('editQso.editWarning')}</Alert.Description>
+                </Alert.Content>
               </Alert>
             )}
           </div>
-        </ModalBody>
+        </Modal.Body>
 
-        <ModalFooter>
-          <Button variant="flat" onPress={onClose}>
+        <Modal.Footer>
+          <Button variant="tertiary" onPress={onClose}>
             {t('common:button.cancel')}
           </Button>
           <Button
-            color="primary"
+            variant="primary"
             onPress={onSave}
-            isLoading={isSaving}
+            isPending={isSaving}
             isDisabled={isSaveDisabledByParent || isFormInvalid}
           >
+            {isSaving && <Spinner size="sm" color="current" />}
             {t('common:button.save')}
           </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 };
 
