@@ -71,7 +71,6 @@
     }
   },
   "saveFailed": "保存设置失败",
-  "unsavedChanges": "● 设置已修改，请保存更改",
   "display": {
     "title": "显示通知设置",
     "description": "配置 FT8 消息高亮，帮助您快速识别新的呼号、DXCC 实体和网格。",
@@ -140,7 +139,7 @@
       "AUTH_FAILED": "认证失败，请检查用户名和密码",
       "CONNECTION_FAILED": "无法连接到电台，请检查 IP 地址和端口",
       "CONNECTION_TIMEOUT": "连接超时，请检查网络和防火墙设置",
-      "CONNECTION_LOST": "电台连接已断开",
+      "CONNECTION_LOST": "测试时连接被电台一方关闭，请确认电台或电台软件已运行，地址和端口正确",
       "NETWORK_ERROR": "网络错误，请确认电台与电脑在同一局域网",
       "INVALID_CONFIG": "配置参数有误，请检查连接设置",
       "OPERATION_TIMEOUT": "操作超时，请检查电台状态后重试",
@@ -244,7 +243,7 @@
     "password": "密码",
     "noneDesc": "不使用 CAT 控制电台；仍可通过独立串口 PTT 或 CW DTR/RTS 引脚触发。",
     "pageTitle": "电台设备设置",
-    "pageDescription": "配置电台控制方式，支持 Rigctld 服务器、Hamlib 直连电台和 ICOM WLAN。",
+    "pageDescription": "设置 TX-5DR 如何连接和控制电台。",
     "cwKeyerSection": "CW 键控端口",
     "cwKeyerSectionDesc": "CW 键控使用独立串口的 DTR/RTS 引脚，与 CAT 控制口分离",
     "cwKeyPort": "CW 键控端口",
@@ -280,6 +279,7 @@
     "tipTci": "ExpertSDR 常用 40001，Thetis/AetherSDR 常用 50001；自动探测会验证完整 TCI 握手。",
     "tipTciCompensation": "TCI 模式：本机连接通常只需要较低网络补偿",
     "connectionSection": "连接方式",
+    "connectionChosenHint": "在上一步选择；要更换，请返回上一步。",
     "transmitSection": "发射控制",
     "checkSection": "检查这套配置",
     "checkSectionDesc": "确认电台能连上、能切换到发射。不检查也能保存。",

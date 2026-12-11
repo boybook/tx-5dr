@@ -233,7 +233,7 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
         </span>
         <div className="flex shrink-0 gap-2">
           <Button variant="tertiary" onPress={() => onDone()}>{t('common:button.cancel')}</Button>
-          <Button variant="primary" onPress={() => { void handleSave(); }} isPending={isSaving} isDisabled={!name.trim()}>
+          <Button variant="primary" onPress={() => { void handleSave(); }} isPending={isSaving} isDisabled={!name.trim() || (!isCreate && !isDirty)}>
             {isSaving && <Spinner size="sm" color="current" />}
             {isCreate ? t('profileModal.create') : t('profileModal.save')}
           </Button>

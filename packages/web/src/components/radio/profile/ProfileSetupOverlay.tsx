@@ -37,6 +37,13 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
 
   const radioSettingsRef = useRef<RadioDeviceSettingsRef | null>(null);
   const audioSettingsRef = useRef<AudioDeviceSettingsRef | null>(null);
+  // Changing step unmounts the button that had focus; the dialog would then focus the
+  // first field of the new step, and a model search opens its list on focus. Focus the
+  // step itself instead, which also lets a screen reader start from its top.
+  const stepContentRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    stepContentRef.current?.focus({ preventScroll: true });
+  }, [step]);
 
   // Auto-match tracking
   const autoAudioAppliedRef = useRef<number | null>(null);
@@ -98,16 +105,6 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
     } else {
       setAudioConfig(NEW_PROFILE_AUDIO_DEFAULTS);
     }
-  };
-
-  // Step 1 repeats the connection picker: a type changed there must update
-  // everything step 0 set up, or the default name and audio follow the old type.
-  const handleRadioConfigChange = (config: HamlibConfig) => {
-    if (config.type !== radioConfig.type) {
-      setSelectedType(config.type);
-      resetAudioForType(config.type);
-    }
-    setRadioConfig(config);
   };
 
   // 步骤1：选择类型后
@@ -237,7 +234,8 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
       <RadioDeviceSettings
         ref={radioSettingsRef}
         initialConfig={radioConfig}
-        onChange={handleRadioConfigChange}
+        onChange={setRadioConfig}
+        typeLocked
       />
     </div>
   );
@@ -295,10 +293,12 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
           </Modal.Header>
 
           <Modal.Body className="mt-0 px-4 sm:px-6 pt-3 sm:pt-4 pb-5 sm:pb-6">
-            {step === 0 && renderStep0()}
-            {step === 1 && renderStep1()}
-            {step === 2 && renderStep2()}
-            {step === 3 && renderStep3()}
+            <div ref={stepContentRef} tabIndex={-1} className="outline-none">
+              {step === 0 && renderStep0()}
+              {step === 1 && renderStep1()}
+              {step === 2 && renderStep2()}
+              {step === 3 && renderStep3()}
+            </div>
           </Modal.Body>
 
           {step > 0 && (

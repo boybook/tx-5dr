@@ -20,6 +20,24 @@ const RADIO_TYPES: ReadonlyArray<{ type: RadioType; icon: typeof faPlug; key: st
   { type: 'none', icon: faBan, key: 'none' },
 ];
 
+/**
+ * The connection type already chosen elsewhere, e.g. on the wizard's first step,
+ * shown as one line so the form does not ask the same question twice.
+ */
+export const ConnectionTypeSummary: React.FC<{ value: RadioType }> = ({ value }) => {
+  const { t } = useTranslation('settings');
+  const option = RADIO_TYPES.find((item) => item.type === value) ?? RADIO_TYPES[RADIO_TYPES.length - 1];
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <FontAwesomeIcon icon={option.icon} className="w-3.5 text-xs text-muted" aria-hidden="true" />
+        {t(`radioType.${option.key}`)}
+      </span>
+      <span className="text-xs leading-5 text-muted">{t('radio.connectionChosenHint')}</span>
+    </div>
+  );
+};
+
 /** The connection type, as cards with a line saying what each one is for. */
 export const ConnectionTypePicker: React.FC<{
   value: RadioType;

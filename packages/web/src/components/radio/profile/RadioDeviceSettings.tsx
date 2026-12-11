@@ -23,7 +23,7 @@ import type { CWKeyActiveLevel, DigitalModeRadioModePreference, HamlibConfig, Ha
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleCheck, faCircleExclamation, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { buildRadioTypeSelectionPatch, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
-import { AdvancedItem, ConnectionTypePicker, PresetChips, TxCompensationField } from './RadioSettingsParts';
+import { AdvancedItem, ConnectionTypePicker, ConnectionTypeSummary, PresetChips, TxCompensationField } from './RadioSettingsParts';
 import { SettingsBlock, SettingsSection } from '../../settings/SettingsLayout';
 
 interface RigInfo {
@@ -246,14 +246,16 @@ interface RadioDeviceSettingsProps {
   initialConfig?: HamlibConfig;
   /** 受控模式：配置变更回调 */
   onChange?: (config: HamlibConfig) => void;
-  /** Inside a settings section that has its own title: drop the heading and the unsaved-changes note. */
+  /** Inside a settings section that has its own title: drop the heading. */
   embedded?: boolean;
+  /** The connection type was chosen before this form (the setup wizard): show it, do not offer it again. */
+  typeLocked?: boolean;
   /** Rendered after transmit control and before the connection check, e.g. the audio devices. */
   afterTransmit?: React.ReactNode;
 }
 
 export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDeviceSettingsProps>(
-  ({ onUnsavedChanges, initialConfig, onChange, embedded = false, afterTransmit }, ref) => {
+  ({ onUnsavedChanges, initialConfig, onChange, embedded = false, typeLocked = false, afterTransmit }, ref) => {
   const { t, i18n } = useTranslation('settings');
   const isControlled = initialConfig !== undefined;
   const [config, setConfig] = useState<HamlibConfig>(initialConfig ?? { type: 'none' } as HamlibConfig);
@@ -1336,6 +1338,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             </AdvancedItem>
           )}
 
+          {config.type !== 'none' && (
           <AdvancedItem
             title={t('radio.digitalModeRadioModeTitle')}
             summary={t(`radio.digitalModeRadioModeOptions.${digitalMode}`)}
@@ -1369,6 +1372,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
               </Select.Popover>
             </Select>
           </AdvancedItem>
+          )}
 
           {config.type !== 'none' && (
             <AdvancedItem
@@ -1577,7 +1581,9 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
         <SettingsSection title={t('radio.connectionSection')}>
           <SettingsBlock>
-            <ConnectionTypePicker value={config.type} onChange={selectRadioType} />
+            {typeLocked
+              ? <ConnectionTypeSummary value={config.type} />
+              : <ConnectionTypePicker value={config.type} onChange={selectRadioType} />}
           </SettingsBlock>
           {renderRequiredFields()}
           {renderHamlibConnectionParams()}
@@ -1598,10 +1604,6 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         {renderCheck()}
 
         {renderAdvanced()}
-
-        {!embedded && hasUnsavedChanges() && (
-          <p className="text-right text-sm text-muted">{t('unsavedChanges')}</p>
-        )}
       </div>
     );
   }
