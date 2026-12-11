@@ -709,7 +709,8 @@
     "discardChanges": "元に戻す",
     "showOnThisClient": "この端末に表示",
     "hiddenOnThisClient": "この端末では非表示",
-    "moreSettings": "その他の設定"
+    "moreSettings": "その他の設定",
+    "deleteOperatorDesc": "削除すると、このオペレーターの設定はすべて元に戻せません。"
   },
   "capability": {
     "panel": {

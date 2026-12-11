@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 
 /*
  * Layout primitives shared by every settings tab, so tabs differ in content,
@@ -14,7 +14,14 @@ import React from 'react';
  *
  * Spacing: 24px between sections, 8px between a section label and its card,
  * rows padded 16px x 12px.
+ *
+ * Inside a card that already has a border (an operator card, say), use
+ * SettingsList instead of SettingsSection: the same rows and hairlines, no
+ * second border, and rows flush with the card's padding.
  */
+
+/** True inside a SettingsList, whose rows sit flush with the surrounding card's padding. */
+const FlushRowsContext = createContext(false);
 
 interface SettingsPageProps {
   title: React.ReactNode;
@@ -71,7 +78,7 @@ interface SettingsRowProps {
 }
 
 export const SettingsRow: React.FC<SettingsRowProps> = ({ label, description, control, children }) => (
-  <div className="px-4 py-3">
+  <div className={useContext(FlushRowsContext) ? 'py-3' : 'px-4 py-3'}>
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-foreground">{label}</div>
@@ -85,5 +92,20 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({ label, description, co
 
 /** Free-form content inside a section card, padded like a row. */
 export const SettingsBlock: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="px-4 py-3">{children}</div>
+  <div className={useContext(FlushRowsContext) ? 'py-3' : 'px-4 py-3'}>{children}</div>
+);
+
+interface SettingsListProps {
+  title?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+/** Rows inside an existing card: a small group label, hairlines between rows, no border of its own. */
+export const SettingsList: React.FC<SettingsListProps> = ({ title, children }) => (
+  <section>
+    {title && <h5 className="text-xs font-medium text-muted">{title}</h5>}
+    <div className="divide-y divide-separator">
+      <FlushRowsContext.Provider value>{children}</FlushRowsContext.Provider>
+    </div>
+  </section>
 );

@@ -9,6 +9,7 @@ import {
   getPluginSettingValidationIssue,
 } from '../../utils/pluginSettings';
 import { PluginSettingLabelWithHelp } from './PluginSettingHelp';
+import { SettingsBlock, SettingsRow } from './SettingsLayout';
 
 interface PluginSettingFieldProps {
   fieldKey: string;
@@ -18,6 +19,12 @@ interface PluginSettingFieldProps {
   /** 用于从插件独立命名空间查找 label 翻译 */
   pluginName: string;
   settings?: Record<string, unknown>;
+  /**
+   * `stacked` (default): each field is its own block, label above the control.
+   * `row`: a SettingsRow, label on the left and a compact control on the right, for use
+   * inside a SettingsList. Field types with no compact control stay stacked in a block.
+   */
+  layout?: 'stacked' | 'row';
 }
 
 const RESPONSIVE_SETTING_GRID_CLASS = 'grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]';
@@ -37,6 +44,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
   onChange,
   pluginName,
   settings,
+  layout = 'stacked',
 }) => {
   const [optionSearch, setOptionSearch] = React.useState('');
   const [keyedOptionSearch, setKeyedOptionSearch] = React.useState<Record<string, string>>({});
@@ -65,6 +73,89 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
       className={className}
     />
   );
+
+  if (layout === 'row') {
+    if (descriptor.type === 'info') {
+      return (
+        <SettingsBlock>
+          <p className="whitespace-pre-line text-xs leading-5 text-muted">{description || label}</p>
+        </SettingsBlock>
+      );
+    }
+    if (descriptor.type === 'boolean') {
+      return (
+        <SettingsRow
+          label={renderLabelWithHelp(label, description)}
+          control={(
+            <Switch isSelected={!!value} onChange={onChange} aria-label={label}>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
+          )}
+        />
+      );
+    }
+    if (descriptor.type === 'number') {
+      return (
+        <SettingsRow
+          label={renderLabelWithHelp(label, description)}
+          control={(
+            <TextField
+              aria-label={label}
+              type="number"
+              className="w-24"
+              value={String(value ?? descriptor.default ?? '')}
+              onChange={(v) => onChange(Number(v))}
+            >
+              <Input min={descriptor.min} max={descriptor.max} className="text-right" />
+            </TextField>
+          )}
+        />
+      );
+    }
+    if (descriptor.type === 'string' && descriptor.options?.length) {
+      const selectedValue = String(value ?? descriptor.default ?? '');
+      const hasSelectedOption = descriptor.options.some((opt) => opt.value === selectedValue);
+      return (
+        <SettingsRow
+          label={renderLabelWithHelp(label, description)}
+          control={(
+            <Select
+              aria-label={label}
+              className="w-48"
+              value={hasSelectedOption ? selectedValue : null}
+              onChange={(key) => {
+                if (typeof key === 'string' && key) onChange(key);
+              }}
+            >
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover className="w-auto min-w-(--trigger-width)">
+                <ListBox>
+                  {(descriptor.options ?? []).map(opt => (
+                    <ListBox.Item key={opt.value} id={opt.value} textValue={resolvePluginLabel(opt.label, pluginName)}>
+                      {resolvePluginLabel(opt.label, pluginName)}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          )}
+        />
+      );
+    }
+    return (
+      <SettingsBlock>
+        <PluginSettingField {...{ fieldKey, descriptor, value, onChange, pluginName, settings }} />
+      </SettingsBlock>
+    );
+  }
 
   if (descriptor.type === 'info') {
     return (

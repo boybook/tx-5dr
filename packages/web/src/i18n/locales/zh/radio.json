@@ -709,7 +709,8 @@
     "discardChanges": "撤销",
     "showOnThisClient": "在本机显示",
     "hiddenOnThisClient": "本机已隐藏",
-    "moreSettings": "更多设置"
+    "moreSettings": "更多设置",
+    "deleteOperatorDesc": "删除后，此操作员的所有配置都无法恢复。"
   },
   "capability": {
     "panel": {

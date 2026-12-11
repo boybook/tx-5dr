@@ -23,6 +23,7 @@ import { isOperatorEnabled, setOperatorEnabled } from '../../utils/operatorPrefe
 import { OperatorPluginSettings } from './OperatorPluginSettings';
 import { SETTINGS_CARD_CLASS_NAME, SETTINGS_CARD_PROPS } from './settingsCardStyles';
 import { SettingsDraftProvider, useSettingsDraft, useSettingsDraftScope } from './settingsDraft';
+import { SettingsList, SettingsRow } from './SettingsLayout';
 
 export const CALLSIGN_MAX_LENGTH = 10;
 export const DEFAULT_MAX_CONCURRENT_STREAMS = 3;
@@ -230,37 +231,47 @@ const OperatorCardContent: React.FC<OperatorCardProps> = ({
         </button>
 
         {/* Kept mounted while folded, so its drafts stay registered and are saved with the rest. */}
-        <div className={isMoreOpen ? 'mt-3 flex flex-col gap-4 pl-5' : 'hidden'}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-48 flex-1">
-              <p className="text-sm font-medium">{t('settings.maxConcurrentStreams')}</p>
-              <p className="text-xs text-muted">{t('settings.maxConcurrentStreamsDesc')}</p>
-            </div>
-            <ToggleButtonGroup
-              size="sm"
-              aria-label={t('settings.maxConcurrentStreams')}
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={[String(draft.maxConcurrentStreams)]}
-              onSelectionChange={(keys) => {
-                const [key] = [...keys];
-                if (key !== undefined) setDraft(prev => ({ ...prev, maxConcurrentStreams: Number(key) }));
-              }}
-            >
-              {MAX_CONCURRENT_STREAM_CHOICES.map(count => (
-                <ToggleButton key={count} id={String(count)} className="min-w-9">{count}</ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          </div>
+        <div className={isMoreOpen ? 'mt-3 flex flex-col gap-5' : 'hidden'}>
+          <OperatorPluginSettings
+            operatorId={operator.id}
+            onInvalid={() => setIsMoreOpen(true)}
+            leadingRows={(
+              <SettingsRow
+                label={t('settings.maxConcurrentStreams')}
+                description={t('settings.maxConcurrentStreamsDesc')}
+                control={(
+                  <ToggleButtonGroup
+                    size="sm"
+                    aria-label={t('settings.maxConcurrentStreams')}
+                    selectionMode="single"
+                    disallowEmptySelection
+                    selectedKeys={[String(draft.maxConcurrentStreams)]}
+                    onSelectionChange={(keys) => {
+                      const [key] = [...keys];
+                      if (key !== undefined) setDraft(prev => ({ ...prev, maxConcurrentStreams: Number(key) }));
+                    }}
+                  >
+                    {MAX_CONCURRENT_STREAM_CHOICES.map(count => (
+                      <ToggleButton key={count} id={String(count)} className="min-w-9">{count}</ToggleButton>
+                    ))}
+                  </ToggleButtonGroup>
+                )}
+              />
+            )}
+          />
 
-          <OperatorPluginSettings operatorId={operator.id} onInvalid={() => setIsMoreOpen(true)} />
-
-          <div>
-            <Button size="sm" variant="danger-soft" onPress={() => onDelete(operator)}>
-              <FontAwesomeIcon icon={faTrash} />
-              {t('settings.deleteOperator')}
-            </Button>
-          </div>
+          <SettingsList>
+            <SettingsRow
+              label={t('settings.deleteOperator')}
+              description={t('settings.deleteOperatorDesc')}
+              control={(
+                <Button size="sm" variant="danger-soft" onPress={() => onDelete(operator)}>
+                  <FontAwesomeIcon icon={faTrash} />
+                  {t('common:button.delete')}
+                </Button>
+              )}
+            />
+          </SettingsList>
         </div>
       </div>
     </Card>

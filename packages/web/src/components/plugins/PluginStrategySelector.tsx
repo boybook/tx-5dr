@@ -14,6 +14,8 @@ interface PluginStrategySelectorProps {
   currentStrategy?: string;
   onStrategyChange?: (pluginName: string) => void;
   compact?: boolean;
+  /** Leave out the visible label, for a row that labels the control itself. */
+  hideLabel?: boolean;
 }
 
 export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
@@ -21,6 +23,7 @@ export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
   currentStrategy = 'standard-qso',
   onStrategyChange,
   compact = false,
+  hideLabel = false,
 }) => {
   const { t } = useTranslation('settings');
   const snapshot = usePluginSnapshot();
@@ -62,7 +65,7 @@ export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
       variant={compact ? 'secondary' : 'primary'}
       fullWidth
     >
-      {!compact && <Label>{t('plugins.automationStrategy', 'QSO Workflow')}</Label>}
+      {!compact && !hideLabel && <Label>{t('plugins.automationStrategy', 'QSO Workflow')}</Label>}
       <Select.Trigger className={compact ? 'min-h-8 h-8 rounded-md px-2.5' : undefined}>
         <Select.Value className={compact ? 'text-xs' : undefined} />
         <Select.Indicator />

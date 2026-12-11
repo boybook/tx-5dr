@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPause, faPlay } from '@fortawesome/free-solid-svg-icons';
 import type { PluginStatus } from '@tx5dr/contracts';
 import { PluginSettingField } from '../settings/PluginSettingField';
+import { SettingsBlock, SettingsRow } from '../settings/SettingsLayout';
 import { resolvePluginName } from '../../utils/pluginLocales';
 import {
   arePluginSettingValuesEqual,
@@ -27,6 +28,11 @@ interface PluginOperatorSettingsFormProps {
   isAutomationPauseUpdating?: boolean;
   onToggleAutomationPause?: () => void;
   automationPauseError?: string;
+  /**
+   * `card` (default): a bordered section with the plugin's name as its heading.
+   * `rows`: only the rows, for a SettingsList whose owner gives the heading.
+   */
+  layout?: 'card' | 'rows';
 }
 
 export function getDefaultOperatorPluginSettings(plugin: PluginStatus): Record<string, unknown> {
@@ -61,6 +67,7 @@ export const PluginOperatorSettingsForm: React.FC<PluginOperatorSettingsFormProp
   isAutomationPauseUpdating = false,
   onToggleAutomationPause,
   automationPauseError = '',
+  layout = 'card',
 }) => {
   const { t } = useTranslation('settings');
   const currentSettings = useMemo(
@@ -99,6 +106,48 @@ export const PluginOperatorSettingsForm: React.FC<PluginOperatorSettingsFormProp
   const pauseActionLabel = isAutomationPaused
     ? t('automation.resumePlugin', 'Resume')
     : t('automation.pausePlugin', 'Pause');
+
+  if (layout === 'rows') {
+    return (
+      <>
+        {canToggleAutomationPause && onToggleAutomationPause && (
+          <SettingsRow
+            label={t('automation.pluginRunState', 'Automation')}
+            description={isAutomationPaused ? t('automation.pluginPausedHint', 'Automation is paused for this operator.') : undefined}
+            control={(
+              <Button
+                size="sm"
+                variant={isAutomationPaused ? 'primary' : 'tertiary'}
+                isPending={isAutomationPauseUpdating}
+                onPress={onToggleAutomationPause}
+              >
+                {isAutomationPauseUpdating && <Spinner size="sm" color="current" />}
+                <FontAwesomeIcon icon={isAutomationPaused ? faPlay : faPause} className="text-xs" />
+                {pauseActionLabel}
+              </Button>
+            )}
+          />
+        )}
+        {automationPauseError && (
+          <SettingsBlock>
+            <p className="text-xs text-danger">{automationPauseError}</p>
+          </SettingsBlock>
+        )}
+        {operatorEntries.map(([key, descriptor]) => (
+          <PluginSettingField
+            key={key}
+            layout="row"
+            fieldKey={key}
+            descriptor={descriptor}
+            value={currentSettings[key] ?? descriptor.default}
+            onChange={(val) => onChange(key, val)}
+            pluginName={plugin.name}
+            settings={currentSettings}
+          />
+        ))}
+      </>
+    );
+  }
 
   if (operatorEntries.length === 0) {
     return (

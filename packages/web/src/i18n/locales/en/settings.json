@@ -606,7 +606,8 @@
     "pausePlugin": "Pause",
     "resumePlugin": "Resume",
     "pluginPausedHint": "The QSO workflow is paused for this operator.",
-    "pauseUpdateFailed": "Failed to update the QSO workflow pause state."
+    "pauseUpdateFailed": "Failed to update the QSO workflow pause state.",
+    "pluginRunState": "Automation"
   },
   "plugins": {
     "tabTitle": "Plugins",
@@ -892,7 +893,8 @@
     "marketDetails": "Details",
     "marketVersionHistoryShowAll": "Show all {{count}} versions",
     "marketInstalledAtLabel": "Installed at",
-    "operatorSettingsInvalid": "Fix the highlighted plugin settings before saving."
+    "operatorSettingsInvalid": "Fix the highlighted plugin settings before saving.",
+    "operatorQsoGroup": "QSO"
   },
   "serverHealth": {
     "title": "Server Process Health",

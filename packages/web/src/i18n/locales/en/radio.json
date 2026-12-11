@@ -709,7 +709,8 @@
     "discardChanges": "Discard",
     "showOnThisClient": "Show on this device",
     "hiddenOnThisClient": "Hidden on this device",
-    "moreSettings": "More settings"
+    "moreSettings": "More settings",
+    "deleteOperatorDesc": "Deleting removes all of this operator's settings, and you can't undo it."
   },
   "capability": {
     "panel": {

@@ -606,7 +606,8 @@
     "pausePlugin": "一時停止",
     "resumePlugin": "再開",
     "pluginPausedHint": "このオペレーターの交信方式は一時停止中です。",
-    "pauseUpdateFailed": "交信方式の一時停止状態を更新できませんでした。"
+    "pauseUpdateFailed": "交信方式の一時停止状態を更新できませんでした。",
+    "pluginRunState": "自動運用"
   },
   "plugins": {
     "tabTitle": "プラグイン",
@@ -892,7 +893,8 @@
     "marketInstalledAtLabel": "インストール日時",
     "marketReadme": "README",
     "marketReadmeSource": "README のソースを表示",
-    "operatorSettingsInvalid": "保存する前に、表示されたプラグイン設定を修正してください。"
+    "operatorSettingsInvalid": "保存する前に、表示されたプラグイン設定を修正してください。",
+    "operatorQsoGroup": "QSO"
   },
   "serverHealth": {
     "title": "サーバープロセスの健全性ステータス",

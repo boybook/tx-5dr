@@ -15,6 +15,8 @@ import {
 } from '../../utils/pluginSettings';
 import { PluginOperatorSettingsForm, getDefaultOperatorPluginSettings } from '../plugins/PluginOperatorSettingsForm';
 import { useSettingsDraft } from './settingsDraft';
+import { SettingsList, SettingsRow } from './SettingsLayout';
+import { resolvePluginName } from '../../utils/pluginLocales';
 
 const logger = createLogger('OperatorPluginSettings');
 
@@ -24,6 +26,8 @@ interface OperatorPluginSettingsProps {
   operatorId: string;
   /** Called when a save is blocked by an invalid plugin setting, so the owner can reveal this section. */
   onInvalid?: () => void;
+  /** The owner's own QSO rows, shown first in the QSO group, above the workflow choice. */
+  leadingRows?: React.ReactNode;
 }
 
 const operatorKeys = (plugin: PluginStatus): string[] => Object.entries(plugin.settings ?? {})
@@ -57,7 +61,7 @@ const hasValidationIssue = (plugin: PluginStatus, current: Record<string, unknow
  * Choosing a strategy and pausing automation are actions, so they still apply at once.
  * Data: GET /api/plugins/operators/:operatorId; saved with PUT /api/plugins/:name/operator/:id/settings.
  */
-export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ operatorId, onInvalid }) => {
+export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ operatorId, onInvalid, leadingRows }) => {
   const { t } = useTranslation('settings');
   const pluginSnapshot = usePluginSnapshot();
   const plugins = pluginSnapshot.plugins;
@@ -171,33 +175,52 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
     }
   }, [operatorId, relevantPlugins, t]);
 
-  if (!hasStrategyChoice && relevantPlugins.length === 0) return null;
+  const renderForm = (plugin: PluginStatus) => (
+    <PluginOperatorSettingsForm
+      key={plugin.name}
+      layout="rows"
+      plugin={plugin}
+      settings={settingsMap[plugin.name] ?? {}}
+      originalSettings={originalSettingsMap[plugin.name] ?? {}}
+      onChange={(key, value) => handleChange(plugin.name, key, value)}
+      canToggleAutomationPause={isTransmitControlPlugin(plugin)}
+      isAutomationPaused={isTransmitControlPluginPaused(plugin, operatorId)}
+      isAutomationPauseUpdating={pausingMap[plugin.name]}
+      onToggleAutomationPause={() => { void handleTogglePause(plugin.name); }}
+      automationPauseError={pauseErrorMap[plugin.name]}
+    />
+  );
+  const strategyPlugins = relevantPlugins.filter(plugin => plugin.type === 'strategy');
+  const otherPlugins = relevantPlugins.filter(plugin => plugin.type !== 'strategy');
 
+  // The QSO group: the owner's rows, the workflow choice, then the chosen workflow's own settings.
+  // Each other plugin gets a group of its own, headed by its name.
   return (
-    <div className="space-y-3">
-      <p className="text-sm font-medium">{t('plugins.operatorSettings', 'Plugin Settings')}</p>
-      <PluginStrategySelector
-        operatorId={operatorId}
-        currentStrategy={currentStrategy}
-        onStrategyChange={setCurrentStrategy}
-      />
-      {relevantPlugins.map(plugin => (
-        <PluginOperatorSettingsForm
-          key={plugin.name}
-          plugin={plugin}
-          settings={settingsMap[plugin.name] ?? {}}
-          originalSettings={originalSettingsMap[plugin.name] ?? {}}
-          onChange={(key, value) => handleChange(plugin.name, key, value)}
-          canToggleAutomationPause={isTransmitControlPlugin(plugin)}
-          isAutomationPaused={isTransmitControlPluginPaused(plugin, operatorId)}
-          isAutomationPauseUpdating={pausingMap[plugin.name]}
-          onToggleAutomationPause={() => { void handleTogglePause(plugin.name); }}
-          automationPauseError={pauseErrorMap[plugin.name]}
-          description={plugin.type === 'strategy'
-            ? t('plugins.operatorStrategySettingsHint', 'Settings for the current strategy plugin.')
-            : t('plugins.operatorPluginSettingsHint', 'Operator-specific plugin settings.')}
-        />
+    <>
+      <SettingsList title={t('plugins.operatorQsoGroup', 'QSO')}>
+        {leadingRows}
+        {hasStrategyChoice && (
+          <SettingsRow
+            label={t('plugins.automationStrategy', 'QSO Workflow')}
+            control={(
+              <div className="w-48">
+                <PluginStrategySelector
+                  hideLabel
+                  operatorId={operatorId}
+                  currentStrategy={currentStrategy}
+                  onStrategyChange={setCurrentStrategy}
+                />
+              </div>
+            )}
+          />
+        )}
+        {strategyPlugins.map(renderForm)}
+      </SettingsList>
+      {otherPlugins.map(plugin => (
+        <SettingsList key={plugin.name} title={resolvePluginName(plugin.name, plugin.name)}>
+          {renderForm(plugin)}
+        </SettingsList>
       ))}
-    </div>
+    </>
   );
 };

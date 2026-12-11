@@ -606,7 +606,8 @@
     "pausePlugin": "暂停",
     "resumePlugin": "恢复",
     "pluginPausedHint": "此操作员的通联机制已暂停。",
-    "pauseUpdateFailed": "更新通联机制暂停状态失败。"
+    "pauseUpdateFailed": "更新通联机制暂停状态失败。",
+    "pluginRunState": "自动运行"
   },
   "plugins": {
     "tabTitle": "插件",
@@ -892,7 +893,8 @@
     "marketDetails": "详细信息",
     "marketVersionHistoryShowAll": "显示全部 {{count}} 个版本",
     "marketInstalledAtLabel": "安装时间",
-    "operatorSettingsInvalid": "请先修正标出的插件设置，再保存。"
+    "operatorSettingsInvalid": "请先修正标出的插件设置，再保存。",
+    "operatorQsoGroup": "通联"
   },
   "serverHealth": {
     "title": "服务器进程健康状态",
