@@ -31,14 +31,13 @@ export function OperatorTransmitIssueIndicator({ issue }: { issue: OperatorTrans
 
   return (
     <Tooltip
-      content={content}
-      placement="bottom-start"
-      offset={6}
+      delay={0}
       isOpen={isOpen}
       onOpenChange={setIsOpen}
+      // Tapping toggles the tooltip below; a press must not close it first.
+      shouldCloseOnPress={false}
     >
-      <button
-        type="button"
+      <Tooltip.Trigger<"button">
         aria-label={title}
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-warning-soft-foreground outline-hidden transition-colors hover:bg-warning/20 focus-visible:ring-2 focus-visible:ring-warning dark:text-warning"
         onClick={(event) => {
@@ -46,9 +45,13 @@ export function OperatorTransmitIssueIndicator({ issue }: { issue: OperatorTrans
           event.stopPropagation();
           setIsOpen((open) => !open);
         }}
+        render={(props) => <button type="button" {...props} />}
       >
         <FontAwesomeIcon icon={faTriangleExclamation} className="text-sm" />
-      </button>
+      </Tooltip.Trigger>
+      <Tooltip.Content placement="bottom start" offset={6}>
+        {content}
+      </Tooltip.Content>
     </Tooltip>
   );
 }

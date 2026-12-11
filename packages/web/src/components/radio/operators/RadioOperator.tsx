@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { Input, Button, Switch, Selection, Tooltip, Popover, PopoverTrigger, PopoverContent } from "@heroui/react";
+import { Button, Input, InputGroup, Popover, Spinner, Switch, TextField, Tooltip, type Selection } from "@heroui/react";
+import { useOutsidePressDismiss } from "../digital/useOutsidePressDismiss";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronRight, faWandMagicSparkles, faRepeat, faBook, faRotateLeft, faPause, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { useConnection, useCurrentOperatorId, useOperators, useRadioModeState, useSlotPacks } from '../../../store/radioStore';
@@ -69,6 +70,8 @@ const SLOT_CONTENT_DEBOUNCE_MS = 400;
 const SLOT_CONTENT_COOLDOWN_MS = 500;
 const AUTO_CALL_LONG_PRESS_MS = 450;
 const AUTO_CALL_POPOVER_CLOSE_DELAY_MS = 160;
+const OPERATOR_INPUT_GROUP_CLASS = 'h-8 min-h-8 w-full';
+const OPERATOR_INPUT_CLASS = 'min-w-0 py-0 text-sm sm:text-sm';
 
 function createRuntimeSlotContents(slots: OperatorStatus['slots']): RuntimeSlotContents {
   if (!slots) {
@@ -189,6 +192,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
   const [shortcutSelectHighlightToken, setShortcutSelectHighlightToken] = React.useState<number | null>(null);
   const shortcutHighlightTokenRef = React.useRef(0);
   const expandedContentRef = React.useRef<HTMLDivElement | null>(null);
+  const pttAnchorRef = React.useRef<HTMLDivElement | null>(null);
+  const pttPopoverDialogRef = React.useRef<HTMLElement | null>(null);
   const [expandedContentHeight, setExpandedContentHeight] = React.useState(0);
   
   // 本地发射周期状态（用于乐观更新）
@@ -859,10 +864,10 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     singleStateStream,
   ]);
   const resetToCqButton = (onReset: () => void) => (
-    <Tooltip content={t('operator.resetToCQ')} placement="top" offset={6}>
+    <Tooltip delay={0}>
       <Button
         size="sm"
-        variant="light"
+        variant="ghost"
         isIconOnly
         onPress={onReset}
         className="h-auto p-2 min-w-0 w-auto"
@@ -871,6 +876,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
       >
         <FontAwesomeIcon icon={faRotateLeft} className="text-muted/75" />
       </Button>
+      <Tooltip.Content placement="top" offset={6}>{t('operator.resetToCQ')}</Tooltip.Content>
     </Tooltip>
   );
   const singleStreamDetailPanel = singleStateStream?.currentState
@@ -1072,10 +1078,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     : t('operator.pauseAllAutoCall', 'Pause all auto-call');
   const isPttPopoverOpen = isForceStopPopoverOpen || isAutoCallPopoverOpen;
   const pttStatusWrapperClassName = 'inline-flex rounded-full';
-  const pttSwitchClassNames = hasAutoCallControlStatus
-    ? {
-      wrapper: isAutoCallControlActive ? 'auto-call-ptt-breath' : 'auto-call-ptt-paused',
-    }
+  const pttSwitchControlClassName = hasAutoCallControlStatus
+    ? (isAutoCallControlActive ? 'auto-call-ptt-breath' : 'auto-call-ptt-paused')
     : undefined;
 
   const handlePauseAllAutoCall = React.useCallback(async () => {
@@ -1119,6 +1123,13 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     setIsAutoCallPopoverOpen(false);
     setIsAutoCallPopoverExpanded(false);
   };
+
+  // The PTT popover is non-modal (hover-driven); restore v2's "press outside closes".
+  useOutsidePressDismiss(isPttPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], () => {
+    setIsForceStopPopoverOpen(false);
+    setIsAutoCallPopoverOpen(false);
+    setIsAutoCallPopoverExpanded(false);
+  });
 
   const handlePttPointerDown = (event: React.PointerEvent) => {
     if (event.pointerType === 'mouse' || !hasAutoCallControlStatus || shouldShowForceStopPopover()) {
@@ -1271,55 +1282,69 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               />
             </div>
             <span className="text-sm text-muted">{t('control.ptt')}</span>
+          {/*
+            The PTT wrapper only anchors the popover below: it opens on hover,
+            long press or server state, never on a press. It stays outside the
+            Popover root so the Switch does not pick up the trigger's press
+            handlers, and is passed to Popover.Content as `triggerRef`.
+          */}
+            <div
+              ref={pttAnchorRef}
+              className={pttStatusWrapperClassName}
+              onMouseEnter={() => openAutoCallPopover(false)}
+              onMouseLeave={scheduleAutoCallPopoverClose}
+              onFocus={() => openAutoCallPopover(false)}
+              onPointerDown={handlePttPointerDown}
+              onPointerUp={handlePttPointerEnd}
+              onPointerCancel={handlePttPointerEnd}
+              onPointerLeave={handlePttPointerEnd}
+              onContextMenu={(event) => {
+                if (hasAutoCallControlStatus) {
+                  event.preventDefault();
+                }
+              }}
+              title={hasAutoCallControlStatus
+                ? (isAutoCallControlPaused
+                  ? t('operator.autoCallPausedTitle', 'Auto-call is paused')
+                  : t('operator.autoCallStatus', 'Auto-call enabled'))
+                : undefined}
+            >
+              <Switch
+                isSelected={operatorStatus.isTransmitting}
+                onChange={handlePttValueChange}
+                size="sm"
+                className="[--switch-control-bg-checked:var(--danger)] [--switch-control-bg-checked-hover:var(--danger-hover)]"
+                isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
+                aria-label={t('operator.toggleTx')}
+              >
+                <Switch.Control
+                  className={pttSwitchControlClassName}
+                  title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
+                >
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch>
+            </div>
             <Popover
               isOpen={isPttPopoverOpen}
               onOpenChange={handlePttPopoverOpenChange}
-              placement="top"
-              offset={10}
             >
-              <PopoverTrigger>
-                <div
-                  className={pttStatusWrapperClassName}
-                  onMouseEnter={() => openAutoCallPopover(false)}
-                  onMouseLeave={scheduleAutoCallPopoverClose}
-                  onFocus={() => openAutoCallPopover(false)}
-                  onPointerDown={handlePttPointerDown}
-                  onPointerUp={handlePttPointerEnd}
-                  onPointerCancel={handlePttPointerEnd}
-                  onPointerLeave={handlePttPointerEnd}
-                  onContextMenu={(event) => {
-                    if (hasAutoCallControlStatus) {
-                      event.preventDefault();
-                    }
-                  }}
-                  title={hasAutoCallControlStatus
-                    ? (isAutoCallControlPaused
-                      ? t('operator.autoCallPausedTitle', 'Auto-call is paused')
-                      : t('operator.autoCallStatus', 'Auto-call enabled'))
-                    : undefined}
-                >
-                  <Switch
-                    isSelected={operatorStatus.isTransmitting}
-                    onValueChange={handlePttValueChange}
-                    size="sm"
-                    color="danger"
-                    classNames={pttSwitchClassNames}
-                    isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
-                    aria-label={t('operator.toggleTx')}
-                    title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
-                  />
-                </div>
-              </PopoverTrigger>
-              <PopoverContent
+              <Popover.Content
+                triggerRef={pttAnchorRef}
+                placement="top"
+                offset={10}
+                // Hover-driven: keep the page interactive and do not trap focus.
+                isNonModal
                 className="overflow-hidden p-0"
                 onMouseEnter={cancelAutoCallPopoverClose}
                 onMouseLeave={scheduleAutoCallPopoverClose}
               >
+                <Popover.Dialog ref={pttPopoverDialogRef} aria-label={t('operator.toggleTx')} className="p-0 outline-none">
                 {isForceStopPopoverOpen ? (
                   <div className="px-3 py-2">
                     <Button
                       size="sm"
-                      color="danger"
+                      variant="danger"
                       onPress={handleForceStop}
                       fullWidth
                     >
@@ -1332,25 +1357,30 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                       ? 'relative rounded-lg border border-warning/70 bg-warning-soft/70 px-3 py-2 pr-11 text-warning-soft-foreground dark:border-[#f7b34d]/70 dark:bg-[#241b10] dark:text-[#ffe4b5]'
                       : 'relative rounded-lg border border-danger/60 bg-danger-soft/70 px-3 py-2 pr-11 text-danger-soft-foreground dark:border-[#ff6f9f]/70 dark:bg-[#21151b] dark:text-[#ffd6e2]'
                     }>
-                      <Tooltip content={autoCallPauseActionLabel} placement="left" offset={6}>
+                      <Tooltip delay={0}>
                         <Button
                           isIconOnly
                           size="sm"
-                          variant="flat"
-                          color={isAutoCallControlPaused ? 'warning' : 'danger'}
-                          className="absolute right-2 top-2 h-7 w-7 min-w-7 rounded-full"
-                          isLoading={isUpdatingAutoCallPause}
+                          variant={isAutoCallControlPaused ? 'tertiary' : 'danger-soft'}
+                          className={`absolute right-2 top-2 h-7 w-7 min-w-7 rounded-full ${
+                            isAutoCallControlPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
+                          }`}
+                          isPending={isUpdatingAutoCallPause}
                           aria-label={autoCallPauseActionLabel}
-                          title={autoCallPauseActionLabel}
                           onPress={() => {
                             void (isAutoCallControlPaused ? handleResumeAllAutoCall() : handlePauseAllAutoCall());
                           }}
                         >
-                          <FontAwesomeIcon
-                            icon={isAutoCallControlPaused ? faPlay : faPause}
-                            className="text-[11px]"
-                          />
+                          {isUpdatingAutoCallPause ? (
+                            <Spinner size="sm" color="current" />
+                          ) : (
+                            <FontAwesomeIcon
+                              icon={isAutoCallControlPaused ? faPlay : faPause}
+                              className="text-[11px]"
+                            />
+                          )}
                         </Button>
+                        <Tooltip.Content placement="left" offset={6}>{autoCallPauseActionLabel}</Tooltip.Content>
                       </Tooltip>
                       <div className={isAutoCallControlPaused
                         ? 'text-xs font-semibold dark:!text-[#ffbd59]'
@@ -1398,9 +1428,10 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                     {!isAutoCallPopoverExpanded ? (
                       <Button
                         size="sm"
-                        variant="flat"
-                        color={isAutoCallControlPaused ? 'warning' : 'danger'}
-                        className="mt-2 h-8 w-full justify-center text-xs"
+                        variant={isAutoCallControlPaused ? 'tertiary' : 'danger-soft'}
+                        className={`mt-2 h-8 w-full justify-center text-xs ${
+                          isAutoCallControlPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
+                        }`}
                         onPress={() => setIsAutoCallPopoverExpanded(true)}
                       >
                         {t('operator.expandAutoCallControls', 'Expand auto-call controls')}
@@ -1417,7 +1448,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                     )}
                   </div>
                 )}
-              </PopoverContent>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           </div>
         </div>
@@ -1452,7 +1484,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
             </span>
             <Button
               size="sm"
-              variant="light"
+              variant="ghost"
               className="h-auto p-1 min-w-0 bg-transparent hover:bg-surface-secondary px-2 rounded-md"
               isDisabled={!connection.state.isConnected}
               aria-label={t('operator.toggleTxCycle')}
@@ -1581,35 +1613,27 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         
         {/* 第二行 - Context输入和展开按钮 */}
         <div className="flex gap-3 items-end">
-          <Input
-            startContent={
-              <div className="hidden sm:flex items-center">
-                <span className="text-sm text-muted whitespace-nowrap">{t('operator.target')}</span>
-                <div className="w-px h-4 bg-separator mx-2"></div>
-              </div>
-            }
+          <TextField
             value={localContext.targetCall}
-            onChange={(e) => handleContextUpdate('targetCall', e.target.value)}
+            onChange={(value) => handleContextUpdate('targetCall', value)}
             onFocus={() => handleInputFocus('targetCall')}
             onBlur={() => handleInputBlur('targetCall')}
             onKeyDown={handleInputKeyDown}
-            size="sm"
-            variant="flat"
-            placeholder={t('operator.target')}
             isDisabled={!connection.state.isConnected}
-            className="flex-1"
+            className="min-w-0 flex-1"
             aria-label={t('operator.targetCallsign')}
-          />
-          <Input
-            startContent={
-              <div className="hidden sm:flex items-center">
-                <span className="text-sm text-muted whitespace-nowrap">{t('operator.report')}</span>
+          >
+            <InputGroup variant="secondary" className={OPERATOR_INPUT_GROUP_CLASS}>
+              <InputGroup.Prefix className="hidden pl-2.5 pr-0 sm:flex">
+                <span className="text-sm text-muted whitespace-nowrap">{t('operator.target')}</span>
                 <div className="w-px h-4 bg-separator mx-2"></div>
-              </div>
-            }
+              </InputGroup.Prefix>
+              <InputGroup.Input className={OPERATOR_INPUT_CLASS} placeholder={t('operator.target')} />
+            </InputGroup>
+          </TextField>
+          <TextField
             value={reportSentRaw}
-            onChange={(e) => {
-              const raw = e.target.value;
+            onChange={(raw) => {
               // 只允许可选负号 + 数字
               if (raw !== '' && raw !== '-' && !/^-?\d+$/.test(raw)) return;
               setReportSentRaw(raw);
@@ -1630,39 +1654,21 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               handleInputBlur('reportSent');
             }}
             onKeyDown={handleInputKeyDown}
-            size="sm"
-            variant="flat"
-            placeholder={t('operator.report')}
             isDisabled={!connection.state.isConnected}
-            className="flex-1"
+            className="min-w-0 flex-1"
             aria-label={t('operator.txReport')}
-          />
-          <Input
-            startContent={
-              <div className="hidden sm:flex items-center">
-                <span className="text-sm text-muted whitespace-nowrap">{t('control.frequency')}</span>
+          >
+            <InputGroup variant="secondary" className={OPERATOR_INPUT_GROUP_CLASS}>
+              <InputGroup.Prefix className="hidden pl-2.5 pr-0 sm:flex">
+                <span className="text-sm text-muted whitespace-nowrap">{t('operator.report')}</span>
                 <div className="w-px h-4 bg-separator mx-2"></div>
-              </div>
-            }
-            endContent={
-              <Tooltip content={t('operator.autoPickFreq')} placement="top" offset={6}>
-                <Button
-                  size="sm"
-                  variant="light"
-                  isIconOnly
-                  radius="sm"
-                  className="min-w-0 h-6 w-6 text-muted/75 hover:text-foreground"
-                  onPress={pickIdleFrequency}
-                  isDisabled={!connection.state.isConnected}
-                  aria-label={t('operator.autoFrequency')}
-                >
-                  <FontAwesomeIcon icon={faWandMagicSparkles} />
-                </Button>
-              </Tooltip>
-            }
+              </InputGroup.Prefix>
+              <InputGroup.Input className={OPERATOR_INPUT_CLASS} placeholder={t('operator.report')} />
+            </InputGroup>
+          </TextField>
+          <TextField
             value={frequencyRaw}
-            onChange={(e) => {
-              const raw = e.target.value;
+            onChange={(raw) => {
               // 只允许正整数
               if (raw !== '' && !/^\d+$/.test(raw)) return;
               setFrequencyRaw(raw);
@@ -1682,35 +1688,54 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               handleInputBlur('frequency');
             }}
             onKeyDown={handleInputKeyDown}
-            size="sm"
-            variant="flat"
-            placeholder={t('control.frequency')}
             isDisabled={!connection.state.isConnected}
-            className="flex-1"
+            className="min-w-0 flex-1"
             aria-label={t('control.frequency')}
-          />
+          >
+            <InputGroup variant="secondary" className={OPERATOR_INPUT_GROUP_CLASS}>
+              <InputGroup.Prefix className="hidden pl-2.5 pr-0 sm:flex">
+                <span className="text-sm text-muted whitespace-nowrap">{t('control.frequency')}</span>
+                <div className="w-px h-4 bg-separator mx-2"></div>
+              </InputGroup.Prefix>
+              <InputGroup.Input className={OPERATOR_INPUT_CLASS} placeholder={t('control.frequency')} />
+              <InputGroup.Suffix className="pl-0 pr-1">
+                <Tooltip delay={0}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isIconOnly
+                    className="min-w-0 h-6 w-6 rounded-sm text-muted/75 hover:text-foreground"
+                    onPress={pickIdleFrequency}
+                    isDisabled={!connection.state.isConnected}
+                    aria-label={t('operator.autoFrequency')}
+                  >
+                    <FontAwesomeIcon icon={faWandMagicSparkles} />
+                  </Button>
+                  <Tooltip.Content placement="top" offset={6}>{t('operator.autoPickFreq')}</Tooltip.Content>
+                </Tooltip>
+              </InputGroup.Suffix>
+            </InputGroup>
+          </TextField>
           
           {/* 展开/收起按钮 */}
           <Button
             size="sm"
-            variant="light"
+            variant="ghost"
             onPress={() => setIsSlotContentExpanded(!isSlotContentExpanded)}
             className="text-muted/75 text-sm min-w-0 px-1 sm:px-3 transition-all duration-200 hover:bg-surface-secondary"
             style={{
               transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
             }}
             aria-label={isSlotContentExpanded ? t('operator.collapse') : t('operator.expand')}
-            startContent={
-              <span 
-                className={`transition-transform duration-300 ${isSlotContentExpanded ? 'rotate-180' : 'rotate-0'}`}
-                style={{
-                  transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)'
-                }}
-              >
-                ▼
-              </span>
-            }
           >
+            <span 
+              className={`transition-transform duration-300 ${isSlotContentExpanded ? 'rotate-180' : 'rotate-0'}`}
+              style={{
+                transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)'
+              }}
+            >
+              ▼
+            </span>
             <span className="hidden sm:inline">
               {isSlotContentExpanded ? t('operator.collapse') : t('operator.expand')}
             </span>
@@ -1807,15 +1832,11 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                           </span>
                         )}
                         {canControlState && (
-                          <Tooltip
-                            content={isStreamExpanded ? t('operator.collapseStreamStates') : t('operator.expandStreamStates')}
-                            placement="top"
-                            offset={4}
-                          >
+                          <Tooltip delay={0}>
                             <Button
                               isIconOnly
                               size="sm"
-                              variant="light"
+                              variant="ghost"
                               className="h-6 w-6 min-w-6 text-muted/75"
                               onPress={() => setExpandedStreamId(isStreamExpanded ? null : stream.streamId)}
                               aria-label={isStreamExpanded ? t('operator.collapseStreamStates') : t('operator.expandStreamStates')}
@@ -1825,6 +1846,9 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                                 className={`text-[9px] transition-transform duration-200 ${isStreamExpanded ? 'rotate-90' : ''}`}
                               />
                             </Button>
+                            <Tooltip.Content placement="top" offset={4}>
+                              {isStreamExpanded ? t('operator.collapseStreamStates') : t('operator.expandStreamStates')}
+                            </Tooltip.Content>
                           </Tooltip>
                         )}
                       </div>
@@ -1922,20 +1946,21 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 renderContent={(choice) => {
                   const runtimeSlot = choice.id as OperatorRuntimeSlot;
                   return (
-                    <Input
+                    <TextField
                       value={localSlotContents[runtimeSlot] ?? choice.content ?? ''}
                       onFocus={() => handleSlotContentFocus(runtimeSlot)}
                       onBlur={() => handleSlotContentBlur(runtimeSlot)}
                       onKeyDown={handleInputKeyDown}
-                      onChange={(event) => handleSlotContentChange(runtimeSlot, event.target.value)}
-                      size="sm"
-                      variant="bordered"
+                      onChange={(value) => handleSlotContentChange(runtimeSlot, value)}
                       className="text-sm"
-                      classNames={{ input: 'font-mono text-sm', inputWrapper: 'h-7 min-h-7' }}
-                      placeholder={t('operator.emptySlot')}
                       isDisabled={!connection.state.isConnected}
                       aria-label={t('operator.slotContent', { slot: runtimeSlot })}
-                    />
+                    >
+                      <Input
+                        className="h-7 min-h-7 w-full py-0 font-mono text-sm shadow-none sm:text-sm"
+                        placeholder={t('operator.emptySlot')}
+                      />
+                    </TextField>
                   );
                 }}
               />

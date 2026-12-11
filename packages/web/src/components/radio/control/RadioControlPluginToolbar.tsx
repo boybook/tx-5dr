@@ -2,12 +2,7 @@ import * as React from 'react';
 import {
   Button,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalHeader,
   Popover,
-  PopoverContent,
-  PopoverTrigger,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
@@ -48,10 +43,11 @@ const POPOVER_MIN_HEIGHT: Record<'sm' | 'md' | 'lg', number> = {
   lg: 360,
 };
 
-const MODAL_SIZE: Record<'sm' | 'md' | 'lg', 'sm' | '2xl' | '4xl'> = {
-  sm: 'sm',
-  md: '2xl',
-  lg: '4xl',
+/** Plugin-declared modal sizes (v2 sm / 2xl / 4xl); v3 stops at "lg", so wider ones widen the dialog. */
+const MODAL_SIZE: Record<'sm' | 'md' | 'lg', { container: 'sm' | 'lg'; dialogClassName: string }> = {
+  sm: { container: 'sm', dialogClassName: '' },
+  md: { container: 'lg', dialogClassName: 'max-w-2xl' },
+  lg: { container: 'lg', dialogClassName: 'max-w-4xl' },
 };
 
 const MODAL_MIN_HEIGHT: Record<'sm' | 'md' | 'lg', number> = {
@@ -216,7 +212,7 @@ const RadioControlToolbarButton: React.FC<{ entry: RadioControlToolbarEntry }> =
   const commonButton = (
     <Button
       isIconOnly
-      variant="light"
+      variant="ghost"
       size="sm"
       className={TOOLBAR_BUTTON_CLASS}
       aria-label={entry.resolvedTitle}
@@ -248,19 +244,16 @@ const RadioControlToolbarButton: React.FC<{ entry: RadioControlToolbarEntry }> =
         <ToolbarIconTooltip label={entry.resolvedTitle}>
           {commonButton}
         </ToolbarIconTooltip>
-        <Modal
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
-          size={MODAL_SIZE[entry.uiSize]}
-          scrollBehavior="inside"
-          placement="center"
-        >
-          <ModalContent>
-            <ModalHeader className="flex flex-col gap-0.5">
-              <span>{entry.resolvedTitle}</span>
+        <Modal.Backdrop isOpen={isModalOpen} onOpenChange={(open) => { if (!open) setIsModalOpen(false); }}>
+          <Modal.Container size={MODAL_SIZE[entry.uiSize].container} scroll="inside" placement="center">
+          <Modal.Dialog className={MODAL_SIZE[entry.uiSize].dialogClassName}>
+            <Modal.CloseTrigger />
+            <Modal.Header className="flex flex-col gap-0.5">
+              <Modal.Heading>{entry.resolvedTitle}</Modal.Heading>
               <span className="text-xs font-normal text-muted/75">{entry.pluginDisplayName}</span>
-            </ModalHeader>
-            <ModalBody className="p-0 overflow-hidden rounded-b-2xl">
+            </Modal.Header>
+            {/* Keep the iframe's corners inside the dialog's rounded bottom while it scrolls. */}
+            <Modal.Body className="p-0 overflow-hidden rounded-b-2xl">
               <PluginIframeHost
                 key={`${entry.pluginName}:${entry.pageId}:${entry.pluginGeneration}:modal`}
                 pluginName={entry.pluginName}
@@ -269,20 +262,23 @@ const RadioControlToolbarButton: React.FC<{ entry: RadioControlToolbarEntry }> =
                 minHeight={MODAL_MIN_HEIGHT[entry.uiSize]}
                 className="w-full"
               />
-            </ModalBody>
-          </ModalContent>
-        </Modal>
+            </Modal.Body>
+          </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
       </>
     );
   }
 
   return (
     <ToolbarIconTooltip label={entry.resolvedTitle}>
-      <Popover placement="bottom-start">
-        <PopoverTrigger>
-          {commonButton}
-        </PopoverTrigger>
-        <PopoverContent className={`max-w-[calc(100vw-2rem)] p-0 ${POPOVER_SCROLL_CLASS} ${POPOVER_SIZE_CLASS[entry.uiSize]}`}>
+      <Popover>
+        {commonButton}
+        <Popover.Content
+          placement="bottom start"
+          className={`max-w-[calc(100vw-2rem)] p-0 ${POPOVER_SCROLL_CLASS} ${POPOVER_SIZE_CLASS[entry.uiSize]}`}
+        >
+          <Popover.Dialog aria-label={entry.resolvedTitle} className="p-0">
           <PluginIframeHost
             key={`${entry.pluginName}:${entry.pageId}:${entry.pluginGeneration}:popover`}
             pluginName={entry.pluginName}
@@ -291,7 +287,8 @@ const RadioControlToolbarButton: React.FC<{ entry: RadioControlToolbarEntry }> =
             minHeight={POPOVER_MIN_HEIGHT[entry.uiSize]}
             className="w-full"
           />
-        </PopoverContent>
+          </Popover.Dialog>
+        </Popover.Content>
       </Popover>
     </ToolbarIconTooltip>
   );

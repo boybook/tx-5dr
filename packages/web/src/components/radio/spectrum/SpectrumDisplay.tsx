@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Accordion, AccordionItem, Button, Input, Popover, PopoverContent, PopoverTrigger, Slider, Switch, Tab, Tabs, Tooltip } from '@heroui/react';
+import { Accordion, Button, Input, Label, Popover, Slider, Switch, Tabs, TextField, Tooltip } from '@heroui/react';
 import { addToast } from '../../../utils/toast';
 import { ArrowsPointingOutIcon, ChevronDownIcon, ChevronUpIcon, Cog6ToothIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { useTranslation } from 'react-i18next';
@@ -979,7 +979,7 @@ const CollapsedSpectrumBar: React.FC<CollapsedSpectrumBarProps> = ({
       <Button
         isIconOnly
         size="sm"
-        variant="light"
+        variant="ghost"
         onPress={onRestore}
         className="absolute right-1 top-1/2 z-20 h-6 min-w-6 w-6 -translate-y-1/2 px-0 text-muted hover:bg-black/25 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
         aria-label={t('spectrum.restore')}
@@ -2678,20 +2678,10 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     return (
       <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-xl bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
         {shouldShowDigitalSpectrumWindowControl && (
-          <Tooltip
-            content={
-              digitalWindowControl?.pending
-                ? t('spectrum.digitalWindowPending')
-                : digitalWindowControl?.active
-                  ? t('spectrum.digitalWindowDisable')
-                  : t('spectrum.digitalWindowEnable')
-            }
-            placement="top"
-            offset={6}
-          >
+          <Tooltip delay={0}>
             <Button
               size="sm"
-              variant="light"
+              variant="ghost"
               className={`min-w-9 w-9 h-5 px-0 text-[10px] font-semibold ${
                 digitalWindowControl?.active
                   ? 'bg-accent/25 text-white'
@@ -2706,21 +2696,20 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                 ? t('spectrum.digitalWindowFixedLabel')
                 : t('spectrum.digitalWindowFollowLabel')}
             </Button>
+            <Tooltip.Content placement="top" offset={6}>
+              {digitalWindowControl?.pending
+                ? t('spectrum.digitalWindowPending')
+                : digitalWindowControl?.active
+                  ? t('spectrum.digitalWindowDisable')
+                  : t('spectrum.digitalWindowEnable')}
+            </Tooltip.Content>
           </Tooltip>
         )}
         {shouldShowOpenWebRXDetailControl && (
-          <Tooltip
-            content={
-              openWebRXDetailControl?.active
-                ? t('spectrum.openwebrxDetailDisable')
-                : t('spectrum.openwebrxDetailEnable')
-            }
-            placement="top"
-            offset={6}
-          >
+          <Tooltip delay={0}>
             <Button
               size="sm"
-              variant="light"
+              variant="ghost"
               className={`min-w-10 w-10 h-5 px-0 text-[10px] font-semibold ${
                 openWebRXDetailControl?.active
                   ? 'bg-accent/25 text-white'
@@ -2733,6 +2722,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                 ? t('spectrum.openwebrxDetailActiveLabel')
                 : t('spectrum.openwebrxDetailInactiveLabel')}
             </Button>
+            <Tooltip.Content placement="top" offset={6}>
+              {openWebRXDetailControl?.active
+                ? t('spectrum.openwebrxDetailDisable')
+                : t('spectrum.openwebrxDetailEnable')}
+            </Tooltip.Content>
           </Tooltip>
         )}
         {shouldShowZoomControls && (
@@ -2740,22 +2734,24 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             <Button
               isIconOnly
               size="sm"
-              variant="light"
+              variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('out') : handleInvokeSpectrumControl('zoom-step', 'out')}
               isDisabled={isWideRadioSdr ? !canTciViewportZoomOut : !spectrumZoomOutControl?.enabled}
-              title={t('spectrum.zoomOut')}
+              render={(props) => <button {...props} title={t('spectrum.zoomOut')} />}
+              aria-label={t('spectrum.zoomOut')}
             >
               <MinusIcon className="w-2.5 h-2.5" />
             </Button>
             <Button
               isIconOnly
               size="sm"
-              variant="light"
+              variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('in') : handleInvokeSpectrumControl('zoom-step', 'in')}
               isDisabled={isWideRadioSdr ? !canTciViewportZoomIn : !spectrumZoomInControl?.enabled}
-              title={t('spectrum.zoomIn')}
+              render={(props) => <button {...props} title={t('spectrum.zoomIn')} />}
+              aria-label={t('spectrum.zoomIn')}
             >
               <PlusIcon className="w-2.5 h-2.5" />
             </Button>
@@ -2766,22 +2762,24 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             <Button
               isIconOnly
               size="sm"
-              variant="light"
+              variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => handleStepOpenWebRXZoom('out')}
               isDisabled={!viewportZoomOutControl?.enabled || !canOpenWebRXZoomOut}
-              title={t('spectrum.zoomOut')}
+              render={(props) => <button {...props} title={t('spectrum.zoomOut')} />}
+              aria-label={t('spectrum.zoomOut')}
             >
               <MinusIcon className="w-2.5 h-2.5" />
             </Button>
             <Button
               isIconOnly
               size="sm"
-              variant="light"
+              variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => handleStepOpenWebRXZoom('in')}
               isDisabled={!viewportZoomInControl?.enabled || !canOpenWebRXZoomIn}
-              title={t('spectrum.zoomIn')}
+              render={(props) => <button {...props} title={t('spectrum.zoomIn')} />}
+              aria-label={t('spectrum.zoomIn')}
             >
               <PlusIcon className="w-2.5 h-2.5" />
             </Button>
@@ -2821,7 +2819,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     <Button
       isIconOnly
       size="sm"
-      variant="light"
+      variant="ghost"
       onPress={handleCollapseSpectrum}
       className={`absolute top-1 ${rightClassName} z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background`}
       aria-label="Collapse spectrum"
@@ -2861,13 +2859,10 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const renderInputSignalToggle = (rightClassName = inputSignalToggleRightClass) => {
     if (!canToggleInputSignal) return null;
     return (
-      <Tooltip
-        content={isIfInputSignal ? t('spectrum.inputSignalIfTooltip') : t('spectrum.inputSignalAfTooltip')}
-        delay={250}
-      >
+      <Tooltip delay={250}>
         <Button
           size="sm"
-          variant="light"
+          variant="ghost"
           onPress={() => { void handleToggleInputSignal(); }}
           isDisabled={inputSignalTogglePending}
           className={`absolute top-1 ${rightClassName} z-30 h-6 min-w-7 px-1.5 text-[11px] font-semibold tracking-wide ${
@@ -2879,6 +2874,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         >
           {isIfInputSignal ? t('spectrum.inputSignalIfLabel') : t('spectrum.inputSignalAfLabel')}
         </Button>
+        <Tooltip.Content>{isIfInputSignal ? t('spectrum.inputSignalIfTooltip') : t('spectrum.inputSignalAfTooltip')}</Tooltip.Content>
       </Tooltip>
     );
   };
@@ -2936,28 +2932,25 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         <div className="text-muted/75">{waitingText}</div>
         {shouldShowSourceTabs && selectedKind && (
           <div className="absolute top-1 left-1 z-20" style={topLeftOverlayStyle}>
+            {/* Navigation only: the source tabs have no panels. */}
             <Tabs
-              size="sm"
               selectedKey={selectedKind}
               onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
-              classNames={{
-                tabList: 'min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs',
-                tab: 'min-h-0 h-6 px-2 text-[11px]',
-                tabContent: 'text-[11px] leading-none',
-              }}
             >
-              {visibleSourceTabs.map(kind => (
-                <Tab
-                  key={kind}
-                  title={
-                    kind === RADIO_SDR_SOURCE
-                      ? t('spectrum.radioSdrSource')
-                      : kind === OPENWEBRX_SDR_SOURCE
-                        ? t('spectrum.openwebrxSdrSource')
-                        : t('spectrum.audioSource')
-                  }
-                />
-              ))}
+              <Tabs.ListContainer>
+                <Tabs.List className="min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs">
+                  {visibleSourceTabs.map(kind => (
+                    <Tabs.Tab key={kind} id={kind} className="min-h-0 h-6 px-2 text-[11px] leading-none">
+                      {kind === RADIO_SDR_SOURCE
+                        ? t('spectrum.radioSdrSource')
+                        : kind === OPENWEBRX_SDR_SOURCE
+                          ? t('spectrum.openwebrxSdrSource')
+                          : t('spectrum.audioSource')}
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                  ))}
+                </Tabs.List>
+              </Tabs.ListContainer>
             </Tabs>
           </div>
         )}
@@ -2968,7 +2961,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
           <Button
             isIconOnly
             size="sm"
-            variant="light"
+            variant="ghost"
             onPress={handlePopOut}
             className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
             aria-label={t('spectrum.popOut')}
@@ -3067,28 +3060,25 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
 
       {shouldShowSourceTabs && selectedKind && (
         <div className="absolute top-1 left-1 z-20" style={topLeftOverlayStyle}>
+          {/* Navigation only: the source tabs have no panels. */}
           <Tabs
-            size="sm"
             selectedKey={selectedKind}
             onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
-            classNames={{
-              tabList: 'min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs',
-              tab: 'min-h-0 h-6 px-2 text-[11px]',
-              tabContent: 'text-[11px] leading-none',
-            }}
           >
-            {visibleSourceTabs.map(kind => (
-              <Tab
-                key={kind}
-                title={
-                  kind === RADIO_SDR_SOURCE
-                    ? t('spectrum.radioSdrSource')
-                    : kind === OPENWEBRX_SDR_SOURCE
-                      ? t('spectrum.openwebrxSdrSource')
-                      : t('spectrum.audioSource')
-                }
-              />
-            ))}
+            <Tabs.ListContainer>
+              <Tabs.List className="min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs">
+                {visibleSourceTabs.map(kind => (
+                  <Tabs.Tab key={kind} id={kind} className="min-h-0 h-6 px-2 text-[11px] leading-none">
+                    {kind === RADIO_SDR_SOURCE
+                      ? t('spectrum.radioSdrSource')
+                      : kind === OPENWEBRX_SDR_SOURCE
+                        ? t('spectrum.openwebrxSdrSource')
+                        : t('spectrum.audioSource')}
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs.ListContainer>
           </Tabs>
         </div>
       )}
@@ -3103,7 +3093,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         <Button
           isIconOnly
           size="sm"
-          variant="light"
+          variant="ghost"
           onPress={handlePopOut}
           className="absolute top-1 right-[3.75rem] z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
           aria-label={t('spectrum.popOut')}
@@ -3112,20 +3102,18 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         </Button>
       )}
 
-      <Popover placement="bottom-end">
-        <PopoverTrigger>
+      <Popover>
           <Button
             isIconOnly
             size="sm"
-            variant="light"
+            variant="ghost"
             className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
             aria-label="Spectrum settings"
           >
             <Cog6ToothIcon className="h-3.5 w-3.5" />
           </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-[min(24rem,calc(100vw-1rem))] max-h-[calc(100dvh-3rem)] overflow-hidden p-0">
-          <div className="flex max-h-[calc(100dvh-3rem)] w-full flex-col">
+        <Popover.Content placement="bottom end" className="w-[min(24rem,calc(100vw-1rem))] max-h-[calc(100dvh-3rem)] overflow-hidden p-0">
+          <Popover.Dialog aria-label={t('spectrum.rangeSettings')} className="flex max-h-[calc(100dvh-3rem)] w-full flex-col p-0">
             <div className="z-10 shrink-0 bg-surface px-4 py-3 text-sm font-semibold">
               {t('spectrum.rangeSettings')}
             </div>
@@ -3133,31 +3121,32 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
               <div className="space-y-3">
                 <Accordion
-                  variant="light"
-                  selectionMode="multiple"
+                  allowsMultipleExpanded
+                  hideSeparator
                   defaultExpandedKeys={new Set(['view', 'display'])}
                   className="-mx-1 -mt-3 gap-1 px-0"
-                  itemClasses={{
-                    base: 'border-b-0 py-0',
-                    heading: 'border-b-0',
-                    trigger: 'min-h-0 px-1 py-2',
-                    title: 'text-xs font-medium text-muted',
-                    content: 'px-1 pb-3 pt-1',
-                  }}
                 >
-                  <AccordionItem key="view" title={<span className="text-xs font-medium text-muted">{t('spectrum.viewSettings')}</span>}>
+                  <Accordion.Item id="view" className="border-b-0 py-0">
+                    <Accordion.Heading className="border-b-0">
+                      <Accordion.Trigger className="min-h-0 px-1 py-2 text-xs font-medium text-muted">
+                        {t('spectrum.viewSettings')}
+                        <Accordion.Indicator />
+                      </Accordion.Trigger>
+                    </Accordion.Heading>
+                    <Accordion.Panel>
+                    <Accordion.Body className="px-1 pb-3 pt-1">
                   <div className="grid grid-cols-8 gap-1.5">
                     {SPECTRUM_THEME_IDS.map((themeId) => {
                       const theme = getSpectrumTheme(themeId);
                       const label = t(theme.labelKey);
                       const selected = selectedSpectrumThemeId === themeId;
                       return (
-                        <Tooltip key={themeId} content={label} delay={250}>
+                        <Tooltip key={themeId} delay={250}>
                           <Button
                             aria-label={label}
-                            title={label}
-                            variant="light"
+                            render={(props) => <button {...props} title={label} />}
                             size="sm"
+                            variant="ghost"
                             className={`relative h-7 min-w-0 overflow-hidden rounded-md p-0 ${
                               selected
                                 ? 'ring-2 ring-accent/50 ring-offset-1 ring-offset-surface'
@@ -3168,12 +3157,23 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                             }}
                             onPress={() => handleSpectrumThemeChange(themeId)}
                           />
+                          <Tooltip.Content>{label}</Tooltip.Content>
                         </Tooltip>
                       );
                     })}
                   </div>
-                  </AccordionItem>
-                <AccordionItem key="interaction" title={<span className="text-xs font-medium text-muted">{t('spectrum.interactionSettings')}</span>}>
+                  </Accordion.Body>
+                  </Accordion.Panel>
+                  </Accordion.Item>
+                <Accordion.Item id="interaction" className="border-b-0 py-0">
+                  <Accordion.Heading className="border-b-0">
+                    <Accordion.Trigger className="min-h-0 px-1 py-2 text-xs font-medium text-muted">
+                      {t('spectrum.interactionSettings')}
+                      <Accordion.Indicator />
+                    </Accordion.Trigger>
+                  </Accordion.Heading>
+                  <Accordion.Panel>
+                  <Accordion.Body className="px-1 pb-3 pt-1">
                 <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
                   <div className="min-w-0">
@@ -3187,9 +3187,13 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                   <Switch
                     size="sm"
                     isSelected={showCycleMarkers}
-                    onValueChange={handleCycleMarkersChange}
+                    onChange={handleCycleMarkersChange}
                     aria-label={t('spectrum.cycleMarkers')}
-                  />
+                  >
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                  </Switch>
                 </div>
                 {showRadioSdrCenterViewSettings && (
                   <div className="space-y-2 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
@@ -3204,24 +3208,31 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                     <Tabs
                       selectedKey={radioSdrCenterViewMode}
                       onSelectionChange={(key) => handleRadioSdrCenterViewModeChange(normalizeRadioSdrCenterViewMode(key))}
-                      fullWidth
-                      size="sm"
-                      classNames={{
-                        base: 'w-full',
-                        tabList: 'w-full',
-                        cursor: 'w-full',
-                        tab: 'w-full',
-                      }}
+                      className="w-full"
                     >
-                      <Tab key="full" title={t('spectrum.radioSdrCenterViewFull')} />
-                      <Tab key="left" title={t('spectrum.radioSdrCenterViewLeft')} />
-                      <Tab key="right" title={t('spectrum.radioSdrCenterViewRight')} />
+                      <Tabs.ListContainer className="w-full">
+                        <Tabs.List aria-label={t('spectrum.radioSdrCenterView')} className="w-full">
+                          <Tabs.Tab id="full" className="flex-1 text-xs">{t('spectrum.radioSdrCenterViewFull')}<Tabs.Indicator /></Tabs.Tab>
+                          <Tabs.Tab id="left" className="flex-1 text-xs">{t('spectrum.radioSdrCenterViewLeft')}<Tabs.Indicator /></Tabs.Tab>
+                          <Tabs.Tab id="right" className="flex-1 text-xs">{t('spectrum.radioSdrCenterViewRight')}<Tabs.Indicator /></Tabs.Tab>
+                        </Tabs.List>
+                      </Tabs.ListContainer>
                     </Tabs>
                   </div>
                 )}
                 </div>
-                </AccordionItem>
-                <AccordionItem key="display" title={<span className="text-xs font-medium text-muted">{t('spectrum.displaySettings')}</span>}>
+                </Accordion.Body>
+                </Accordion.Panel>
+                </Accordion.Item>
+                <Accordion.Item id="display" className="border-b-0 py-0">
+                  <Accordion.Heading className="border-b-0">
+                    <Accordion.Trigger className="min-h-0 px-1 py-2 text-xs font-medium text-muted">
+                      {t('spectrum.displaySettings')}
+                      <Accordion.Indicator />
+                    </Accordion.Trigger>
+                  </Accordion.Heading>
+                  <Accordion.Panel>
+                  <Accordion.Body className="px-1 pb-3 pt-1">
                 <div className="space-y-4">
                 {isAudioSpectrumSelected && canConfigureSpectrum && spectrumRenderConfig && (
                   <SpectrumAnalysisSettings
@@ -3254,24 +3265,19 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                         return resolveAudioRangeSettingsForModeChange(current, nextMode, actualRangeRef.current);
                       });
                     }}
-                    fullWidth
-                    size="sm"
-                    classNames={{
-                      base: 'w-full',
-                      tabList: 'w-full',
-                      cursor: 'w-full',
-                      tab: 'w-full',
-                    }}
+                    className="w-full"
                   >
-                    <Tab key="auto" title={t('spectrum.autoMode')} />
-                    <Tab key="manual" title={t('spectrum.manualMode')} />
+                    <Tabs.ListContainer className="w-full">
+                      <Tabs.List aria-label={t('spectrum.rangeSettings')} className="w-full">
+                        <Tabs.Tab id="auto" className="flex-1 text-xs">{t('spectrum.autoMode')}<Tabs.Indicator /></Tabs.Tab>
+                        <Tabs.Tab id="manual" className="flex-1 text-xs">{t('spectrum.manualMode')}<Tabs.Indicator /></Tabs.Tab>
+                      </Tabs.List>
+                    </Tabs.ListContainer>
                   </Tabs>
                 )}
                 {!isRadioSdrSelected && !isOpenWebRXSdrSelected && audioRangeSettings.mode === 'auto' && (
                   <>
                     <Slider
-                      label={t('spectrum.updateInterval')}
-                      size="sm"
                       step={1}
                       minValue={1}
                       maxValue={20}
@@ -3285,11 +3291,15 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                           },
                         }));
                       }}
-                      getValue={(value) => t('spectrum.frames', { count: value as number })}
-                    />
+                    >
+                      <Label>{t('spectrum.updateInterval')}</Label>
+                      <Slider.Output>{({ state }) => t('spectrum.frames', { count: state.values[0] })}</Slider.Output>
+                      <Slider.Track>
+                        <Slider.Fill />
+                        <Slider.Thumb />
+                      </Slider.Track>
+                    </Slider>
                     <Slider
-                      label={t('spectrum.minPercentile')}
-                      size="sm"
                       step={1}
                       minValue={5}
                       maxValue={50}
@@ -3303,11 +3313,15 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                           },
                         }));
                       }}
-                      getValue={(value) => `${value}%`}
-                    />
+                    >
+                      <Label>{t('spectrum.minPercentile')}</Label>
+                      <Slider.Output>{({ state }) => `${state.values[0]}%`}</Slider.Output>
+                      <Slider.Track>
+                        <Slider.Fill />
+                        <Slider.Thumb />
+                      </Slider.Track>
+                    </Slider>
                     <Slider
-                      label={t('spectrum.maxPercentile')}
-                      size="sm"
                       step={1}
                       minValue={90}
                       maxValue={100}
@@ -3321,11 +3335,15 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                           },
                         }));
                       }}
-                      getValue={(value) => `${value}%`}
-                    />
+                    >
+                      <Label>{t('spectrum.maxPercentile')}</Label>
+                      <Slider.Output>{({ state }) => `${state.values[0]}%`}</Slider.Output>
+                      <Slider.Track>
+                        <Slider.Fill />
+                        <Slider.Thumb />
+                      </Slider.Track>
+                    </Slider>
                     <Slider
-                      label={t('spectrum.expansionFactor')}
-                      size="sm"
                       step={0.5}
                       minValue={2}
                       maxValue={8}
@@ -3339,15 +3357,19 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                           },
                         }));
                       }}
-                      getValue={(value) => `${(typeof value === 'number' ? value : value[0]).toFixed(1)}x`}
-                    />
+                    >
+                      <Label>{t('spectrum.expansionFactor')}</Label>
+                      <Slider.Output>{({ state }) => `${state.values[0].toFixed(1)}x`}</Slider.Output>
+                      <Slider.Track>
+                        <Slider.Fill />
+                        <Slider.Thumb />
+                      </Slider.Track>
+                    </Slider>
                   </>
                 )}
                 {(isRadioSdrSelected || isOpenWebRXSdrSelected || audioRangeSettings.mode === 'manual') && (
                   <>
                 <Slider
-                  label={t('spectrum.minLevel', { unit: spectrumLevelUnit })}
-                  size="sm"
                   step={1}
                   minValue={rangeLimits.min}
                   maxValue={Math.min(rangeLimits.max - 1, currentManualRangeSettings.maxDb - 1)}
@@ -3359,13 +3381,18 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                       minDb: clampRangeValue(nextValue as number, rangeLimits.min, Math.min(rangeLimits.max - 1, current.maxDb - 1)),
                     }));
                   }}
-                />
-                <Input
-                  label={t('spectrum.minLevel', { unit: spectrumLevelUnit })}
+                >
+                  <Label>{t('spectrum.minLevel', { unit: spectrumLevelUnit })}</Label>
+                  <Slider.Output />
+                  <Slider.Track>
+                    <Slider.Fill />
+                    <Slider.Thumb />
+                  </Slider.Track>
+                </Slider>
+                <TextField
                   type="number"
-                  size="sm"
                   value={currentManualRangeSettings.minDb.toString()}
-                  onValueChange={(value) => {
+                  onChange={(value) => {
                     const num = parseFloat(value);
                     if (Number.isNaN(num)) {
                       return;
@@ -3375,10 +3402,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                       minDb: clampRangeValue(num, rangeLimits.min, Math.min(rangeLimits.max - 1, current.maxDb - 1)),
                     }));
                   }}
-                />
+                >
+                  <Label>{t('spectrum.minLevel', { unit: spectrumLevelUnit })}</Label>
+                  <Input />
+                </TextField>
                 <Slider
-                  label={t('spectrum.maxLevel', { unit: spectrumLevelUnit })}
-                  size="sm"
                   step={1}
                   minValue={Math.max(rangeLimits.min + 1, currentManualRangeSettings.minDb + 1)}
                   maxValue={rangeLimits.max}
@@ -3390,13 +3418,18 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                       maxDb: clampRangeValue(nextValue as number, Math.max(rangeLimits.min + 1, current.minDb + 1), rangeLimits.max),
                     }));
                   }}
-                />
-                <Input
-                  label={t('spectrum.maxLevel', { unit: spectrumLevelUnit })}
+                >
+                  <Label>{t('spectrum.maxLevel', { unit: spectrumLevelUnit })}</Label>
+                  <Slider.Output />
+                  <Slider.Track>
+                    <Slider.Fill />
+                    <Slider.Thumb />
+                  </Slider.Track>
+                </Slider>
+                <TextField
                   type="number"
-                  size="sm"
                   value={currentManualRangeSettings.maxDb.toString()}
-                  onValueChange={(value) => {
+                  onChange={(value) => {
                     const num = parseFloat(value);
                     if (Number.isNaN(num)) {
                       return;
@@ -3406,7 +3439,10 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                       maxDb: clampRangeValue(num, Math.max(rangeLimits.min + 1, current.minDb + 1), rangeLimits.max),
                     }));
                   }}
-                />
+                >
+                  <Label>{t('spectrum.maxLevel', { unit: spectrumLevelUnit })}</Label>
+                  <Input />
+                </TextField>
                 <div className="text-xs text-muted/75">
                   {isRadioSdrSelected
                     ? t('spectrum.radioSdrSource')
@@ -3417,22 +3453,24 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                   </>
                 )}
                 </div>
-                </AccordionItem>
+                </Accordion.Body>
+                </Accordion.Panel>
+                </Accordion.Item>
                 </Accordion>
               </div>
             </div>
             {isAudioSpectrumSelected && customSpectrumEditing && canConfigureSpectrum && (
               <div className="flex shrink-0 justify-end gap-2 bg-surface px-4 py-3">
-                <Button size="sm" variant="light" onPress={handleCustomSpectrumCancel} isDisabled={spectrumPresetPending}>
+                <Button size="sm" variant="ghost" onPress={handleCustomSpectrumCancel} isDisabled={spectrumPresetPending}>
                   {t('spectrum.cancel')}
                 </Button>
-                <Button size="sm" color="primary" onPress={() => { void handleCustomSpectrumSettingsApply(customSpectrumDraft); }} isDisabled={spectrumPresetPending}>
+                <Button size="sm" variant="primary" onPress={() => { void handleCustomSpectrumSettingsApply(customSpectrumDraft); }} isDisabled={spectrumPresetPending}>
                   {t('spectrum.apply')}
                 </Button>
               </div>
             )}
-          </div>
-        </PopoverContent>
+          </Popover.Dialog>
+        </Popover.Content>
       </Popover>
     </div>
   );

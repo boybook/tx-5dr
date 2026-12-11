@@ -3,14 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { formatTime, formatDateTime } from '../../../utils/dateFormatting';
 import {
   Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
   Button,
   Chip,
   Accordion,
-  AccordionItem,
 } from '@heroui/react';
 import { useRadioErrors, type RadioErrorRecord } from '../../../store/radioStore';
 
@@ -19,11 +14,11 @@ interface RadioErrorHistoryModalProps {
   onClose: () => void;
 }
 
-const severityColorMap: Record<string, 'danger' | 'warning' | 'primary' | 'default'> = {
+const severityColorMap: Record<string, 'danger' | 'warning' | 'accent' | 'default'> = {
   critical: 'danger',
   error: 'danger',
   warning: 'warning',
-  info: 'primary',
+  info: 'accent',
 };
 
 
@@ -45,14 +40,14 @@ function ErrorItemTitle({ error }: { error: RadioErrorRecord }) {
       <Chip
         size="sm"
         color={severityColorMap[error.severity] || 'default'}
-        variant="flat"
+        variant="soft"
         className="shrink-0"
       >
-        {error.severity}
+        <Chip.Label>{error.severity}</Chip.Label>
       </Chip>
       {error.profileName && (
-        <Chip size="sm" variant="bordered" className="shrink-0">
-          {error.profileName}
+        <Chip size="sm" variant="secondary" className="shrink-0">
+          <Chip.Label>{error.profileName}</Chip.Label>
         </Chip>
       )}
       <span className="text-sm text-left whitespace-normal break-words leading-snug flex-1 min-w-0">
@@ -124,44 +119,52 @@ export const RadioErrorHistoryModal: React.FC<RadioErrorHistoryModalProps> = ({ 
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="2xl" scrollBehavior="inside"
-      placement="center"
-    >
-      <ModalContent>
-        <ModalHeader className="flex flex-col gap-1">
-          {t('errorHistory.title')}
-          {errors.length > 0 && (
-            <span className="text-xs text-muted/75 font-normal">
-              {t('errorHistory.count', { count: errors.length })}
-            </span>
-          )}
-        </ModalHeader>
-        <ModalBody>
-          {errors.length === 0 ? (
-            <p className="text-muted text-center py-8">{t('errorHistory.empty')}</p>
-          ) : (
-            <Accordion variant="splitted" selectionMode="multiple">
-              {errors.map((error) => (
-                <AccordionItem
-                  key={error.id}
-                  aria-label={error.userMessage}
-                  title={<ErrorItemTitle error={error} />}
-                >
-                  <ErrorItemDetail error={error} />
-                </AccordionItem>
-              ))}
-            </Accordion>
-          )}
-        </ModalBody>
-        <ModalFooter>
-          {errors.length > 0 && (
-            <Button color="danger" variant="flat" size="sm" onPress={handleClear}>
-              {t('errorHistory.clear')}
-            </Button>
-          )}
-          <Button onPress={onClose} size="sm">{t('common:button.close')}</Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Modal.Container placement="center" size="lg" scroll="inside">
+        {/* v2 size="2xl" */}
+        <Modal.Dialog className="max-w-2xl">
+          <Modal.CloseTrigger />
+          <Modal.Header className="flex flex-col gap-1">
+            <Modal.Heading>{t('errorHistory.title')}</Modal.Heading>
+            {errors.length > 0 && (
+              <span className="text-xs text-muted/75 font-normal">
+                {t('errorHistory.count', { count: errors.length })}
+              </span>
+            )}
+          </Modal.Header>
+          <Modal.Body>
+            {errors.length === 0 ? (
+              <p className="text-muted text-center py-8">{t('errorHistory.empty')}</p>
+            ) : (
+              <Accordion variant="surface" allowsMultipleExpanded>
+                {errors.map((error) => (
+                  <Accordion.Item key={error.id} id={error.id}>
+                    <Accordion.Heading>
+                      <Accordion.Trigger aria-label={error.userMessage}>
+                        <ErrorItemTitle error={error} />
+                        <Accordion.Indicator />
+                      </Accordion.Trigger>
+                    </Accordion.Heading>
+                    <Accordion.Panel>
+                      <Accordion.Body>
+                        <ErrorItemDetail error={error} />
+                      </Accordion.Body>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                ))}
+              </Accordion>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            {errors.length > 0 && (
+              <Button variant="danger-soft" size="sm" onPress={handleClear}>
+                {t('errorHistory.clear')}
+              </Button>
+            )}
+            <Button variant="tertiary" onPress={onClose} size="sm">{t('common:button.close')}</Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 };

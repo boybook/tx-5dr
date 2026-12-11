@@ -16,7 +16,7 @@ import { CallsignInfoPopover } from './CallsignInfoPopover';
 import { getFrameGroupRenderRange } from './frameVirtualRange';
 import { BOTTOM_TOLERANCE_PX, TOP_TOLERANCE_PX, getBottomGroupSignature, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
 import { calculateGridDistance, extractBaseCallsign, FT8MessageParser, type GridLocation } from '@tx5dr/core';
-import { FT8MessageType, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
+import { FT8MessageType, type StrategyMessagePresentationBadge, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
 import { resolvePluginLabel } from '../../../utils/pluginLocales';
 import { resolveFrameCallsign } from './frameCallsign';
 import {
@@ -24,6 +24,20 @@ import {
   resolveStrategyPresentationClass,
   type FrameRowMessageFacts,
 } from './frameRowPresentation';
+
+type BadgeTone = StrategyMessagePresentationBadge['tone'];
+
+/** v3 Chip colours: v2 primary is accent; v2 secondary (purple) has no v3 token. */
+function resolveBadgeChipColor(tone: BadgeTone): 'default' | 'accent' | 'success' | 'warning' | 'danger' {
+  switch (tone) {
+    case 'primary': return 'accent';
+    case 'success':
+    case 'warning':
+    case 'danger':
+      return tone;
+    default: return 'default';
+  }
+}
 
 export interface FrameDisplayMessage {
   utc: string;
@@ -430,7 +444,7 @@ const MessageRow = React.memo<MessageRowProps>(({
         <Chip
           key={`${badge.label}:${index}`}
           size="sm"
-          variant="flat"
+          variant="soft"
           className="h-4 font-medium"
           style={{
             backgroundColor: badgeColors.backgroundColor,
@@ -440,14 +454,13 @@ const MessageRow = React.memo<MessageRowProps>(({
             borderStyle: 'solid',
           }}
         >
-          {label}
+          <Chip.Label>{label}</Chip.Label>
         </Chip>
       );
     }
-    const color = badge.tone === 'neutral' ? 'default' : badge.tone;
     return (
-      <Chip key={`${badge.label}:${index}`} size="sm" variant="flat" color={color} className="h-4 font-medium">
-        {label}
+      <Chip key={`${badge.label}:${index}`} size="sm" variant="soft" color={resolveBadgeChipColor(badge.tone)} className="h-4 font-medium">
+        <Chip.Label>{label}</Chip.Label>
       </Chip>
     );
   }), [presentation.badges, strategyName]);
@@ -493,7 +506,7 @@ const MessageRow = React.memo<MessageRowProps>(({
       <div className="text-xs text-right font-mono">
         {message.db === 'TX' ? (
           <div className="flex justify-end">
-            <Chip size="sm" color="danger" variant="flat" className="h-4">TX</Chip>
+            <Chip size="sm" color="danger" variant="soft" className="h-4"><Chip.Label>TX</Chip.Label></Chip>
           </div>
         ) : (
           <span className="text-xs font-mono">{message.db}</span>
