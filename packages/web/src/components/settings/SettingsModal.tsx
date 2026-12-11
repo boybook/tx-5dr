@@ -330,8 +330,8 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
   );
 
   const content = FULL_BLEED_PAGES.has(activeTab) ? (
-    // Desktop leaves room at the top for the dialog's close button.
-    <div className="flex min-h-0 flex-1 flex-col md:pt-12">{page}</div>
+    // The page keeps its own content clear of the dialog's close button.
+    <div className="flex min-h-0 flex-1 flex-col">{page}</div>
   ) : (
     <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto">
       <div className={activeTab === 'about' ? 'min-h-full' : 'mx-auto min-h-full max-w-4xl p-4 pb-10 sm:p-6 sm:pr-14 sm:pb-12'}>

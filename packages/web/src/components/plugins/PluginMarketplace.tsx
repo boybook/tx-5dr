@@ -366,7 +366,7 @@ export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest, bare =
           setSelectedName(key);
         }
       }}
-      className="w-full min-w-0 p-0 [&>*+*]:mt-0"
+      className="w-full min-w-0 px-2 pb-2 pt-0"
     >
       {items.map((item) => {
         const pendingAction = pendingActionByPlugin[item.listing.name];
@@ -376,9 +376,9 @@ export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest, bare =
             key={item.listing.name}
             id={item.listing.name}
             textValue={`${itemTitle} ${item.listing.name}`}
-            className="w-full min-w-0 rounded-none px-3 py-2 data-[focused=true]:bg-default data-[selected=true]:bg-accent-soft data-[selected=true]:text-foreground"
+            className="w-full min-w-0 rounded-xl px-3 py-2.5 data-[focused=true]:bg-default data-[selected=true]:bg-accent-soft data-[selected=true]:text-foreground"
           >
-            <div className="flex w-full min-w-0 flex-col gap-0.5">
+            <div className="flex w-full min-w-0 flex-col gap-1">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{itemTitle}</span>
                 {pendingAction
@@ -401,7 +401,7 @@ export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest, bare =
     const homepageUrl = resolveMarketplaceMarkdownUrl(listing.homepage);
     const canInstall = !item.isInstalled && !item.isBuiltIn && Boolean(item.target);
     return (
-      <div className="flex flex-col gap-5 px-5 py-4">
+      <div className={`flex flex-col gap-5 ${bare ? 'px-6 pb-8 pt-5 md:pr-16' : 'px-5 py-4'}`}>
         <header className="flex flex-col gap-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -582,7 +582,7 @@ export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest, bare =
         {ready && (
           <div className={`grid min-h-0 flex-1 overflow-hidden max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)] ${bare ? '' : 'rounded-2xl border border-separator bg-surface'}`}>
             <aside className="flex min-h-0 flex-col border-separator max-lg:border-b lg:border-r">
-              <div className="flex shrink-0 items-center gap-1 p-2">
+              <div className={`flex shrink-0 items-center gap-1 ${bare ? 'px-3 pb-3 pt-4' : 'p-2'}`}>
                 <SearchField
                   variant="secondary"
                   fullWidth
@@ -655,7 +655,7 @@ export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest, bare =
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-separator px-3 py-1.5 text-[11px] text-muted/75">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-separator px-4 py-2 text-[11px] text-muted/75">
                 <span>{t('plugins.marketCount', '{{count}} listed', { count: listedCount })}</span>
                 {pluginApiVersion && (
                   <span className="truncate">Plugin API {pluginApiVersion}</span>
