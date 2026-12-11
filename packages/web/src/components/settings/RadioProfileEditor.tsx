@@ -197,38 +197,34 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
         </SettingsBlock>
       </SettingsSection>
 
-      <section className="flex flex-col gap-3">
-        <SectionHeading title={tSettings('radioProfilePage.editor.radio')} description={tSettings('radio.pageDescription')} />
-        <RadioDeviceSettings
-          ref={radioSettingsRef}
-          embedded
-          initialConfig={radioConfig}
-          onChange={handleRadioChange}
-          onUnsavedChanges={setRadioDirty}
-        />
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <SectionHeading title={tSettings('radioProfilePage.editor.audio')} description={tSettings('radioProfilePage.editor.audioDesc')} />
-        {isRadioAudio && (
-          <Alert status="accent">
-            <Alert.Indicator />
-            <Alert.Content className="py-1">
-              <Alert.Description className="text-xs">
-                {t(radioConfig.type === 'tci' ? 'profileModal.tciDefaultDesc' : 'profileModal.icomDefaultDesc', { device: radioAudioDevice })}
-              </Alert.Description>
-            </Alert.Content>
-          </Alert>
+      {/* Connection, transmit control, audio, check, then the folded advanced options. */}
+      <RadioDeviceSettings
+        ref={radioSettingsRef}
+        embedded
+        initialConfig={radioConfig}
+        onChange={handleRadioChange}
+        onUnsavedChanges={setRadioDirty}
+        afterTransmit={(
+          <AudioDeviceSettings
+            ref={audioSettingsRef}
+            embedded
+            initialConfig={audioConfig}
+            onChange={handleAudioChange}
+            onUnsavedChanges={setAudioDirty}
+            radioType={radioConfig.type}
+            notice={isRadioAudio ? (
+              <Alert status="accent">
+                <Alert.Indicator />
+                <Alert.Content className="py-1">
+                  <Alert.Description className="text-xs">
+                    {t(radioConfig.type === 'tci' ? 'profileModal.tciDefaultDesc' : 'profileModal.icomDefaultDesc', { device: radioAudioDevice })}
+                  </Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : undefined}
+          />
         )}
-        <AudioDeviceSettings
-          ref={audioSettingsRef}
-          embedded
-          initialConfig={audioConfig}
-          onChange={handleAudioChange}
-          onUnsavedChanges={setAudioDirty}
-          radioType={radioConfig.type}
-        />
-      </section>
+      />
 
       {/* Stays in view at the bottom of the page while the long form scrolls. */}
       <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-between gap-3 rounded-2xl border border-separator bg-surface/95 px-4 py-3 shadow-surface backdrop-blur">
@@ -247,10 +243,3 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
   );
 };
 
-/** A section label like SettingsSection's, for forms that draw their own cards. */
-const SectionHeading: React.FC<{ title: string; description?: string }> = ({ title, description }) => (
-  <div className="px-1">
-    <h4 className="text-sm font-semibold text-foreground">{title}</h4>
-    {description && <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>}
-  </div>
-);

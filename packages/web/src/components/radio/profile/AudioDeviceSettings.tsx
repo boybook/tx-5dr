@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
 import { createLogger } from '../../../utils/logger';
 import { useTranslation } from 'react-i18next';
+import { SettingsBlock, SettingsSection } from '../../settings/SettingsLayout';
+import { AdvancedItem } from './RadioSettingsParts';
 import { Alert, Button, Label, ListBox, Select, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRotateRight } from '@fortawesome/free-solid-svg-icons';
@@ -40,8 +42,13 @@ interface AudioDeviceSettingsProps {
   initialConfig?: AudioDeviceSettingsType;
   /** 受控模式：配置变更回调 */
   onChange?: (config: AudioDeviceSettingsType) => void;
-  /** Inside a settings section that has its own title: keep only the refresh button on the heading row. */
+  /**
+   * Inside the radio profile editor: one settings section with the two devices up front
+   * and their sample rate, buffer and output format folded away.
+   */
   embedded?: boolean;
+  /** Shown at the top of the embedded section, e.g. that the radio supplies the audio. */
+  notice?: React.ReactNode;
   /** 受控模式下用于解析 ICOM WLAN 等虚拟音频设备 */
   radioType?: HamlibConfig['type'];
 }
@@ -180,7 +187,7 @@ export function resolveUniqueRouteKey(devices: AudioDevice[], deviceName: string
 /** Device lists re-enumerate while open; skipping the popover keyframes avoids a flash. */
 const NO_ANIMATION_CLASS = 'data-[entering=true]:animate-none data-[exiting=true]:animate-none';
 
-export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDeviceSettingsProps>(({ onUnsavedChanges, initialConfig, onChange, radioType, embedded = false }, ref) => {
+export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDeviceSettingsProps>(({ onUnsavedChanges, initialConfig, onChange, radioType, embedded = false, notice }, ref) => {
   const { t } = useTranslation('settings');
   const isControlled = initialConfig !== undefined;
   const [inputDevices, setInputDevices] = useState<AudioDevice[]>([]);
@@ -561,7 +568,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
     );
   });
 
-  const renderDirectionSection = (direction: Direction) => {
+  const renderDirectionSection = (direction: Direction, part: 'all' | 'device' | 'params' = 'all') => {
     const isInput = direction === 'input';
     const selectedName = isInput ? selectedInputDeviceName : selectedOutputDeviceName;
     const setSelectedName = isInput ? setSelectedInputDeviceName : setSelectedOutputDeviceName;
@@ -627,12 +634,8 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         ? 'text-accent'
         : 'text-muted/75';
 
-    return (
-      <div className="space-y-3 rounded-xl border border-separator bg-surface p-4">
-        <h4 className="text-sm font-semibold text-foreground">
-          {isInput ? t('audio.inputSectionTitle') : t('audio.outputSectionTitle')}
-        </h4>
-
+    const devicePicker = (
+      <>
         <Select
           fullWidth
           placeholder={isInput ? t('audio.inputDevicePlaceholder') : t('audio.outputDevicePlaceholder')}
@@ -687,7 +690,11 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         {routeFailureReason && currentResolution?.status !== 'missing' && (
           <p className="text-xs text-danger">{routeFailureReason}</p>
         )}
+      </>
+    );
 
+    const parameters = (
+      <>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="space-y-1">
             {sampleRateConfigurable ? (
@@ -837,6 +844,27 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
             </div>
           </div>
         )}
+      </>
+    );
+
+    if (part === 'device') return <div className="space-y-2">{devicePicker}</div>;
+    if (part === 'params') {
+      return (
+        <div className="space-y-3">
+          <h5 className="text-xs font-medium text-muted">
+            {isInput ? t('audio.inputSectionTitle') : t('audio.outputSectionTitle')}
+          </h5>
+          {parameters}
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-3 rounded-xl border border-separator bg-surface p-4">
+        <h4 className="text-sm font-semibold text-foreground">
+          {isInput ? t('audio.inputSectionTitle') : t('audio.outputSectionTitle')}
+        </h4>
+        {devicePicker}
+        {parameters}
       </div>
     );
   };
@@ -868,6 +896,64 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
           {isVirtual ? t('audio.virtualAudioFixed') : t('audio.deviceManagedFixed')}
         </div>
       </div>
+    );
+  }
+
+  if (embedded) {
+    const uniqueJoin = (values: string[]) => Array.from(new Set(values)).join(' / ');
+    const parameterSummary = [
+      uniqueJoin([formatHertz(inputSampleRate), formatHertz(outputSampleRate)]),
+      `${t('audio.bufferShort')} ${uniqueJoin([formatNumber(inputBufferSize), formatNumber(outputBufferSize)])}`,
+      t(`audio.outputChannelModeOptions.${outputChannelMode}`),
+    ].join(' · ');
+    return (
+      <SettingsSection
+        title={t('radioProfilePage.editor.audio')}
+        description={t('radioProfilePage.editor.audioDesc')}
+        actions={(
+          <Button variant="ghost" size="sm" onPress={refreshDevices} isPending={refreshingDevices} isDisabled={saving || loading}>
+            {refreshingDevices ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faRotateRight} />}
+            {refreshingDevices ? t('audio.refreshing') : t('audio.refreshDevices')}
+          </Button>
+        )}
+      >
+        {(notice || error) && (
+          <SettingsBlock>
+            <div className="flex flex-col gap-2">
+              {notice}
+              {error && (
+                <Alert status="danger">
+                  <Alert.Indicator />
+                  <Alert.Content className="py-1">
+                    <Alert.Description className="text-xs">{error}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              )}
+            </div>
+          </SettingsBlock>
+        )}
+        {loading ? (
+          <SettingsBlock>
+            <div className="flex items-center gap-2 py-2 text-sm text-muted">
+              <Spinner size="sm" />
+              {t('audio.loading')}
+            </div>
+          </SettingsBlock>
+        ) : (
+          <>
+            <SettingsBlock>
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                {renderDirectionSection('input', 'device')}
+                {renderDirectionSection('output', 'device')}
+              </div>
+            </SettingsBlock>
+            <AdvancedItem title={t('audio.parametersTitle')} summary={parameterSummary}>
+              {renderDirectionSection('input', 'params')}
+              {renderDirectionSection('output', 'params')}
+            </AdvancedItem>
+          </>
+        )}
+      </SettingsSection>
     );
   }
 
@@ -905,8 +991,8 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
       )}
 
       <div className="space-y-4">
-        <div className={`flex items-center ${embedded ? 'justify-end' : 'justify-between'}`}>
-          {!embedded && <h3 className="text-lg font-semibold">{t('audio.deviceConfig')}</h3>}
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold">{t('audio.deviceConfig')}</h3>
           <Button
             variant="secondary"
             size="sm"
