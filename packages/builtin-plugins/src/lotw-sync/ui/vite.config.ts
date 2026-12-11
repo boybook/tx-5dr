@@ -9,6 +9,10 @@ export default defineConfig({
   build: {
     outDir: resolve(import.meta.dirname, '..', '..', '..', 'dist', 'lotw-sync', 'ui'),
     emptyOutDir: true,
+    // The settings page embeds the DXCC and CTY tables from @tx5dr/core to validate the station
+    // location offline. It is served from the local station into the plugin iframe, so its size
+    // costs no download time.
+    chunkSizeWarningLimit: 1024,
     rollupOptions: {
       input: {
         settings: resolve(import.meta.dirname, 'settings.html'),
