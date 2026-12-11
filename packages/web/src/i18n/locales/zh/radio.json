@@ -18,8 +18,6 @@
     }
   },
   "status": {
-    "txDisconnected": "⚠️ 电台发射中断连接",
-    "suggestion": "💡 建议",
     "rigModel": "电台型号 {{model}}",
     "radio": "电台",
     "stop": "停止",
@@ -440,8 +438,12 @@
       "checkCableConnected": "确认 CAT 线缆连接可靠",
       "verifyBaudRate": "检查电台菜单中的 CAT/CI-V 波特率，并确认它与此 Profile 中的软件配置一致",
       "verifyRadioModel": "确认选择的电台型号与实际连接的电台一致",
-      "enableCatControl": "如果电台需要，请在电台菜单中启用 CAT/CI-V 控制"
-    }
+      "enableCatControl": "如果电台需要，请在电台菜单中启用 CAT/CI-V 控制",
+      "checkRadioStillTransmitting": "立即检查电台是否仍在发射；必要时在电台上手动松开 PTT 或关闭电源",
+      "checkRfFeedback": "发射时断线通常是射频沿馈线外皮（共模电流）窜入 USB 所致：先降低功率验证，再在天线端加共模扼流圈、USB 线两端加磁环，并让 USB 线远离馈线"
+    },
+    "pttActivationFailed": "无法激活发射（PTT）。",
+    "pttReleaseFailed": "无法确认电台已停止发射（PTT 释放失败）。电台连接可能已经中断。"
   },
   "operator": {
     "qsoPersistence": {
@@ -1697,6 +1699,87 @@
       "reverseAuto": "正在以反相接收（自动）。如需发射也反相，请打开 REV。",
       "reverseOff": "互换 Mark 与 Space（反相）",
       "reverseAutoLabel": "反相（自动）"
+    }
+  },
+  "txFault": {
+    "title": "发射时电台链路中断",
+    "titleUnconfirmed": "无法确认电台已停止发射",
+    "cause": "疑似射频干扰",
+    "causeUnconfirmed": "PTT 关闭未得到确认",
+    "locked": "发射已锁定",
+    "repeated": "30 分钟内第 {{count}} 次，排查前再发射很可能再次断开",
+    "diagram": {
+      "label": "电脑、电台与天线的连接状态",
+      "computer": "电脑",
+      "radio": "电台",
+      "antenna": "天线",
+      "feedline": "馈线",
+      "rf": "射频干扰",
+      "linkBroken": "已断开",
+      "linkReconnecting": "重连中",
+      "linkRestored": "已恢复",
+      "pttUnconfirmed": "PTT 未确认",
+      "pttReleased": "已停止发射",
+      "suspectedSource": "疑似源头"
+    },
+    "signal": {
+      "radio-connection-lost": "CAT 中断",
+      "audio-output-lost": "音频设备断开",
+      "ptt-release-unconfirmed": "PTT 未确认"
+    },
+    "signalDetail": {
+      "radio-connection-lost": "电台控制连接（CAT）在发射时中断",
+      "audio-output-lost": "发射音频设备在发射时断开",
+      "audio-output-lost-named": "发射音频设备「{{name}}」在发射时断开",
+      "ptt-release-unconfirmed": "关闭 PTT 的指令没有得到电台确认"
+    },
+    "tips": {
+      "title": "排查建议",
+      "power": {
+        "title": "降功率验证",
+        "detail": "小功率正常、加大功率才断开，可确认是射频干扰"
+      },
+      "choke": {
+        "title": "馈线加共模扼流圈",
+        "detail": "优先装在天线端；驻波低不代表没有共模电流"
+      },
+      "ferrite": {
+        "title": "线缆加磁环",
+        "detail": "USB 和音频线两端各用 31 材质磁环绕 2–3 圈"
+      },
+      "bond": {
+        "title": "设备等电位连接",
+        "detail": "各设备用短粗导线接到同一接地排，不要串接"
+      }
+    },
+    "steps": {
+      "confirm": "确认停止发射",
+      "confirmHintConnected": "电台在线，可再发一次 PTT 关闭",
+      "confirmHintDisconnected": "看电台面板，确认已不在发射",
+      "confirmDone": "电台已停止发射",
+      "unlock": "解除发射锁定",
+      "unlockHint": "排查完成后再允许发射",
+      "unlockBlocked": "先完成第 1 步"
+    },
+    "action": {
+      "retryRelease": "重试关闭 PTT",
+      "confirmStopped": "已确认停发",
+      "confirmQuestion": "电台面板上已不在发射？",
+      "confirm": "确认",
+      "cancel": "取消",
+      "unlock": "解除锁定",
+      "noPermission": "需要操作员权限才能处理",
+      "released": "PTT 已关闭",
+      "pttAcknowledged": "已记录：电台已停止发射",
+      "acknowledged": "发射锁定已解除",
+      "resolveFailed": "仍无法确认 PTT 已关闭",
+      "acknowledgeFailed": "解除发射锁定失败"
+    },
+    "transmitHeld": "发射已锁定：请先在电台控制区处理发射故障",
+    "ackRequiresPttRelease": "需要先确认电台已停止发射，才能解除发射锁定",
+    "notification": {
+      "title": "发射故障：电台链路中断",
+      "body": "发射已锁定。回到 TX-5DR 查看并处理。"
     }
   }
 }

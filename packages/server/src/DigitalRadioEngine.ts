@@ -7,6 +7,8 @@ import {
 } from '@tx5dr/core';
 import {
   MODES,
+  type PTTStatus,
+  type TxFaultStatus,
   type LogbookAnalysis,
   type ModeDescriptor,
   type SlotInfo,
@@ -75,6 +77,8 @@ import type { PhysicalTxSnapshot } from './transmission/TransmissionIntent.js';
 import type { OpenWebRXAudioAdapter } from './openwebrx/OpenWebRXAudioAdapter.js';
 import { MemoryLeakDetector } from './utils/MemoryLeakDetector.js';
 import { ResourceManager } from './utils/ResourceManager.js';
+import { RadioError } from './utils/errors/RadioError.js';
+import { TxFaultMonitor } from './transmission/TxFaultMonitor.js';
 import { initializePSKReporterService } from './services/PSKReporterService.js';
 import { createLogger } from './utils/logger.js';
 import { bootstrapCoordinator } from './services/BootstrapCoordinator.js';
@@ -254,6 +258,8 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
   private _operatorManager: RadioOperatorManager;
   private digitalFrameCoordinator: DigitalFrameCoordinator;
   private physicalTxCoordinator: PhysicalTxCoordinator;
+  private lastPttStatus: PTTStatus = { isTransmitting: false, operatorIds: [] };
+  private txFaultMonitor: TxFaultMonitor;
   private operatorIntentCoordinator: OperatorIntentCoordinator;
   private resourceManager: ResourceManager;
   private imagePersistence: ImagePersistenceCoordinator | null = null;
@@ -361,6 +367,12 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     this.physicalTxCoordinator.on('phaseChanged', (snapshot) => {
       this.handleCoordinatedPhysicalTxChanged(snapshot);
     });
+    this.txFaultMonitor = new TxFaultMonitor({
+      coordinator: this.physicalTxCoordinator,
+      stopTransmitAutomation: () => this._operatorManager.stopAllOperators(),
+      now: () => this.clockSource.now(),
+    });
+    this.txFaultMonitor.on('changed', (status) => this.emit('txFaultChanged', status));
     this.frequencyManager = new FrequencyManager(ConfigManager.getInstance().getCustomFrequencyPresets());
     this.resourceManager = new ResourceManager();
     this._callsignTracker = new CallsignContextTracker();
@@ -371,6 +383,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     // 初始化操作员管理器
     this._operatorManager = new RadioOperatorManager({
       eventEmitter: this,
+      getTransmitHoldReason: () => this.physicalTxCoordinator.getTransmitHoldReason(),
       encodeQueue: this.realEncodeQueue,
       clockSource: this.clockSource,
       getCurrentMode: () => this.currentMode,
@@ -634,6 +647,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       audioStreamManager: this.audioStreamManager,
       audioVolumeController: this.audioVolumeController,
       onOutputIssue: (error) => this.physicalTxCoordinator.handleAudioOutputIssue(error),
+      onDeviceLost: (issue) => this.txFaultMonitor.reportAudioDeviceLost(issue),
     });
 
     this.transmissionPipeline = new TransmissionPipeline({
@@ -664,6 +678,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       slotPackManager: this.slotPackManager,
       operatorManager: this._operatorManager,
       physicalTxCoordinator: this.physicalTxCoordinator,
+      txFaultMonitor: this.txFaultMonitor,
       getTransmissionPipeline: () => this.transmissionPipeline,
       getEngineLifecycle: () => this.engineLifecycle,
       getEngineMode: () => this.engineMode,
@@ -1801,6 +1816,25 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
   public async forceStopTransmission(): Promise<void> {
     await this.stopTuneTone('force stop transmission');
     return this.transmissionPipeline.forceStopTransmission();
+  }
+
+  /**
+   * Resolves a PTT release that could not be confirmed. With a live CAT
+   * session the PTT-off is retried and must succeed; without one nothing can
+   * confirm it, so the operator's statement that the radio is not
+   * transmitting clears the block.
+   */
+  public async resolveUnconfirmedPttRelease(): Promise<'idle' | 'released' | 'acknowledged'> {
+    const coordinator = this.physicalTxCoordinator;
+    if (coordinator.getSnapshot().phase !== 'unknown') return 'idle';
+    if (this.radioManager.isConnected()) {
+      const result = await coordinator.retryUnknownStop('operator requested PTT release retry');
+      if (coordinator.getSnapshot().phase === 'idle') return 'released';
+      const detail = result?.error ?? result?.reason ?? 'PTT release is still unconfirmed';
+      throw RadioError.pttReleaseFailed(detail.replace(/^PTT release failed:\s*/i, ''));
+    }
+    coordinator.acknowledgeUnknownRelease('operator confirmed the radio is not transmitting');
+    return 'acknowledged';
   }
 
   public async testPhysicalPTT(durationMs = 500): Promise<void> {
@@ -3008,7 +3042,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       || this.physicalPttActive;
 
     this._operatorManager.updateActiveTransmissionOperators(operatorIds);
-    this.emit('pttStatusChanged', {
+    this.publishPttStatus({
       isTransmitting: pttConfirmed,
       operatorIds,
       phase: snapshot.phase === 'active' ? 'on_air' : snapshot.phase,
@@ -3123,11 +3157,30 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     this.squelchStatusMonitor.setPTTActive(unifiedActive);
 
     if (changed) {
-      this.emit('pttStatusChanged', {
+      this.publishPttStatus({
         isTransmitting: unifiedActive,
         operatorIds: unifiedActive ? operatorIds : [],
       });
     }
+  }
+
+  private publishPttStatus(status: PTTStatus): void {
+    this.lastPttStatus = status;
+    this.emit('pttStatusChanged', status);
+  }
+
+  public getTxFaultStatus(): TxFaultStatus {
+    return this.txFaultMonitor.getStatus();
+  }
+
+  /** Releases the transmit hold of an acknowledged transmit fault. */
+  public acknowledgeTxFault(): boolean {
+    return this.txFaultMonitor.acknowledge();
+  }
+
+  /** Last published PTT status, sent to clients that connect later. */
+  public getPttStatus(): PTTStatus {
+    return this.lastPttStatus;
   }
 
   private emitModeAndStatusSnapshot(): void {

@@ -354,6 +354,7 @@ export function getHttpStatusCode(code: RadioErrorCode): number {
     case RadioErrorCode.DEVICE_ERROR:
     case RadioErrorCode.AUDIO_DEVICE_ERROR:
     case RadioErrorCode.PTT_ACTIVATION_FAILED:
+    case RadioErrorCode.PTT_RELEASE_FAILED:
     case RadioErrorCode.OPERATION_TIMEOUT:
       return 500; // Internal Server Error
 

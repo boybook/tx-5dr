@@ -30,7 +30,7 @@ import type {
   BootstrapStatus,
   FrequencyState,
 } from '@tx5dr/contracts';
-import { RadioConnectionStatus, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, UserRole } from '@tx5dr/contracts';
+import { RadioConnectionStatus, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, TxFaultStatusSchema, UserRole } from '@tx5dr/contracts';
 import type { RadioService } from '../../services/radioService';
 import {
   getHandshakeOperatorIds,
@@ -548,6 +548,14 @@ export function createRadioEventMap({
       const pttData = data as { isTransmitting: boolean; operatorIds: string[] };
       logger.debug(`PTT status changed: ${pttData.isTransmitting ? 'transmitting' : 'idle'}, operators=[${pttData.operatorIds?.join(', ') || ''}]`);
       radioDispatch({ type: 'pttStatusChanged', payload: pttData });
+    },
+    txFaultChanged: (data: unknown) => {
+      const parsed = TxFaultStatusSchema.safeParse(data);
+      if (!parsed.success) {
+        logger.warn('Ignoring invalid transmit fault status', { error: parsed.error.message });
+        return;
+      }
+      radioDispatch({ type: 'txFaultChanged', payload: parsed.data });
     },
     tuneToneStatusChanged: (data: unknown) => {
       radioDispatch({ type: 'tuneToneStatusChanged', payload: data as import('@tx5dr/contracts').TuneToneStatus });

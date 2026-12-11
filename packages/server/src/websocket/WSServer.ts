@@ -791,6 +791,10 @@ export class WSServer extends WSMessageHandler {
       this.broadcastPttStatusChanged(data);
     });
 
+    this.digitalRadioEngine.on('txFaultChanged', (data) => {
+      this.broadcast(WSMessageType.TX_FAULT_CHANGED, data);
+    });
+
     this.digitalRadioEngine.on('tuneToneStatusChanged', (data) => {
       logger.debug('tune tone status changed', { active: data.active, toneHz: data.toneHz, error: data.error });
       this.broadcast(WSMessageType.TUNE_TONE_STATUS_CHANGED, data);
@@ -2078,6 +2082,22 @@ export class WSServer extends WSMessageHandler {
       connection.send(WSMessageType.TUNE_TONE_STATUS_CHANGED, this.digitalRadioEngine.getTuneToneStatus());
     } catch (error) {
       logger.error('failed to send tune tone status', error);
+    }
+
+    try {
+      // A late client must see an on-air or unconfirmed PTT, not only later changes.
+      connection.send(
+        WSMessageType.PTT_STATUS_CHANGED,
+        this.pttStatusPayloadForConnection(connection, this.digitalRadioEngine.getPttStatus()),
+      );
+    } catch (error) {
+      logger.error('failed to send PTT status', error);
+    }
+
+    try {
+      connection.send(WSMessageType.TX_FAULT_CHANGED, this.digitalRadioEngine.getTxFaultStatus());
+    } catch (error) {
+      logger.error('failed to send transmit fault status', error);
     }
 
     try {

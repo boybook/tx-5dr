@@ -76,6 +76,10 @@
       "userMessage": "Failed to activate PTT",
       "suggestions": ["Check radio connection", "Ensure radio is not in use by another program", "Check PTT configuration"]
     },
+    "PTT_RELEASE_FAILED": {
+      "userMessage": "Could not confirm that the radio stopped transmitting (PTT release failed)",
+      "suggestions": ["Check whether the radio is still transmitting", "Check the feedline for common-mode current (RF in the shack)", "Disconnect and reconnect the USB cable"]
+    },
     "INVALID_STATE": {
       "userMessage": "Operation not allowed in current state",
       "suggestions": ["Wait for current operation to complete and retry"]

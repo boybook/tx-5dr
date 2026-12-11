@@ -28,9 +28,28 @@ Server 启动与 radio 链路按以下职责分层：
 `idle` 也可能携带一次失败的清理结果。生命周期 `stop()` 必须根据到达目标状态时的
 错误确认结果，不能只等状态名。停止先移除发射生产者，再确认物理租约释放，并通过
 既有维护栅栏阻止设备操作与清理并发；随后关闭音频、按逆序停止资源，最后按停止
-范围断开 CAT。PTT 未知态、尚未结束的设备操作或资源停止失败均拒绝停止请求，保留
-当前 Profile 和可供恢复的 CAT 会话。Profile 激活即使从 `idle` 开始也必须等待这一
-清理过程，物理电源操作切换 Profile 时也遵守这一契约；重启同样先重试失败的清理。
+范围断开 CAT。CAT 会话仍在时，PTT 未知态、尚未结束的设备操作或资源停止失败均拒绝
+停止请求，保留当前 Profile 和可供恢复的 CAT 会话。CAT 会话已经丢失时（重连中或已
+断开）没有任何手段能确认 PTT-off，此时停止照常关闭软件资源，未解决的物理租约继续
+阻止所有发射路径，直到重连后的 PTT-off 重试成功，或操作员经
+`POST /api/radio/ptt/resolve-unconfirmed` 确认电台未在发射（电台在线时该接口只重试
+释放，不接受人工确认）。Profile 激活即使从 `idle` 开始也必须等待这一清理过程，物理
+电源操作切换 Profile 时也遵守这一契约；重启同样先重试失败的清理。
+
+发射中电台连接丢失时，`RadioBridge` 在本次断线的第一个故障点（通常是进入
+RECONNECTING）立即停止 PTT，并发出一次 `radioDisconnectedDuringTransmission`；
+同一次断线以 DISCONNECTED 结束时不重复发出。
+
+发射故障由 `TxFaultMonitor` 独占。物理发射窗口内（PTT 非 `idle`，或刚回到 `idle`
+5 秒内）出现电台连接被动丢失（进入 RECONNECTING；主动 `disconnect()` 不计入）、发射音频设备丢失（`device-loss` /
+`driver-failure`）或 PTT-off 未确认，即判定为一次发射故障（典型原因是射频回授）：
+在 `PhysicalTxCoordinator` 上设置发射保持（所有来源的新租约被拒绝），并停止全部操作员、
+放弃自动恢复意图。故障上报先于 `RadioBridge` 保存恢复意图，因此重连后不会自动恢复发射；
+期间启动操作员会被明确拒绝。故障状态（`TxFaultStatus`：信号、发生时间、30 分钟内次数、
+丢失的音频设备）经 `txFaultChanged` 广播，并在初始状态中下发给后连入的客户端。故障只能由
+操作员经 `POST /api/radio/tx-fault/acknowledge` 解除；PTT-off 仍未确认时拒绝解除，需先走
+上面的 PTT 确认流程。接收与重连不受影响。前端在 RadioControl 中常驻展示故障面板，文案由前端
+本地化。
 
 资源管理器尝试停止全部已启动资源后汇总抛出失败，保留失败资源供重试，并禁止清空
 其注册。超时的停止仍由同一 Promise 持有；重试等待原操作结束，不并发再次调用

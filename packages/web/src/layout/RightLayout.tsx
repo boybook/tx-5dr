@@ -1,3 +1,4 @@
+import { TxFaultPanel } from '../components/radio/control/TxFaultPanel';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   Button,
@@ -408,6 +409,7 @@ export const RightLayout: React.FC = () => {
                   <RadioOperatorList onCreateOperator={handleCreateOperator} />
                 </div>
                 <div className="relative z-10 flex-shrink-0 px-2 md:px-4">
+                  <TxFaultPanel className="mb-2" />
                   <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
                 </div>
               </>
@@ -430,6 +432,7 @@ export const RightLayout: React.FC = () => {
                     <RadioOperatorList onCreateOperator={handleCreateOperator} />
                   </div>
                   <div className="relative z-10 flex-shrink-0 px-2 md:px-4">
+                    <TxFaultPanel className="mb-2" />
                     <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
                   </div>
                 </div>

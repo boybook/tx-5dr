@@ -7,7 +7,7 @@ import { ImageRadioProvider } from './hooks/useImageRadio';
 import { SplitLayout } from './components/common/SplitLayout';
 import { MainRightPluginPane } from './components/plugins/MainRightPluginPane';
 import { useVisiblePluginPanelsForSlot } from './components/plugins/pluginPanelSlots';
-import { RadioProvider, useRadioModeState, usePTTState, useProfiles, useConnection, useCurrentOperatorId } from './store/radioStore';
+import { RadioProvider, useRadioModeState, useProfiles, useConnection, useCurrentOperatorId } from './store/radioStore';
 import { AuthProvider, useAuth, useHasMinRole } from './store/authStore';
 import { UserRole } from '@tx5dr/contracts';
 import { useTheme } from './hooks/useTheme';
@@ -23,6 +23,7 @@ import { ClientNotificationBridge } from './components/app/ClientNotificationBri
 import { ClientNotificationProvider } from './notifications/ClientNotificationProvider';
 import { useViewportHeightCssVar } from './hooks/useViewportHeight';
 import { GlobalShortcutBridge } from './components/app/GlobalShortcutBridge';
+import { PttStatusFrame } from './components/app/PttStatusFrame';
 import { UpdateNotificationProvider } from './components/app/UpdateNotificationProvider';
 import { BootstrapStatusChip } from './components/app/BootstrapStatusChip';
 import { ObservabilityConsentBanner } from './components/app/ObservabilityConsentBanner';
@@ -44,7 +45,6 @@ const ImageRightLayout = lazy(() => import('./layout/ImageRightLayout').then(mod
 function AppContent() {
   const { t } = useTranslation('image');
   const { engineMode, currentMode } = useRadioModeState();
-  const { pttStatus } = usePTTState();
   const { profiles, profilesLoaded, hasConfiguredProfiles } = useProfiles();
   const { state: connectionState } = useConnection();
   const { currentOperatorId } = useCurrentOperatorId();
@@ -77,17 +77,8 @@ function AppContent() {
 
   return (
     <div className="App app-viewport-height relative flex w-full flex-col overflow-hidden">
-      {/* PTT发射状态全局红色内描边 */}
-      {pttStatus.isTransmitting && (
-        <div
-          className="fixed inset-0 pointer-events-none z-[9999]"
-          style={{
-            border: '6px solid #ef4444',
-            borderRadius: '12.5px',
-            boxShadow: 'inset 0 0 20px rgba(239, 68, 68, 0.3)'
-          }}
-        />
-      )}
+      {/* PTT发射状态全局内描边（含 PTT 释放未确认提示） */}
+      <PttStatusFrame />
 
       {/* Always mounted (so the layout is not remounted on mode switches); subscribes only in RTTY mode. */}
       <RttyProvider enabled={isRttyMode}>

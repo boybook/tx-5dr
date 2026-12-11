@@ -13,6 +13,7 @@ import {
   AccordionItem,
 } from '@heroui/react';
 import { useRadioErrors, type RadioErrorRecord } from '../../../store/radioStore';
+import { localizeRadioErrorMessage } from '../../../utils/radioErrorMessage';
 
 interface RadioErrorHistoryModalProps {
   isOpen: boolean;
@@ -31,11 +32,8 @@ const severityColorMap: Record<string, 'danger' | 'warning' | 'primary' | 'defau
  * 优先使用后端提供的 i18n key 本地化，否则回退 userMessage。
  */
 function useLocalizedUserMessage(error: RadioErrorRecord): string {
-  const { t, i18n } = useTranslation();
-  if (error.userMessageKey && i18n.exists(error.userMessageKey)) {
-    return t(error.userMessageKey, error.userMessageParams ?? {});
-  }
-  return error.userMessage;
+  const { i18n } = useTranslation();
+  return localizeRadioErrorMessage(error, i18n);
 }
 
 function ErrorItemTitle({ error }: { error: RadioErrorRecord }) {

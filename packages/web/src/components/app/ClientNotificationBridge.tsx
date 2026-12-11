@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useConnection, useOperators, useRadioModeState, useSlotPacks } from '../../store/radioStore';
+import { useConnection, useOperators, usePTTState, useRadioModeState, useSlotPacks } from '../../store/radioStore';
 import { buildQsoNotificationSummary, getNotificationPermissionState, isDocumentInBackground, showSystemNotification } from '../../notifications/notificationDriver';
 import { useClientNotifications } from '../../notifications/ClientNotificationProvider';
 import { getClientNotificationPreferences } from '../../notifications/clientNotificationPreferences';
@@ -55,5 +55,33 @@ export function ClientNotificationBridge() {
     });
   }, [connection.radioService, player]);
 
+  useTxFaultSystemNotification();
+
   return null;
+}
+
+/**
+ * A transmit fault needs the operator even when the tab is in the background.
+ * Shown once per fault (keyed by its detection time), only with permission.
+ */
+function useTxFaultSystemNotification() {
+  const { t } = useTranslation('radio');
+  const { txFault } = usePTTState();
+  const notifiedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!txFault.active || txFault.detectedAt === null || notifiedAt.current === txFault.detectedAt) return;
+    notifiedAt.current = txFault.detectedAt;
+    if (getNotificationPermissionState() !== 'granted' || !isDocumentInBackground()) return;
+    const notification = showSystemNotification({
+      title: t('txFault.notification.title'),
+      body: t('txFault.notification.body'),
+      tag: 'tx-fault',
+    });
+    if (!notification) return;
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+  }, [txFault.active, txFault.detectedAt, t]);
 }

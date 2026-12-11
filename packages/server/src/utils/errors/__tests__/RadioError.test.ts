@@ -168,7 +168,17 @@ describe('RadioError', () => {
       const error = RadioError.pttActivationFailed('Not connected');
 
       expect(error.code).toBe(RadioErrorCode.PTT_ACTIVATION_FAILED);
-      expect(error.message).toContain('Not connected');
+      expect(error.message).toBe('PTT activation failed: Not connected');
+      expect(error.userMessageKey).toBe('radio:error.pttActivationFailed');
+    });
+
+    it('pttReleaseFailed', () => {
+      const error = RadioError.pttReleaseFailed('IO error');
+
+      expect(error.code).toBe(RadioErrorCode.PTT_RELEASE_FAILED);
+      expect(error.message).toBe('PTT release failed: IO error');
+      expect(error.userMessageKey).toBe('radio:error.pttReleaseFailed');
+      expect(error.severity).toBe(RadioErrorSeverity.CRITICAL);
     });
   });
 

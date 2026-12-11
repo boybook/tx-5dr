@@ -1244,6 +1244,29 @@ export const api = {
     );
   },
 
+  /**
+   * Resolve a PTT release the server could not confirm: retried when the
+   * radio is connected, otherwise cleared on the operator's confirmation.
+   */
+  async resolveUnconfirmedPttRelease(apiBase?: string): Promise<{ success: boolean; outcome: 'idle' | 'released' | 'acknowledged' }> {
+    return apiRequest<{ success: boolean; outcome: 'idle' | 'released' | 'acknowledged' }>(
+      '/radio/ptt/resolve-unconfirmed',
+      { method: 'POST' },
+      apiBase
+    );
+  },
+
+  /**
+   * Acknowledge the current transmit fault and release the transmit hold.
+   */
+  async acknowledgeTxFault(apiBase?: string): Promise<{ success: boolean; acknowledged: boolean }> {
+    return apiRequest<{ success: boolean; acknowledged: boolean }>(
+      '/radio/tx-fault/acknowledge',
+      { method: 'POST' },
+      apiBase
+    );
+  },
+
   // ========== 模式管理API ==========
 
   /**

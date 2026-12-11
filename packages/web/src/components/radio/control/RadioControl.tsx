@@ -16,6 +16,7 @@ import type { ModeDescriptor, RealtimeAudioCodecPreference, RealtimeTransportKin
 import type { ConnectionState } from '../../../store/radioStore';
 import { RadioConnectionStatus, UserRole } from '@tx5dr/contracts';
 import { showErrorToast, localizeError } from '../../../utils/errorToast';
+import { localizeRadioErrorMessage } from '../../../utils/radioErrorMessage';
 import { useAuth, useHasMinRole, useCan, useAbility } from '../../../store/authStore';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -432,35 +433,6 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
     loadSupportedRigs();
   }, [canConfigure, connection.isConnected]);
 
-  // 监听电台状态变化事件
-  useEffect(() => {
-    if (!connection.radioService) return;
-
-    const wsClient = connection.radioService.wsClientInstance;
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const handleRadioDisconnectedDuringTransmission = (data: any) => {
-      addToast({
-        title: t('status.txDisconnected'),
-        description: data.message,
-        timeout: 10000
-      });
-      setTimeout(() => {
-        addToast({
-          title: t('status.suggestion'),
-          description: data.recommendation,
-          timeout: 15000
-        });
-      }, 1000);
-    };
-
-    wsClient.onWSEvent('radioDisconnectedDuringTransmission', handleRadioDisconnectedDuringTransmission);
-
-    return () => {
-      wsClient.offWSEvent('radioDisconnectedDuringTransmission', handleRadioDisconnectedDuringTransmission);
-    };
-  }, [connection.radioService]);
-
   // 获取电台型号文本
   const getRadioModelText = () => {
     const config = radioConnection.radioConfig;
@@ -615,7 +587,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   const { operators } = useOperators();
   const radioConnection = useRadioConnectionState();
   const radioMode = useRadioModeState();
-  const { pttStatus, tuneToneStatus, voicePttLock } = usePTTState();
+  const { pttStatus, tuneToneStatus, voicePttLock, txFault } = usePTTState();
+  const txFaultShown = txFault.active || (pttStatus.isTransmitting && pttStatus.phase === 'unknown');
   const { dispatch: radioDispatch } = useRadioActions();
   const squelchStatus = useSquelchState();
   const { activeProfile } = useProfiles();
@@ -2628,8 +2601,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         </div>
       </div>
 
-      {/* 电台错误内联提示 */}
-      {connection.state.isConnected && latestError && [
+      {/* 电台错误内联提示；发射故障卡片显示时由卡片代替 */}
+      {connection.state.isConnected && latestError && !txFaultShown && [
         RadioConnectionStatus.DISCONNECTED,
         RadioConnectionStatus.CONNECTION_LOST,
         RadioConnectionStatus.RECONNECTING,
@@ -2652,9 +2625,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
           }
         >
           <span className="text-xs">
-            {latestError.userMessageKey && i18n.exists(latestError.userMessageKey)
-              ? t(latestError.userMessageKey, latestError.userMessageParams ?? {})
-              : latestError.userMessage}
+            {localizeRadioErrorMessage(latestError, i18n)}
           </span>
         </Alert>
       )}

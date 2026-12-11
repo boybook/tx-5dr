@@ -302,6 +302,29 @@ describe('EngineLifecycle', () => {
     expect(radioManager.applyConfig).toHaveBeenCalledTimes(2);
   });
 
+  it('stops software resources when PTT release is unconfirmed and the radio is already gone', async () => {
+    const { lifecycle, radioManager, resourceManager, audioSidecar, physicalTxCoordinator, setPTT } = createLifecycle();
+    lifecycle.initializeStateMachine();
+    await lifecycle.startAndWaitForRunning();
+    await physicalTxCoordinator.acquireLease({ source: 'manual', reason: 'regression fixture' });
+    setPTT.mockImplementation(async active => {
+      if (!active) throw new Error('PTT release failed: IO error\nDevice not configured');
+    });
+    radioManager.isConnected.mockReturnValue(false);
+
+    await expect(lifecycle.stop()).resolves.toBeUndefined();
+
+    expect(lifecycle.getEngineState()).toBe('idle');
+    expect(lifecycle.getEngineContext()?.error).toBeUndefined();
+    expect(resourceManager.stopAll).toHaveBeenCalled();
+    expect(audioSidecar.stop).toHaveBeenCalledWith('engine-stopped');
+    expect(radioManager.disconnect).not.toHaveBeenCalled();
+    // The unresolved lease keeps transmit blocked until recovery or acknowledgement.
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('unknown');
+    await expect(physicalTxCoordinator.acquireLease({ source: 'manual', reason: 'blocked' }))
+      .rejects.toThrow('busy');
+  });
+
   it('propagates resource cleanup errors without disconnecting CAT', async () => {
     const { lifecycle, resourceManager, radioManager } = createLifecycle();
     lifecycle.initializeStateMachine();

@@ -18,8 +18,6 @@
     }
   },
   "status": {
-    "txDisconnected": "⚠️ Radio disconnected during TX",
-    "suggestion": "💡 Suggestion",
     "rigModel": "Radio model {{model}}",
     "radio": "Radio",
     "stop": "Stop",
@@ -388,8 +386,12 @@
       "checkCableConnected": "Verify the CAT cable is properly connected",
       "verifyBaudRate": "Check the CAT/CI-V baud rate in the radio menu and make sure it matches this profile",
       "verifyRadioModel": "Confirm the selected radio model matches the connected radio",
-      "enableCatControl": "Enable CAT/CI-V control on the radio if the model requires it"
-    }
+      "enableCatControl": "Enable CAT/CI-V control on the radio if the model requires it",
+      "checkRadioStillTransmitting": "Check right away whether the radio is still transmitting; if needed, release PTT on the radio or power it off",
+      "checkRfFeedback": "A disconnect while transmitting is usually RF riding the feedline shield (common-mode current) into USB: confirm at low power, then add a common-mode choke at the antenna end, ferrites at both ends of the USB cable, and keep the USB cable away from the feedline"
+    },
+    "pttActivationFailed": "Unable to activate transmission (PTT).",
+    "pttReleaseFailed": "Could not confirm that the radio stopped transmitting (PTT release failed). The radio connection may have been lost."
   },
   "power": {
     "on": {
@@ -1697,6 +1699,87 @@
       "reverseAuto": "Receiving with reversed polarity (auto). Turn REV on to transmit reversed too.",
       "reverseOff": "Swap mark and space (REV)",
       "reverseAutoLabel": "REV (auto)"
+    }
+  },
+  "txFault": {
+    "title": "Radio link lost while transmitting",
+    "titleUnconfirmed": "Can't confirm the radio stopped transmitting",
+    "cause": "Likely RF in the shack",
+    "causeUnconfirmed": "PTT-off was not confirmed",
+    "locked": "TX locked",
+    "repeated": "{{count}} times in 30 min; transmitting before fixing it will likely repeat this",
+    "diagram": {
+      "label": "Connection state of the computer, radio and antenna",
+      "computer": "Computer",
+      "radio": "Radio",
+      "antenna": "Antenna",
+      "feedline": "Feedline",
+      "rf": "RF in the shack",
+      "linkBroken": "lost",
+      "linkReconnecting": "reconnecting",
+      "linkRestored": "restored",
+      "pttUnconfirmed": "PTT unconfirmed",
+      "pttReleased": "TX stopped",
+      "suspectedSource": "Likely source"
+    },
+    "signal": {
+      "radio-connection-lost": "CAT lost",
+      "audio-output-lost": "Audio device lost",
+      "ptt-release-unconfirmed": "PTT unconfirmed"
+    },
+    "signalDetail": {
+      "radio-connection-lost": "The radio control connection (CAT) dropped while transmitting",
+      "audio-output-lost": "The TX audio device disconnected while transmitting",
+      "audio-output-lost-named": "TX audio device \"{{name}}\" disconnected while transmitting",
+      "ptt-release-unconfirmed": "The radio did not confirm the PTT-off command"
+    },
+    "tips": {
+      "title": "What to check",
+      "power": {
+        "title": "Test at low power",
+        "detail": "If it only drops out at higher power, it's RF"
+      },
+      "choke": {
+        "title": "Choke the feedline",
+        "detail": "Start at the antenna end; low SWR doesn't rule out common-mode current"
+      },
+      "ferrite": {
+        "title": "Ferrites on cables",
+        "detail": "2–3 turns through mix 31 cores at both ends of USB and audio cables"
+      },
+      "bond": {
+        "title": "Bond the equipment",
+        "detail": "Short, heavy leads from each unit to one ground bus; no daisy chain"
+      }
+    },
+    "steps": {
+      "confirm": "Confirm TX stopped",
+      "confirmHintConnected": "Radio is online; send PTT off again",
+      "confirmHintDisconnected": "Check the radio's panel shows no TX",
+      "confirmDone": "Radio has stopped transmitting",
+      "unlock": "Unlock TX",
+      "unlockHint": "Allow transmitting once you've checked",
+      "unlockBlocked": "Finish step 1 first"
+    },
+    "action": {
+      "retryRelease": "Retry PTT off",
+      "confirmStopped": "TX has stopped",
+      "confirmQuestion": "Radio panel no longer shows TX?",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "unlock": "Unlock",
+      "noPermission": "Operator permission is needed to resolve this",
+      "released": "PTT is off",
+      "pttAcknowledged": "Noted: the radio stopped transmitting",
+      "acknowledged": "Transmitting unlocked",
+      "resolveFailed": "Still can't confirm that PTT is off",
+      "acknowledgeFailed": "Could not unlock transmitting"
+    },
+    "transmitHeld": "Transmitting is locked: resolve the transmit fault in the radio panel first",
+    "ackRequiresPttRelease": "Confirm the radio stopped transmitting before unlocking",
+    "notification": {
+      "title": "Transmit fault: radio link lost",
+      "body": "Transmitting is locked. Open TX-5DR to review it."
     }
   }
 }

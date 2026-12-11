@@ -1827,21 +1827,21 @@ describe('PhysicalRadioManager', () => {
 
   it('keeps a Hamlib session whose radio refuses PTT-off but reads back RX', async () => {
     const connection = { getType: () => RadioConnectionType.HAMLIB,
-      setPTT: vi.fn().mockRejectedValue(new Error('PTT activation failed: PTT deactivation failed: Command rejected by the rig')),
+      setPTT: vi.fn().mockRejectedValue(new Error('PTT release failed: Command rejected by the rig')),
       getPTT: vi.fn().mockResolvedValue(false) };
     await expect((manager as any).releasePTTAfterConnect(connection)).resolves.toBeUndefined();
   });
 
   it('does not treat a protocol error on PTT-off as an explicit refusal', async () => {
     const connection = { getType: () => RadioConnectionType.HAMLIB,
-      setPTT: vi.fn().mockRejectedValue(new Error('PTT activation failed: PTT deactivation failed: Protocol error')),
+      setPTT: vi.fn().mockRejectedValue(new Error('PTT release failed: Protocol error')),
       getPTT: vi.fn().mockResolvedValue(false) };
     await expect((manager as any).releasePTTAfterConnect(connection)).rejects.toThrow('Protocol error');
   });
 
   it('does not excuse a silent PTT-off failure with a possibly cached RX readback', async () => {
     const connection = { getType: () => RadioConnectionType.HAMLIB,
-      setPTT: vi.fn().mockRejectedValue(new Error('PTT activation failed: PTT deactivation failed: Communication timed out')),
+      setPTT: vi.fn().mockRejectedValue(new Error('PTT release failed: Communication timed out')),
       getPTT: vi.fn().mockResolvedValue(false) };
     await expect((manager as any).releasePTTAfterConnect(connection)).rejects.toThrow('Communication timed out');
   });
