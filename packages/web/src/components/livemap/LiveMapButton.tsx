@@ -129,7 +129,7 @@ export const LiveMapButton: React.FC<LiveMapButtonProps> = ({ joined = false }) 
         aria-label={t('liveMap.open')}
         className={`h-auto min-w-0 shrink-0 gap-1.5 bg-default px-1.5 py-1 text-xs text-foreground
                    select-none hover:bg-default-hover
-                   ${joined ? 'rounded-l-none rounded-r-md border-l border-foreground/10' : 'rounded-md'}`}
+                   ${joined ? 'rounded-l-none rounded-r-md' : 'rounded-md'}`}
       >
         <LiveGlobeIcon size={12} active={hovered} intro className="text-accent" />
         {!joined && <span className="hidden font-medium sm:inline">{t('liveMap.open')}</span>}
