@@ -6,7 +6,8 @@ const logger = createLogger('SettingsModal');
 import { Button, Modal, Tabs } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faHeart, faSave } from '@fortawesome/free-solid-svg-icons';
-import { OperatorSettings, type OperatorSettingsRef } from './OperatorSettings';
+import { OperatorSettings } from './OperatorSettings';
+import { SettingsDraftProvider, SettingsDraftValidationError, type SettingsDraftScope } from './settingsDraft';
 import { DisplayNotificationSettings, type DisplayNotificationSettingsRef } from './DisplayNotificationSettings';
 import { SystemSettings, type SystemSettingsRef } from './SystemSettings';
 import { HelpImproveSettings, type HelpImproveSettingsRef } from './HelpImproveSettings';
@@ -78,9 +79,16 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
   const [pendingTab, setPendingTab] = useState<SettingsTab | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [footerSaveOverrides, setFooterSaveOverrides] = useState<Partial<Record<SettingsTab, boolean>>>({});
+  // Drafts declared with useSettingsDraft anywhere in the active tab (see settingsDraft.tsx)
+  const draftScopeRef = useRef<SettingsDraftScope | null>(null);
+  const [draftHasChanges, setDraftHasChanges] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const tabHasChanges = hasUnsavedChanges || draftHasChanges;
+  useEffect(() => {
+    setSaveError('');
+  }, [activeTab, isOpen]);
 
   // 用于检查组件是否有未保存的更改
-  const operatorSettingsRef = useRef<OperatorSettingsRef | null>(null);
   const displaySettingsRef = useRef<DisplayNotificationSettingsRef | null>(null);
   const systemSettingsRef = useRef<SystemSettingsRef | null>(null);
   const helpImproveSettingsRef = useRef<HelpImproveSettingsRef | null>(null);
@@ -134,12 +142,9 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
     };
   }, []);
 
-  // 检查是否有未保存的更改
-  const checkUnsavedChanges = useCallback(() => {
-    // 根据当前活动标签页检查对应的组件
+  // Tabs not yet on settings drafts report their changes through a ref
+  const checkLegacyUnsavedChanges = useCallback(() => {
     switch (activeTab) {
-      case 'operator':
-        return operatorSettingsRef.current?.hasUnsavedChanges() || false;
       case 'display':
         return displaySettingsRef.current?.hasUnsavedChanges() || false;
       case 'system':
@@ -160,6 +165,10 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
         return false;
     }
   }, [activeTab]);
+
+  const checkUnsavedChanges = useCallback(() => (
+    checkLegacyUnsavedChanges() || Boolean(draftScopeRef.current?.hasChanges)
+  ), [checkLegacyUnsavedChanges]);
 
   // 处理标签页切换
   const handleTabChange = useCallback((key: React.Key) => {
@@ -189,14 +198,10 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
 
   // 处理保存操作
   const handleSave = useCallback(async () => {
+    setSaveError('');
     try {
       // 根据当前活动标签页调用对应组件的保存方法
       switch (activeTab) {
-        case 'operator':
-          if (operatorSettingsRef.current) {
-            await operatorSettingsRef.current.save();
-          }
-          break;
         case 'display':
           if (displaySettingsRef.current) {
             await displaySettingsRef.current.save();
@@ -240,21 +245,30 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
         default:
           break;
       }
-      
+      await draftScopeRef.current?.saveAll();
+
       setHasUnsavedChanges(false);
       return true;
     } catch (error) {
-      logger.error('Failed to save settings:', error);
+      // A draft that fails validation is the user's to fix, not an application error.
+      if (!(error instanceof SettingsDraftValidationError)) logger.error('Failed to save settings:', error);
+      setSaveError(error instanceof Error && error.message ? error.message : t('modal.saveFailed'));
       return false;
     }
-  }, [activeTab]);
+  }, [activeTab, t]);
 
   // 处理确认对话框的确认保存
   const handleConfirmSave = useCallback(async () => {
     try {
       // 先保存当前设置
       const saved = await handleSave();
-      if (!saved) return;
+      if (!saved) {
+        // Close the prompt so the dialog's footer can show why the save failed.
+        setIsConfirmDialogOpen(false);
+        setPendingAction(null);
+        setPendingTab(null);
+        return;
+      }
       
       setIsConfirmDialogOpen(false);
       
@@ -278,6 +292,8 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
   // 处理确认对话框的不保存
   const handleConfirmDiscard = useCallback(() => {
     setIsConfirmDialogOpen(false);
+    draftScopeRef.current?.discardAll();
+    setSaveError('');
     
     if (pendingAction === 'close') {
       onClose();
@@ -371,10 +387,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
     switch (activeTab) {
       case 'operator':
         return (
-          <OperatorSettings
-            ref={operatorSettingsRef}
-            onUnsavedChanges={setHasUnsavedChanges}
-          />
+          <OperatorSettings />
         );
       case 'display':
         return (
@@ -575,7 +588,11 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                         ? 'flex flex-1 min-h-0 flex-col px-3 pt-3 sm:px-6 sm:pt-4'
                         : 'min-h-full p-3 sm:p-6 pb-8 sm:pb-10'}
                   >
-                    <SurfaceProvider value="panel">{renderTabContent()}</SurfaceProvider>
+                    <SurfaceProvider value="panel">
+                      <SettingsDraftProvider key={activeTab} scopeRef={draftScopeRef} onDirtyChange={setDraftHasChanges}>
+                        {renderTabContent()}
+                      </SettingsDraftProvider>
+                    </SurfaceProvider>
                   </div>
                 </div>
               </div>
@@ -585,7 +602,9 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
               <Modal.Footer className="mt-0 border-t border-separator px-3 py-3 sm:px-6 sm:py-4">
                 <div className="flex justify-between items-center w-full">
                   <div className="text-sm text-muted/75">
-                    {hasUnsavedChanges && (
+                    {saveError ? (
+                      <span className="whitespace-pre-line text-danger">{saveError}</span>
+                    ) : tabHasChanges && (
                       <span className="text-warning-soft-foreground">{t('hasUnsavedChanges')}</span>
                     )}
                   </div>
@@ -593,7 +612,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                     <Button
                       variant="outline"
                       onPress={() => void handleSave()}
-                      isDisabled={!hasUnsavedChanges}
+                      isDisabled={!tabHasChanges}
                     >
                       <FontAwesomeIcon icon={faSave} />
                       {t('modal.saveSettings')}

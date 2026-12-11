@@ -28,7 +28,6 @@ import { resolvePluginDescription, resolvePluginName } from '../../utils/pluginL
 import { arePluginSettingValuesEqual, normalizePluginSettingsForSave } from '../../utils/pluginSettings';
 import {
   SelectedPluginOperatorSettingsPanel,
-  type SelectedPluginOperatorSettingsPanelRef,
 } from './SelectedPluginOperatorSettingsPanel';
 
 const logger = createLogger('PluginList');
@@ -72,8 +71,6 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
   const [operators, setOperators] = useState<RadioOperatorConfig[]>([]);
   const [operatorsLoading, setOperatorsLoading] = useState(false);
   const [operatorsError, setOperatorsError] = useState<string | null>(null);
-  const [operatorSettingsDirty, setOperatorSettingsDirty] = useState(false);
-  const operatorSettingsPanelRef = useRef<SelectedPluginOperatorSettingsPanelRef | null>(null);
 
   const getDefaultGlobalSettings = useCallback((plugin: PluginStatus) => {
     const defaults: Record<string, unknown> = {};
@@ -209,17 +206,11 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
     void loadOperators();
   }, [loadOperators]);
 
-  useEffect(() => {
-    setOperatorSettingsDirty(false);
-  }, [selectedPlugin?.name]);
-
   const dirty = useMemo(() => {
     const toggleChanged = Object.entries(enabledDrafts).some(
       ([name, enabled]) => enabled !== originalEnabledMap[name]
     );
     if (toggleChanged) return true;
-
-    if (operatorSettingsDirty) return true;
 
     return Object.keys(globalSettingsMap).some((pluginName) => {
       const plugin = plugins.find((entry) => entry.name === pluginName);
@@ -232,7 +223,7 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
           : current[key] !== original[key];
       });
     });
-  }, [enabledDrafts, globalSettingsMap, operatorSettingsDirty, originalEnabledMap, originalGlobalSettingsMap, plugins]);
+  }, [enabledDrafts, globalSettingsMap, originalEnabledMap, originalGlobalSettingsMap, plugins]);
 
   const hasUnsavedChanges = useCallback(() => dirty, [dirty]);
 
@@ -256,7 +247,7 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
       });
     });
 
-    if (toggleChanges.length === 0 && settingChanges.length === 0 && !operatorSettingsPanelRef.current?.hasUnsavedChanges()) return;
+    if (toggleChanges.length === 0 && settingChanges.length === 0) return;
 
     setSaving(true);
     try {
@@ -285,8 +276,6 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
           [pluginName]: normalizedSettings,
         }));
       }
-
-      await operatorSettingsPanelRef.current?.save();
 
       setOriginalEnabledMap((prev) => {
         const next = { ...prev };
@@ -386,13 +375,11 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
                       }}
                     />
                     <SelectedPluginOperatorSettingsPanel
-                      ref={operatorSettingsPanelRef}
                       plugin={plugin}
                       operators={operators}
                       isLoadingOperators={operatorsLoading}
                       operatorsError={operatorsError}
                       onRetryLoadOperators={loadOperators}
-                      onUnsavedChanges={setOperatorSettingsDirty}
                     />
                   </div>
                 )}
@@ -444,13 +431,11 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
                       }}
                     />
                     <SelectedPluginOperatorSettingsPanel
-                      ref={operatorSettingsPanelRef}
                       plugin={plugin}
                       operators={operators}
                       isLoadingOperators={operatorsLoading}
                       operatorsError={operatorsError}
                       onRetryLoadOperators={loadOperators}
-                      onUnsavedChanges={setOperatorSettingsDirty}
                     />
                   </div>
                 )}

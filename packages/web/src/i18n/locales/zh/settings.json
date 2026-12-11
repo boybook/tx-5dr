@@ -446,7 +446,8 @@
     "radioProfileDesc2": "每个 Profile 包含独立的电台和音频配置，支持快速切换不同方案。",
     "goToRadioProfile": "前往电台配置",
     "saveSettings": "保存设置",
-    "tabAbout": "关于"
+    "tabAbout": "关于",
+    "saveFailed": "保存失败，请重试。"
   },
   "helpImprove": {
     "title": "帮助改进 TX-5DR",
@@ -890,7 +891,8 @@
     "marketSearchShort": "搜索插件",
     "marketDetails": "详细信息",
     "marketVersionHistoryShowAll": "显示全部 {{count}} 个版本",
-    "marketInstalledAtLabel": "安装时间"
+    "marketInstalledAtLabel": "安装时间",
+    "operatorSettingsInvalid": "请先修正标出的插件设置，再保存。"
   },
   "serverHealth": {
     "title": "服务器进程健康状态",

@@ -1,4 +1,4 @@
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Tabs } from '@heroui/react';
 import { api } from '@tx5dr/core';
@@ -18,6 +18,7 @@ import {
   hasOperatorPluginSettings,
   PluginOperatorSettingsForm,
 } from './PluginOperatorSettingsForm';
+import { useSettingsDraft } from '../settings/settingsDraft';
 
 const logger = createLogger('SelectedPluginOperatorSettingsPanel');
 
@@ -27,28 +28,24 @@ interface SelectedPluginOperatorSettingsPanelProps {
   isLoadingOperators?: boolean;
   operatorsError?: string | null;
   onRetryLoadOperators?: () => void;
-  onUnsavedChanges?: (hasChanges: boolean) => void;
 }
 
-export interface SelectedPluginOperatorSettingsPanelRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
-export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOperatorSettingsPanelRef, SelectedPluginOperatorSettingsPanelProps>(({
+/**
+ * The selected plugin's per-operator settings. Edits are a settings draft (see
+ * settingsDraft.tsx), saved by the settings dialog's save button with the rest of the tab.
+ */
+export const SelectedPluginOperatorSettingsPanel: React.FC<SelectedPluginOperatorSettingsPanelProps> = ({
   plugin,
   operators,
   isLoadingOperators = false,
   operatorsError = null,
   onRetryLoadOperators,
-  onUnsavedChanges,
-}, ref) => {
+}) => {
   const { t } = useTranslation('settings');
   const [activeOperatorId, setActiveOperatorId] = useState<string | null>(operators[0]?.id ?? null);
   const [settingsMap, setSettingsMap] = useState<Record<string, Record<string, unknown>>>({});
   const [originalSettingsMap, setOriginalSettingsMap] = useState<Record<string, Record<string, unknown>>>({});
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
-  const [savingMap, setSavingMap] = useState<Record<string, boolean>>({});
   const [errorMap, setErrorMap] = useState<Record<string, string>>({});
   const [pausingMap, setPausingMap] = useState<Record<string, boolean>>({});
   const [pauseErrorMap, setPauseErrorMap] = useState<Record<string, string>>({});
@@ -59,7 +56,6 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
     setSettingsMap({});
     setOriginalSettingsMap({});
     setLoadingMap({});
-    setSavingMap({});
     setErrorMap({});
     setPausingMap({});
     setPauseErrorMap({});
@@ -126,9 +122,6 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
     });
   }, [originalSettingsMap, plugin, settingsMap]);
 
-  useEffect(() => {
-    onUnsavedChanges?.(dirtyOperatorIds.length > 0);
-  }, [dirtyOperatorIds.length, onUnsavedChanges]);
 
   const handleChange = useCallback((operatorId: string, key: string, value: unknown) => {
     setSettingsMap((prev) => ({
@@ -140,54 +133,45 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
     }));
   }, [plugin]);
 
-  const handleSaveOperator = useCallback(async (operatorId: string) => {
-    setSavingMap((prev) => ({ ...prev, [operatorId]: true }));
-    try {
-      const currentSettings = settingsMap[operatorId] ?? {};
-      const hasValidationIssues = Object.entries(plugin.settings ?? {}).some(([key, descriptor]) => (
-        descriptor.scope === 'operator'
-        && descriptor.type !== 'info'
-        && !descriptor.hidden
-        && isPluginSettingVisible(descriptor, currentSettings)
-        && Boolean(getPluginSettingValidationIssue(
-          plugin.name,
-          key,
-          descriptor,
-          currentSettings[key],
-          currentSettings,
-        ))
-      ));
-      if (hasValidationIssues) {
-        logger.warn('Skipped saving operator plugin settings because validation failed', {
-          pluginName: plugin.name,
-          operatorId,
-        });
-        return;
-      }
+  const hasValidationIssues = useCallback((operatorId: string) => {
+    const currentSettings = settingsMap[operatorId] ?? {};
+    return Object.entries(plugin.settings ?? {}).some(([key, descriptor]) => (
+      descriptor.scope === 'operator'
+      && descriptor.type !== 'info'
+      && !descriptor.hidden
+      && isPluginSettingVisible(descriptor, currentSettings)
+      && Boolean(getPluginSettingValidationIssue(plugin.name, key, descriptor, currentSettings[key], currentSettings))
+    ));
+  }, [plugin, settingsMap]);
 
-      setErrorMap((prev) => {
-        const next = { ...prev };
-        delete next[operatorId];
-        return next;
-      });
-      const normalizedSettings = normalizePluginSettingsForSave(
-        plugin,
-        currentSettings,
-        'operator',
-      );
-      await api.updatePluginOperatorSettings(plugin.name, operatorId, normalizedSettings);
-      setSettingsMap((prev) => ({ ...prev, [operatorId]: normalizedSettings }));
-      setOriginalSettingsMap((prev) => ({ ...prev, [operatorId]: normalizedSettings }));
-    } catch (err: unknown) {
-      logger.error('Failed to save operator plugin settings', err);
-      setErrorMap((prev) => ({
-        ...prev,
-        [operatorId]: err instanceof Error ? err.message : t('plugins.operatorSettingsSaveFailed', 'Failed to save operator settings.'),
-      }));
-    } finally {
-      setSavingMap((prev) => ({ ...prev, [operatorId]: false }));
-    }
-  }, [plugin, settingsMap, t]);
+  useSettingsDraft({
+    isDirty: dirtyOperatorIds.length > 0,
+    validate: () => {
+      const invalidOperatorId = dirtyOperatorIds.find(hasValidationIssues);
+      if (!invalidOperatorId) return null;
+      // Only the selected operator's form is mounted; show the one that needs fixing.
+      setActiveOperatorId(invalidOperatorId);
+      return t('plugins.operatorSettingsInvalid', 'Fix the highlighted plugin settings before saving.');
+    },
+    save: async () => {
+      // A failure surfaces in the dialog footer; the form and its draft stay as they are.
+      for (const operatorId of dirtyOperatorIds) {
+        const normalizedSettings = normalizePluginSettingsForSave(plugin, settingsMap[operatorId] ?? {}, 'operator');
+        try {
+          await api.updatePluginOperatorSettings(plugin.name, operatorId, normalizedSettings);
+        } catch (err: unknown) {
+          logger.error('Failed to save operator plugin settings', err);
+          setActiveOperatorId(operatorId);
+          throw err instanceof Error
+            ? err
+            : new Error(t('plugins.operatorSettingsSaveFailed', 'Failed to save operator settings.'));
+        }
+        setSettingsMap((prev) => ({ ...prev, [operatorId]: normalizedSettings }));
+        setOriginalSettingsMap((prev) => ({ ...prev, [operatorId]: normalizedSettings }));
+      }
+    },
+    discard: () => setSettingsMap(originalSettingsMap),
+  });
 
   const handleTogglePause = useCallback(async (operatorId: string) => {
     const nextPaused = !isTransmitControlPluginPaused(plugin, operatorId);
@@ -211,15 +195,6 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
       setPausingMap((prev) => ({ ...prev, [operatorId]: false }));
     }
   }, [plugin, t]);
-
-  useImperativeHandle(ref, () => ({
-    hasUnsavedChanges: () => dirtyOperatorIds.length > 0,
-    save: async () => {
-      for (const operatorId of dirtyOperatorIds) {
-        await handleSaveOperator(operatorId);
-      }
-    },
-  }), [dirtyOperatorIds, handleSaveOperator]);
 
   if (!hasOperatorSettings) {
     return null;
@@ -299,8 +274,6 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
                         settings={settingsMap[operator.id] ?? {}}
                         originalSettings={originalSettingsMap[operator.id] ?? {}}
                         onChange={(key, value) => handleChange(operator.id, key, value)}
-                        onSave={() => { void handleSaveOperator(operator.id); }}
-                        isSaving={Boolean(savingMap[operator.id])}
                         canToggleAutomationPause={isTransmitControlPlugin(plugin)}
                         isAutomationPaused={isTransmitControlPluginPaused(plugin, operator.id)}
                         isAutomationPauseUpdating={pausingMap[operator.id]}
@@ -321,6 +294,4 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
       </Card.Content>
     </Card>
   );
-});
-
-SelectedPluginOperatorSettingsPanel.displayName = 'SelectedPluginOperatorSettingsPanel';
+};

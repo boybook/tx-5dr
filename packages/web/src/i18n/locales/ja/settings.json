@@ -446,7 +446,8 @@
     "radioProfileDesc2": "各プロファイルには独立した無線およびオーディオ構成が含まれており、異なるソリューション間の素早い切り替えをサポートします。",
     "goToRadioProfile": "無線設定に移動します",
     "saveSettings": "設定を保存する",
-    "tabAbout": "について"
+    "tabAbout": "について",
+    "saveFailed": "保存できませんでした。もう一度お試しください。"
   },
   "helpImprove": {
     "title": "TX-5DR の改善に協力",
@@ -890,7 +891,8 @@
     "marketVersionHistoryShowAll": "全 {{count}} バージョンを表示",
     "marketInstalledAtLabel": "インストール日時",
     "marketReadme": "README",
-    "marketReadmeSource": "README のソースを表示"
+    "marketReadmeSource": "README のソースを表示",
+    "operatorSettingsInvalid": "保存する前に、表示されたプラグイン設定を修正してください。"
   },
   "serverHealth": {
     "title": "サーバープロセスの健全性ステータス",

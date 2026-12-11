@@ -17,7 +17,8 @@ interface PluginOperatorSettingsFormProps {
   settings: Record<string, unknown>;
   originalSettings: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
-  onSave: () => void;
+  /** Leave out when a surrounding form saves these settings; the form then shows no save button. */
+  onSave?: () => void;
   isSaving?: boolean;
   description?: string;
   className?: string;
@@ -141,7 +142,7 @@ export const PluginOperatorSettingsForm: React.FC<PluginOperatorSettingsFormProp
               <Tooltip.Content placement="left" offset={6}>{pauseActionLabel}</Tooltip.Content>
             </Tooltip>
           )}
-          {hasChanges && (
+          {onSave && hasChanges && (
             <Button
               size="sm"
               variant="secondary"

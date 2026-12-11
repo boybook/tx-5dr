@@ -446,7 +446,8 @@
     "radioProfileDesc2": "Each Profile contains independent radio and audio settings for quick switching between physical radios.",
     "goToRadioProfile": "Go to Radio Config",
     "saveSettings": "Save Settings",
-    "tabAbout": "About"
+    "tabAbout": "About",
+    "saveFailed": "Couldn't save. Try again."
   },
   "helpImprove": {
     "title": "Help improve TX-5DR",
@@ -890,7 +891,8 @@
     "marketSearchShort": "Search plugins",
     "marketDetails": "Details",
     "marketVersionHistoryShowAll": "Show all {{count}} versions",
-    "marketInstalledAtLabel": "Installed at"
+    "marketInstalledAtLabel": "Installed at",
+    "operatorSettingsInvalid": "Fix the highlighted plugin settings before saving."
   },
   "serverHealth": {
     "title": "Server Process Health",

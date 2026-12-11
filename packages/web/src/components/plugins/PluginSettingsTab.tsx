@@ -1,5 +1,6 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSettingsDraftScope } from '../settings/settingsDraft';
 import { Button, Separator, Spinner, Tabs, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -82,10 +83,13 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
     setHasUnsavedChanges(hasChanges);
     onUnsavedChanges?.(hasChanges);
   }, [onUnsavedChanges]);
+  // Operator plugin settings are settings drafts; count them with the list's own changes.
+  const draftScope = useSettingsDraftScope();
+  const hasAnyUnsavedChanges = hasUnsavedChanges || Boolean(draftScope?.hasChanges);
 
   useEffect(() => {
-    onUsesModalFooterSaveChange?.(activeView === 'installed' || hasUnsavedChanges);
-  }, [activeView, hasUnsavedChanges, onUsesModalFooterSaveChange]);
+    onUsesModalFooterSaveChange?.(activeView === 'installed' || hasAnyUnsavedChanges);
+  }, [activeView, hasAnyUnsavedChanges, onUsesModalFooterSaveChange]);
 
   const handleReload = useCallback(async () => {
     setReloading(true);
@@ -249,7 +253,7 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
                 variant="tertiary"
                 isIconOnly
                 isPending={reloading}
-                isDisabled={hasUnsavedChanges}
+                isDisabled={hasAnyUnsavedChanges}
                 onPress={handleReload}
                 aria-label={t('plugins.reload', 'Reload plugins')}
               >
