@@ -537,7 +537,6 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                 </div>
               </div>
               <Switch
-                size="sm"
                 isSelected={textInputMode === 'realtime'}
                 onChange={handleTextInputModeChange}
                 aria-label={t('radio:cw.textInputModeRealtime', 'Realtime typing')}

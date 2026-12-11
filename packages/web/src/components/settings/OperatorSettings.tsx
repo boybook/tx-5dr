@@ -678,7 +678,6 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                       <Switch
                         isSelected={enabled}
                         onChange={(checked) => handleOperatorToggle(operator.id, checked)}
-                        size="sm"
                         aria-label={operator.myCallsign || operator.id}
                       >
                         <Switch.Content>

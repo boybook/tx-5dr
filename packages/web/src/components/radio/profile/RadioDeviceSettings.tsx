@@ -514,7 +514,6 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           <Switch
             isSelected={!!config.fakeFrequency?.enabled}
             onChange={(enabled) => updateConfig({ fakeFrequency: { enabled } })}
-            size="sm"
             aria-label={t('radio.fakeFrequencyTitle')}
           >
             <Switch.Content>
@@ -1761,7 +1760,6 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       <p className="text-xs text-muted">{t('radio.tciAutoDiscoverPortsDesc')}</p>
                     </div>
                     <Switch
-                      size="sm"
                       isSelected={config.tci?.autoDiscoverPorts ?? true}
                       onChange={autoDiscoverPorts => updateTciConfig({ autoDiscoverPorts })}
                       isDisabled={Boolean(config.tci?.url)}
@@ -1806,7 +1804,6 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       <p className="text-xs text-muted">{t('radio.tciAudioEnabledDesc')}</p>
                     </div>
                     <Switch
-                      size="sm"
                       isSelected={config.tci?.audioEnabled ?? true}
                       onChange={audioEnabled => updateTciConfig({ audioEnabled })}
                       aria-label={t('radio.tciAudioEnabled')}

@@ -1312,7 +1312,6 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               <Switch
                 isSelected={operatorStatus.isTransmitting}
                 onChange={handlePttValueChange}
-                size="sm"
                 className="[--switch-control-bg-checked:var(--danger)] [--switch-control-bg-checked-hover:var(--danger-hover)]"
                 isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
                 aria-label={t('operator.toggleTx')}

@@ -2305,7 +2305,6 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       <div className="flex items-center justify-between gap-6 pt-2 border-t border-separator text-xs">
                         <span className="text-muted">{t('monitor.monitorSwitch')}</span>
                         <Switch
-                          size="sm"
                           isSelected={audioMonitor.isPlaying}
                           onChange={() => { void toggleMonitoring(); }}
                           isDisabled={isAudioMonitorDisabledForIf}
@@ -2803,7 +2802,6 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
             <Switch
               isSelected={radioMode.isDecoding}
               onChange={(isSelected) => { void handleListenToggle(isSelected); }}
-              size="sm"
               isDisabled={!connection.state.isConnected || isTogglingListen || !canStartStopEngine}
               aria-label={t('monitor.toggleListen')}
               className={isTogglingListen ? 'opacity-50 pointer-events-none' : ''}

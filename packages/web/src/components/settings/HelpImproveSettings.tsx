@@ -339,7 +339,6 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
               : t('common:system.anonymousTelemetryDisabled')}
             control={(
               <Switch
-                size="sm"
                 isSelected={observabilityEnabled}
                 onChange={setObservabilityEnabled}
                 isDisabled={!observabilityStatus}

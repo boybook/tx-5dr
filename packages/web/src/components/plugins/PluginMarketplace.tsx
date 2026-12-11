@@ -470,7 +470,6 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {selectedCanToggle && (
                 <Switch
-                  size="sm"
                   isSelected={item.installedPlugin.enabled}
                   isDisabled={!isAdmin || selectedTogglePending}
                   onChange={(value) => { void handleToggleEnabled(item.installedPlugin!, value); }}

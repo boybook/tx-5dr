@@ -599,7 +599,6 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
               </Chip>}
               {canToggle && (
                 <Switch
-                  size="sm"
                   isSelected={plugin.enabled}
                   onChange={(val) => onToggle(plugin, val)}
                 >

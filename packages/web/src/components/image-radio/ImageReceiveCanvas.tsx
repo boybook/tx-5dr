@@ -166,7 +166,7 @@ function FaxCalibrationPopover({
       </Button>
       <Popover.Content placement="bottom start" className="w-[min(20rem,calc(100vw-1rem))]">
         <Popover.Dialog aria-label={t('faxCalibration', { defaultValue: 'FAX' })} className="flex flex-col gap-3 p-3">
-          <Switch size="sm" isSelected={autoEnabled} isDisabled={disabled} onChange={setAutoEnabled} className="self-start">
+          <Switch isSelected={autoEnabled} isDisabled={disabled} onChange={setAutoEnabled} className="self-start">
             <Switch.Content>
               <Switch.Control>
                 <Switch.Thumb />

@@ -3185,7 +3185,6 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                     </div>
                   </div>
                   <Switch
-                    size="sm"
                     isSelected={showCycleMarkers}
                     onChange={handleCycleMarkersChange}
                     aria-label={t('spectrum.cycleMarkers')}

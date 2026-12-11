@@ -360,7 +360,6 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
             description={t('shortcuts.masterEnabledDescription')}
             control={(
               <Switch
-                size="sm"
                 aria-label={t('shortcuts.masterEnabled')}
                 isDisabled={isSaving || isReadOnly}
                 isSelected={draftToggles.enabled}
@@ -379,7 +378,6 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
             description={isElectron ? t('shortcuts.globalEnabledDescription') : t('shortcuts.globalEnabledBrowserDescription')}
             control={(
               <Switch
-                size="sm"
                 aria-label={t('shortcuts.globalEnabled')}
                 isDisabled={isSaving || isReadOnly || !isElectron || !draftToggles.enabled}
                 isSelected={draftToggles.globalEnabled}

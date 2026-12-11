@@ -214,7 +214,6 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
             </Select.Popover>
           </Select>
           <Switch
-            size="sm"
             isSelected={customDraft.haloReduce}
             onChange={(value) => updateDraft('haloReduce', value)}
           >

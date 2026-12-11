@@ -289,7 +289,6 @@ export const ClockDisplay: React.FC = () => {
 
             <div className="rounded-lg border border-separator px-3 py-2">
               <Switch
-                size="sm"
                 isSelected={autoApplyEnabled}
                 onChange={handleAutoApplyChange}
                 isDisabled={isLoadingDetail || isSaving || isMeasuring || isUpdatingAutoApply || !connectionState.isConnected}

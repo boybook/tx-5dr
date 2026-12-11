@@ -51,7 +51,6 @@ export function DecoderHeader({
         </div>
       </div>
       <Switch
-        size="sm"
         isSelected={enabled}
         isDisabled={switchDisabled}
         onChange={onEnabledChange}

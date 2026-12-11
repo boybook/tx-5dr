@@ -319,7 +319,6 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
             <Tooltip.Content>{t('rtty.tx.abortHint', 'Stop now and discard unsent text (Esc)')}</Tooltip.Content>
           </Tooltip>
           <Switch
-            size="sm"
             className="ml-1"
             isSelected={inputMode === 'realtime'}
             onChange={(realtime) => setInputMode(realtime ? 'realtime' : 'line')}

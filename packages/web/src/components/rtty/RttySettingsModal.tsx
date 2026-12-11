@@ -70,7 +70,7 @@ function SettingSwitch({ isSelected, isDisabled, onChange, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <Switch size="sm" isSelected={isSelected} isDisabled={isDisabled} onChange={onChange}>
+    <Switch isSelected={isSelected} isDisabled={isDisabled} onChange={onChange}>
       <Switch.Content>
         <Switch.Control>
           <Switch.Thumb />

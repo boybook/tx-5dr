@@ -858,7 +858,7 @@ export function SstvComposer() {
             </Button>
             <Popover.Content placement="bottom end" className="w-[min(18rem,calc(100vw-1rem))]">
               <Popover.Dialog aria-label={t('stationId')} className="flex flex-col gap-3 p-3">
-                <Switch size="sm" isSelected={txEnvelope.enhancedPreamble} onChange={(enhancedPreamble) => updateTxEnvelope({ ...txEnvelope, enhancedPreamble })} className="self-start">
+                <Switch isSelected={txEnvelope.enhancedPreamble} onChange={(enhancedPreamble) => updateTxEnvelope({ ...txEnvelope, enhancedPreamble })} className="self-start">
                   <Switch.Content>
                     <Switch.Control>
                       <Switch.Thumb />

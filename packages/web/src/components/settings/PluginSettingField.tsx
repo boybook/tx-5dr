@@ -82,7 +82,6 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
       <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-surface px-3 py-2">
         {renderLabelWithHelp(label, description, 'text-sm text-foreground')}
         <Switch
-          size="sm"
           isSelected={!!value}
           onChange={onChange}
         >
@@ -274,7 +273,6 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
         <div key={field.key} className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-surface px-3 py-2">
           {renderLabelWithHelp(fieldLabel, fieldDescription, 'text-sm text-foreground')}
           <Switch
-            size="sm"
             isSelected={Boolean(currentValue)}
             onChange={(nextValue) => updateField(field.key, nextValue)}
           >

@@ -69,7 +69,6 @@ export const SplitSettingsPopover: React.FC<{ className?: string }> = ({ classNa
         )}
       </div>
       <Switch
-        size="sm"
         isSelected={enabled}
         isDisabled={!isInteractive}
         onChange={handleToggle}

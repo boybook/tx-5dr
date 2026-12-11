@@ -215,7 +215,6 @@ export const RigctldBridgeSettings = forwardRef<
           label={t('rigctld.enableLabel')}
           control={(
             <Switch
-              size="sm"
               isSelected={form.enabled}
               isDisabled={!canEdit || loading}
               onChange={(v) => setForm((f) => ({ ...f, enabled: v }))}
@@ -317,7 +316,6 @@ export const RigctldBridgeSettings = forwardRef<
           description={form.readOnly ? t('rigctld.readOnlyOnHint') : t('rigctld.readOnlyOffHint')}
           control={(
             <Switch
-              size="sm"
               isSelected={form.readOnly}
               isDisabled={!canEdit || loading}
               onChange={(v) => setForm((f) => ({ ...f, readOnly: v }))}

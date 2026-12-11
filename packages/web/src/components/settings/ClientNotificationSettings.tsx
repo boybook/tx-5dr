@@ -49,7 +49,6 @@ export function ClientNotificationSettings() {
           </div>
         </div>
         <Switch
-          size="sm"
           className="shrink-0"
           isSelected={qsoState.preferenceEnabled}
           isDisabled={pending || (qsoState.status === 'unsupported' && !qsoState.preferenceEnabled)}
@@ -93,8 +92,7 @@ export function ClientNotificationSettings() {
             ><FontAwesomeIcon icon={faSliders} /></Button>
             <Tooltip.Content>{t('clientNotifications.soundSettings')}</Tooltip.Content>
           </Tooltip>
-          <Switch
-            size="sm" className="shrink-0" isSelected={preferences.replyEnabled}
+          <Switch className="shrink-0" isSelected={preferences.replyEnabled}
             isDisabled={soundStatus === 'unsupported' && !preferences.replyEnabled}
             onChange={value => saveResult(setReplyEnabled(value))}
             aria-label={t('clientNotifications.replyTitle')}

@@ -214,7 +214,6 @@ export const DisplayNotificationSettings = forwardRef<
         description={highlightTypeDescriptions[type]}
         control={(
           <Switch
-            size="sm"
             isSelected={config.enabled}
             onChange={(enabled) => handleHighlightToggle(type, enabled)}
             isDisabled={!settings.enabled}
@@ -340,7 +339,6 @@ export const DisplayNotificationSettings = forwardRef<
           description={t('settings:display.enableHighlightDesc')}
           control={(
             <Switch
-              size="sm"
               isSelected={settings.enabled}
               onChange={handleGlobalToggle}
               aria-label={t('settings:display.enableHighlight')}
@@ -390,7 +388,6 @@ export const DisplayNotificationSettings = forwardRef<
           description={t('settings:display.frameTable.groupHeaderDesc')}
           control={(
             <Switch
-              size="sm"
               isSelected={settings.frameTableGroupHeaderEnabled}
               onChange={handleFrameTableGroupHeaderToggle}
               aria-label={t('settings:display.frameTable.groupHeader')}

@@ -134,7 +134,6 @@ export function RemoteAccessSettingsCard({
             description={t('system.remoteAccessLoginRequired')}
             control={(
               <Switch
-                size="sm"
                 isSelected={settings.allowPublicViewing}
                 isDisabled={isSaving}
                 onChange={(enabled) => onChange({ ...settings, allowPublicViewing: enabled })}

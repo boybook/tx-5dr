@@ -1803,7 +1803,6 @@ export const SystemSettings = forwardRef<
                             isSelected={desktopHttpsEnabled}
                             onChange={setDesktopHttpsEnabled}
                             isDisabled={isSaving || desktopHttpsBusy}
-                            size="sm"
                           >
                             <Switch.Content>
                               <Switch.Control>
@@ -1941,7 +1940,6 @@ export const SystemSettings = forwardRef<
                             isSelected={desktopHttpsRedirectExternalHttp}
                             onChange={setDesktopHttpsRedirectExternalHttp}
                             isDisabled={isSaving || desktopHttpsBusy}
-                            size="sm"
                           >
                             <Switch.Content>
                               <Switch.Control>
@@ -2292,7 +2290,6 @@ export const SystemSettings = forwardRef<
                 isSelected={decodeWhileTransmitting}
                 onChange={setDecodeWhileTransmitting}
                 isDisabled={isSaving}
-                size="sm"
               >
                 <Switch.Content>
                   <Switch.Control className={decodeWhileTransmitting ? 'bg-warning' : undefined}>
@@ -2354,7 +2351,6 @@ export const SystemSettings = forwardRef<
                 isSelected={spectrumWhileTransmitting}
                 onChange={setSpectrumWhileTransmitting}
                 isDisabled={isSaving}
-                size="sm"
               >
                 <Switch.Content>
                   <Switch.Control className={spectrumWhileTransmitting ? 'bg-success' : undefined}>
@@ -2709,7 +2705,6 @@ export const SystemSettings = forwardRef<
                 isSelected={pskrConfig?.enabled ?? false}
                 onChange={(enabled) => updatePskrConfig({ enabled })}
                 isDisabled={isSaving || !pskrConfig}
-                size="sm"
               >
                 <Switch.Content>
                   <Switch.Control className={pskrConfig?.enabled ? 'bg-success' : undefined}>
@@ -2855,7 +2850,6 @@ export const SystemSettings = forwardRef<
                         isSelected={pskrConfig.useTestServer}
                         onChange={(v) => updatePskrConfig({ useTestServer: v })}
                         isDisabled={isSaving}
-                        size="sm"
                       >
                         <Switch.Content>
                           <Switch.Control className={pskrConfig.useTestServer ? 'bg-warning' : undefined}>
@@ -2883,7 +2877,6 @@ export const SystemSettings = forwardRef<
                 isSelected={pskrReception?.enabled ?? false}
                 onChange={(enabled) => setPskrReception((current) => (current ? { ...current, enabled } : current))}
                 isDisabled={isSaving || !pskrReception}
-                size="sm"
               >
                 <Switch.Content>
                   <Switch.Control className={pskrReception?.enabled ? 'bg-success' : undefined}>
