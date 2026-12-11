@@ -1008,7 +1008,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         }}
                         min="-1000"
                         max="1000"
-                        endContent={<span className="text-small text-muted/75">ms</span>}
+                        endContent={<span className="text-sm text-muted/75">ms</span>}
                         size="sm"
                         className="w-40"
                       />
@@ -1137,8 +1137,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         textValue={`${item.mfgName} ${item.modelName}`}
                       >
                         <div className="flex justify-between items-center">
-                          <span className="text-small">{item.mfgName} {item.modelName}</span>
-                          <span className="text-tiny text-muted/75">ID: {item.rigModel}</span>
+                          <span className="text-sm">{item.mfgName} {item.modelName}</span>
+                          <span className="text-xs text-muted/75">ID: {item.rigModel}</span>
                         </div>
                       </AutocompleteItem>
                     )}
@@ -1250,7 +1250,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         )
                       )}
                       endContent={selectedSerialPortDisplay?.details ? (
-                        <span className="pointer-events-none hidden max-w-[min(42vw,32rem)] truncate whitespace-nowrap text-small text-muted/75 md:inline">
+                        <span className="pointer-events-none hidden max-w-[min(42vw,32rem)] truncate whitespace-nowrap text-sm text-muted/75 md:inline">
                           ({selectedSerialPortDisplay.details})
                         </span>
                       ) : undefined}
@@ -1260,9 +1260,9 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         return (
                           <AutocompleteItem key={item.path} textValue={item.path}>
                             <div className="flex flex-col gap-0.5 py-0.5">
-                              <span className="text-small truncate">{display.title}</span>
+                              <span className="text-sm truncate">{display.title}</span>
                               {display.details && (
-                                <span className="text-tiny text-muted/75 truncate">{display.details}</span>
+                                <span className="text-xs text-muted/75 truncate">{display.details}</span>
                               )}
                             </div>
                           </AutocompleteItem>
@@ -1422,7 +1422,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         }}
                         min="-1000"
                         max="1000"
-                        endContent={<span className="text-small text-muted/75">ms</span>}
+                        endContent={<span className="text-sm text-muted/75">ms</span>}
                         size="sm"
                         className="w-40"
                       />
@@ -1795,7 +1795,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         }}
                         min="-1000"
                         max="1000"
-                        endContent={<span className="text-small text-muted/75">ms</span>}
+                        endContent={<span className="text-sm text-muted/75">ms</span>}
                         size="sm"
                         className="w-40"
                       />
@@ -1888,7 +1888,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       }}
                       min="-1000"
                       max="1000"
-                      endContent={<span className="text-small text-muted/75">ms</span>}
+                      endContent={<span className="text-sm text-muted/75">ms</span>}
                       size="sm"
                       className="w-40"
                     />

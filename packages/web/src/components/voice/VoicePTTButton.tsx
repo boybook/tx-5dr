@@ -679,7 +679,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
             ref={buttonRef}
             type="button"
             className={`
-              h-full w-full rounded-large px-2 flex flex-col items-center justify-center
+              h-full w-full rounded-2xl px-2 flex flex-col items-center justify-center
               transition-all duration-150 select-none touch-none
               font-bold whitespace-nowrap
               [-webkit-touch-callout:none] [-webkit-user-select:none]
@@ -760,7 +760,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
 
         <div
           className={`
-            relative h-full w-3.5 shrink-0 rounded-large p-[2px] overflow-hidden md:w-4
+            relative h-full w-3.5 shrink-0 rounded-2xl p-[2px] overflow-hidden md:w-4
             transition-colors duration-150
             ${meterContainerClass}
           `}
@@ -772,7 +772,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
           aria-valuenow={meterPercent}
           aria-valuetext={t('ptt.inputLevelAria', { percent: meterPercent })}
         >
-          <div className="relative h-full w-full rounded-medium bg-surface/75 dark:bg-default/10 overflow-hidden">
+          <div className="relative h-full w-full rounded-xl bg-surface/75 dark:bg-default/10 overflow-hidden">
             <div
               className={`
                 absolute inset-x-0 bottom-0 rounded-md transition-[height,opacity] duration-75 ease-out

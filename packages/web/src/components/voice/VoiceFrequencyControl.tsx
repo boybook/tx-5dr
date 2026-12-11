@@ -880,7 +880,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
             <ButtonGroup
               size="sm"
               variant="flat"
-              className={modeWriteWarning ? 'border-medium border-warning rounded-[calc(theme(borderRadius.small)_+_theme(borderWidth.medium))]' : undefined}
+              className={modeWriteWarning ? 'border-2 border-warning rounded-[calc(theme(borderRadius.small)_+_theme(borderWidth.medium))]' : undefined}
             >
               {radioModeOptions.map((mode) => {
                 const isSelected = selectedRadioMode === mode;

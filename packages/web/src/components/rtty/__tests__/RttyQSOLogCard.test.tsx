@@ -5,7 +5,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QSORecord, RttyConfig, RttyTxStatus } from '@tx5dr/contracts';
 import { createStorageStub } from '../../cw/__tests__/cwTestStorage';
@@ -36,7 +35,7 @@ import { rttyQsoDraftStore } from '../../../store/rttyQsoDraftStore';
 import { logRttyQso, registerRttyEsmStep } from '../rttyQsoActions';
 import { consumeLocallyLoggedQso } from '../../../utils/localQsoLog';
 
-const ui = () => <HeroUIProvider disableAnimation><RttyQSOLogCard /></HeroUIProvider>;
+const ui = () => <><RttyQSOLogCard /></>;
 
 async function logQso() {
   render(ui());

@@ -142,7 +142,7 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
       placement="center"
       scrollBehavior="inside"
       classNames={{
-        base: 'm-0 h-[100dvh] max-h-[100dvh] rounded-none sm:m-4 sm:h-auto sm:max-h-[90dvh] sm:rounded-large',
+        base: 'm-0 h-[100dvh] max-h-[100dvh] rounded-none sm:m-4 sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl',
         body: 'min-h-0',
       }}
     >

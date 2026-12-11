@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@tx5dr/core';
 
@@ -56,7 +55,7 @@ beforeEach(() => {
   window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const mount = () => render(<HeroUIProvider disableAnimation><VoiceFrequencyControl /></HeroUIProvider>);
+const mount = () => render(<><VoiceFrequencyControl /></>);
 
 describe('voice mode retry controls', () => {
   it('keeps warning buttons usable and retries with frequency plus mode', async () => {
@@ -83,7 +82,7 @@ describe('voice mode retry controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AM' }));
     await waitFor(() => expect(mocks.showError).toHaveBeenCalled());
     mocks.core.writeRadioMode = true;
-    view.rerender(<HeroUIProvider disableAnimation><VoiceFrequencyControl /></HeroUIProvider>);
+    view.rerender(<><VoiceFrequencyControl /></>);
     expect(screen.getByRole('button', { name: 'USB' }).className).toContain('bg-accent');
     expect(screen.getByRole('button', { name: 'AM' }).className).not.toContain('bg-accent');
   });

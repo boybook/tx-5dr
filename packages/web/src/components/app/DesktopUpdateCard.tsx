@@ -17,7 +17,7 @@ const CARD_DESC_CLASS = 'text-sm leading-6 text-muted';
 const SUBTITLE_CLASS = 'text-sm font-medium text-foreground';
 const SUBDESC_CLASS = 'text-xs leading-5 text-muted';
 const MUTED_CLASS = 'text-xs leading-5 text-muted/75';
-const SOFT_PANEL_CLASS = 'rounded-medium bg-default-soft px-3 py-3 dark:bg-default/5';
+const SOFT_PANEL_CLASS = 'rounded-xl bg-default-soft px-3 py-3 dark:bg-default/5';
 
 interface DesktopUpdateState extends Omit<SystemUpdateStatus, 'currentDigest' | 'latestDigest'> {
   checking?: boolean;
@@ -300,7 +300,7 @@ export function DesktopUpdateCard() {
               value={desktopUpdateStatus?.targetChannel ?? desktopUpdateStatus?.channel ?? 'nightly'}
               disabled={!desktopUpdateStatus?.channelEditable || desktopUpdatePhase === 'installing' || desktopUpdateBusyAction === 'channel'}
               onChange={event => void handleChannelChange(event.target.value as 'release' | 'nightly')}
-              className="rounded-medium bg-default px-3 py-2 text-foreground">
+              className="rounded-xl bg-default px-3 py-2 text-foreground">
               <option value="release">{t('system.updateStableRecommended')}</option>
               <option value="nightly">{t('system.desktopUpdateChannelNightly')}</option>
             </select>
@@ -387,7 +387,7 @@ export function DesktopUpdateCard() {
           </div>
 
           {desktopRecentCommits.length > 0 && (
-            <div className="rounded-medium border border-separator bg-surface px-3 py-3">
+            <div className="rounded-xl border border-separator bg-surface px-3 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className={SUBTITLE_CLASS}>{t('system.desktopUpdateRecentCommitsTitle')}</p>
@@ -407,7 +407,7 @@ export function DesktopUpdateCard() {
               {desktopUpdateExpanded && (
                 <div className="mt-3 space-y-2">
                   {desktopRecentCommits.map((commit) => (
-                    <div key={`${commit.id}-${commit.publishedAt || commit.shortId}`} className="rounded-medium border border-separator bg-default-soft px-3 py-3 dark:bg-default/5">
+                    <div key={`${commit.id}-${commit.publishedAt || commit.shortId}`} className="rounded-xl border border-separator bg-default-soft px-3 py-3 dark:bg-default/5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className={SUBTITLE_CLASS}>
                           {commit.title || t('system.desktopUpdateNoSummary')}
@@ -444,7 +444,7 @@ export function DesktopUpdateCard() {
           </p>
 
           {desktopUpdatePhase === 'downloading' && desktopUpdateProgress && (
-            <div className="rounded-medium border border-separator bg-surface px-3 py-3">
+            <div className="rounded-xl border border-separator bg-surface px-3 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className={SUBTITLE_CLASS}>{t('system.desktopUpdateDownloading')}</p>
                 <Chip size="sm" color="primary" variant="flat">{desktopUpdateProgressLabel}</Chip>

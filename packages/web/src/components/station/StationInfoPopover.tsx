@@ -92,7 +92,7 @@ function useStationVersion(enabled: boolean): { version: string | null; loading:
 }
 
 const InfoRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="flex items-baseline justify-between gap-3 text-tiny">
+  <div className="flex items-baseline justify-between gap-3 text-xs">
     <span className="shrink-0 text-muted">{label}</span>
     <span className="min-w-0 truncate text-right text-foreground">{children}</span>
   </div>
@@ -197,7 +197,7 @@ export const StationInfoPopover: React.FC = () => {
       <PopoverContent>
         <div className="p-3 w-72 max-h-[28rem] overflow-y-auto">
           <div className="flex items-center gap-2 mb-2">
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-medium ${isRemote ? 'bg-violet-500/10 text-violet-500' : 'bg-accent/10 text-accent'}`}>
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${isRemote ? 'bg-violet-500/10 text-violet-500' : 'bg-accent/10 text-accent'}`}>
               <FontAwesomeIcon icon={kindIcon} className="text-sm" />
             </span>
             <div className="min-w-0 flex-1">
@@ -209,7 +209,7 @@ export const StationInfoPopover: React.FC = () => {
                   <span className="text-muted text-xs">{name}</span>
                 )}
               </div>
-              {inDesktopShell && <p className="truncate text-tiny text-muted">{kindLabel}</p>}
+              {inDesktopShell && <p className="truncate text-xs text-muted">{kindLabel}</p>}
             </div>
             {isAdmin && (
               <Button
@@ -338,7 +338,7 @@ export const StationInfoPopover: React.FC = () => {
                 )}
                 {showVersion && (
                   <InfoRow label={t('tag.version')}>
-                    {version ?? <Skeleton className="ml-auto h-3 w-14 rounded-small" />}
+                    {version ?? <Skeleton className="ml-auto h-3 w-14 rounded-lg" />}
                   </InfoRow>
                 )}
               </div>

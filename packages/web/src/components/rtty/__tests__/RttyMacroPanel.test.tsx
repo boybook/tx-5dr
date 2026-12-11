@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyboardMessagePanel, RttyTxStatus } from '@tx5dr/contracts';
 import type { RttyTranscript } from '../../../hooks/useRtty';
@@ -70,7 +69,7 @@ function makePanel(slotCount = 3): KeyboardMessagePanel {
   };
 }
 
-const ui = () => <HeroUIProvider disableAnimation><RttyMacroPanel /></HeroUIProvider>;
+const ui = () => <><RttyMacroPanel /></>;
 
 async function mountPanel() {
   const view = render(ui());

@@ -1156,7 +1156,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
 
   return (
     <div 
-      className="radio-operator-card relative border border-border dark:border-border/60 rounded-large overflow-hidden transition-all duration-300 ease-in-out cursor-default select-none"
+      className="radio-operator-card relative border border-border dark:border-border/60 rounded-2xl overflow-hidden transition-all duration-300 ease-in-out cursor-default select-none"
       style={{
         transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
         boxShadow: `0 0 0 2px ${operators.length > 1 && currentOperatorId === operatorStatus.id ? 'rgba(255, 166, 0, 0.5)' : 'transparent'}, var(--radio-operator-shadow)`

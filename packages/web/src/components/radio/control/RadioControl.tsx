@@ -119,7 +119,7 @@ const ToolbarIconTooltip: React.FC<{
     {children}
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-[11px] text-foreground shadow-medium opacity-0 transition-opacity duration-150 group-hover/toolbar-tooltip:opacity-100"
+      className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-[11px] text-foreground shadow-md opacity-0 transition-opacity duration-150 group-hover/toolbar-tooltip:opacity-100"
     >
       {label}
     </div>

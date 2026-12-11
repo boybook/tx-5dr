@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesktopStationsState } from '@tx5dr/contracts';
 
@@ -50,7 +49,7 @@ function installBridge(state: DesktopStationsState) {
 async function renderPage(search: string) {
   window.history.replaceState(null, '', `/station-manager.html${search}`);
   await act(async () => {
-    render(<HeroUIProvider disableAnimation><StationManagerPage /></HeroUIProvider>);
+    render(<><StationManagerPage /></>);
   });
 }
 

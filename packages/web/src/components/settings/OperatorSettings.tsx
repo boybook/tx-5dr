@@ -408,7 +408,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
         const draftValue = fieldDrafts[key] ?? value;
 
         return (
-          <div className="rounded-medium border border-separator bg-default-soft px-3 py-2">
+          <div className="rounded-xl border border-separator bg-default-soft px-3 py-2">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <span className="text-xs text-muted">{label}</span>
@@ -493,7 +493,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
           {/* 通联日志同步 */}
           {syncProviderNames.length > 0 && (
             <div
-              className="rounded-medium border border-separator bg-default-soft px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-default transition-colors"
+              className="rounded-xl border border-separator bg-default-soft px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-default transition-colors"
               onClick={() => openSyncModal(operator.myCallsign)}
             >
               <div>
@@ -786,7 +786,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
         description={t('settings.subtitle')}
       >
         {error && (
-          <div className="rounded-large border border-danger/30 bg-danger-soft px-4 py-3">
+          <div className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3">
             <p className="text-danger-soft-foreground text-sm">{error}</p>
           </div>
         )}

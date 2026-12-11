@@ -484,7 +484,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
           base: isMobile
             ? undefined
             : 'sm:mx-3 sm:my-3 w-[calc(100vw-1.5rem)] max-w-5xl h-[min(800px,calc(100dvh-1.5rem))] max-h-[calc(100dvh-1.5rem)]',
-          body: `flex flex-col p-0 min-h-0 overflow-hidden ${isMobile || usesModalFooterSave ? 'rounded-none' : 'rounded-b-large'}`,
+          body: `flex flex-col p-0 min-h-0 overflow-hidden ${isMobile || usesModalFooterSave ? 'rounded-none' : 'rounded-b-2xl'}`,
           header: "border-b border-separator px-3 sm:px-6 py-3 sm:py-4",
           footer: "border-t border-separator px-3 sm:px-6 py-3 sm:py-4",
         }}

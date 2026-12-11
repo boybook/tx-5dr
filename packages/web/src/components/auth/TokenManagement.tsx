@@ -811,7 +811,7 @@ export function TokenManagement() {
         return (
           <div className="space-y-2">
             {tokens.length === 0 && (
-              <p className="rounded-large border border-separator bg-surface px-4 py-8 text-center text-sm text-muted">{t('auth:token.noTokens')}</p>
+              <p className="rounded-2xl border border-separator bg-surface px-4 py-8 text-center text-sm text-muted">{t('auth:token.noTokens')}</p>
             )}
             {activeTokens.map((token) => (
               <TokenCard

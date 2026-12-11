@@ -6,7 +6,6 @@
 import React from 'react';
 import { EventEmitter } from 'node:events';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStorageStub } from './cwTestStorage';
 
@@ -39,9 +38,9 @@ import { setCWQSOHisCallsign, useCWQSODraft } from '../../../store/cwQsoDraftSto
 const LISTENING_STATUS = { enabled: true, state: 'listening', active: true, running: true, updatedAt: 1 };
 
 const ui = () => (
-  <HeroUIProvider disableAnimation>
+  <>
     <CWDecoderProvider><CWDecoderPanel /></CWDecoderProvider>
-  </HeroUIProvider>
+  </>
 );
 
 function readHisCallsign() {

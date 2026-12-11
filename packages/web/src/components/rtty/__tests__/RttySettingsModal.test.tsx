@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RttyConfig } from '@tx5dr/contracts';
 import { rttyConfig, txStatus } from './rttyTestFixtures';
@@ -27,7 +26,7 @@ vi.mock('../../../hooks/useRtty', () => ({
 import { RttySettingsModal } from '../RttySettingsModal';
 
 const ui = (onClose = vi.fn()) => (
-  <HeroUIProvider disableAnimation><RttySettingsModal isOpen onClose={onClose} /></HeroUIProvider>
+  <><RttySettingsModal isOpen onClose={onClose} /></>
 );
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 

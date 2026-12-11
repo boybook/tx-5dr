@@ -27,6 +27,16 @@
   --default-ring-color: var(--focus);
 }
 
+/* Hides a scroll container's scrollbar; HeroUI v2 shipped this utility. */
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 :root {
   --app-viewport-height: 100vh;
   --bg-gray: #f5f5f5;

@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CWKeyerStatus, QSORecord } from '@tx5dr/contracts';
 import { createStorageStub } from './cwTestStorage';
@@ -36,7 +35,7 @@ import { CWQSOLogCard } from '../CWQSOLogCard';
 import { setCWQSOHisCallsign, setCWQSORrst, setCWQSOTrst, useCWQSODraft } from '../../../store/cwQsoDraftStore';
 
 const ui = (props: React.ComponentProps<typeof CWQSOLogCard> = {}) => (
-  <HeroUIProvider disableAnimation><CWQSOLogCard {...props} /></HeroUIProvider>
+  <><CWQSOLogCard {...props} /></>
 );
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;

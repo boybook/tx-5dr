@@ -57,8 +57,8 @@ const SETTINGS_SUBTITLE_CLASS = 'text-sm font-medium text-foreground';
 const SETTINGS_SUBDESC_CLASS = 'text-xs leading-5 text-muted';
 const SETTINGS_MUTED_CLASS = 'text-xs leading-5 text-muted/75';
 // Sub-panels inside a section card are tinted, never bordered (no nested cards).
-const SETTINGS_PANEL_CLASS = 'rounded-medium bg-default-soft px-3 py-3 dark:bg-default/5';
-const SETTINGS_METRIC_CLASS = 'rounded-medium bg-surface px-3 py-2 text-sm';
+const SETTINGS_PANEL_CLASS = 'rounded-xl bg-default-soft px-3 py-3 dark:bg-default/5';
+const SETTINGS_METRIC_CLASS = 'rounded-xl bg-surface px-3 py-2 text-sm';
 
 interface NtpServerDraftItem {
   id: string;
@@ -1661,7 +1661,7 @@ export const SystemSettings = forwardRef<
     <SettingsPage title={t('system.title')} description={t('system.description')}>
       {/* 错误提示 */}
       {error && (
-        <div className="order-1 rounded-medium border border-danger/30 bg-danger-soft px-4 py-3">
+        <div className="order-1 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3">
           <p className="text-sm text-danger-soft-foreground">{error}</p>
         </div>
       )}
@@ -1756,7 +1756,7 @@ export const SystemSettings = forwardRef<
                       <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.desktopHttpsScenarioDesktopTitle')}</p>
                       <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.desktopHttpsScenarioDesktopDesc')}</p>
                     </div>
-                    <div className="rounded-medium bg-accent-soft/60 px-3 py-3 dark:bg-accent/10">
+                    <div className="rounded-xl bg-accent-soft/60 px-3 py-3 dark:bg-accent/10">
                       <p className={SETTINGS_MUTED_CLASS}>02</p>
                       <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.desktopHttpsScenarioLanTitle')}</p>
                       <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.desktopHttpsScenarioLanDesc')}</p>
@@ -1820,7 +1820,7 @@ export const SystemSettings = forwardRef<
                           />
                         </div>
 
-                        <div className="space-y-3 rounded-medium bg-surface px-3 py-3">
+                        <div className="space-y-3 rounded-xl bg-surface px-3 py-3">
                           <div>
                             <p className={SETTINGS_SUBTITLE_CLASS}>
                               {desktopHttpsMode === 'self-signed'
@@ -2702,7 +2702,7 @@ export const SystemSettings = forwardRef<
                   </div>
 
                   {pskrStatus?.lastError && (
-                    <div className="rounded-medium border border-danger/30 bg-danger-soft px-3 py-2">
+                    <div className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2">
                       <p className="text-sm text-danger-soft-foreground">{pskrStatus.lastError}</p>
                     </div>
                   )}
@@ -2744,7 +2744,7 @@ export const SystemSettings = forwardRef<
                       ))}
                     </Select>
 
-                    <div className="flex items-center justify-between gap-3 rounded-medium bg-surface px-3 py-3">
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-3">
                       <div>
                         <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.testServer')}</p>
                         <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.testServerDesc')}</p>

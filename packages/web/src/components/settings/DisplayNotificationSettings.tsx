@@ -156,7 +156,7 @@ export const DisplayNotificationSettings = forwardRef<
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <div
-            className="h-8 w-8 shrink-0 rounded-medium border border-separator"
+            className="h-8 w-8 shrink-0 rounded-xl border border-separator"
             style={{ backgroundColor: currentColor }}
           />
           <Input
@@ -238,7 +238,7 @@ export const DisplayNotificationSettings = forwardRef<
 
     return (
       <div
-        className={`flex flex-col gap-1 rounded-medium border p-2 ${theme === 'dark' ? 'border-zinc-700 bg-zinc-950 text-zinc-100' : 'border-zinc-200 bg-white text-zinc-900'}`}
+        className={`flex flex-col gap-1 rounded-xl border p-2 ${theme === 'dark' ? 'border-zinc-700 bg-zinc-950 text-zinc-100' : 'border-zinc-200 bg-white text-zinc-900'}`}
       >
         {previewRows.map((row) => (
           <div

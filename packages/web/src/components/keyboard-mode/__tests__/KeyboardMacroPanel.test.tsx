@@ -6,7 +6,6 @@
  */
 import React, { useCallback } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { faKeyboard } from '@fortawesome/free-solid-svg-icons';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyboardMessagePanel, KeyboardMessageSlot } from '@tx5dr/contracts';
@@ -100,7 +99,7 @@ function Harness({ onPlay, isActive = false, onStop = () => {}, layout, embedded
 }
 
 const mount = (props: React.ComponentProps<typeof Harness>) => render(
-  <HeroUIProvider disableAnimation><Harness {...props} /></HeroUIProvider>,
+  <><Harness {...props} /></>,
 );
 
 beforeEach(() => {
@@ -145,7 +144,7 @@ describe('KeyboardMacroPanel', () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ color: 'warning', title: 'radio:test.placeholderMissingTitle' }));
 
     const onStop = vi.fn();
-    view.rerender(<HeroUIProvider disableAnimation><Harness onPlay={onPlay} isActive onStop={onStop} /></HeroUIProvider>);
+    view.rerender(<><Harness onPlay={onPlay} isActive onStop={onStop} /></>);
     fireEvent.keyDown(window, { key: 'F3', code: 'F3' });
     expect(onPlay).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });

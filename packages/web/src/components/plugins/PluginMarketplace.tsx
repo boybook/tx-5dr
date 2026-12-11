@@ -559,13 +559,13 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
         )}
 
         {!isLoading && !loadError && catalog && allItems.length === 0 && (
-          <div className="rounded-large border border-dashed border-separator px-4 py-10 text-center text-sm text-muted/75">
+          <div className="rounded-2xl border border-dashed border-separator px-4 py-10 text-center text-sm text-muted/75">
             {t('plugins.marketEmpty', 'No marketplace plugins are available.')}
           </div>
         )}
 
         {ready && (
-          <div className="grid min-h-0 flex-1 overflow-hidden rounded-large border border-separator bg-surface max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)]">
+          <div className="grid min-h-0 flex-1 overflow-hidden rounded-2xl border border-separator bg-surface max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)]">
             <aside className="flex min-h-0 flex-col border-separator max-lg:border-b lg:border-r">
               <div className="flex shrink-0 items-center gap-1 p-2">
                 <Input
@@ -806,7 +806,7 @@ const MarketplaceNotice: React.FC<{
 }> = ({ color, title, children }) => {
   const style = NOTICE_STYLE[color];
   return (
-    <div className={`flex gap-2 rounded-medium px-3 py-2 text-xs leading-5 ${style.className}`}>
+    <div className={`flex gap-2 rounded-xl px-3 py-2 text-xs leading-5 ${style.className}`}>
       <FontAwesomeIcon icon={style.icon} className="mt-1 shrink-0" />
       <p>
         <span className="font-semibold">{title}</span>
@@ -937,7 +937,7 @@ const MarketplacePermissionSection: React.FC<{ permissions: PluginPermission[] }
       >
         {t('plugins.marketPermissions', 'Requested permissions')}
       </MarketplaceSectionTitle>
-      <ul className="flex flex-col gap-2 rounded-medium border border-warning/30 px-3 py-2">
+      <ul className="flex flex-col gap-2 rounded-xl border border-warning/30 px-3 py-2">
         {permissions.map((permission) => {
           const key = getPermissionI18nKey(permission);
           return (
@@ -1091,7 +1091,7 @@ const MarketplaceReadmeSection: React.FC<{ markdown: string; sourceUrl?: string 
       <div className="prose prose-sm dark:prose-invert max-w-none text-foreground
                       prose-headings:scroll-mt-20 prose-headings:text-foreground prose-h1:text-lg prose-h2:text-base prose-h3:text-sm
                       prose-p:leading-6 prose-a:text-accent prose-code:text-foreground
-                      prose-pre:max-w-full prose-pre:overflow-x-auto prose-img:my-3 prose-img:max-h-80 prose-img:rounded-large prose-img:border prose-img:border-separator">
+                      prose-pre:max-w-full prose-pre:overflow-x-auto prose-img:my-3 prose-img:max-h-80 prose-img:rounded-2xl prose-img:border prose-img:border-separator">
         <ReactMarkdown
           components={{
             a: ({ href, children }) => {

@@ -99,7 +99,7 @@ export function RemoteAccessSettingsCard({
                 type="button"
                 disabled={isSaving}
                 onClick={() => selectPreset(preset)}
-                className={`rounded-medium border p-3 text-left transition ${settings.preset === preset ? 'border-accent bg-accent-soft dark:bg-accent/10' : 'border-separator bg-default-soft hover:border-border-tertiary'}`}
+                className={`rounded-xl border p-3 text-left transition ${settings.preset === preset ? 'border-accent bg-accent-soft dark:bg-accent/10' : 'border-separator bg-default-soft hover:border-border-tertiary'}`}
               >
                 <p className="text-sm font-medium text-foreground">{t(`system.remoteAccessPreset.${preset}.title`)}</p>
                 <p className="mt-1 text-xs leading-5 text-muted">{t(`system.remoteAccessPreset.${preset}.desc`)}</p>

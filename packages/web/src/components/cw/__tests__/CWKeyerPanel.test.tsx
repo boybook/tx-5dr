@@ -10,7 +10,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CWKeyerStatus, CWMessagePanel } from '@tx5dr/contracts';
 import { createStorageStub } from './cwTestStorage';
@@ -83,7 +82,7 @@ function activeStatus(overrides: Partial<CWKeyerStatus> = {}): CWKeyerStatus {
   } as CWKeyerStatus;
 }
 
-const ui = () => <HeroUIProvider disableAnimation><CWKeyerPanel /></HeroUIProvider>;
+const ui = () => <><CWKeyerPanel /></>;
 
 async function mountPanel() {
   const view = render(ui());

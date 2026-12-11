@@ -2676,7 +2676,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     }
 
     return (
-      <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-medium bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
+      <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-xl bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
         {shouldShowDigitalSpectrumWindowControl && (
           <Tooltip
             content={

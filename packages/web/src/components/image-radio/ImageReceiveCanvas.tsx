@@ -349,7 +349,7 @@ export function ImageReceiveCanvas() {
         </div>
       </div>
       <div className="pointer-events-none absolute inset-x-2 top-2 z-[2] flex items-start justify-between gap-2">
-        <div className="pointer-events-auto flex h-8 min-w-0 items-center gap-1 rounded-medium bg-black/70 px-1 text-xs text-white">
+        <div className="pointer-events-auto flex h-8 min-w-0 items-center gap-1 rounded-xl bg-black/70 px-1 text-xs text-white">
           {session ? <span className="max-w-36 truncate px-1 font-mono">{txActive ? `TX · ${txStatus?.mode ?? session.codecMode ?? t('auto')}` : `${session.codecMode ?? t('auto')} · ${session.receivedLines}`}</span> : null}
           {activeFaxCalibration ? <FaxCalibrationPopover calibration={activeFaxCalibration} width={session?.width ?? 1810} disabled={!canConfigure} onApply={(autoEnabled, phasePixels, clockPpm) => setFaxCalibration(activeFaxCalibration, autoEnabled, phasePixels, clockPpm)} onReset={() => resetFaxCalibration(activeFaxCalibration)} /> : null}
           <Button isIconOnly size="sm" variant="light" className="h-7 min-h-7 w-7 min-w-7 text-white data-[hover=true]:bg-white/15" isDisabled={!session || !currentOperatorId || isSaving} isLoading={isSaving} onPress={() => void handleSave()} aria-label={t('savePaper')} title={t('savePaper')}>

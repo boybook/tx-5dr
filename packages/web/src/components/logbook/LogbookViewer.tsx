@@ -2137,7 +2137,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         </div>
 
         {/* 统计信息 */}
-        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-2 text-xs md:text-small text-muted">
+        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-2 text-xs md:text-sm text-muted">
           <span>
             {hasFilters
               ? t('stats.filtered', { filtered: totalRecords, total: actualTotalRecords })

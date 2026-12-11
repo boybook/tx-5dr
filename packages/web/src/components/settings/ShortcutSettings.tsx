@@ -373,7 +373,7 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
 
         <SettingsSection>
           {SHORTCUT_GROUPS.map(group => (
-            <div key={group.titleKey} className="overflow-hidden first:rounded-t-large last:rounded-b-large">
+            <div key={group.titleKey} className="overflow-hidden first:rounded-t-2xl last:rounded-b-2xl">
               <div className="bg-default-soft px-4 py-2 text-xs font-medium text-muted">
                 {t(group.titleKey)}
               </div>

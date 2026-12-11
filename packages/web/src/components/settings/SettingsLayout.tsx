@@ -55,7 +55,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, descrip
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
     )}
-    <div className="divide-y divide-separator rounded-large border border-separator bg-surface">
+    <div className="divide-y divide-separator rounded-2xl border border-separator bg-surface">
       {children}
     </div>
   </section>

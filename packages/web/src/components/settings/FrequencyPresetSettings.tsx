@@ -325,7 +325,7 @@ export const FrequencyPresetSettings = forwardRef<
         classNames={{
           base: 'overflow-visible',
           table: 'min-w-full',
-          thead: 'sticky top-0 z-20 [&>tr:first-child]:shadow-small [&>tr:last-child]:hidden',
+          thead: 'sticky top-0 z-20 [&>tr:first-child]:shadow-sm [&>tr:last-child]:hidden',
           th: 'h-9 bg-default-soft py-1.5 text-muted',
           td: 'h-10 py-1.5',
         }}

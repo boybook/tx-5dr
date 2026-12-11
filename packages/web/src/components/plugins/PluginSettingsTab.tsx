@@ -257,7 +257,7 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
       </div>
 
       <div className={activeView === 'installed' ? '-mx-3 -mt-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4 pt-2 [&>*]:shrink-0' : 'hidden'}>
-        <div className="rounded-medium border border-separator bg-default-soft/70 px-3 py-2">
+        <div className="rounded-xl border border-separator bg-default-soft/70 px-3 py-2">
           <div className="grid grid-cols-[max-content_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1.5">
             <DirectoryField
               label={t('plugins.directoryLabel', 'Plugin directory')}
