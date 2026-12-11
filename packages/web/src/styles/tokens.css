@@ -4,7 +4,8 @@
  * The brand-level colors both HeroUI generations draw from. HeroUI v3 reads
  * them through the mapping below; HeroUI v2 still takes its copy from
  * heroui-v2-themes.cjs, and tokens.test.ts keeps the two equal. Change a
- * color in both files together.
+ * color in both files together. The plugin theme
+ * (packages/plugin-api/src/ui/theme.ts) follows the accent tokens.
  *
  * Only brand-level colors are tokens. v3 derives the rest (hover, soft,
  * field, border, default fills) from them, so secondary pages get the v3

@@ -131,7 +131,9 @@ v3 modal.
 `styles/tokens.css` holds the brand colors as `--tx-*` tokens: accent,
 background, foreground, surfaces, muted, separator and status colors. It maps
 them onto the v3 variables. v2 keeps its own copy in `heroui-v2-themes.cjs`,
-and `styles/tokens.test.ts` keeps the two equal. App code that adopts v3
+and `styles/tokens.test.ts` keeps the two equal. The plugin theme that the
+Host injects into plugin pages (`packages/plugin-api/src/ui/theme.ts`) takes
+its primary colors from the accent token; its own test checks that. App code that adopts v3
 classes may use the v3 color names v2 does not use (`surface`, `muted`,
 `accent`, `separator`, `default-soft` and others, registered in `index.css`).
 The shared names keep their v2 meaning until v2 is removed.
