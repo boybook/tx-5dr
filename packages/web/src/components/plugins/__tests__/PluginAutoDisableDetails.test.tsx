@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginStatus } from '@tx5dr/contracts';
 import zh from '../../../i18n/locales/zh/settings.json';
 import { PluginAutoDisableDetails } from '../PluginAutoDisableDetails';
-import { PluginCard } from '../PluginList';
+import { PluginUsageChip } from '../PluginUsageChip';
+import { getPluginUsageState } from '../pluginUsageState';
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...await importOriginal<typeof import('react-i18next')>(),
@@ -29,24 +30,16 @@ function plugin(overrides: Partial<PluginStatus> = {}): PluginStatus {
 }
 
 describe('PluginAutoDisableDetails', () => {
-  it('keeps the detail trigger, plugin selection and enable switch as separate controls', async () => {
+  it('shows the failure details in place of the usage chip of an auto-disabled plugin', async () => {
     const user = userEvent.setup();
-    const select = vi.fn();
-    const toggle = vi.fn();
     const status = plugin();
-    render(<PluginCard plugin={status} selected={false} onSelect={select} onToggle={toggle} />);
+    const usage = getPluginUsageState(status, null);
+    expect(usage).toMatchObject({ state: 'off', reason: 'auto-disabled' });
+    render(<PluginUsageChip plugin={status} usage={usage} />);
     await user.click(screen.getByRole('button', { name: zh.plugins.disableDetailsAction }));
     expect(await screen.findByText(zh.plugins.disableDetailsTitle)).toBeTruthy();
-    expect(select).not.toHaveBeenCalled();
-    expect(toggle).not.toHaveBeenCalled();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText(zh.plugins.disableDetailsTitle)).toBeNull());
-    await user.click(screen.getByRole('button', { name: /diagnostic-plugin/ }));
-    expect(select).toHaveBeenCalledWith(status);
-    select.mockClear();
-    await user.click(screen.getByRole('switch'));
-    expect(toggle).toHaveBeenCalledWith(status, false);
-    expect(select).not.toHaveBeenCalled();
   });
   it('opens with the keyboard and shows the exact triggering error without a positive error count', async () => {
     const user = userEvent.setup();

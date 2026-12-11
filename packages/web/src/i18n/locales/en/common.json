@@ -307,6 +307,36 @@
   "system": {
     "title": "System Settings",
     "description": "Configure system-level feature options.",
+    "advancedOptions": "Advanced options",
+    "pages": {
+      "remoteAccess": {
+        "title": "Remote Access",
+        "description": "Choose whether other devices can reach this station, and set up the desktop app's browser HTTPS entry."
+      },
+      "realtimeAudio": {
+        "title": "Monitoring / Voice Server",
+        "description": "Choose the realtime audio path browsers use to listen and to transmit voice."
+      },
+      "decodeTime": {
+        "title": "Decoding & Time",
+        "description": "Keep the clock accurate, tune how hard to decode, and guard against runaway repeated transmissions."
+      },
+      "dataSharing": {
+        "title": "Data Sharing",
+        "description": "Report your decodes to PSKReporter and see live who is hearing your signal."
+      },
+      "diagnostics": {
+        "title": "Diagnostics & Feedback",
+        "description": "Help the developers track down problems: anonymous statistics, log upload, log level and performance diagnostics."
+      }
+    },
+    "decodeSectionTitle": "Decoding",
+    "decodeAdvancedDesc": "FT8 / FT4 decode windows, decoding and spectrum while transmitting",
+    "transmitProtectionTitle": "Transmit Protection",
+    "realtimeAdvancedDesc": "External UDP address, port requirements and deployment troubleshooting",
+    "pskrAdvancedDesc": "Antenna information, report interval and test server",
+    "desktopHttpsAdvancedDesc": "Enable switch, certificate mode, port and certificate details",
+    "desktopAppTitle": "Desktop App",
     "anonymousTelemetryConsent": "You have not chosen whether to participate. No statistics are sent until you do.",
     "anonymousTelemetryUnavailable": "The statistics endpoint is not configured in this build, so no data can be sent.",
     "anonymousTelemetryEnabled": "Enabled",

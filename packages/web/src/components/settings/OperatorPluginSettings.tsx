@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@heroui/react';
 import type { PluginStatus } from '@tx5dr/contracts';
 import { api } from '@tx5dr/core';
 import { createLogger } from '../../utils/logger';
 import { pluginApi } from '../../utils/pluginApi';
 import { usePluginSnapshot } from '../../hooks/usePluginSnapshot';
 import { PluginStrategySelector } from '../plugins/PluginStrategySelector';
-import { isTransmitControlPlugin, isTransmitControlPluginPaused } from '../radio/operators/radioOperatorAutomation';
+import { openSettingsPage } from '../plugins/openSettingsPage';
+import { getPluginSettingsPage } from '../plugins/pluginSettingsPage';
 import {
   arePluginSettingValuesEqual,
   getPluginSettingValidationIssue,
@@ -16,7 +18,6 @@ import {
 import { PluginOperatorSettingsForm, getDefaultOperatorPluginSettings } from '../plugins/PluginOperatorSettingsForm';
 import { useSettingsDraft } from './settingsDraft';
 import { SettingsList, SettingsRow } from './SettingsLayout';
-import { resolvePluginName } from '../../utils/pluginLocales';
 
 const logger = createLogger('OperatorPluginSettings');
 
@@ -55,10 +56,12 @@ const hasValidationIssue = (plugin: PluginStatus, current: Record<string, unknow
 };
 
 /**
- * Operator-scope plugin settings, shown inside an operator card.
+ * An operator's QSO settings inside its operator card: the owner's rows, the QSO workflow
+ * and the chosen workflow's own settings, plus one row that points to the automation
+ * plugins page, where every other plugin is set up.
  *
- * Field changes are a settings draft (see settingsDraft.tsx): the settings dialog's save button saves them.
- * Choosing a strategy and pausing automation are actions, so they still apply at once.
+ * Workflow field changes are a settings draft (see settingsDraft.tsx): the settings
+ * dialog's save button saves them. Choosing a workflow applies at once.
  * Data: GET /api/plugins/operators/:operatorId; saved with PUT /api/plugins/:name/operator/:id/settings.
  */
 export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ operatorId, onInvalid, leadingRows }) => {
@@ -67,25 +70,27 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
   const plugins = pluginSnapshot.plugins;
   const [settingsMap, setSettingsMap] = useState<SettingsMap>({});
   const [originalSettingsMap, setOriginalSettingsMap] = useState<SettingsMap>({});
-  const [pausingMap, setPausingMap] = useState<Record<string, boolean>>({});
-  const [pauseErrorMap, setPauseErrorMap] = useState<Record<string, string>>({});
   const [currentStrategy, setCurrentStrategy] = useState('standard-qso');
 
-  // Enabled plugins with operator-scope settings
-  const relevantPlugins = useMemo(() => plugins.filter(p =>
-    (
-      (p.type === 'strategy'
-        ? (p.assignedOperatorIds?.includes(operatorId) ?? false)
-        : p.enabled)
-    ) && Object.values(p.settings ?? {}).some(d => d.scope === 'operator' && !d.hidden)
+  // The workflow assigned to this operator, when it has operator-scope settings.
+  const strategyPlugins = useMemo(() => plugins.filter(p =>
+    p.type === 'strategy'
+    && (p.assignedOperatorIds?.includes(operatorId) ?? false)
+    && Object.values(p.settings ?? {}).some(d => d.scope === 'operator' && !d.hidden)
   ), [plugins, operatorId]);
+  const enabledAutomationPluginCount = plugins.filter((plugin) => (
+    plugin.type === 'utility'
+    && plugin.enabled
+    && !plugin.autoDisabled
+    && getPluginSettingsPage(plugin) === 'plugins_automation'
+  )).length;
   const settingsRef = useRef(settingsMap);
   settingsRef.current = settingsMap;
   const originalRef = useRef(originalSettingsMap);
   originalRef.current = originalSettingsMap;
   const hasStrategyChoice = plugins.filter((plugin) => plugin.type === 'strategy').length > 1;
 
-  const dirtyPlugins = relevantPlugins.filter(plugin => (
+  const dirtyPlugins = strategyPlugins.filter(plugin => (
     isPluginDirty(plugin, settingsMap[plugin.name], originalSettingsMap[plugin.name])
   ));
   const isDirty = dirtyPlugins.length > 0;
@@ -97,7 +102,7 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
         setCurrentStrategy(res?.currentStrategy ?? 'standard-qso');
         const nextOriginal: SettingsMap = {};
 
-        relevantPlugins.forEach((plugin) => {
+        strategyPlugins.forEach((plugin) => {
           const remote = remoteMap[plugin.name] ?? {};
           const withDefaults: Record<string, unknown> = {};
           for (const [key, descriptor] of Object.entries(plugin.settings ?? {})) {
@@ -112,7 +117,7 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
         const prevSettings = settingsRef.current;
         const prevOriginal = originalRef.current;
         const nextSettings: SettingsMap = { ...nextOriginal };
-        relevantPlugins.forEach((plugin) => {
+        strategyPlugins.forEach((plugin) => {
           if (isPluginDirty(plugin, prevSettings[plugin.name], prevOriginal[plugin.name])) {
             nextSettings[plugin.name] = prevSettings[plugin.name];
           }
@@ -121,7 +126,7 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
         setSettingsMap(nextSettings);
       })
       .catch((err: unknown) => logger.error('Failed to load operator plugin settings', err));
-  }, [operatorId, pluginSnapshot.generation, relevantPlugins]);
+  }, [operatorId, pluginSnapshot.generation, strategyPlugins]);
 
   const handleChange = useCallback((pluginName: string, key: string, value: unknown) => {
     setSettingsMap(prev => ({
@@ -148,53 +153,6 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
     discard: () => setSettingsMap(originalSettingsMap),
   });
 
-  const handleTogglePause = useCallback(async (pluginName: string) => {
-    const plugin = relevantPlugins.find((entry) => entry.name === pluginName);
-    if (!plugin) {
-      return;
-    }
-    const nextPaused = !isTransmitControlPluginPaused(plugin, operatorId);
-    setPausingMap(prev => ({ ...prev, [pluginName]: true }));
-    setPauseErrorMap(prev => {
-      const next = { ...prev };
-      delete next[pluginName];
-      return next;
-    });
-    try {
-      await pluginApi.setOperatorPluginPaused(pluginName, operatorId, nextPaused);
-    } catch (err: unknown) {
-      logger.error('Failed to update automation pause state', err);
-      setPauseErrorMap(prev => ({
-        ...prev,
-        [pluginName]: err instanceof Error
-          ? err.message
-          : t('automation.pauseUpdateFailed', 'Failed to update automation pause state.'),
-      }));
-    } finally {
-      setPausingMap(prev => ({ ...prev, [pluginName]: false }));
-    }
-  }, [operatorId, relevantPlugins, t]);
-
-  const renderForm = (plugin: PluginStatus) => (
-    <PluginOperatorSettingsForm
-      key={plugin.name}
-      layout="rows"
-      plugin={plugin}
-      settings={settingsMap[plugin.name] ?? {}}
-      originalSettings={originalSettingsMap[plugin.name] ?? {}}
-      onChange={(key, value) => handleChange(plugin.name, key, value)}
-      canToggleAutomationPause={isTransmitControlPlugin(plugin)}
-      isAutomationPaused={isTransmitControlPluginPaused(plugin, operatorId)}
-      isAutomationPauseUpdating={pausingMap[plugin.name]}
-      onToggleAutomationPause={() => { void handleTogglePause(plugin.name); }}
-      automationPauseError={pauseErrorMap[plugin.name]}
-    />
-  );
-  const strategyPlugins = relevantPlugins.filter(plugin => plugin.type === 'strategy');
-  const otherPlugins = relevantPlugins.filter(plugin => plugin.type !== 'strategy');
-
-  // The QSO group: the owner's rows, the workflow choice, then the chosen workflow's own settings.
-  // Each other plugin gets a group of its own, headed by its name.
   return (
     <>
       <SettingsList title={t('plugins.operatorQsoGroup', 'QSO')}>
@@ -214,13 +172,28 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
             )}
           />
         )}
-        {strategyPlugins.map(renderForm)}
+        {strategyPlugins.map((plugin) => (
+          <PluginOperatorSettingsForm
+            key={plugin.name}
+            layout="rows"
+            plugin={plugin}
+            settings={settingsMap[plugin.name] ?? {}}
+            originalSettings={originalSettingsMap[plugin.name] ?? {}}
+            onChange={(key, value) => handleChange(plugin.name, key, value)}
+          />
+        ))}
       </SettingsList>
-      {otherPlugins.map(plugin => (
-        <SettingsList key={plugin.name} title={resolvePluginName(plugin.name, plugin.name)}>
-          {renderForm(plugin)}
-        </SettingsList>
-      ))}
+      <SettingsList>
+        <SettingsRow
+          label={t('plugins.operatorPluginsRow.label')}
+          description={t('plugins.operatorPluginsRow.description', { count: enabledAutomationPluginCount })}
+          control={(
+            <Button size="sm" variant="secondary" onPress={() => openSettingsPage('plugins_automation')}>
+              {t('plugins.operatorPluginsRow.open')}
+            </Button>
+          )}
+        />
+      </SettingsList>
     </>
   );
 };

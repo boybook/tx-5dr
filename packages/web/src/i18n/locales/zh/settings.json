@@ -432,21 +432,7 @@
   },
   "modal": {
     "title": "TX5DR 设置",
-    "subtitle": "配置应用程序的各种设置选项",
-    "tabOperator": "操作员",
-    "tabDisplay": "显示通知",
-    "tabRadioProfile": "电台配置",
-    "tabSystem": "系统设置",
-    "tabHelpImprove": "帮助改进",
-    "tabRigctld": "Rigctld 桥接",
-    "tabFrequencyPresets": "频率预设",
-    "tabTokens": "用户管理",
-    "defaultTab": "设置",
-    "radioProfileDesc1": "电台连接和音频设备在「电台配置 Profile」中设置。",
-    "radioProfileDesc2": "每个 Profile 包含独立的电台和音频配置，支持快速切换不同方案。",
-    "goToRadioProfile": "前往电台配置",
     "saveSettings": "保存设置",
-    "tabAbout": "关于",
     "saveFailed": "保存失败，请重试。"
   },
   "helpImprove": {
@@ -607,7 +593,9 @@
     "resumePlugin": "恢复",
     "pluginPausedHint": "此操作员的通联机制已暂停。",
     "pauseUpdateFailed": "更新通联机制暂停状态失败。",
-    "pluginRunState": "自动运行"
+    "pluginRunState": "自动运行",
+    "availablePlugins": "可用插件（{{count}}）",
+    "learnMore": "了解"
   },
   "plugins": {
     "tabTitle": "插件",
@@ -677,7 +665,6 @@
     "marketActionUpdate": "更新",
     "marketActionCancel": "取消",
     "marketActionUninstall": "卸载",
-    "marketActionOpenInstalled": "前往已安装",
     "marketInstallSuccessTitle": "插件已安装",
     "marketInstallSuccessDescription": "已安装 {{title}} {{version}}。",
     "marketUpdateSuccessTitle": "插件已更新",
@@ -894,7 +881,120 @@
     "marketVersionHistoryShowAll": "显示全部 {{count}} 个版本",
     "marketInstalledAtLabel": "安装时间",
     "operatorSettingsInvalid": "请先修正标出的插件设置，再保存。",
-    "operatorQsoGroup": "通联"
+    "operatorQsoGroup": "通联",
+    "marketActionOpenCard": "查看插件",
+    "usage": {
+      "off": "未开启",
+      "pending": "待设置",
+      "active": "生效中",
+      "paused": "已暂停",
+      "blocked": "不生效"
+    },
+    "pages": {
+      "operator": "操作员"
+    },
+    "cards": {
+      "builtIn": "内置",
+      "community": "社区",
+      "siteLevel": "站点级",
+      "perOperator": "按操作员",
+      "scene": "适合",
+      "limits": "不会",
+      "howTo": "了解用法",
+      "relations": "与其他功能的关系",
+      "enable": "开启",
+      "disable": "关闭插件",
+      "adminRequired": "需要管理员开启",
+      "adminRequiredHint": "开启或关闭插件需要管理员权限。请联系管理员开启后，再按操作员调整设置。",
+      "settings": "设置",
+      "goSetup": "去设置",
+      "collapse": "收起",
+      "moreOptions": "更多选项（{{count}}）",
+      "saveFailed": "保存失败，请重试。",
+      "actionFailed": "操作失败，请重试。",
+      "noOperator": "还没有可设置的操作员。",
+      "operatorSettingsTitle": "{{callsign}} 的设置",
+      "globalSettingsTitle": "全站设置",
+      "globalSettingsReadOnly": "这个插件还有全站设置，仅管理员可以修改。",
+      "pendingAutoCall": "插件已开启，但还没有为这个操作员设置要呼叫的条件，暂时不会自动呼叫。",
+      "pendingSwitch": "插件已开启，但“{{setting}}”还没打开，暂时不会起作用。",
+      "blockedTargetQueue": "当前通联机制“{{strategy}}”由目标队列决定呼叫对象，这个插件的自动呼叫不会执行。换回标准通联机制后即可生效。",
+      "blockedManualInitiation": "当前通联机制“{{strategy}}”只允许手动发起通联，这个插件不会自动起呼。",
+      "pendingNoOperator": "还没有操作员。先在“通联 › 操作员”中添加一个，这个插件才会为它工作。"
+    },
+    "automationPage": {
+      "title": "自动化插件",
+      "description": "这里的自动化能力都由插件提供，需要你自己开启后才会工作。内置插件和安装的社区插件都会列在这里。",
+      "openMarket": "浏览插件市场",
+      "communityEmpty": "还没有安装会自动操作的社区插件。可以在插件市场中查找。",
+      "strategyInUse": "使用中",
+      "strategySettingsHint": "所选通联机制的详细参数，在 操作员 › 更多设置 中调整。",
+      "groups": {
+        "strategy": {
+          "title": "通联机制",
+          "description": "决定一次 QSO 如何推进。每个操作员选择一种。"
+        },
+        "autocall": {
+          "title": "守候与自动起呼",
+          "description": "空闲时按你设定的条件呼叫，或守候特定电台。"
+        },
+        "selection": {
+          "title": "选台与过滤",
+          "description": "决定哪些电台会被考虑，以及谁更优先。"
+        },
+        "radio": {
+          "title": "电台控制",
+          "description": "按计划切换频率、波段等电台设置。"
+        },
+        "community": {
+          "title": "社区插件",
+          "description": "你安装的第三方插件。它们来自插件作者，而非 TX-5DR 内置。"
+        }
+      },
+      "order": {
+        "title": "同时命中时先呼谁",
+        "description": "多个自动呼叫插件在同一时隙都想呼叫时，优先级高的先呼；相同时按消息顺序决定。可在各插件的设置中调整优先级。",
+        "priority": "优先级 {{value}}",
+        "priorityUnknown": "未设置优先级"
+      }
+    },
+    "otherPage": {
+      "title": "其他插件",
+      "description": "这些插件不会自己发射，用来同步日志、联动其他软件等。",
+      "configureSync": "配置同步",
+      "empty": "没有其他插件。",
+      "groups": {
+        "logSync": {
+          "title": "日志同步",
+          "description": "把通联记录上传到在线日志平台，或从平台下载确认。"
+        },
+        "integration": {
+          "title": "与其他软件联动",
+          "description": "把通联与解码数据发送给其他软件。"
+        },
+        "other": {
+          "title": "其他",
+          "description": "其余插件。"
+        }
+      }
+    },
+    "marketPage": {
+      "title": "插件市场与管理",
+      "description": "安装、更新和卸载插件，查看插件目录与运行日志。插件的开启和设置在“自动化插件”与“其他插件”页面。",
+      "installedTitle": "已安装的社区插件",
+      "installedDescription": "来自插件市场或手动放入插件目录的插件。",
+      "installedEmpty": "还没有安装社区插件。",
+      "sourceMarketplace": "插件市场",
+      "sourceManual": "手动安装",
+      "manualHint": "手动安装的插件需在插件目录中更新或删除，然后重载插件。",
+      "manage": "更新或卸载",
+      "directoryTitle": "插件目录"
+    },
+    "operatorPluginsRow": {
+      "label": "插件设置",
+      "description": "已开启 {{count}} 个插件，在 插件 › 自动化插件 中查看和设置。",
+      "open": "打开"
+    }
   },
   "serverHealth": {
     "title": "服务器进程健康状态",
@@ -1149,5 +1249,95 @@
       "run-tuner-tune": "触发电台天调手动调谐，需电台支持并已启用天调。",
       "toggle-tuner-switch": "切换电台天调开关，需电台支持。"
     }
+  },
+  "nav": {
+    "search": "搜索设置",
+    "searchResults": "搜索结果",
+    "noResults": "没有找到与“{{query}}”相关的设置",
+    "back": "返回设置列表",
+    "discard": "撤销修改",
+    "savedHint": "修改后点击保存生效",
+    "confirmMessage": "“{{page}}”有尚未保存的修改。离开前要保存吗？",
+    "groups": {
+      "station": "我的电台",
+      "qso": "通联",
+      "plugins": "插件",
+      "interface": "界面",
+      "access": "站点与访问",
+      "integrations": "外部接入",
+      "advanced": "高级与维护"
+    },
+    "pages": {
+      "radio_profile": "电台与音频",
+      "station_info": "电台信息",
+      "operator": "操作员",
+      "frequency_presets": "频率预设",
+      "data_sharing": "数据共享",
+      "plugins_automation": "自动化插件",
+      "plugins_other": "其他插件",
+      "plugins_market": "插件市场与管理",
+      "display": "显示与提醒",
+      "shortcuts": "快捷键",
+      "remote_access": "远程访问",
+      "tokens": "用户与令牌",
+      "realtime_audio": "实时音频",
+      "rigctld": "Rigctld 桥接",
+      "openwebrx": "WebSDR 接收机",
+      "decode_time": "解码与时间",
+      "diagnostics": "诊断与反馈",
+      "about": "关于"
+    },
+    "keywords": {
+      "radio_profile": "电台 配置 Profile 串口 网络 ICOM WLAN TCI 声卡 音频 输入 输出 设备 连接",
+      "station_info": "台站 呼号 网格 QTH 地址 介绍 公开",
+      "operator": "操作员 呼号 网格 频率 发射 时隙 通联上限 策略 PTT",
+      "frequency_presets": "频率 预设 波段 FT8 FT4 语音",
+      "data_sharing": "PSKReporter 上报 接收 共享 日志 同步 QRZ LoTW Club Log UDP",
+      "plugins_automation": "自动化 守候 自动起呼 呼叫 CQ 定时 过滤 选台 策略 通联机制",
+      "plugins_other": "日志同步 UDP 广播 WSJT-X 联动 插件",
+      "plugins_market": "插件 市场 安装 更新 卸载 目录 日志 加载失败",
+      "display": "主题 颜色 高亮 通知 提醒 声音 桌面 关闭 托盘",
+      "shortcuts": "快捷键 键盘 按键",
+      "remote_access": "远程 访问 局域网 公网 HTTPS 证书 端口 密码",
+      "tokens": "用户 令牌 Token 权限 账号 登录",
+      "realtime_audio": "实时 音频 监听 语音 WebRTC UDP 传输",
+      "rigctld": "rigctld hamlib 桥接 外部软件 CAT",
+      "openwebrx": "OpenWebRX WebSDR SDR 接收机",
+      "decode_time": "NTP 时间 同步 时钟 解码 深度 窗口 发射 重复",
+      "diagnostics": "诊断 反馈 日志 级别 性能 CPU 帮助改进",
+      "about": "版本 更新 关于 许可"
+    }
+  },
+  "radioProfilePage": {
+    "description": "当前使用的电台连接与音频设备。新建、编辑或切换配置请在“管理电台配置”中进行。",
+    "manage": "管理电台配置",
+    "current": "当前配置",
+    "profileName": "配置名称",
+    "connection": "连接方式",
+    "radio": "电台型号",
+    "audioInput": "音频输入",
+    "audioOutput": "音频输出",
+    "audioFromRadio": "由电台提供",
+    "audioDefault": "系统默认设备",
+    "notes": "备注",
+    "none": "尚未选择电台配置",
+    "noneDesc": "在“管理电台配置”中新建一个配置，并设为当前配置。",
+    "all": "全部配置（{{count}}）",
+    "allDesc": "切换配置会断开当前电台并连接所选配置。",
+    "inUse": "使用中",
+    "status": {
+      "connected": "已连接",
+      "connecting": "连接中",
+      "reconnecting": "重连中",
+      "disconnected": "未连接",
+      "not_configured": "未配置电台",
+      "connection_lost": "连接丢失"
+    }
+  },
+  "dataSharingPage": {
+    "pluginsTitle": "日志同步与软件联动",
+    "pluginsDesc": "QRZ、LoTW、Club Log 等日志同步和 UDP 广播由插件提供。",
+    "pluginsRow": "查看已开启的同步服务，配置账号与上传方式",
+    "openPlugins": "前往设置"
   }
 }

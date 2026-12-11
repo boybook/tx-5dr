@@ -101,7 +101,12 @@ function contextNumber(context: Record<string, unknown> | undefined, key: string
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-export const HelpImproveSettings: React.FC = () => {
+interface HelpImproveSettingsProps {
+  /** Drop the page header: the sections are placed inside another settings page. */
+  embedded?: boolean;
+}
+
+export const HelpImproveSettings: React.FC<HelpImproveSettingsProps> = ({ embedded = false }) => {
   const { t } = useTranslation(['settings', 'common']);
   const [observabilityStatus, setObservabilityStatus] = useState<ObservabilityStatus | null>(null);
   const [observabilityEnabled, setObservabilityEnabled] = useState(true);
@@ -304,8 +309,8 @@ export const HelpImproveSettings: React.FC = () => {
         })
     : t('helpImprove.selectionUnavailable');
 
-  return (
-    <SettingsPage title={t('helpImprove.title')} description={t('helpImprove.description')}>
+  const sections = (
+    <>
       <SettingsSection
         title={(
           <span className="flex items-center gap-2">
@@ -649,6 +654,13 @@ export const HelpImproveSettings: React.FC = () => {
           />
         </SettingsBlock>
       </SettingsSection>
+    </>
+  );
+
+  if (embedded) return sections;
+  return (
+    <SettingsPage title={t('helpImprove.title')} description={t('helpImprove.description')}>
+      {sections}
     </SettingsPage>
   );
 };

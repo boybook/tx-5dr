@@ -13,6 +13,7 @@ import { useProfiles, useRadioConnectionState, useRadioActions } from '../../../
 import { RadioDeviceSettings, type RadioDeviceSettingsRef } from './RadioDeviceSettings';
 import { AudioDeviceSettings, type AudioDeviceSettingsRef } from './AudioDeviceSettings';
 import { PowerControlButton } from './PowerControlButton';
+import { getRadioTypeLabel } from './radioProfileLabels';
 import { matchAudioDeviceForRig } from './radioAudioDeviceMapping';
 import {
   isProfileRedactedForModal,
@@ -209,25 +210,6 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     };
   }, []);
 
-  // 获取电台类型显示文本
-  const getRadioTypeLabel = (config: HamlibConfig) => {
-    switch (config.type) {
-      case 'none': return t('connection.none');
-      case 'network': return config.network?.host && config.network?.port
-        ? `${t('profileModal.network')} | ${config.network.host}:${config.network.port}`
-        : t('profileModal.network');
-      case 'serial': return config.serial?.path
-        ? `${t('profileModal.serial')} | ${config.serial.path}`
-        : t('profileModal.serial');
-      case 'icom-wlan': return config.icomWlan?.ip
-        ? `ICOM WLAN | ${config.icomWlan.ip}`
-        : 'ICOM WLAN';
-      case 'tci': return config.tci?.host && config.tci?.port
-        ? `TCI / SunSDR | ${config.tci.host}:${config.tci.port}`
-        : 'TCI / SunSDR';
-      default: return t('profileModal.unknownType');
-    }
-  };
 
   // 获取指示器颜色：绿色=激活已连接，蓝色=激活未连接，灰色=非激活
   const getIndicatorColor = (profileId: string) => {
@@ -443,7 +425,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                                   )}
                                 </span>
                                 <span className="block text-xs text-muted truncate mt-0.5">
-                                  {getRadioTypeLabel(profile.radio)}
+                                  {getRadioTypeLabel(profile.radio, t)}
                                 </span>
                               </button>
                               {canManageThisProfile && (

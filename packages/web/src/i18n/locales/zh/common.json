@@ -307,6 +307,36 @@
   "system": {
     "title": "系统设置",
     "description": "配置系统级别的功能选项。",
+    "advancedOptions": "高级选项",
+    "pages": {
+      "remoteAccess": {
+        "title": "远程访问",
+        "description": "决定其他设备能否访问这台电台，以及桌面版的浏览器 HTTPS 入口。"
+      },
+      "realtimeAudio": {
+        "title": "监听 / 语音服务器",
+        "description": "选择浏览器收听和语音发射所用的实时音频链路。"
+      },
+      "decodeTime": {
+        "title": "解码与时间",
+        "description": "保持时钟准确，调整解码强度，并防止异常的重复发射。"
+      },
+      "dataSharing": {
+        "title": "数据共享",
+        "description": "把解码结果上报到 PSKReporter，并实时查看谁收到了你的信号。"
+      },
+      "diagnostics": {
+        "title": "诊断与反馈",
+        "description": "帮助开发者定位问题：匿名统计、日志上传、日志等级与性能诊断。"
+      }
+    },
+    "decodeSectionTitle": "解码",
+    "decodeAdvancedDesc": "FT8 / FT4 解码窗口、发射时解码与频谱",
+    "transmitProtectionTitle": "发射保护",
+    "realtimeAdvancedDesc": "外部 UDP 地址、端口要求与部署排障",
+    "pskrAdvancedDesc": "天线信息、上报间隔与测试服务器",
+    "desktopHttpsAdvancedDesc": "启用开关、证书模式、端口与证书详情",
+    "desktopAppTitle": "桌面应用",
     "anonymousTelemetryConsent": "您还没有选择是否参与。在此之前，不会发送统计数据。",
     "anonymousTelemetryUnavailable": "当前构建未配置统计服务地址，因此不会发送任何数据。",
     "anonymousTelemetryEnabled": "已开启",

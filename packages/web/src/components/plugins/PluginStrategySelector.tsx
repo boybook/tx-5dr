@@ -18,24 +18,24 @@ interface PluginStrategySelectorProps {
   hideLabel?: boolean;
 }
 
-export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
-  operatorId,
-  currentStrategy = 'standard-qso',
-  onStrategyChange,
-  compact = false,
-  hideLabel = false,
-}) => {
-  const { t } = useTranslation('settings');
-  const snapshot = usePluginSnapshot();
+/**
+ * The operator's QSO workflow choice: applies at once through the Host and rolls back
+ * the shown choice when the Host refuses it.
+ */
+export function useOperatorStrategyChoice(
+  operatorId: string | null | undefined,
+  currentStrategy: string,
+  onStrategyChange?: (pluginName: string) => void,
+) {
   const [selected, setSelected] = useState(currentStrategy);
   const [saving, setSaving] = useState(false);
-  const strategies = snapshot.plugins.filter((plugin: PluginStatus) => plugin.type === 'strategy');
 
   useEffect(() => {
     setSelected(currentStrategy);
   }, [operatorId, currentStrategy]);
 
-  const handleChange = async (pluginName: string) => {
+  const choose = async (pluginName: string) => {
+    if (!operatorId || pluginName === selected) return;
     const previous = selected;
     setSelected(pluginName);
     setSaving(true);
@@ -50,6 +50,21 @@ export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
     }
   };
 
+  return { selected, saving, choose };
+}
+
+export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
+  operatorId,
+  currentStrategy = 'standard-qso',
+  onStrategyChange,
+  compact = false,
+  hideLabel = false,
+}) => {
+  const { t } = useTranslation('settings');
+  const snapshot = usePluginSnapshot();
+  const { selected, saving, choose: handleChange } = useOperatorStrategyChoice(operatorId, currentStrategy, onStrategyChange);
+  const strategies = snapshot.plugins.filter((plugin: PluginStatus) => plugin.type === 'strategy');
+
   if (strategies.length <= 1) return null;
 
   return (
@@ -60,7 +75,7 @@ export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
       onChange={(key) => {
         if (key == null || Array.isArray(key)) return;
         const val = String(key);
-        if (val) handleChange(val);
+        if (val) void handleChange(val);
       }}
       variant={compact ? 'secondary' : 'primary'}
       fullWidth

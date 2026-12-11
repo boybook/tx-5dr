@@ -432,21 +432,7 @@
   },
   "modal": {
     "title": "TX5DR Settings",
-    "subtitle": "Configure various application settings",
-    "tabOperator": "Operator",
-    "tabDisplay": "Display",
-    "tabRadioProfile": "Radio Config",
-    "tabSystem": "System",
-    "tabHelpImprove": "Help Improve",
-    "tabRigctld": "Rigctld Bridge",
-    "tabFrequencyPresets": "Frequencies",
-    "tabTokens": "Users",
-    "defaultTab": "Settings",
-    "radioProfileDesc1": "Radio connection and audio devices are configured in the Radio Config Profile.",
-    "radioProfileDesc2": "Each Profile contains independent radio and audio settings for quick switching between physical radios.",
-    "goToRadioProfile": "Go to Radio Config",
     "saveSettings": "Save Settings",
-    "tabAbout": "About",
     "saveFailed": "Couldn't save. Try again."
   },
   "helpImprove": {
@@ -607,7 +593,9 @@
     "resumePlugin": "Resume",
     "pluginPausedHint": "The QSO workflow is paused for this operator.",
     "pauseUpdateFailed": "Failed to update the QSO workflow pause state.",
-    "pluginRunState": "Automation"
+    "pluginRunState": "Automation",
+    "availablePlugins": "Available plugins ({{count}})",
+    "learnMore": "Learn more"
   },
   "plugins": {
     "tabTitle": "Plugins",
@@ -677,7 +665,6 @@
     "marketActionUpdate": "Update",
     "marketActionCancel": "Cancel",
     "marketActionUninstall": "Uninstall",
-    "marketActionOpenInstalled": "Go to Installed",
     "marketInstallSuccessTitle": "Plugin installed",
     "marketInstallSuccessDescription": "{{title}} {{version}} was installed.",
     "marketUpdateSuccessTitle": "Plugin updated",
@@ -894,7 +881,120 @@
     "marketVersionHistoryShowAll": "Show all {{count}} versions",
     "marketInstalledAtLabel": "Installed at",
     "operatorSettingsInvalid": "Fix the highlighted plugin settings before saving.",
-    "operatorQsoGroup": "QSO"
+    "operatorQsoGroup": "QSO",
+    "marketActionOpenCard": "View plugin",
+    "usage": {
+      "off": "Off",
+      "pending": "Needs setup",
+      "active": "Active",
+      "paused": "Paused",
+      "blocked": "Not in effect"
+    },
+    "pages": {
+      "operator": "Operator"
+    },
+    "cards": {
+      "builtIn": "Built-in",
+      "community": "Community",
+      "siteLevel": "Station-wide",
+      "perOperator": "Per operator",
+      "scene": "Good for",
+      "limits": "Won’t",
+      "howTo": "How to use",
+      "relations": "How it relates to other features",
+      "enable": "Turn on",
+      "disable": "Turn off plugin",
+      "adminRequired": "Needs an admin to turn on",
+      "adminRequiredHint": "Turning plugins on or off requires an admin. Ask an admin to turn it on, then adjust its settings per operator.",
+      "settings": "Settings",
+      "goSetup": "Set up",
+      "collapse": "Collapse",
+      "moreOptions": "More options ({{count}})",
+      "saveFailed": "Save failed. Please try again.",
+      "actionFailed": "The action failed. Please try again.",
+      "noOperator": "There is no operator to configure yet.",
+      "operatorSettingsTitle": "Settings for {{callsign}}",
+      "globalSettingsTitle": "Station-wide settings",
+      "globalSettingsReadOnly": "This plugin also has station-wide settings that only an admin can change.",
+      "pendingAutoCall": "The plugin is on, but no calling conditions are set for this operator yet, so it won’t call automatically.",
+      "pendingSwitch": "The plugin is on, but “{{setting}}” is still off, so it has no effect yet.",
+      "blockedTargetQueue": "The current QSO workflow “{{strategy}}” picks who to call from its target queue, so this plugin’s auto-calls are not carried out. Switch back to the standard workflow to use it.",
+      "blockedManualInitiation": "The current QSO workflow “{{strategy}}” only allows QSOs started by hand, so this plugin won’t start calls.",
+      "pendingNoOperator": "There is no operator yet. Add one under “QSO › Operators” for this plugin to work for."
+    },
+    "automationPage": {
+      "title": "Automation plugins",
+      "description": "Every automation feature here comes from a plugin and only works once you turn it on. Built-in and installed community plugins are both listed.",
+      "openMarket": "Browse marketplace",
+      "communityEmpty": "No community plugins that act on their own are installed. You can find some in the plugin marketplace.",
+      "strategyInUse": "In use",
+      "strategySettingsHint": "Fine-tune the chosen workflow under Operator › More settings.",
+      "groups": {
+        "strategy": {
+          "title": "QSO workflow",
+          "description": "How a QSO moves forward. Each operator picks one."
+        },
+        "autocall": {
+          "title": "Watching and auto-calling",
+          "description": "Call when idle by your rules, or watch for specific stations."
+        },
+        "selection": {
+          "title": "Station selection and filters",
+          "description": "Which stations are considered, and which come first."
+        },
+        "radio": {
+          "title": "Radio control",
+          "description": "Change frequency, band and other radio settings on a schedule."
+        },
+        "community": {
+          "title": "Community plugins",
+          "description": "Third-party plugins you installed. They come from their authors, not with TX-5DR."
+        }
+      },
+      "order": {
+        "title": "Who is called first",
+        "description": "When several auto-call plugins want to call in the same slot, the higher priority calls first; ties follow message order. Adjust the priority in each plugin’s settings.",
+        "priority": "Priority {{value}}",
+        "priorityUnknown": "No priority set"
+      }
+    },
+    "otherPage": {
+      "title": "Other plugins",
+      "description": "These plugins never transmit on their own. They sync logs, link to other software and more.",
+      "configureSync": "Configure sync",
+      "empty": "No other plugins.",
+      "groups": {
+        "logSync": {
+          "title": "Log sync",
+          "description": "Upload QSOs to online logbooks, or download confirmations."
+        },
+        "integration": {
+          "title": "Links to other software",
+          "description": "Send QSO and decode data to other software."
+        },
+        "other": {
+          "title": "Other",
+          "description": "Everything else."
+        }
+      }
+    },
+    "marketPage": {
+      "title": "Marketplace and management",
+      "description": "Install, update and uninstall plugins, and see the plugin directory and logs. Plugins are turned on and set up on the Automation and Other plugin pages.",
+      "installedTitle": "Installed community plugins",
+      "installedDescription": "Plugins from the marketplace or placed in the plugin directory by hand.",
+      "installedEmpty": "No community plugins are installed.",
+      "sourceMarketplace": "Marketplace",
+      "sourceManual": "Manual",
+      "manualHint": "Update or remove a manually installed plugin in the plugin directory, then reload plugins.",
+      "manage": "Update or uninstall",
+      "directoryTitle": "Plugin directory"
+    },
+    "operatorPluginsRow": {
+      "label": "Plugin settings",
+      "description": "{{count}} plugins on. See and set them up under Plugins › Automation plugins.",
+      "open": "Open"
+    }
   },
   "serverHealth": {
     "title": "Server Process Health",
@@ -1149,5 +1249,95 @@
       "run-tuner-tune": "Triggers manual antenna tuner matching when supported and enabled.",
       "toggle-tuner-switch": "Toggles the radio antenna tuner switch when supported."
     }
+  },
+  "nav": {
+    "search": "Search settings",
+    "searchResults": "Search results",
+    "noResults": "No settings match “{{query}}”",
+    "back": "Back to settings",
+    "discard": "Discard changes",
+    "savedHint": "Changes apply when you save",
+    "confirmMessage": "“{{page}}” has unsaved changes. Save them before leaving?",
+    "groups": {
+      "station": "My station",
+      "qso": "QSO",
+      "plugins": "Plugins",
+      "interface": "Interface",
+      "access": "Server & access",
+      "integrations": "Integrations",
+      "advanced": "Advanced & maintenance"
+    },
+    "pages": {
+      "radio_profile": "Radio & audio",
+      "station_info": "Station info",
+      "operator": "Operators",
+      "frequency_presets": "Frequency presets",
+      "data_sharing": "Data sharing",
+      "plugins_automation": "Automation plugins",
+      "plugins_other": "Other plugins",
+      "plugins_market": "Marketplace & management",
+      "display": "Display & alerts",
+      "shortcuts": "Shortcuts",
+      "remote_access": "Remote access",
+      "tokens": "Users & tokens",
+      "realtime_audio": "Realtime audio",
+      "rigctld": "Rigctld bridge",
+      "openwebrx": "WebSDR receivers",
+      "decode_time": "Decoding & time",
+      "diagnostics": "Diagnostics & feedback",
+      "about": "About"
+    },
+    "keywords": {
+      "radio_profile": "radio profile serial network ICOM WLAN TCI sound card audio input output device connection rig",
+      "station_info": "station callsign grid locator QTH address description public",
+      "operator": "operator callsign grid frequency transmit slot QSO limit strategy PTT",
+      "frequency_presets": "frequency preset band FT8 FT4 voice",
+      "data_sharing": "PSKReporter report reception sharing logbook sync QRZ LoTW Club Log UDP",
+      "plugins_automation": "automation watch auto call CQ schedule filter strategy QSO mechanism",
+      "plugins_other": "logbook sync UDP broadcast WSJT-X integration plugin",
+      "plugins_market": "plugin marketplace install update uninstall directory log load failure",
+      "display": "theme color highlight notification alert sound desktop close tray",
+      "shortcuts": "shortcut keyboard hotkey key",
+      "remote_access": "remote access LAN internet HTTPS certificate port password",
+      "tokens": "user token permission account login",
+      "realtime_audio": "realtime audio monitor voice WebRTC UDP transport",
+      "rigctld": "rigctld hamlib bridge external software CAT",
+      "openwebrx": "OpenWebRX WebSDR SDR receiver",
+      "decode_time": "NTP time sync clock decode depth window transmit repeat",
+      "diagnostics": "diagnostics feedback log level performance CPU help improve",
+      "about": "version update about license"
+    }
+  },
+  "radioProfilePage": {
+    "description": "The radio connection and audio devices in use. Create, edit or switch profiles under “Manage radio profiles”.",
+    "manage": "Manage radio profiles",
+    "current": "Current profile",
+    "profileName": "Profile name",
+    "connection": "Connection",
+    "radio": "Radio model",
+    "audioInput": "Audio input",
+    "audioOutput": "Audio output",
+    "audioFromRadio": "Provided by the radio",
+    "audioDefault": "System default device",
+    "notes": "Notes",
+    "none": "No radio profile selected",
+    "noneDesc": "Create a profile under “Manage radio profiles” and make it current.",
+    "all": "All profiles ({{count}})",
+    "allDesc": "Switching profiles disconnects the current radio and connects the selected one.",
+    "inUse": "In use",
+    "status": {
+      "connected": "Connected",
+      "connecting": "Connecting",
+      "reconnecting": "Reconnecting",
+      "disconnected": "Disconnected",
+      "not_configured": "No radio configured",
+      "connection_lost": "Connection lost"
+    }
+  },
+  "dataSharingPage": {
+    "pluginsTitle": "Logbook sync & integrations",
+    "pluginsDesc": "Logbook sync with QRZ, LoTW, Club Log and UDP broadcasts are provided by plugins.",
+    "pluginsRow": "See the sync services that are on, and set up accounts and uploads",
+    "openPlugins": "Open settings"
   }
 }

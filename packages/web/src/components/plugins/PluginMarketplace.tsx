@@ -57,7 +57,10 @@ const logger = createLogger('PluginMarketplace');
 
 interface PluginMarketplaceProps {
   isActive: boolean;
-  onOpenInstalledPlugin?: (pluginName: string) => void;
+  /** Opens an installed plugin's card on its settings page. */
+  onOpenPlugin?: (pluginName: string) => void;
+  /** Selects this plugin in the list; a new `key` selects it again. */
+  focusRequest?: { name: string; key: number } | null;
 }
 
 type PluginAction = 'install' | 'update' | 'uninstall';
@@ -122,7 +125,7 @@ function sortMarketItems(items: MarketItemState[]): MarketItemState[] {
   });
 }
 
-export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMarketplaceProps) {
+export function PluginMarketplace({ isActive, onOpenPlugin, focusRequest }: PluginMarketplaceProps) {
   const { t, i18n } = useTranslation('settings');
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const pluginSnapshot = usePluginSnapshot();
@@ -138,6 +141,12 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState<string | undefined>();
+  useEffect(() => {
+    if (focusRequest) {
+      setSearch('');
+      setSelectedName(focusRequest.name);
+    }
+  }, [focusRequest]);
   const [showUnsupported, setShowUnsupported] = useState(false);
   const [pendingActionByPlugin, setPendingActionByPlugin] = useState<Partial<Record<string, PluginAction>>>({});
   const [pendingToggleByPlugin, setPendingToggleByPlugin] = useState<Record<string, boolean>>({});
@@ -488,9 +497,9 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                 size="sm"
                 variant="ghost"
                 className="px-2 text-accent"
-                onPress={() => onOpenInstalledPlugin?.(listing.name)}
+                onPress={() => onOpenPlugin?.(listing.name)}
               >
-                {t('plugins.marketActionOpenInstalled', 'Go to Installed')}
+                {t('plugins.marketActionOpenCard')}
               </Button>
             </div>
           )}

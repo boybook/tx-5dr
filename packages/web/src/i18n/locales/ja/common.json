@@ -307,6 +307,36 @@
   "system": {
     "title": "システム設定",
     "description": "システムレベルの機能オプションを構成します。",
+    "advancedOptions": "詳細オプション",
+    "pages": {
+      "remoteAccess": {
+        "title": "リモートアクセス",
+        "description": "他のデバイスからこの局にアクセスできるかどうかと、デスクトップ版のブラウザ HTTPS 入口を設定します。"
+      },
+      "realtimeAudio": {
+        "title": "モニタリング/音声サーバー",
+        "description": "ブラウザでの受信音声と音声送信に使うリアルタイム音声経路を選びます。"
+      },
+      "decodeTime": {
+        "title": "デコードと時刻",
+        "description": "時計を正確に保ち、デコードの強さを調整し、異常な繰り返し送信を防ぎます。"
+      },
+      "dataSharing": {
+        "title": "データ共有",
+        "description": "デコード結果を PSKReporter に報告し、自局の信号を誰が受信しているかをリアルタイムで確認します。"
+      },
+      "diagnostics": {
+        "title": "診断とフィードバック",
+        "description": "開発者の問題調査に協力します：匿名統計、ログのアップロード、ログレベル、パフォーマンス診断。"
+      }
+    },
+    "decodeSectionTitle": "デコード",
+    "decodeAdvancedDesc": "FT8 / FT4 デコードウィンドウ、送信中のデコードとスペクトラム",
+    "transmitProtectionTitle": "送信保護",
+    "realtimeAdvancedDesc": "外部 UDP アドレス、ポート要件、導入時のトラブルシューティング",
+    "pskrAdvancedDesc": "アンテナ情報、報告間隔、テストサーバー",
+    "desktopHttpsAdvancedDesc": "有効化スイッチ、証明書モード、ポート、証明書の詳細",
+    "desktopAppTitle": "デスクトップアプリ",
     "anonymousTelemetryConsent": "統計に参加するかまだ選択されていません。選択するまで統計データは送信されません。",
     "anonymousTelemetryUnavailable": "このビルドには統計サービスの接続先が設定されていないため、データは送信されません。",
     "anonymousTelemetryEnabled": "有効",

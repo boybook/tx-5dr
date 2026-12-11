@@ -1,7 +1,7 @@
 import React, { lazy, memo, Suspense, useEffect, useState } from 'react';
 import { useHasMinRole } from '../../store/authStore';
-import { UserRole, type RemoteAccessPreset } from '@tx5dr/contracts';
-import type { SettingsTab } from '../settings/SettingsModal';
+import { UserRole } from '@tx5dr/contracts';
+import type { SettingsOpenRequest } from '../settings/SettingsModal';
 import { Spinner } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { AccountSecurityModal } from '../auth/AccountSecurityModal';
@@ -15,9 +15,8 @@ function GlobalModalHostInner() {
   const { t } = useTranslation('common');
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('radio');
-  const [settingsInitialFrequencyPresetMode, setSettingsInitialFrequencyPresetMode] = useState<string | undefined>(undefined);
-  const [settingsInitialRemoteAccessPreset, setSettingsInitialRemoteAccessPreset] = useState<RemoteAccessPreset | undefined>(undefined);
+  // A new object per event, so asking for the open page again still navigates to it.
+  const [settingsRequest, setSettingsRequest] = useState<SettingsOpenRequest>({});
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAccountSecurityOpen, setIsAccountSecurityOpen] = useState(false);
 
@@ -29,21 +28,13 @@ function GlobalModalHostInner() {
     };
 
     const handleOpenSettingsModal = (event: Event) => {
-      const customEvent = event as CustomEvent<{
-        tab?: SettingsTab;
-        frequencyPresetMode?: string;
-        remoteAccessPreset?: RemoteAccessPreset;
-      }>;
-      const tab = customEvent.detail?.tab;
-      const frequencyPresetMode = customEvent.detail?.frequencyPresetMode;
-      if (tab) {
-        setSettingsInitialTab(tab);
-      }
-
-      setSettingsInitialFrequencyPresetMode(
-        typeof frequencyPresetMode === 'string' ? frequencyPresetMode : undefined,
-      );
-      setSettingsInitialRemoteAccessPreset(customEvent.detail?.remoteAccessPreset);
+      const detail = (event as CustomEvent<SettingsOpenRequest | undefined>).detail;
+      setSettingsRequest({
+        tab: detail?.tab,
+        pluginName: typeof detail?.pluginName === 'string' ? detail.pluginName : undefined,
+        frequencyPresetMode: typeof detail?.frequencyPresetMode === 'string' ? detail.frequencyPresetMode : undefined,
+        remoteAccessPreset: detail?.remoteAccessPreset,
+      });
       setIsSettingsOpen(true);
     };
 
@@ -72,9 +63,7 @@ function GlobalModalHostInner() {
         <SettingsModal
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
-          initialTab={settingsInitialTab}
-          initialFrequencyPresetMode={settingsInitialFrequencyPresetMode}
-          initialRemoteAccessPreset={settingsInitialRemoteAccessPreset}
+          request={settingsRequest}
         />
       )}</Suspense>
 

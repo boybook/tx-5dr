@@ -2,9 +2,11 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Disclosure,
   FieldError,
   Input,
   ListBox,
+  OverlayTriggerStateContext,
   Select,
   Spinner,
   TextArea,
@@ -21,7 +23,11 @@ import type {
 } from '@tx5dr/contracts';
 import { createLogger } from '../../../utils/logger';
 import { pluginApi } from '../../../utils/pluginApi';
-import { resolvePluginLabel, resolvePluginName } from '../../../utils/pluginLocales';
+import { resolvePluginDescription, resolvePluginLabel, resolvePluginName } from '../../../utils/pluginLocales';
+import { openSettingsPage } from '../../plugins/openSettingsPage';
+import { getPluginSettingsPage } from '../../plugins/pluginSettingsPage';
+import { getPluginUsageState } from '../../plugins/pluginUsageState';
+import { PluginUsageChip, usePluginUsageExplanation } from '../../plugins/PluginUsageChip';
 import { usePluginSnapshot } from '../../../hooks/usePluginSnapshot';
 import { usePluginPanelMeta } from '../../../hooks/usePluginPanelMeta';
 import {
@@ -98,6 +104,20 @@ export function shouldShowAutomationStrategySelector(
   filter: AutomationPanelFilter,
 ): boolean {
   return filter === 'all' && plugins.filter((plugin) => plugin.type === 'strategy').length > 1;
+}
+
+/**
+ * Automation plugins that are installed but not turned on, listed (collapsed) at the
+ * bottom of the popover so they can be discovered. Turning one on happens in settings.
+ */
+export function getAvailableAutomationPlugins(
+  plugins: PluginStatus[],
+  filter: AutomationPanelFilter,
+): PluginStatus[] {
+  return plugins.filter((plugin) => plugin.type === 'utility'
+    && (!plugin.enabled || plugin.autoDisabled)
+    && getPluginSettingsPage(plugin) === 'plugins_automation'
+    && pluginMatchesAutomationFilter(plugin, filter));
 }
 
 function usesGeneratedSettingEditor(descriptor: PluginSettingDescriptor): boolean {
@@ -457,14 +477,24 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
     }
   }, [operatorId, t]);
 
+  const strategyFeatures = pluginSnapshot.plugins
+    .find((plugin) => plugin.type === 'strategy' && plugin.name === currentStrategy)?.strategyFeatures;
+  const availablePlugins = getAvailableAutomationPlugins(pluginSnapshot.plugins, filter);
+  const availableSection = availablePlugins.length > 0 ? (
+    <AvailableAutomationPlugins plugins={availablePlugins} />
+  ) : null;
+
   if (loading) {
     return <AutomationSettingsPanelSkeleton className={className} paddingClassName={paddingClassName} />;
   }
 
   if (!showStrategySelector && activeGroups.length === 0) {
     return (
-      <div className="py-2 text-xs text-muted/75">
-        {t('automation.empty', 'No quick automation actions are available for this operator.')}
+      <div className={`${className} max-w-full min-w-0 space-y-2.5 ${paddingClassName}`}>
+        <div className="py-2 text-xs text-muted/75">
+          {t('automation.empty', 'No quick automation actions are available for this operator.')}
+        </div>
+        {availableSection}
       </div>
     );
   }
@@ -497,12 +527,17 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
         const pauseActionLabel = isPluginPaused
           ? t('automation.resumePlugin', 'Resume')
           : t('automation.pausePlugin', 'Pause');
+        const usage = plugin.type === 'strategy' ? null : getPluginUsageState(plugin, operatorId, {
+          strategyFeatures,
+          operatorSettings: savedSettingsMap[plugin.name] ?? {},
+        });
         return (
         <section key={plugin.name} className="space-y-1.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="min-w-0 truncate text-[10px] uppercase tracking-[0.12em] text-muted/75">
               {resolvePluginName(plugin.name, plugin.name)}
             </div>
+            {usage && <PluginUsageChip plugin={plugin} usage={usage} className="ml-auto h-5" />}
             {canPausePlugin && (
               <Tooltip>
                 <Button
@@ -529,6 +564,9 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
             <div className="rounded-md border border-warning/70 bg-warning-soft/70 px-2.5 py-1.5 text-[11px] leading-4 text-warning-soft-foreground dark:border-warning/40 dark:bg-warning/10 dark:text-warning">
               {t('automation.pluginPausedHint', 'Automation is paused for this operator.')}
             </div>
+          )}
+          {usage && (usage.state === 'pending' || usage.state === 'blocked') && (
+            <AutomationUsageHint plugin={plugin} usage={usage} strategyName={currentStrategy} />
           )}
 
           {settings.length > 0 && (
@@ -924,6 +962,71 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
         </section>
         );
       })}
+      {availableSection}
     </div>
+  );
+};
+
+const AutomationUsageHint: React.FC<{
+  plugin: PluginStatus;
+  usage: ReturnType<typeof getPluginUsageState>;
+  strategyName?: string;
+}> = ({ plugin, usage, strategyName }) => {
+  const explanation = usePluginUsageExplanation(plugin, usage, strategyName);
+  if (!explanation) return null;
+  return (
+    <div className={`rounded-md px-2.5 py-1.5 text-[11px] leading-4 ${
+      usage.state === 'blocked'
+        ? 'bg-danger-soft/70 text-danger-soft-foreground'
+        : 'bg-warning-soft/70 text-warning-soft-foreground'
+    }`}
+    >
+      {explanation}
+    </div>
+  );
+};
+
+/**
+ * Installed automation plugins that are not on, collapsed by default. Each links to its
+ * card in settings; nothing is turned on from here.
+ */
+const AvailableAutomationPlugins: React.FC<{ plugins: PluginStatus[] }> = ({ plugins }) => {
+  const { t } = useTranslation('settings');
+  const overlayState = React.useContext(OverlayTriggerStateContext);
+  const learnMore = (pluginName: string) => {
+    overlayState?.close();
+    openSettingsPage('plugins_automation', pluginName);
+  };
+  return (
+    <Disclosure className="border-t border-separator/70 pt-1.5">
+      <Disclosure.Heading>
+        <Disclosure.Trigger className="flex w-full items-center justify-between gap-2 px-1 py-1 text-[10px] uppercase tracking-[0.12em] text-muted/75">
+          {t('automation.availablePlugins', { count: plugins.length })}
+          <Disclosure.Indicator className="size-3" />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <ul className="space-y-1 pt-1">
+          {plugins.map((plugin) => (
+            <li key={plugin.name} className="flex items-start gap-2 rounded-md bg-surface-secondary px-2.5 py-1.5">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-medium text-foreground">{resolvePluginName(plugin.name, plugin.name)}</div>
+                <div className="line-clamp-2 text-[11px] leading-4 text-muted">
+                  {resolvePluginDescription(plugin.name, plugin.description)}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 shrink-0 px-1.5 text-[11px] text-accent"
+                onPress={() => learnMore(plugin.name)}
+              >
+                {t('automation.learnMore')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Disclosure.Content>
+    </Disclosure>
   );
 };

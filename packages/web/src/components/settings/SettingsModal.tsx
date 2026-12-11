@@ -1,16 +1,20 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createLogger } from '../../utils/logger';
-
-const logger = createLogger('SettingsModal');
-import { Button, Modal, Tabs } from '@heroui/react';
+import { Button, Modal, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faHeart, faSave } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faChevronRight, faSave } from '@fortawesome/free-solid-svg-icons';
+import { UserRole, type RemoteAccessPreset } from '@tx5dr/contracts';
+import { createLogger } from '../../utils/logger';
 import { OperatorSettings } from './OperatorSettings';
 import { SettingsDraftProvider, SettingsDraftValidationError, type SettingsDraftScope } from './settingsDraft';
 import { DisplayNotificationSettings } from './DisplayNotificationSettings';
-import { SystemSettings } from './SystemSettings';
-import { HelpImproveSettings } from './HelpImproveSettings';
+import { DesktopAppSettings } from './DesktopAppSettings';
+import { RemoteAccessSettings } from './RemoteAccessSettings';
+import { RealtimeAudioSettings } from './RealtimeAudioSettings';
+import { DecodeTimeSettings } from './DecodeTimeSettings';
+import { DataSharingSettings } from './DataSharingSettings';
+import { DiagnosticsSettings } from './DiagnosticsSettings';
+import { RadioProfileSettings } from './RadioProfileSettings';
 import { RigctldBridgeSettings } from './RigctldBridgeSettings';
 import { FrequencyPresetSettings } from './FrequencyPresetSettings';
 import { TokenManagement } from '../auth/TokenManagement';
@@ -18,44 +22,57 @@ import { StationInfoSettings } from './StationInfoSettings';
 import { OpenWebRXSettings } from './OpenWebRXSettings';
 import { ShortcutSettings } from './ShortcutSettings';
 import { AboutPage } from '../../pages/AboutPage';
+import { SettingsRow, SettingsSection } from './SettingsLayout';
+import { SettingsNav, type SettingsSearchEntry } from './SettingsNav';
+import {
+  getSettingsPageGroup,
+  getVisibleSettingsGroups,
+  resolveSettingsTab,
+  settingsPageUsesFooterSave,
+  type SettingsPermissions,
+  type SettingsTab,
+  type SettingsTabRequest,
+} from './settingsNavigation';
 import { useHasMinRole, useCan } from '../../store/authStore';
-import { UserRole, type RemoteAccessPreset } from '@tx5dr/contracts';
+import { usePluginSnapshot } from '../../hooks/usePluginSnapshot';
+import { resolvePluginDescription, resolvePluginName } from '../../utils/pluginLocales';
+import { getPluginSettingsPage } from '../plugins/pluginSettingsPage';
 import { SurfaceProvider } from '../common/SurfaceContext';
 
-const PluginSettingsTab = React.lazy(() =>
-  import('../plugins/PluginSettingsTab').then(m => ({ default: m.PluginSettingsTab }))
+const logger = createLogger('SettingsModal');
+
+const PluginAutomationPage = React.lazy(() =>
+  import('../plugins/PluginAutomationPage').then((m) => ({ default: m.PluginAutomationPage })),
 );
+const PluginOtherPage = React.lazy(() =>
+  import('../plugins/PluginOtherPage').then((m) => ({ default: m.PluginOtherPage })),
+);
+const PluginMarketPage = React.lazy(() =>
+  import('../plugins/PluginMarketPage').then((m) => ({ default: m.PluginMarketPage })),
+);
+
+export type { SettingsTab, SettingsTabRequest } from './settingsNavigation';
+
+/** What an `openSettingsModal` event asks for. A new object re-runs the navigation even for the same page. */
+export interface SettingsOpenRequest {
+  tab?: SettingsTabRequest;
+  pluginName?: string;
+  frequencyPresetMode?: string;
+  remoteAccessPreset?: RemoteAccessPreset;
+}
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: SettingsTab; // 可选的初始标签页
-  initialFrequencyPresetMode?: string;
-  initialRemoteAccessPreset?: RemoteAccessPreset;
+  request: SettingsOpenRequest;
 }
 
-// 设置标签页类型（radio 和 audio 已迁移到 ProfileModal，logbook_sync 已迁移到 SyncConfigModal）
-export type SettingsTab = 'radio' | 'audio' | 'operator' | 'display' | 'radio_profile' | 'system' | 'help_improve' | 'rigctld' | 'frequency_presets' | 'tokens' | 'station_info' | 'openwebrx' | 'plugins' | 'shortcuts' | 'about';
+/** Requests that name no particular page: mobile then starts on the page list. */
+function namesAPage(tab: SettingsTabRequest | undefined): boolean {
+  return tab !== undefined && tab !== 'radio' && tab !== 'audio';
+}
 
-const DEFAULT_USES_MODAL_FOOTER_SAVE: Record<SettingsTab, boolean> = {
-  radio: false,
-  audio: false,
-  operator: true,
-  display: true,
-  radio_profile: false,
-  system: true,
-  help_improve: true,
-  rigctld: true,
-  frequency_presets: true,
-  tokens: false,
-  station_info: true,
-  openwebrx: false,
-  plugins: true,
-  shortcuts: true,
-  about: false,
-};
-
-export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPresetMode, initialRemoteAccessPreset }: SettingsModalProps) {
+export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) {
   const { t } = useTranslation('settings');
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const isOperator = useHasMinRole(UserRole.OPERATOR);
@@ -63,98 +80,74 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
   const canFrequencyPresets = useCan('update', 'SettingsFrequencyPresets');
   const canStationInfo = useCan('update', 'StationInfo');
   const canRigctld = useCan('execute', 'RigctldBridge');
-  // Viewers cannot access the operator tab; fall back to display
-  const defaultTab: SettingsTab = isOperator ? 'operator' : 'display';
-  // radio/audio 已迁移到 ProfileModal，默认 Tab 改为 operator（或 display 对 viewer）
-  const effectiveInitialTab = (
-    initialTab === 'radio'
-    || initialTab === 'audio'
-    || (initialTab === 'help_improve' && !isAdmin)
-  ) ? defaultTab : (initialTab || defaultTab);
-  const [activeTab, setActiveTab] = useState<SettingsTab>(effectiveInitialTab);
-  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
-  const [pendingAction, setPendingAction] = useState<'close' | 'changeTab' | null>(null);
-  const [pendingTab, setPendingTab] = useState<SettingsTab | null>(null);
-  const [isMobile, setIsMobile] = useState(false);
-  const [footerSaveOverrides, setFooterSaveOverrides] = useState<Partial<Record<SettingsTab, boolean>>>({});
-  // Every tab declares its edits with useSettingsDraft; this scope covers the active tab (see settingsDraft.tsx).
+  const permissions = useMemo<SettingsPermissions>(
+    () => ({ isAdmin, isOperator, canRadioConfig, canFrequencyPresets, canStationInfo, canRigctld }),
+    [isAdmin, isOperator, canRadioConfig, canFrequencyPresets, canStationInfo, canRigctld],
+  );
+  const groups = useMemo(() => getVisibleSettingsGroups(permissions), [permissions]);
+  const pluginSnapshot = usePluginSnapshot();
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => resolveSettingsTab(request.tab, permissions));
+  const [focusPluginName, setFocusPluginName] = useState<string | undefined>(request.pluginName);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  // Mobile shows either the page list or one page; desktop always shows both.
+  const [mobileShowsPage, setMobileShowsPage] = useState(() => namesAPage(request.tab));
+  const [pendingNavigation, setPendingNavigation] = useState<
+    { kind: 'close' } | { kind: 'page'; tab: SettingsTab; pluginName?: string } | { kind: 'list' } | null
+  >(null);
+  // Every page declares its edits with useSettingsDraft; this scope covers the open page (see settingsDraft.tsx).
   const draftScopeRef = useRef<SettingsDraftScope | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const contentRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     setSaveError('');
+    contentRef.current?.scrollTo({ top: 0 });
   }, [activeTab, isOpen]);
 
-  // 当弹窗打开时，重置到初始标签页
-  useEffect(() => {
-    if (isOpen) {
-      const tab = (
-        initialTab === 'radio'
-        || initialTab === 'audio'
-        || (initialTab === 'help_improve' && !isAdmin)
-      ) ? defaultTab : (initialTab || defaultTab);
-      setActiveTab(tab);
-      setFooterSaveOverrides({});
-    }
-  }, [isOpen, initialTab, defaultTab, isAdmin]);
-
-  const usesModalFooterSave = footerSaveOverrides[activeTab]
-    ?? DEFAULT_USES_MODAL_FOOTER_SAVE[activeTab];
-
-  const setTabUsesModalFooterSave = useCallback((tab: SettingsTab, usesFooter: boolean) => {
-    setFooterSaveOverrides(prev => (
-      prev[tab] === usesFooter ? prev : { ...prev, [tab]: usesFooter }
-    ));
-  }, []);
-
-  const handlePluginFooterSaveChange = useCallback((usesFooter: boolean) => {
-    setTabUsesModalFooterSave('plugins', usesFooter);
-  }, [setTabUsesModalFooterSave]);
-
-  // 监听屏幕宽度变化，判断是否为移动端
   useEffect(() => {
     const mediaQuery = window.matchMedia('(max-width: 767px)');
-
-    setIsMobile(mediaQuery.matches);
-
-    const handleChange = (e: MediaQueryListEvent) => {
-      setIsMobile(e.matches);
-    };
-
+    const handleChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
     mediaQuery.addEventListener('change', handleChange);
-
-    return () => {
-      mediaQuery.removeEventListener('change', handleChange);
-    };
+    return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  const checkUnsavedChanges = useCallback(() => Boolean(draftScopeRef.current?.hasChanges), []);
+  const showPage = useCallback((tab: SettingsTab, pluginName?: string) => {
+    setActiveTab(tab);
+    setFocusPluginName(pluginName);
+    setMobileShowsPage(true);
+  }, []);
 
-  // 处理标签页切换
-  const handleTabChange = useCallback((key: React.Key) => {
-    const newTab = key as SettingsTab;
-    
-    if (checkUnsavedChanges()) {
-      setPendingAction('changeTab');
-      setPendingTab(newTab);
-      setIsConfirmDialogOpen(true);
+  const runNavigation = useCallback((navigation: NonNullable<typeof pendingNavigation>) => {
+    if (navigation.kind === 'close') onClose();
+    else if (navigation.kind === 'list') setMobileShowsPage(false);
+    else showPage(navigation.tab, navigation.pluginName);
+  }, [onClose, showPage]);
+
+  /** Leaving the page (or the dialog) asks first when it holds unsaved edits. */
+  const navigate = useCallback((navigation: NonNullable<typeof pendingNavigation>) => {
+    const leavesPage = navigation.kind !== 'page' || navigation.tab !== activeTab;
+    if (leavesPage && draftScopeRef.current?.hasChanges) {
+      setPendingNavigation(navigation);
     } else {
-      setActiveTab(newTab);
+      runNavigation(navigation);
     }
-  }, [checkUnsavedChanges]);
+  }, [activeTab, runNavigation]);
 
-  // 处理关闭弹窗
-  const handleClose = useCallback(() => {
-    if (checkUnsavedChanges()) {
-      setPendingAction('close');
-      setPendingTab(null);
-      setIsConfirmDialogOpen(true);
-    } else {
-      onClose();
+  // A request that arrives while the dialog is open (a link inside a page, the
+  // "通联机制" popover) navigates like a click in the sidebar.
+  const lastRequestRef = useRef(request);
+  useEffect(() => {
+    if (lastRequestRef.current === request) return;
+    lastRequestRef.current = request;
+    if (namesAPage(request.tab)) {
+      navigate({ kind: 'page', tab: resolveSettingsTab(request.tab, permissions), pluginName: request.pluginName });
     }
-  }, [checkUnsavedChanges, onClose]);
+  }, [request, permissions, navigate]);
 
-  // 处理保存操作
+  const usesModalFooterSave = settingsPageUsesFooterSave(activeTab);
+
   const handleSave = useCallback(async () => {
     setSaveError('');
     try {
@@ -168,189 +161,133 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
     }
   }, [t]);
 
-  // 处理确认对话框的确认保存
   const handleConfirmSave = useCallback(async () => {
-    try {
-      // 先保存当前设置
-      const saved = await handleSave();
-      if (!saved) {
-        // Close the prompt so the dialog's footer can show why the save failed.
-        setIsConfirmDialogOpen(false);
-        setPendingAction(null);
-        setPendingTab(null);
-        return;
-      }
-      
-      setIsConfirmDialogOpen(false);
-      
-      if (pendingAction === 'close') {
-        onClose();
-      } else if (pendingAction === 'changeTab' && pendingTab) {
-        setActiveTab(pendingTab);
-      }
-      
-      setPendingAction(null);
-      setPendingTab(null);
-    } catch (error) {
-      logger.error('Failed to save settings:', error);
-      // 保存失败时不执行后续操作
-      setIsConfirmDialogOpen(false);
-      setPendingAction(null);
-      setPendingTab(null);
-    }
-  }, [handleSave, pendingAction, pendingTab, onClose]);
+    const navigation = pendingNavigation;
+    setPendingNavigation(null);
+    // A failed save stays on the page, where the footer shows why.
+    if (navigation && await handleSave()) runNavigation(navigation);
+  }, [handleSave, pendingNavigation, runNavigation]);
 
-  // 处理确认对话框的不保存
   const handleConfirmDiscard = useCallback(() => {
-    setIsConfirmDialogOpen(false);
+    const navigation = pendingNavigation;
+    setPendingNavigation(null);
     draftScopeRef.current?.discardAll();
     setSaveError('');
-    
-    if (pendingAction === 'close') {
-      onClose();
-    } else if (pendingAction === 'changeTab' && pendingTab) {
-      setActiveTab(pendingTab);
-    }
-    
-    setPendingAction(null);
-    setPendingTab(null);
-  }, [pendingAction, pendingTab, onClose]);
+    if (navigation) runNavigation(navigation);
+  }, [pendingNavigation, runNavigation]);
 
-  // 处理确认对话框的取消
-  const handleConfirmCancel = useCallback(() => {
-    setIsConfirmDialogOpen(false);
-    setPendingAction(null);
-    setPendingTab(null);
-  }, []);
+  const pageLocation = useCallback(
+    (tab: SettingsTab) => `${t(`nav.groups.${getSettingsPageGroup(tab)}`)} › ${t(`nav.pages.${tab}`)}`,
+    [t],
+  );
 
-  // 获取标签页标题
-  const getTabTitle = (tab: SettingsTab, mobileMode: boolean = false) => {
-    // 移动端只返回emoji
-    if (mobileMode) {
-      switch (tab) {
-        case 'operator':
-          return '👤';
-        case 'display':
-          return '🎨';
-        case 'radio_profile':
-          return '📻';
-        case 'system':
-          return '⚙️';
-        case 'help_improve':
-          return <FontAwesomeIcon icon={faHeart} aria-label={t('modal.tabHelpImprove')} />;
-        case 'rigctld':
-          return '🔗';
-        case 'frequency_presets':
-          return '📡';
-        case 'tokens':
-          return '🔑';
-        case 'station_info':
-          return '📡';
-        case 'openwebrx':
-          return '📻';
-        case 'plugins':
-          return '🔌';
-        case 'shortcuts':
-          return '⌨️';
-        case 'about':
-          return 'ℹ️';
-        default:
-          return '⚙️';
-      }
-    }
+  const searchEntries = useMemo<SettingsSearchEntry[]>(() => {
+    const visible = new Set(groups.flatMap((group) => group.pages));
+    const pages = [...visible].map((tab) => ({
+      key: `page:${tab}`,
+      label: t(`nav.pages.${tab}`),
+      location: t(`nav.groups.${getSettingsPageGroup(tab)}`),
+      keywords: t(`nav.keywords.${tab}`),
+      tab,
+    }));
+    const plugins = pluginSnapshot.plugins.flatMap((plugin) => {
+      const tab = getPluginSettingsPage(plugin);
+      if (!visible.has(tab)) return [];
+      return [{
+        key: `plugin:${plugin.name}`,
+        label: resolvePluginName(plugin.name),
+        location: pageLocation(tab),
+        keywords: `${plugin.name} ${resolvePluginDescription(plugin.name, plugin.description) ?? ''}`,
+        tab,
+        pluginName: plugin.name,
+      }];
+    });
+    return [...pages, ...plugins];
+  }, [groups, pageLocation, pluginSnapshot.plugins, t]);
 
-    // 桌面端返回完整标题
-    switch (tab) {
-      case 'operator':
-        return `👤 ${t('modal.tabOperator')}`;
-      case 'display':
-        return `🎨 ${t('modal.tabDisplay')}`;
-      case 'radio_profile':
-        return `📻 ${t('modal.tabRadioProfile')}`;
-      case 'system':
-        return `⚙️ ${t('modal.tabSystem')}`;
-      case 'help_improve':
-        return <span className="flex items-center gap-2"><FontAwesomeIcon icon={faHeart} />{t('modal.tabHelpImprove')}</span>;
-      case 'rigctld':
-        return `🔗 ${t('modal.tabRigctld')}`;
-      case 'frequency_presets':
-        return `📡 ${t('modal.tabFrequencyPresets')}`;
-      case 'tokens':
-        return `🔑 ${t('modal.tabTokens')}`;
-      case 'station_info':
-        return `📡 ${t('tab.stationInfo')}`;
-      case 'openwebrx':
-        return `📻 ${t('openwebrx.tabTitle')}`;
-      case 'plugins':
-        return `🔌 ${t('plugins.tabTitle', 'Plugins')}`;
-      case 'shortcuts':
-        return `⌨️ ${t('shortcuts.tabTitle')}`;
-      case 'about':
-        return `ℹ️ ${t('modal.tabAbout')}`;
-      default:
-        return t('modal.defaultTab');
-    }
-  };
+  const pluginPageFallback = (
+    <div className="flex justify-center py-12"><Spinner aria-label={t('common:status.loading')} /></div>
+  );
 
-  // 渲染标签页内容
-  const renderTabContent = () => {
+  const openPluginPage = useCallback((name: string) => {
+    const plugin = pluginSnapshot.plugins.find((candidate) => candidate.name === name);
+    navigate({ kind: 'page', tab: plugin ? getPluginSettingsPage(plugin) : 'plugins_automation', pluginName: name });
+  }, [navigate, pluginSnapshot.plugins]);
+
+  const renderPage = () => {
     switch (activeTab) {
-      case 'operator':
-        return <OperatorSettings />;
-      case 'display':
-        return <DisplayNotificationSettings />;
-      case 'system':
-        return (
-          <SystemSettings
-            initialRemoteAccessPreset={initialRemoteAccessPreset}
-          />
-        );
-      case 'help_improve':
-        return <HelpImproveSettings />;
-      case 'rigctld':
-        return <RigctldBridgeSettings />;
       case 'radio_profile':
         return (
-          <div className="flex flex-col items-center justify-center py-12 gap-4 text-center">
-            <p className="text-lg text-muted">
-              {t('modal.radioProfileDesc1')}
-            </p>
-            <p className="text-sm text-muted/75">
-              {t('modal.radioProfileDesc2')}
-            </p>
-            <Button
-              variant="primary"
-              size="lg"
-              className="mt-4"
-              onPress={() => {
-                onClose();
-                window.dispatchEvent(new Event('openProfileModal'));
-              }}
-            >
-              {t('modal.goToRadioProfile')}
-            </Button>
-          </div>
-        );
-      case 'frequency_presets':
-        return (
-          <FrequencyPresetSettings
-            initialModeFilter={initialFrequencyPresetMode}
+          <RadioProfileSettings
+            onOpenProfiles={() => {
+              onClose();
+              window.dispatchEvent(new Event('openProfileModal'));
+            }}
           />
         );
-      case 'tokens':
-        return <TokenManagement />;
       case 'station_info':
         return <StationInfoSettings />;
-      case 'openwebrx':
-        return <OpenWebRXSettings />;
-      case 'plugins':
-        return <React.Suspense fallback={<div className="text-sm text-muted/75 p-4">Loading...</div>}>
-          <PluginSettingsTab
-            onUsesModalFooterSaveChange={handlePluginFooterSaveChange}
-          />
-        </React.Suspense>;
+      case 'operator':
+        return <OperatorSettings />;
+      case 'frequency_presets':
+        return <FrequencyPresetSettings initialModeFilter={request.frequencyPresetMode} />;
+      case 'data_sharing':
+        return (
+          <DataSharingSettings>
+            <SettingsSection title={t('dataSharingPage.pluginsTitle')} description={t('dataSharingPage.pluginsDesc')}>
+              <SettingsRow
+                label={t('nav.pages.plugins_other')}
+                description={t('dataSharingPage.pluginsRow')}
+                control={(
+                  <Button size="sm" variant="secondary" onPress={() => navigate({ kind: 'page', tab: 'plugins_other' })}>
+                    {t('dataSharingPage.openPlugins')}
+                    <FontAwesomeIcon icon={faChevronRight} className="text-xs" />
+                  </Button>
+                )}
+              />
+            </SettingsSection>
+          </DataSharingSettings>
+        );
+      case 'plugins_automation':
+        return (
+          <React.Suspense fallback={pluginPageFallback}>
+            <PluginAutomationPage focusPluginName={focusPluginName} />
+          </React.Suspense>
+        );
+      case 'plugins_other':
+        return (
+          <React.Suspense fallback={pluginPageFallback}>
+            <PluginOtherPage focusPluginName={focusPluginName} />
+          </React.Suspense>
+        );
+      case 'plugins_market':
+        return (
+          <React.Suspense fallback={pluginPageFallback}>
+            <PluginMarketPage onOpenPlugin={openPluginPage} />
+          </React.Suspense>
+        );
+      case 'display':
+        return (
+          <DisplayNotificationSettings>
+            <DesktopAppSettings />
+          </DisplayNotificationSettings>
+        );
       case 'shortcuts':
         return <ShortcutSettings />;
+      case 'remote_access':
+        return <RemoteAccessSettings initialRemoteAccessPreset={request.remoteAccessPreset} />;
+      case 'tokens':
+        return <TokenManagement />;
+      case 'realtime_audio':
+        return <RealtimeAudioSettings />;
+      case 'rigctld':
+        return <RigctldBridgeSettings />;
+      case 'openwebrx':
+        return <OpenWebRXSettings />;
+      case 'decode_time':
+        return <DecodeTimeSettings />;
+      case 'diagnostics':
+        return <DiagnosticsSettings />;
       case 'about':
         return <AboutPage embedded showUpdateCard={isAdmin} />;
       default:
@@ -358,32 +295,41 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
     }
   };
 
-  const visibleTabs: SettingsTab[] = [
-    ...(isOperator ? ['operator' as const] : []),
-    ...(canRadioConfig ? ['radio_profile' as const] : []),
-    ...(isAdmin ? ['system' as const] : []),
-    ...(canRigctld ? ['rigctld' as const] : []),
-    ...(canFrequencyPresets ? ['frequency_presets' as const] : []),
-    'display',
-    ...(isOperator ? ['shortcuts' as const] : []),
-    ...(isAdmin ? ['tokens' as const] : []),
-    ...(canStationInfo ? ['station_info' as const] : []),
-    ...(isAdmin ? ['openwebrx' as const, 'plugins' as const, 'help_improve' as const] : []),
-    'about',
-  ];
+  const nav = (
+    <SettingsNav
+      groups={groups}
+      activeTab={isMobile ? null : activeTab}
+      dirtyTab={hasUnsavedChanges ? activeTab : null}
+      searchEntries={searchEntries}
+      variant={isMobile ? 'list' : 'sidebar'}
+      onSelect={(tab, options) => navigate({ kind: 'page', tab, pluginName: options?.pluginName })}
+    />
+  );
+
+  const content = (
+    <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div className={activeTab === 'about' ? 'min-h-full' : 'mx-auto min-h-full max-w-4xl p-4 pb-10 sm:p-6 sm:pr-14 sm:pb-12'}>
+        <SurfaceProvider value="panel">
+          <SettingsDraftProvider key={activeTab} scopeRef={draftScopeRef} onDirtyChange={setHasUnsavedChanges}>
+            {renderPage()}
+          </SettingsDraftProvider>
+        </SurfaceProvider>
+      </div>
+    </div>
+  );
+
+  const showsPage = !isMobile || mobileShowsPage;
 
   return (
     <>
-      {/* 主设置弹窗 */}
       {/*
         Opens without animation: the dialog is large and sits over WebGL
-        content, where the open animation stutters. `animate-none` on the
-        backdrop and container replaces v2's `disableAnimation`.
+        content, where the open animation stutters.
       */}
       <Modal.Backdrop
         isOpen={isOpen}
         onOpenChange={(open) => {
-          if (!open) handleClose();
+          if (!open) navigate({ kind: 'close' });
         }}
         variant="opaque"
         className="animate-none"
@@ -392,115 +338,69 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
           placement="center"
           scroll="inside"
           size={isMobile ? 'full' : 'lg'}
-          // Desktop: leave a small margin on narrow windows instead of the
-          // large default one; the dialog below sizes itself to the window.
+          // Desktop: leave a small margin on narrow windows instead of the large default one.
           className={isMobile ? 'animate-none' : 'animate-none p-3 sm:w-auto sm:p-3'}
         >
           <Modal.Dialog
             className={
               isMobile
                 ? 'gap-0 p-0'
-                : 'gap-0 p-0 w-[calc(100vw-1.5rem)] max-w-5xl h-[min(800px,calc(100dvh-1.5rem))]'
+                : 'gap-0 p-0 w-[calc(100vw-1.5rem)] max-w-6xl h-[min(840px,calc(100dvh-1.5rem))]'
             }
           >
             <Modal.CloseTrigger />
-            <Modal.Header className="gap-1 border-b border-separator px-3 py-3 sm:px-6 sm:py-4">
-              <Modal.Heading className="text-xl font-bold">{t('modal.title')}</Modal.Heading>
-              <p className="text-sm text-muted font-normal">
-                {t('modal.subtitle')}
-              </p>
-            </Modal.Header>
+            {isMobile && (
+              <Modal.Header className="flex-row items-center gap-2 border-b border-separator px-3 py-3">
+                {mobileShowsPage && (
+                  <Button isIconOnly size="sm" variant="ghost" aria-label={t('nav.back')} onPress={() => navigate({ kind: 'list' })}>
+                    <FontAwesomeIcon icon={faArrowLeft} />
+                  </Button>
+                )}
+                <Modal.Heading className="text-lg font-semibold">
+                  {mobileShowsPage ? t(`nav.pages.${activeTab}`) : t('modal.title')}
+                </Modal.Heading>
+              </Modal.Header>
+            )}
 
-            <Modal.Body className="m-0 mt-0 flex flex-col overflow-hidden p-0">
-              {/* The dialog has a fixed height; tabs and content fill the body. */}
-              <div className={`min-h-0 ${isMobile ? 'flex flex-1 flex-col' : 'flex flex-1'}`}>
-                {/* 标签页菜单 */}
-                {/*
-                  Mobile layout is a horizontal bar: the wrapper must allow the
-                  flex child to shrink below its content (`min-w-0`) so the tab
-                  list's scroller can overflow horizontally instead of pushing
-                  the rightmost tabs off-screen. Tabs.ListContainer scrolls the
-                  overflow and shows chevrons; the wheel handler below maps a
-                  vertical mouse wheel to that horizontal scroll. React wheel
-                  listeners are passive, so it does not call preventDefault.
-                */}
-                <div
-                  className={
-                    isMobile
-                      ? 'min-w-0 w-full px-3 py-2 border-b border-separator'
-                      : 'flex min-h-0 shrink-0 flex-col self-stretch bg-surface py-5 pl-5 pr-0'
-                  }
-                  onWheel={isMobile ? (e) => {
-                    const scroller = e.currentTarget.querySelector('[data-slot="tabs-list-container"] > [data-slot="scroll-shadow"]');
-                    if (scroller) {
-                      scroller.scrollLeft += e.deltaY;
-                    }
-                  } : undefined}
-                >
-                  <Tabs
-                    selectedKey={activeTab}
-                    onSelectionChange={handleTabChange}
-                    orientation={isMobile ? 'horizontal' : 'vertical'}
-                    className={isMobile ? 'w-full' : 'min-h-0 flex-1'}
-                  >
-                    <Tabs.ListContainer className={isMobile ? 'w-full' : 'h-full'}>
-                      <Tabs.List aria-label={t('modal.title')}>
-                        {visibleTabs.map((tab) => (
-                          <Tabs.Tab
-                            key={tab}
-                            id={tab}
-                            className={isMobile ? 'h-10 w-auto min-w-max flex-none px-3 text-xl' : 'h-10 w-full sm:px-4'}
-                          >
-                            {getTabTitle(tab, isMobile)}
-                            <Tabs.Indicator />
-                          </Tabs.Tab>
-                        ))}
-                      </Tabs.List>
-                    </Tabs.ListContainer>
-                  </Tabs>
-                </div>
-
-                {/* 内容区域 */}
-                {/*
-                  Tabs only navigate: the active tab's content renders here,
-                  outside <Tabs>. The plugins tab fills the content height and
-                  scrolls its own panes, so the marketplace list and details
-                  never nest inside another scrolling page.
-                */}
-                <div className={activeTab === 'plugins' ? 'flex flex-1 min-h-0 flex-col overflow-hidden' : 'flex-1 min-h-0 overflow-auto'}>
-                  <div
-                    className={activeTab === 'about'
-                      ? 'min-h-full'
-                      : activeTab === 'plugins'
-                        ? 'flex flex-1 min-h-0 flex-col px-3 pt-3 sm:px-6 sm:pt-4'
-                        : 'min-h-full p-3 sm:p-6 pb-8 sm:pb-10'}
-                  >
-                    <SurfaceProvider value="panel">
-                      <SettingsDraftProvider key={activeTab} scopeRef={draftScopeRef} onDirtyChange={setHasUnsavedChanges}>
-                        {renderTabContent()}
-                      </SettingsDraftProvider>
-                    </SurfaceProvider>
-                  </div>
-                </div>
-              </div>
+            <Modal.Body className="m-0 flex min-h-0 flex-1 overflow-hidden p-0">
+              {isMobile ? (
+                mobileShowsPage ? content : <div className="flex min-h-0 flex-1 flex-col p-3">{nav}</div>
+              ) : (
+                <>
+                  <aside className="flex w-60 shrink-0 flex-col gap-3 border-r border-separator bg-surface-secondary/40 px-3 pt-5 lg:w-64">
+                    <Modal.Heading className="px-2 text-lg font-semibold">{t('modal.title')}</Modal.Heading>
+                    {nav}
+                  </aside>
+                  <div className="flex min-w-0 flex-1 flex-col">{content}</div>
+                </>
+              )}
             </Modal.Body>
 
-            {usesModalFooterSave && (
-              <Modal.Footer className="mt-0 border-t border-separator px-3 py-3 sm:px-6 sm:py-4">
-                <div className="flex justify-between items-center w-full">
-                  <div className="text-sm text-muted/75">
+            {showsPage && usesModalFooterSave && (
+              <Modal.Footer className="mt-0 border-t border-separator px-3 py-3 sm:px-6">
+                <div className="flex w-full items-center justify-between gap-3">
+                  <div className="min-w-0 text-sm text-muted/75">
                     {saveError ? (
                       <span className="whitespace-pre-line text-danger">{saveError}</span>
-                    ) : hasUnsavedChanges && (
+                    ) : hasUnsavedChanges ? (
                       <span className="text-warning-soft-foreground">{t('hasUnsavedChanges')}</span>
+                    ) : (
+                      <span>{t('nav.savedHint')}</span>
                     )}
                   </div>
-                  <div className="flex gap-3">
-                    <Button
-                      variant="outline"
-                      onPress={() => void handleSave()}
-                      isDisabled={!hasUnsavedChanges}
-                    >
+                  <div className="flex shrink-0 gap-2">
+                    {hasUnsavedChanges && (
+                      <Button
+                        variant="tertiary"
+                        onPress={() => {
+                          draftScopeRef.current?.discardAll();
+                          setSaveError('');
+                        }}
+                      >
+                        {t('nav.discard')}
+                      </Button>
+                    )}
+                    <Button variant="primary" onPress={() => void handleSave()} isDisabled={!hasUnsavedChanges}>
                       <FontAwesomeIcon icon={faSave} />
                       {t('modal.saveSettings')}
                     </Button>
@@ -512,11 +412,10 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
         </Modal.Container>
       </Modal.Backdrop>
 
-      {/* 确认对话框 */}
       <Modal.Backdrop
-        isOpen={isConfirmDialogOpen}
+        isOpen={pendingNavigation !== null}
         onOpenChange={(open) => {
-          if (!open) handleConfirmCancel();
+          if (!open) setPendingNavigation(null);
         }}
         variant="opaque"
         className="animate-none"
@@ -529,26 +428,17 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
             </Modal.Header>
             <Modal.Body>
               <p className="text-muted">
-                {t('confirmDialog.message')}
+                {t('nav.confirmMessage', { page: t(`nav.pages.${activeTab}`) })}
               </p>
             </Modal.Body>
             <Modal.Footer>
-              <Button
-                variant="tertiary"
-                onPress={handleConfirmCancel}
-              >
+              <Button variant="tertiary" onPress={() => setPendingNavigation(null)}>
                 {t('common:button.cancel')}
               </Button>
-              <Button
-                variant="danger-soft"
-                onPress={handleConfirmDiscard}
-              >
+              <Button variant="danger-soft" onPress={handleConfirmDiscard}>
                 {t('confirmDialog.discard')}
               </Button>
-              <Button
-                variant="primary"
-                onPress={handleConfirmSave}
-              >
+              <Button variant="primary" onPress={() => void handleConfirmSave()}>
                 {t('common:button.save')}
               </Button>
             </Modal.Footer>

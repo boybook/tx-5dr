@@ -23,7 +23,8 @@ import {
 } from '../../utils/displayNotificationSettings';
 import { useSettingsDraft } from './settingsDraft';
 
-export const DisplayNotificationSettings: React.FC = () => {
+/** `children` adds sections after the display ones, e.g. the desktop app's options. */
+export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const { t } = useTranslation();
   const { languageMode, setLanguageMode } = useLanguage();
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
@@ -374,6 +375,8 @@ export const DisplayNotificationSettings: React.FC = () => {
         {renderFrameTableThemeRow('light')}
         {renderFrameTableThemeRow('dark')}
       </SettingsSection>
+
+      {children}
 
       <div>
         <Button

@@ -432,21 +432,7 @@
   },
   "modal": {
     "title": "TX5DRの設定",
-    "subtitle": "アプリケーションのさまざまな設定オプションを構成します",
-    "tabOperator": "オペレーター",
-    "tabDisplay": "通知を表示する",
-    "tabRadioProfile": "無線機設定",
-    "tabSystem": "システム設定",
-    "tabHelpImprove": "改善に協力",
-    "tabRigctld": "Rigctld ブリッジ",
-    "tabFrequencyPresets": "周波数プリセット",
-    "tabTokens": "ユーザー管理",
-    "defaultTab": "設定",
-    "radioProfileDesc1": "無線接続とオーディオ デバイスは、無線構成プロファイルで設定されます。",
-    "radioProfileDesc2": "各プロファイルには独立した無線およびオーディオ構成が含まれており、異なるソリューション間の素早い切り替えをサポートします。",
-    "goToRadioProfile": "無線設定に移動します",
     "saveSettings": "設定を保存する",
-    "tabAbout": "について",
     "saveFailed": "保存できませんでした。もう一度お試しください。"
   },
   "helpImprove": {
@@ -607,7 +593,9 @@
     "resumePlugin": "再開",
     "pluginPausedHint": "このオペレーターの交信方式は一時停止中です。",
     "pauseUpdateFailed": "交信方式の一時停止状態を更新できませんでした。",
-    "pluginRunState": "自動運用"
+    "pluginRunState": "自動運用",
+    "availablePlugins": "利用できるプラグイン（{{count}}）",
+    "learnMore": "詳しく"
   },
   "plugins": {
     "tabTitle": "プラグイン",
@@ -675,7 +663,6 @@
     "marketActionUpdate": "アップデート",
     "marketActionCancel": "キャンセル",
     "marketActionUninstall": "アンインストール",
-    "marketActionOpenInstalled": "インストール済みに移動",
     "marketInstallSuccessTitle": "プラグインがインストールされています",
     "marketInstallSuccessDescription": "{{title}} {{version}} をインストールしました。",
     "marketUpdateSuccessTitle": "プラグインが更新されました",
@@ -894,7 +881,120 @@
     "marketReadme": "README",
     "marketReadmeSource": "README のソースを表示",
     "operatorSettingsInvalid": "保存する前に、表示されたプラグイン設定を修正してください。",
-    "operatorQsoGroup": "QSO"
+    "operatorQsoGroup": "QSO",
+    "marketActionOpenCard": "プラグインを表示",
+    "usage": {
+      "off": "オフ",
+      "pending": "要設定",
+      "active": "動作中",
+      "paused": "一時停止中",
+      "blocked": "無効"
+    },
+    "pages": {
+      "operator": "オペレーター"
+    },
+    "cards": {
+      "builtIn": "内蔵",
+      "community": "コミュニティ",
+      "siteLevel": "局全体",
+      "perOperator": "オペレーター別",
+      "scene": "向いている用途",
+      "limits": "しないこと",
+      "howTo": "使い方",
+      "relations": "他の機能との関係",
+      "enable": "オンにする",
+      "disable": "プラグインをオフにする",
+      "adminRequired": "管理者がオンにする必要があります",
+      "adminRequiredHint": "プラグインのオン/オフには管理者権限が必要です。管理者にオンにしてもらってから、オペレーターごとに設定してください。",
+      "settings": "設定",
+      "goSetup": "設定する",
+      "collapse": "閉じる",
+      "moreOptions": "その他のオプション（{{count}}）",
+      "saveFailed": "保存に失敗しました。もう一度お試しください。",
+      "actionFailed": "操作に失敗しました。もう一度お試しください。",
+      "noOperator": "設定できるオペレーターがまだありません。",
+      "operatorSettingsTitle": "{{callsign}} の設定",
+      "globalSettingsTitle": "局全体の設定",
+      "globalSettingsReadOnly": "このプラグインには局全体の設定もあり、管理者のみ変更できます。",
+      "pendingAutoCall": "プラグインはオンですが、このオペレーターの呼び出し条件が未設定のため、まだ自動で呼び出しません。",
+      "pendingSwitch": "プラグインはオンですが、「{{setting}}」がオフのため、まだ効果がありません。",
+      "blockedTargetQueue": "現在の交信方式「{{strategy}}」はターゲットキューから呼び出し相手を決めるため、このプラグインの自動呼び出しは実行されません。標準の交信方式に戻すと有効になります。",
+      "blockedManualInitiation": "現在の交信方式「{{strategy}}」は手動での交信開始のみ許可しているため、このプラグインは自動で呼び出しません。",
+      "pendingNoOperator": "オペレーターがまだいません。「交信 › オペレーター」で追加すると、このプラグインが動作します。"
+    },
+    "automationPage": {
+      "title": "自動化プラグイン",
+      "description": "ここにある自動化機能はすべてプラグインが提供し、自分でオンにしたときだけ動作します。内蔵プラグインとインストールしたコミュニティプラグインの両方が表示されます。",
+      "openMarket": "マーケットを見る",
+      "communityEmpty": "自動で動作するコミュニティプラグインはインストールされていません。プラグインマーケットで探せます。",
+      "strategyInUse": "使用中",
+      "strategySettingsHint": "選んだ交信方式の詳細は オペレーター › その他の設定 で調整します。",
+      "groups": {
+        "strategy": {
+          "title": "交信方式",
+          "description": "QSO の進め方です。オペレーターごとに 1 つ選びます。"
+        },
+        "autocall": {
+          "title": "待ち受けと自動呼び出し",
+          "description": "空いているときに条件に従って呼び出したり、特定の局を待ち受けたりします。"
+        },
+        "selection": {
+          "title": "局の選択とフィルター",
+          "description": "どの局を対象にし、どれを優先するかを決めます。"
+        },
+        "radio": {
+          "title": "無線機の制御",
+          "description": "予定に従って周波数やバンドなどを切り替えます。"
+        },
+        "community": {
+          "title": "コミュニティプラグイン",
+          "description": "インストールしたサードパーティ製プラグインです。TX-5DR 内蔵ではなく、作者が提供しています。"
+        }
+      },
+      "order": {
+        "title": "同時に該当したときの呼び出し順",
+        "description": "複数の自動呼び出しプラグインが同じスロットで呼び出そうとした場合、優先度の高いものが先です。同じ場合はメッセージ順です。優先度は各プラグインの設定で変更できます。",
+        "priority": "優先度 {{value}}",
+        "priorityUnknown": "優先度未設定"
+      }
+    },
+    "otherPage": {
+      "title": "その他のプラグイン",
+      "description": "これらのプラグインは自分では送信しません。ログの同期や他のソフトウェアとの連携などに使います。",
+      "configureSync": "同期を設定",
+      "empty": "その他のプラグインはありません。",
+      "groups": {
+        "logSync": {
+          "title": "ログ同期",
+          "description": "交信記録をオンラインログにアップロードしたり、確認をダウンロードしたりします。"
+        },
+        "integration": {
+          "title": "他のソフトウェアとの連携",
+          "description": "交信やデコードのデータを他のソフトウェアに送ります。"
+        },
+        "other": {
+          "title": "その他",
+          "description": "その他のプラグインです。"
+        }
+      }
+    },
+    "marketPage": {
+      "title": "マーケットと管理",
+      "description": "プラグインのインストール・更新・アンインストールや、プラグインディレクトリとログの確認を行います。プラグインのオンと設定は「自動化プラグイン」と「その他のプラグイン」ページで行います。",
+      "installedTitle": "インストール済みのコミュニティプラグイン",
+      "installedDescription": "マーケットから、または手動でプラグインディレクトリに置いたプラグインです。",
+      "installedEmpty": "コミュニティプラグインはインストールされていません。",
+      "sourceMarketplace": "マーケット",
+      "sourceManual": "手動",
+      "manualHint": "手動でインストールしたプラグインは、プラグインディレクトリで更新・削除してからプラグインを再読み込みしてください。",
+      "manage": "更新またはアンインストール",
+      "directoryTitle": "プラグインディレクトリ"
+    },
+    "operatorPluginsRow": {
+      "label": "プラグイン設定",
+      "description": "{{count}} 個のプラグインがオンです。プラグイン › 自動化プラグイン で確認・設定できます。",
+      "open": "開く"
+    }
   },
   "serverHealth": {
     "title": "サーバープロセスの健全性ステータス",
@@ -1149,5 +1249,95 @@
       "run-tuner-tune": "無線機のアンテナチューナーの手動調整をトリガーするには、無線機がそれをサポートし、アンテナチューナーが有効になっている必要があります。",
       "toggle-tuner-switch": "無線機の自然なチューニング スイッチを切り替えるには、無線機のサポートが必要です。"
     }
+  },
+  "nav": {
+    "search": "設定を検索",
+    "searchResults": "検索結果",
+    "noResults": "「{{query}}」に一致する設定はありません",
+    "back": "設定一覧に戻る",
+    "discard": "変更を取り消す",
+    "savedHint": "保存すると変更が反映されます",
+    "confirmMessage": "「{{page}}」に未保存の変更があります。移動する前に保存しますか？",
+    "groups": {
+      "station": "マイ無線局",
+      "qso": "交信",
+      "plugins": "プラグイン",
+      "interface": "表示",
+      "access": "サーバーとアクセス",
+      "integrations": "外部連携",
+      "advanced": "詳細とメンテナンス"
+    },
+    "pages": {
+      "radio_profile": "無線機とオーディオ",
+      "station_info": "局情報",
+      "operator": "オペレーター",
+      "frequency_presets": "周波数プリセット",
+      "data_sharing": "データ共有",
+      "plugins_automation": "自動化プラグイン",
+      "plugins_other": "その他のプラグイン",
+      "plugins_market": "マーケットと管理",
+      "display": "表示と通知",
+      "shortcuts": "ショートカット",
+      "remote_access": "リモートアクセス",
+      "tokens": "ユーザーとトークン",
+      "realtime_audio": "リアルタイム音声",
+      "rigctld": "Rigctld ブリッジ",
+      "openwebrx": "WebSDR 受信機",
+      "decode_time": "デコードと時刻",
+      "diagnostics": "診断とフィードバック",
+      "about": "このアプリについて"
+    },
+    "keywords": {
+      "radio_profile": "無線機 プロファイル シリアル ネットワーク ICOM WLAN TCI サウンドカード オーディオ 入力 出力 デバイス 接続 radio",
+      "station_info": "局 コールサイン グリッド QTH 住所 紹介 公開",
+      "operator": "オペレーター コールサイン グリッド 周波数 送信 スロット 交信上限 ストラテジー PTT",
+      "frequency_presets": "周波数 プリセット バンド FT8 FT4 音声",
+      "data_sharing": "PSKReporter 報告 受信 共有 ログ 同期 QRZ LoTW Club Log UDP",
+      "plugins_automation": "自動化 待ち受け 自動呼び出し CQ スケジュール フィルター ストラテジー 交信方式",
+      "plugins_other": "ログ同期 UDP ブロードキャスト WSJT-X 連携 プラグイン",
+      "plugins_market": "プラグイン マーケット インストール 更新 アンインストール ディレクトリ ログ 読み込み失敗",
+      "display": "テーマ 色 ハイライト 通知 アラート サウンド デスクトップ 閉じる トレイ",
+      "shortcuts": "ショートカット キーボード キー",
+      "remote_access": "リモート アクセス LAN インターネット HTTPS 証明書 ポート パスワード",
+      "tokens": "ユーザー トークン 権限 アカウント ログイン",
+      "realtime_audio": "リアルタイム 音声 モニター WebRTC UDP 伝送",
+      "rigctld": "rigctld hamlib ブリッジ 外部ソフト CAT",
+      "openwebrx": "OpenWebRX WebSDR SDR 受信機",
+      "decode_time": "NTP 時刻 同期 時計 デコード 深さ ウィンドウ 送信 繰り返し",
+      "diagnostics": "診断 フィードバック ログ レベル パフォーマンス CPU 改善",
+      "about": "バージョン 更新 情報 ライセンス"
+    }
+  },
+  "radioProfilePage": {
+    "description": "使用中の無線機接続とオーディオデバイスです。プロファイルの作成・編集・切り替えは「無線機プロファイルを管理」で行います。",
+    "manage": "無線機プロファイルを管理",
+    "current": "現在のプロファイル",
+    "profileName": "プロファイル名",
+    "connection": "接続方式",
+    "radio": "無線機の機種",
+    "audioInput": "オーディオ入力",
+    "audioOutput": "オーディオ出力",
+    "audioFromRadio": "無線機が提供",
+    "audioDefault": "システムの既定デバイス",
+    "notes": "メモ",
+    "none": "無線機プロファイルが選択されていません",
+    "noneDesc": "「無線機プロファイルを管理」でプロファイルを作成し、現在のプロファイルにしてください。",
+    "all": "すべてのプロファイル（{{count}}）",
+    "allDesc": "プロファイルを切り替えると、現在の無線機を切断して選択した無線機に接続します。",
+    "inUse": "使用中",
+    "status": {
+      "connected": "接続済み",
+      "connecting": "接続中",
+      "reconnecting": "再接続中",
+      "disconnected": "未接続",
+      "not_configured": "無線機未設定",
+      "connection_lost": "接続が切れました"
+    }
+  },
+  "dataSharingPage": {
+    "pluginsTitle": "ログ同期と連携",
+    "pluginsDesc": "QRZ・LoTW・Club Log とのログ同期や UDP ブロードキャストはプラグインが提供します。",
+    "pluginsRow": "有効な同期サービスを確認し、アカウントとアップロードを設定します",
+    "openPlugins": "設定を開く"
   }
 }
