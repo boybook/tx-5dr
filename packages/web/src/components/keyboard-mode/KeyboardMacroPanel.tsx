@@ -758,7 +758,7 @@ export function KeyboardMacroPanel({
   }
 
   return (
-    <Card className="w-full gap-0 p-0">
+    <Card className="rounded-2xl w-full gap-0 p-0">
       {panelContent}
     </Card>
   );

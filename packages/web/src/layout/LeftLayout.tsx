@@ -206,7 +206,7 @@ export const LeftLayout: React.FC = React.memo(() => {
 
         {/* 频谱显示：弹出到独立窗口后整体隐藏 */}
         {!isSpectrumPopedOut && (
-          <Card className="gap-0 p-0 overflow-hidden">
+          <Card className="rounded-2xl gap-0 p-0 overflow-hidden">
             <Card.Content className="p-0 overflow-hidden">
               <SpectrumDisplay
                 height={isMobile ? 80 : 128}

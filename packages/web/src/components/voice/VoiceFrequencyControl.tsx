@@ -772,7 +772,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
   }, [formatFrequencyLabel, loadVoicePresets, t]);
 
   return (
-    <Card className={`relative w-full h-full gap-0 p-0 shadow-none bg-default-soft dark:bg-default/50 border border-border dark:border-separator${compact ? ' text-sm' : ''}`}>
+    <Card className={`rounded-2xl relative w-full h-full gap-0 p-0 shadow-none bg-default-soft dark:bg-default/50 border border-border dark:border-separator${compact ? ' text-sm' : ''}`}>
       <Card.Header className={hideTitle ? 'absolute right-1 top-1 z-20 w-auto flex-row items-center p-1' : 'flex-row items-center p-3 pb-1 shrink-0'}>
         <div className={hideTitle ? 'flex items-center' : 'flex w-full items-center justify-between'}>
           {!hideTitle ? <span className="text-sm font-semibold">{t('frequency.title')}</span> : null}

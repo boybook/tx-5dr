@@ -1911,7 +1911,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   return (
     <>
     <RadioQuickControls active={!isControlPanelOpen} onOpenPanel={canOpenRadioControl ? openControlPanel : undefined} />
-    <Card className="w-full gap-0 overflow-visible border-none bg-surface-secondary p-0 shadow-none dark:bg-surface">
+    <Card className="rounded-2xl w-full gap-0 overflow-visible border-none bg-surface-secondary p-0 shadow-none dark:bg-surface">
       <Card.Content className="relative flex flex-col gap-0 overflow-visible px-4 py-2 pt-3 cursor-default select-none">
       <span ref={frequencyMeasureRef} aria-hidden="true" className={SELECT_TEXT_MEASURE_CLASS}>
         {frequencySelectLabel}

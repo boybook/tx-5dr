@@ -102,7 +102,7 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
       );
     }
     return (
-      <Card className="gap-0 overflow-hidden rounded-xl p-0">
+      <Card className="rounded-2xl gap-0 overflow-hidden p-0">
         {hasTitle && (
           <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
             <span className="text-xs font-medium text-muted">{effectiveTitle}</span>
@@ -160,7 +160,7 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
 
   // --- structured panel: card variant (default) ---
   return (
-    <Card className="gap-0 overflow-hidden rounded-xl p-0">
+    <Card className="rounded-2xl gap-0 overflow-hidden p-0">
       {hasTitle && (
         <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
           <span className="text-xs font-medium text-muted">{effectiveTitle}</span>

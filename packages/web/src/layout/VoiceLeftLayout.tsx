@@ -121,7 +121,7 @@ export const VoiceLeftLayout: React.FC = React.memo(() => {
         </div>
 
         {/* Spectrum Display (no frequency markers for voice mode) */}
-        <Card className="gap-0 p-0 shrink-0 overflow-hidden">
+        <Card className="rounded-2xl gap-0 p-0 shrink-0 overflow-hidden">
           <Card.Content className="p-0 overflow-hidden">
             <SpectrumDisplay
               height={isMobile ? 80 : 128}

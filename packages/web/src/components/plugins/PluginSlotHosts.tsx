@@ -25,7 +25,7 @@ export const PluginCardSlotStack: React.FC<PluginCardSlotStackProps> = ({
   return (
     <div className={`space-y-2 ${className}`.trim()}>
       {entries.map((entry) => (
-        <Card key={entry.key} className="gap-0 overflow-hidden rounded-xl p-0">
+        <Card key={entry.key} className="rounded-2xl gap-0 overflow-hidden p-0">
           {entry.resolvedTitle.trim().length > 0 && (
             <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
               <span className="text-xs font-medium text-muted">{entry.resolvedTitle}</span>

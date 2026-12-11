@@ -140,7 +140,7 @@ export function ImageLeftLayout() {
               ? { height: containerHeight > 0 ? `${leadingPaneHeightPx}px` : `${splitPercent}%` }
               : undefined}
           >
-            <Card className="gap-0 p-0 h-full w-full overflow-hidden">
+            <Card className="rounded-2xl gap-0 p-0 h-full w-full overflow-hidden">
               <Card.Content className="h-full gap-0 p-0"><ImagePersistenceNotice persistence={status?.persistence} />{imageAvailable && <div className="min-h-0 flex-1"><ImageReceiveCanvas /></div>}</Card.Content>
             </Card>
           </div>
@@ -155,7 +155,7 @@ export function ImageLeftLayout() {
             <VoiceFrequencyControl presetMode={presetMode} compact hideTitle />
           </div>
         </div>
-        <Card className={`gap-0 p-0 ${isSpectrumCollapsed ? 'h-8' : 'h-24'} shrink-0 overflow-hidden motion-safe:transition-[height] motion-safe:duration-150`}><Card.Content className="p-0"><SpectrumDisplay height={96} showMarkers={false} onCollapsedChange={setIsSpectrumCollapsed} /></Card.Content></Card>
+        <Card className={`rounded-2xl gap-0 p-0 ${isSpectrumCollapsed ? 'h-8' : 'h-24'} shrink-0 overflow-hidden motion-safe:transition-[height] motion-safe:duration-150`}><Card.Content className="p-0"><SpectrumDisplay height={96} showMarkers={false} onCollapsedChange={setIsSpectrumCollapsed} /></Card.Content></Card>
         {/* 电台数值表（无电台模式下隐藏，不支持时由组件内部返回 null） */}
         <RadioMetersPanel className="shrink-0" enableAlcOverLimitPrompt={false} />
       </div>

@@ -138,7 +138,7 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
         <RttyFrequencyControl />
 
         {/* Audio spectrum with the draggable mark/space pair */}
-        <Card className="gap-0 p-0 shrink-0 overflow-hidden">
+        <Card className="rounded-2xl gap-0 p-0 shrink-0 overflow-hidden">
           <Card.Content className="p-0 overflow-hidden">
             <RttyTuningOverlay height={isMobile ? 80 : isShort ? 68 : 120} />
           </Card.Content>

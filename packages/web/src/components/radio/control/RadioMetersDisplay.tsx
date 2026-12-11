@@ -323,7 +323,7 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
     <Card
       ref={containerRef}
       className={[
-        'w-full gap-0 overflow-visible border p-0 shadow-none transition-colors',
+        'rounded-2xl w-full gap-0 overflow-visible border p-0 shadow-none transition-colors',
         isAlcOverLimit
           ? 'bg-danger-soft border-danger/60 dark:bg-danger/15'
           : 'bg-default-soft border-border dark:bg-default/50 dark:border-separator',

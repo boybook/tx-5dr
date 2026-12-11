@@ -446,7 +446,7 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
     : mode;
 
   return (
-    <Card className="w-full gap-0 p-0">
+    <Card className="rounded-2xl w-full gap-0 p-0">
       <Card.Header
         className="flex flex-row justify-between items-center cursor-pointer select-none px-3 pt-3 pb-3"
         onClick={() => setCollapsed(prev => !prev)}

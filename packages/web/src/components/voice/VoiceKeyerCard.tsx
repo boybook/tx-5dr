@@ -716,7 +716,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
   const bodyOverflowClass = bodyOverflowVisible ? 'overflow-visible' : 'overflow-hidden';
 
   return (
-    <Card className="w-full overflow-visible gap-0 p-0">
+    <Card className="rounded-2xl w-full overflow-visible gap-0 p-0">
       <Card.Header
         className="flex flex-row items-center justify-between gap-2 cursor-pointer select-none p-3"
         onClick={toggleCollapsed}

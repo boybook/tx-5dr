@@ -19,7 +19,7 @@ export const RadioQuickControls = memo(function RadioQuickControls({ active = tr
   const { items } = useQuickControlPreferences(environment.profileId);
   const entries = useMemo(() => items.map(ref => ({ ref, descriptors: resolvePinnedDescriptors(ref, descriptors) })), [items, descriptors]);
   if (!items.length) return null;
-  return <Card className="radio-capability-controls w-full mb-2 overflow-visible border border-border dark:border-transparent bg-surface shadow-none p-0 gap-0">
+  return <Card className="rounded-2xl radio-capability-controls w-full mb-2 overflow-visible border border-border dark:border-transparent bg-surface shadow-none p-0 gap-0">
     <Card.Content className="flex flex-row items-start gap-2 px-3 py-2 overflow-visible" role="group" aria-label={t('radio:capability.quick.title')}>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
         {entries.map(entry => entry.descriptors.length === 0 ? <Tooltip key={pinnedKey(entry.ref)}>
