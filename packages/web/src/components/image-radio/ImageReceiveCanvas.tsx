@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, Popover, PopoverContent, PopoverTrigger, Select, SelectItem, Slider, Switch } from '@heroui/react';
+import { Button, Label, ListBox, Popover, Select, Slider, Spinner, Switch, type Key } from '@heroui/react';
 import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faFloppyDisk, faRotateLeft, faSatelliteDish, faSliders } from '@fortawesome/free-solid-svg-icons';
@@ -14,6 +14,11 @@ import { buildPaperLayout, paperBottomTarget, visiblePaperItems } from './imageP
 import { ImagePaperRowStore, writePaperRowsToRgba } from './ImagePaperRowStore';
 
 const PAPER_CHUNK_LINES = 256;
+const FAX_RECEIVE_OPTIONS = [
+  { id: 'ioc576-120-fm', label: 'IOC576 · 120 · FM' },
+  { id: 'ioc288-120-fm', label: 'IOC288 · 120 · FM' },
+  { id: 'ioc576-120-am', label: 'IOC576 · 120 · AM' },
+] as const;
 
 function boundaryHeight(boundary: ImagePaperBoundary): number {
   if (boundary.kind === 'initial') return 0;
@@ -147,22 +152,50 @@ function FaxCalibrationPopover({
   const latest = calibration.autoPoints.at(-1);
   const indicator = latest?.status === 'locked' || latest?.status === 'tracking' ? 'bg-success' : latest ? 'bg-warning' : 'bg-muted';
   return (
-    <Popover placement="bottom-start">
-      <PopoverTrigger>
-        <Button isIconOnly size="sm" variant="light" className="relative h-7 min-h-7 w-7 min-w-7 text-white data-[hover=true]:bg-white/15" aria-label={t('faxCalibration', { defaultValue: 'FAX' })} title={latest ? `${latest.status} · ${latest.clockPpm.toFixed(1)} ppm` : t('faxCalibration', { defaultValue: 'FAX' })}>
-          <FontAwesomeIcon icon={faSliders} />
-          <span className={`absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full ${indicator}`} />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[min(20rem,calc(100vw-1rem))] gap-3 p-3">
-        <Switch size="sm" isSelected={autoEnabled} isDisabled={disabled} onValueChange={setAutoEnabled}>{t('auto')}</Switch>
-        <Slider size="sm" label="Phase" value={phasePixels} minValue={-width / 2} maxValue={width / 2} step={1} isDisabled={disabled} onChange={(value) => setPhasePixels(Number(value))} />
-        <Slider size="sm" label="ppm" value={clockPpm} minValue={-5000} maxValue={5000} step={1} isDisabled={disabled} onChange={(value) => setClockPpm(Number(value))} />
-        <div className="flex justify-end gap-2">
-          <Button isIconOnly size="sm" variant="flat" isDisabled={disabled} onPress={onReset} aria-label="Reset" title="Reset"><FontAwesomeIcon icon={faRotateLeft} /></Button>
-          <Button isIconOnly size="sm" variant="flat" isDisabled={disabled} onPress={() => onApply(autoEnabled, phasePixels, clockPpm)} aria-label="Apply" title="Apply"><FontAwesomeIcon icon={faCheck} /></Button>
-        </div>
-      </PopoverContent>
+    <Popover>
+      <Button
+        isIconOnly
+        size="sm"
+        variant="ghost"
+        className="relative h-7 min-h-7 w-7 min-w-7 text-white hover:bg-white/15 data-[hovered]:bg-white/15"
+        aria-label={t('faxCalibration', { defaultValue: 'FAX' })}
+        render={(props) => <button {...props} title={latest ? `${latest.status} · ${latest.clockPpm.toFixed(1)} ppm` : t('faxCalibration', { defaultValue: 'FAX' })} />}
+      >
+        <FontAwesomeIcon icon={faSliders} />
+        <span className={`absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full ${indicator}`} />
+      </Button>
+      <Popover.Content placement="bottom start" className="w-[min(20rem,calc(100vw-1rem))]">
+        <Popover.Dialog aria-label={t('faxCalibration', { defaultValue: 'FAX' })} className="flex flex-col gap-3 p-3">
+          <Switch size="sm" isSelected={autoEnabled} isDisabled={disabled} onChange={setAutoEnabled} className="self-start">
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              <Label>{t('auto')}</Label>
+            </Switch.Content>
+          </Switch>
+          <Slider value={phasePixels} minValue={-width / 2} maxValue={width / 2} step={1} isDisabled={disabled} onChange={(value) => setPhasePixels(Number(value))}>
+            <Label>Phase</Label>
+            <Slider.Output />
+            <Slider.Track>
+              <Slider.Fill />
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider>
+          <Slider value={clockPpm} minValue={-5000} maxValue={5000} step={1} isDisabled={disabled} onChange={(value) => setClockPpm(Number(value))}>
+            <Label>ppm</Label>
+            <Slider.Output />
+            <Slider.Track>
+              <Slider.Fill />
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider>
+          <div className="flex justify-end gap-2">
+            <Button isIconOnly size="sm" variant="tertiary" isDisabled={disabled} onPress={onReset} aria-label="Reset" render={(props) => <button {...props} title="Reset" />}><FontAwesomeIcon icon={faRotateLeft} /></Button>
+            <Button isIconOnly size="sm" variant="tertiary" isDisabled={disabled} onPress={() => onApply(autoEnabled, phasePixels, clockPpm)} aria-label="Apply" render={(props) => <button {...props} title="Apply" />}><FontAwesomeIcon icon={faCheck} /></Button>
+          </div>
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 }
@@ -352,32 +385,36 @@ export function ImageReceiveCanvas() {
         <div className="pointer-events-auto flex h-8 min-w-0 items-center gap-1 rounded-xl bg-black/70 px-1 text-xs text-white">
           {session ? <span className="max-w-36 truncate px-1 font-mono">{txActive ? `TX · ${txStatus?.mode ?? session.codecMode ?? t('auto')}` : `${session.codecMode ?? t('auto')} · ${session.receivedLines}`}</span> : null}
           {activeFaxCalibration ? <FaxCalibrationPopover calibration={activeFaxCalibration} width={session?.width ?? 1810} disabled={!canConfigure} onApply={(autoEnabled, phasePixels, clockPpm) => setFaxCalibration(activeFaxCalibration, autoEnabled, phasePixels, clockPpm)} onReset={() => resetFaxCalibration(activeFaxCalibration)} /> : null}
-          <Button isIconOnly size="sm" variant="light" className="h-7 min-h-7 w-7 min-w-7 text-white data-[hover=true]:bg-white/15" isDisabled={!session || !currentOperatorId || isSaving} isLoading={isSaving} onPress={() => void handleSave()} aria-label={t('savePaper')} title={t('savePaper')}>
-            <FontAwesomeIcon icon={faFloppyDisk} />
+          <Button isIconOnly size="sm" variant="ghost" className="h-7 min-h-7 w-7 min-w-7 text-white hover:bg-white/15 data-[hovered]:bg-white/15" isDisabled={!session || !currentOperatorId || isSaving} isPending={isSaving} onPress={() => void handleSave()} aria-label={t('savePaper')} render={(props) => <button {...props} title={t('savePaper')} />}>
+            {isSaving ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faFloppyDisk} />}
           </Button>
         </div>
         {status?.receiveProfile ? (
           <Select
-            aria-label={t('receiveMode')} size="sm" variant="flat" disallowEmptySelection
-            isDisabled={!canConfigure || isChangingProfile} selectedKeys={new Set([selectedMode])}
-            onSelectionChange={(keys) => void changeProfile(String(Array.from(keys)[0] ?? 'auto'))}
-            className="pointer-events-auto w-40 sm:w-48"
-            classNames={{
-              trigger: 'h-8 min-h-8 bg-black/70 text-white data-[hover=true]:bg-black/80 [&_[data-slot=value]]:!text-white',
-              value: 'text-xs !text-white',
-              selectorIcon: 'text-white',
+            aria-label={t('receiveMode')}
+            isDisabled={!canConfigure || isChangingProfile}
+            value={selectedMode}
+            onChange={(key: Key | Key[] | null) => {
+              if (key == null || Array.isArray(key)) return;
+              void changeProfile(String(key));
             }}
+            className="pointer-events-auto w-40 sm:w-48"
           >
-            {[
-              <SelectItem key="auto" textValue={t('auto')}>{t('auto')}</SelectItem>,
-              ...(status.receiveProfile.family === 'sstv'
-                ? modes.map((mode) => <SelectItem key={mode.mode} textValue={mode.name}>{mode.name}</SelectItem>)
-                : [
-                  <SelectItem key="ioc576-120-fm">IOC576 · 120 · FM</SelectItem>,
-                  <SelectItem key="ioc288-120-fm">IOC288 · 120 · FM</SelectItem>,
-                  <SelectItem key="ioc576-120-am">IOC576 · 120 · AM</SelectItem>,
-                ]),
-            ]}
+            {/* Dark glass trigger over the black paper: explicit colours on each part. */}
+            <Select.Trigger className="h-8 min-h-8 border-0 bg-black/70 text-white shadow-none hover:bg-black/80 data-[hovered]:bg-black/80 data-[open]:bg-black/80 data-[focus-visible]:bg-black/80">
+              <Select.Value className="text-xs text-white" />
+              <Select.Indicator className="text-white" />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {[
+                  <ListBox.Item key="auto" id="auto" textValue={t('auto')}>{t('auto')}<ListBox.ItemIndicator /></ListBox.Item>,
+                  ...(status.receiveProfile.family === 'sstv'
+                    ? modes.map((mode) => <ListBox.Item key={mode.mode} id={mode.mode} textValue={mode.name}>{mode.name}<ListBox.ItemIndicator /></ListBox.Item>)
+                    : FAX_RECEIVE_OPTIONS.map((option) => <ListBox.Item key={option.id} id={option.id} textValue={option.label}>{option.label}<ListBox.ItemIndicator /></ListBox.Item>)),
+                ]}
+              </ListBox>
+            </Select.Popover>
           </Select>
         ) : null}
       </div>

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Tooltip } from '@heroui/react';
+import { Button, Spinner, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPause, faPlay } from '@fortawesome/free-solid-svg-icons';
 import type { PluginStatus } from '@tx5dr/contracts';
@@ -120,32 +120,37 @@ export const PluginOperatorSettingsForm: React.FC<PluginOperatorSettingsFormProp
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {canToggleAutomationPause && onToggleAutomationPause && (
-            <Tooltip content={pauseActionLabel} placement="left" offset={6}>
+            <Tooltip>
               <Button
                 isIconOnly
                 size="sm"
-                variant={isAutomationPaused ? 'flat' : 'light'}
-                color={isAutomationPaused ? 'warning' : 'default'}
-                className="h-8 w-8 min-w-8 rounded-full"
-                isLoading={isAutomationPauseUpdating}
+                variant={isAutomationPaused ? 'tertiary' : 'ghost'}
+                className={`h-8 w-8 min-w-8 rounded-full ${
+                  isAutomationPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
+                }`}
+                isPending={isAutomationPauseUpdating}
                 aria-label={pauseActionLabel}
-                title={pauseActionLabel}
                 onPress={onToggleAutomationPause}
               >
-                <FontAwesomeIcon icon={isAutomationPaused ? faPlay : faPause} className="text-xs" />
+                {isAutomationPauseUpdating ? (
+                  <Spinner size="sm" color="current" />
+                ) : (
+                  <FontAwesomeIcon icon={isAutomationPaused ? faPlay : faPause} className="text-xs" />
+                )}
               </Button>
+              <Tooltip.Content placement="left" offset={6}>{pauseActionLabel}</Tooltip.Content>
             </Tooltip>
           )}
           {hasChanges && (
             <Button
               size="sm"
-              color="primary"
-              variant="flat"
-              isLoading={isSaving}
+              variant="secondary"
+              isPending={isSaving}
               isDisabled={hasValidationIssues}
               onPress={onSave}
               className="shrink-0"
             >
+              {isSaving && <Spinner size="sm" color="current" />}
               {t('common:button.save')}
             </Button>
           )}

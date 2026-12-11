@@ -1,6 +1,6 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Tab, Tabs, Tooltip } from '@heroui/react';
+import { Button, Separator, Spinner, Tabs, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faCheck,
@@ -218,19 +218,23 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 items-center justify-between gap-3">
+        {/* Navigation only: both views stay mounted below and are hidden with CSS. */}
         <Tabs
-          aria-label={t('plugins.tabTitle', 'Plugins')}
           selectedKey={activeView}
           onSelectionChange={(key) => setActiveView(key as PluginSettingsView)}
-          size="sm"
-          radius="full"
-          variant="solid"
-          classNames={{
-            tabList: 'w-fit',
-          }}
         >
-          <Tab key="installed" title={t('plugins.viewInstalled', 'Installed')} />
-          <Tab key="marketplace" title={t('plugins.viewMarketplace', 'Marketplace')} />
+          <Tabs.ListContainer>
+            <Tabs.List aria-label={t('plugins.tabTitle', 'Plugins')} className="w-fit rounded-full">
+              <Tabs.Tab id="installed" className="rounded-full text-xs">
+                {t('plugins.viewInstalled', 'Installed')}
+                <Tabs.Indicator className="rounded-full" />
+              </Tabs.Tab>
+              <Tabs.Tab id="marketplace" className="rounded-full text-xs">
+                {t('plugins.viewMarketplace', 'Marketplace')}
+                <Tabs.Indicator className="rounded-full" />
+              </Tabs.Tab>
+            </Tabs.List>
+          </Tabs.ListContainer>
         </Tabs>
         <div className="flex min-w-0 items-center gap-2">
           {runtimeLabel && (
@@ -239,18 +243,19 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
             </span>
           )}
           {activeView === 'installed' && (
-            <Tooltip content={t('plugins.reload', 'Reload plugins')}>
+            <Tooltip delay={0}>
               <Button
                 size="sm"
-                variant="flat"
+                variant="tertiary"
                 isIconOnly
-                isLoading={reloading}
+                isPending={reloading}
                 isDisabled={hasUnsavedChanges}
                 onPress={handleReload}
                 aria-label={t('plugins.reload', 'Reload plugins')}
               >
-                <FontAwesomeIcon icon={faRotate} />
+                {reloading ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faRotate} />}
               </Button>
+              <Tooltip.Content>{t('plugins.reload', 'Reload plugins')}</Tooltip.Content>
             </Tooltip>
           )}
         </div>
@@ -273,24 +278,26 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
             />
             <div className="flex items-center">
               {!directoryDetailsOpen && (
-                <Tooltip
-                  className="max-w-xs"
-                  content={t(
-                    'plugins.manualInstallRiskDescription',
-                    'A plugin placed in this directory can execute code with the TX-5DR host process. Only reload after you trust the source or have reviewed the code.',
-                  )}
-                >
-                  <span
+                <Tooltip delay={0}>
+                  <Tooltip.Trigger<'span'>
+                    render={(props) => <span {...props} />}
+                    role="img"
                     className="flex h-7 w-7 items-center justify-center text-warning"
                     aria-label={t('plugins.manualInstallRiskTitle', 'Manual plugins run locally')}
                   >
                     <FontAwesomeIcon icon={faShieldHalved} className="text-xs" />
-                  </span>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content className="max-w-xs">
+                    {t(
+                      'plugins.manualInstallRiskDescription',
+                      'A plugin placed in this directory can execute code with the TX-5DR host process. Only reload after you trust the source or have reviewed the code.',
+                    )}
+                  </Tooltip.Content>
                 </Tooltip>
               )}
               <Button
                 size="sm"
-                variant="light"
+                variant="ghost"
                 isIconOnly
                 className="h-7 w-7 min-w-7"
                 aria-expanded={directoryDetailsOpen}
@@ -360,7 +367,7 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
           isVisible={activeView === 'installed'}
           onSelectedPluginRequestHandled={handleInstalledPluginNavigationHandled}
         />
-        <Divider className="my-1" />
+        <Separator className="my-1" />
         <PluginLogPanel />
       </div>
 
@@ -410,10 +417,10 @@ const DirectoryField: React.FC<DirectoryFieldProps> = ({
       {value ?? loadingLabel}
     </code>
     <div className="flex items-center">
-      <Tooltip content={copied ? copiedLabel : copyLabel}>
+      <Tooltip delay={0}>
         <Button
           size="sm"
-          variant="light"
+          variant="ghost"
           isIconOnly
           className="h-7 w-7 min-w-7"
           onPress={onCopy}
@@ -422,12 +429,13 @@ const DirectoryField: React.FC<DirectoryFieldProps> = ({
         >
           <FontAwesomeIcon icon={copied ? faCheck : faCopy} className="text-xs text-muted" />
         </Button>
+        <Tooltip.Content>{copied ? copiedLabel : copyLabel}</Tooltip.Content>
       </Tooltip>
       {canOpen && (
-        <Tooltip content={openLabel}>
+        <Tooltip delay={0}>
           <Button
             size="sm"
-            variant="light"
+            variant="ghost"
             isIconOnly
             className="h-7 w-7 min-w-7"
             onPress={onOpen}
@@ -436,6 +444,7 @@ const DirectoryField: React.FC<DirectoryFieldProps> = ({
           >
             <FontAwesomeIcon icon={faFolderOpen} className="text-xs text-muted" />
           </Button>
+          <Tooltip.Content>{openLabel}</Tooltip.Content>
         </Tooltip>
       )}
     </div>

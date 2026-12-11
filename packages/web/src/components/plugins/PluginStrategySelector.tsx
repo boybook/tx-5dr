@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Select,
-  SelectItem,
-} from '@heroui/react';
+import { Label, ListBox, Select } from '@heroui/react';
 import type { PluginStatus } from '@tx5dr/contracts';
 import { api } from '@tx5dr/core';
 import { createLogger } from '../../utils/logger';
@@ -54,27 +51,35 @@ export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
 
   return (
     <Select
-      size="sm"
-      label={compact ? undefined : t('plugins.automationStrategy', 'QSO Workflow')}
       aria-label={t('plugins.automationStrategy', 'QSO Workflow')}
-      selectedKeys={[selected]}
+      value={selected}
       isDisabled={saving}
-      onSelectionChange={(keys) => {
-        const val = Array.from(keys as Set<string>)[0];
+      onChange={(key) => {
+        if (key == null || Array.isArray(key)) return;
+        const val = String(key);
         if (val) handleChange(val);
       }}
-      variant={compact ? 'flat' : 'bordered'}
-      classNames={compact ? {
-        trigger: 'min-h-8 h-8 rounded-md px-2.5',
-        value: 'text-xs',
-        popoverContent: 'min-w-[180px]',
-      } : undefined}
-      >
-        {strategies.map(strategy => (
-          <SelectItem key={strategy.name}>
-            {resolvePluginName(strategy.name, strategy.description ?? strategy.name)}
-          </SelectItem>
-        ))}
+      variant={compact ? 'secondary' : 'primary'}
+      fullWidth
+    >
+      {!compact && <Label>{t('plugins.automationStrategy', 'QSO Workflow')}</Label>}
+      <Select.Trigger className={compact ? 'min-h-8 h-8 rounded-md px-2.5' : undefined}>
+        <Select.Value className={compact ? 'text-xs' : undefined} />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover className={compact ? 'min-w-[180px]' : undefined}>
+        <ListBox>
+          {strategies.map((strategy) => {
+            const label = resolvePluginName(strategy.name, strategy.description ?? strategy.name);
+            return (
+              <ListBox.Item key={strategy.name} id={strategy.name} textValue={label}>
+                {label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            );
+          })}
+        </ListBox>
+      </Select.Popover>
     </Select>
   );
 };

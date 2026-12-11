@@ -3,14 +3,9 @@ import {
   Alert,
   Button,
   Chip,
-  Input,
-  Listbox,
-  ListboxItem,
+  ListBox,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
+  SearchField,
   Spinner,
   Switch,
   Tooltip,
@@ -344,7 +339,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
   }, [visibleSelectedName]);
 
   const renderListbox = (items: MarketItemState[], label: string) => (
-    <Listbox
+    <ListBox
       aria-label={label}
       selectionMode="single"
       selectedKeys={visibleSelectedName ? new Set([visibleSelectedName]) : new Set()}
@@ -357,21 +352,19 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
           setSelectedName(key);
         }
       }}
-      variant="flat"
-      classNames={{ base: 'w-full min-w-0 p-0', list: 'min-w-0 gap-0' }}
-      itemClasses={{
-        base: 'w-full min-w-0 rounded-none px-3 py-2 data-[hover=true]:bg-default data-[selectable=true]:focus:bg-default data-[selected=true]:bg-accent-soft data-[selected=true]:text-foreground',
-        wrapper: 'w-full min-w-0',
-        title: 'w-full min-w-0 whitespace-normal',
-        selectedIcon: 'hidden',
-      }}
+      className="w-full min-w-0 p-0 [&>*+*]:mt-0"
     >
       {items.map((item) => {
         const pendingAction = pendingActionByPlugin[item.listing.name];
         const itemTitle = getMarketplaceEntryTitle(item.listing);
         return (
-          <ListboxItem key={item.listing.name} textValue={`${itemTitle} ${item.listing.name}`}>
-            <div className="flex min-w-0 flex-col gap-0.5">
+          <ListBox.Item
+            key={item.listing.name}
+            id={item.listing.name}
+            textValue={`${itemTitle} ${item.listing.name}`}
+            className="w-full min-w-0 rounded-none px-3 py-2 data-[focused=true]:bg-default data-[selected=true]:bg-accent-soft data-[selected=true]:text-foreground"
+          >
+            <div className="flex w-full min-w-0 flex-col gap-0.5">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{itemTitle}</span>
                 {pendingAction
@@ -382,10 +375,10 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                 {getMarketplaceEntryDescription(item.listing)}
               </p>
             </div>
-          </ListboxItem>
+          </ListBox.Item>
         );
       })}
-    </Listbox>
+    </ListBox>
   );
 
   const renderDetail = (item: MarketItemState) => {
@@ -424,30 +417,33 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                 {canInstall && item.target && (
                   <Button
                     size="sm"
-                    color="primary"
+                    variant="primary"
                     onPress={() => { void runPluginAction('install', item); }}
-                    isLoading={selectedPendingAction === 'install'}
+                    isPending={selectedPendingAction === 'install'}
                   >
+                    {selectedPendingAction === 'install' && <Spinner size="sm" color="current" />}
                     {t('plugins.marketActionInstallVersion', 'Install {{version}}', { version: item.target.version })}
                   </Button>
                 )}
                 {item.hasUpdate && item.target && (
                   <Button
                     size="sm"
-                    color="primary"
+                    variant="primary"
                     onPress={() => { void runPluginAction('update', item); }}
-                    isLoading={selectedPendingAction === 'update'}
+                    isPending={selectedPendingAction === 'update'}
                   >
+                    {selectedPendingAction === 'update' && <Spinner size="sm" color="current" />}
                     {t('plugins.marketActionUpdateVersion', 'Update to {{version}}', { version: item.target.version })}
                   </Button>
                 )}
                 {item.needsCompatibleReplacement && item.target && (
                   <Button
                     size="sm"
-                    color="primary"
+                    variant="primary"
                     onPress={() => requestReplacement(item)}
-                    isLoading={selectedPendingAction === 'update'}
+                    isPending={selectedPendingAction === 'update'}
                   >
+                    {selectedPendingAction === 'update' && <Spinner size="sm" color="current" />}
                     {t('plugins.marketActionInstallCompatible', 'Install compatible {{version}}', {
                       version: item.target.version,
                     })}
@@ -456,8 +452,8 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                 {item.isMarketplaceManaged && (
                   <Button
                     size="sm"
-                    color="danger"
-                    variant="light"
+                    variant="ghost"
+                    className="text-danger"
                     onPress={() => setUninstallCandidate(listing)}
                     isDisabled={Boolean(selectedPendingAction)}
                   >
@@ -477,18 +473,22 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                   size="sm"
                   isSelected={item.installedPlugin.enabled}
                   isDisabled={!isAdmin || selectedTogglePending}
-                  onValueChange={(value) => { void handleToggleEnabled(item.installedPlugin!, value); }}
+                  onChange={(value) => { void handleToggleEnabled(item.installedPlugin!, value); }}
                 >
-                  <span className="text-sm text-foreground">
-                    {t('plugins.marketEnableInlineTitle', 'Enable this plugin')}
-                  </span>
+                  <Switch.Content>
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                    <span className="text-sm text-foreground">
+                      {t('plugins.marketEnableInlineTitle', 'Enable this plugin')}
+                    </span>
+                  </Switch.Content>
                 </Switch>
               )}
               <Button
                 size="sm"
-                variant="light"
-                color="primary"
-                className="px-2"
+                variant="ghost"
+                className="px-2 text-accent"
                 onPress={() => onOpenInstalledPlugin?.(listing.name)}
               >
                 {t('plugins.marketActionOpenInstalled', 'Go to Installed')}
@@ -534,6 +534,8 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
   };
 
   const ready = !isLoading && !loadError && allItems.length > 0;
+  const uninstallPending = Boolean(uninstallCandidate && pendingActionByPlugin[uninstallCandidate.name] === 'uninstall');
+  const downgradePending = Boolean(downgradeCandidate && pendingActionByPlugin[downgradeCandidate.listing.name] === 'update');
 
   return (
     <>
@@ -545,17 +547,16 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
         )}
 
         {!isLoading && loadError && (
-          <Alert
-            color="danger"
-            variant="flat"
-            title={t('plugins.marketError', 'Failed to load marketplace catalog.')}
-            description={loadError}
-            endContent={(
-              <Button size="sm" color="danger" variant="flat" onPress={() => { void loadCatalog(true); }}>
-                {t('plugins.marketRetry', 'Retry')}
-              </Button>
-            )}
-          />
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{t('plugins.marketError', 'Failed to load marketplace catalog.')}</Alert.Title>
+              <Alert.Description>{loadError}</Alert.Description>
+            </Alert.Content>
+            <Button size="sm" variant="danger-soft" className="shrink-0" onPress={() => { void loadCatalog(true); }}>
+              {t('plugins.marketRetry', 'Retry')}
+            </Button>
+          </Alert>
         )}
 
         {!isLoading && !loadError && catalog && allItems.length === 0 && (
@@ -568,28 +569,37 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
           <div className="grid min-h-0 flex-1 overflow-hidden rounded-2xl border border-separator bg-surface max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)]">
             <aside className="flex min-h-0 flex-col border-separator max-lg:border-b lg:border-r">
               <div className="flex shrink-0 items-center gap-1 p-2">
-                <Input
-                  size="sm"
-                  variant="flat"
-                  isClearable
+                <SearchField
+                  variant="secondary"
+                  fullWidth
+                  className="min-w-0 flex-1"
                   value={search}
-                  onValueChange={setSearch}
+                  onChange={setSearch}
                   onClear={() => setSearch('')}
                   aria-label={t('plugins.marketSearchPlaceholder', 'Search by title, description, category, or keyword')}
-                  placeholder={t('plugins.marketSearchShort', 'Search plugins')}
-                  startContent={<FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs text-muted/75" />}
-                />
-                <Tooltip content={t('plugins.marketRefresh', 'Refresh')}>
+                >
+                  <SearchField.Group>
+                    <SearchField.SearchIcon>
+                      <FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs text-muted/75" />
+                    </SearchField.SearchIcon>
+                    <SearchField.Input placeholder={t('plugins.marketSearchShort', 'Search plugins')} />
+                    <SearchField.ClearButton />
+                  </SearchField.Group>
+                </SearchField>
+                <Tooltip delay={0}>
                   <Button
                     size="sm"
-                    variant="light"
+                    variant="ghost"
                     isIconOnly
                     aria-label={t('plugins.marketRefresh', 'Refresh')}
                     onPress={() => { void loadCatalog(true); }}
-                    isLoading={catalogLoading && Boolean(catalog)}
+                    isPending={catalogLoading && Boolean(catalog)}
                   >
-                    <FontAwesomeIcon icon={faRotate} className="text-muted" />
+                    {catalogLoading && Boolean(catalog)
+                      ? <Spinner size="sm" color="current" />
+                      : <FontAwesomeIcon icon={faRotate} className="text-muted" />}
                   </Button>
+                  <Tooltip.Content>{t('plugins.marketRefresh', 'Refresh')}</Tooltip.Content>
                 </Tooltip>
               </div>
 
@@ -650,95 +660,104 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
         )}
       </div>
 
-      <Modal isOpen={Boolean(uninstallCandidate)} onClose={() => setUninstallCandidate(null)} size="sm"
-        placement="center"
-        scrollBehavior="inside"
+      <Modal.Backdrop
+        isOpen={Boolean(uninstallCandidate)}
+        onOpenChange={(open) => { if (!open) setUninstallCandidate(null); }}
       >
-        <ModalContent>
-          <ModalHeader>
-            {t('plugins.marketUninstallConfirmTitle', 'Uninstall plugin')}
-          </ModalHeader>
-          <ModalBody>
-            <div className="space-y-3 text-sm text-muted">
-              <p>
-                {t('plugins.marketUninstallConfirmBody', {
-                  defaultValue: 'Remove {{title}} from the plugin directory?',
-                  title: uninstallCandidate ? getMarketplaceEntryTitle(uninstallCandidate) : '',
-                })}
-              </p>
-              <p className="text-xs text-muted">
-                {t(
-                  'plugins.marketUninstallConfirmHint',
-                  'This only removes the plugin code directory. Existing plugin data and stored state remain untouched.',
-                )}
-              </p>
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="flat" onPress={() => setUninstallCandidate(null)}>
-              {t('plugins.marketActionCancel', 'Cancel')}
-            </Button>
-            <Button
-              color="danger"
-              onPress={() => {
-                if (!uninstallCandidate) {
-                  return;
-                }
-                const item = buildMarketItemState(uninstallCandidate, installedPluginsByName);
-                void runPluginAction('uninstall', item);
-              }}
-              isLoading={Boolean(uninstallCandidate && pendingActionByPlugin[uninstallCandidate.name] === 'uninstall')}
-            >
-              {t('plugins.marketActionUninstall', 'Uninstall')}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+        <Modal.Container size="sm" placement="center" scroll="inside">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>{t('plugins.marketUninstallConfirmTitle', 'Uninstall plugin')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <div className="space-y-3 text-sm text-muted">
+                <p>
+                  {t('plugins.marketUninstallConfirmBody', {
+                    defaultValue: 'Remove {{title}} from the plugin directory?',
+                    title: uninstallCandidate ? getMarketplaceEntryTitle(uninstallCandidate) : '',
+                  })}
+                </p>
+                <p className="text-xs text-muted">
+                  {t(
+                    'plugins.marketUninstallConfirmHint',
+                    'This only removes the plugin code directory. Existing plugin data and stored state remain untouched.',
+                  )}
+                </p>
+              </div>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => setUninstallCandidate(null)}>
+                {t('plugins.marketActionCancel', 'Cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  if (!uninstallCandidate) {
+                    return;
+                  }
+                  const item = buildMarketItemState(uninstallCandidate, installedPluginsByName);
+                  void runPluginAction('uninstall', item);
+                }}
+                isPending={uninstallPending}
+              >
+                {uninstallPending && <Spinner size="sm" color="current" />}
+                {t('plugins.marketActionUninstall', 'Uninstall')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
-      <Modal isOpen={Boolean(downgradeCandidate)} onClose={() => setDowngradeCandidate(null)} size="sm"
-        placement="center"
-        scrollBehavior="inside"
+      <Modal.Backdrop
+        isOpen={Boolean(downgradeCandidate)}
+        onOpenChange={(open) => { if (!open) setDowngradeCandidate(null); }}
       >
-        <ModalContent>
-          <ModalHeader>
-            {t('plugins.marketDowngradeConfirmTitle', 'Install an older compatible version')}
-          </ModalHeader>
-          <ModalBody>
-            <div className="space-y-3 text-sm text-muted">
-              <p>
-                {t('plugins.marketDowngradeConfirmBody', {
-                  defaultValue: 'Replace {{title}} {{installed}} with the older version {{version}}?',
-                  title: downgradeCandidate ? getMarketplaceEntryTitle(downgradeCandidate.listing) : '',
-                  installed: downgradeCandidate?.installedVersion ?? '',
-                  version: downgradeCandidate?.target?.version ?? '',
-                })}
-              </p>
-              <p className="text-xs text-muted">
-                {t(
-                  'plugins.marketDowngradeConfirmHint',
-                  'An older version may not read settings or data written by the newer one. Plugin data is kept, not deleted; back it up first if it matters.',
-                )}
-              </p>
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="flat" onPress={() => setDowngradeCandidate(null)}>
-              {t('plugins.marketActionCancel', 'Cancel')}
-            </Button>
-            <Button
-              color="warning"
-              onPress={() => {
-                if (downgradeCandidate) {
-                  void runPluginAction('update', downgradeCandidate);
-                }
-              }}
-              isLoading={Boolean(downgradeCandidate && pendingActionByPlugin[downgradeCandidate.listing.name] === 'update')}
-            >
-              {t('plugins.marketDowngradeConfirmAction', 'Install older version')}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+        <Modal.Container size="sm" placement="center" scroll="inside">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>{t('plugins.marketDowngradeConfirmTitle', 'Install an older compatible version')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <div className="space-y-3 text-sm text-muted">
+                <p>
+                  {t('plugins.marketDowngradeConfirmBody', {
+                    defaultValue: 'Replace {{title}} {{installed}} with the older version {{version}}?',
+                    title: downgradeCandidate ? getMarketplaceEntryTitle(downgradeCandidate.listing) : '',
+                    installed: downgradeCandidate?.installedVersion ?? '',
+                    version: downgradeCandidate?.target?.version ?? '',
+                  })}
+                </p>
+                <p className="text-xs text-muted">
+                  {t(
+                    'plugins.marketDowngradeConfirmHint',
+                    'An older version may not read settings or data written by the newer one. Plugin data is kept, not deleted; back it up first if it matters.',
+                  )}
+                </p>
+              </div>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => setDowngradeCandidate(null)}>
+                {t('plugins.marketActionCancel', 'Cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                className="bg-warning text-warning-foreground"
+                onPress={() => {
+                  if (downgradeCandidate) {
+                    void runPluginAction('update', downgradeCandidate);
+                  }
+                }}
+                isPending={downgradePending}
+              >
+                {downgradePending && <Spinner size="sm" color="current" />}
+                {t('plugins.marketDowngradeConfirmAction', 'Install older version')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </>
   );
 }
@@ -783,7 +802,7 @@ const MarketplaceStatusChip: React.FC<{ item: MarketItemState; compact?: boolean
   return (
     <Chip
       size="sm"
-      variant="flat"
+      variant="soft"
       color={style.color}
       className={compact ? 'h-5 shrink-0 text-[10px]' : 'h-6 text-xs'}
     >
@@ -930,7 +949,7 @@ const MarketplacePermissionSection: React.FC<{ permissions: PluginPermission[] }
     <section>
       <MarketplaceSectionTitle
         end={(
-          <Chip size="sm" variant="flat" color="warning" className="h-5 text-[10px]">
+          <Chip size="sm" variant="soft" color="warning" className="h-5 text-[10px]">
             {t('plugins.marketPermissionCount', '{{count}} permissions', { count: permissions.length })}
           </Chip>
         )}
@@ -1052,17 +1071,17 @@ const MarketplaceVersionHistory: React.FC<{ item: MarketItemState }> = ({ item }
             </span>
             <span className="text-muted/75">{formatDateTime(entry.publishedAt)}</span>
             {item.target?.version === entry.version && (
-              <Chip size="sm" variant="flat" color="secondary" className="h-5 text-[10px]">
+              <Chip size="sm" variant="soft" color="accent" className="h-5 text-[10px]">
                 {t('plugins.marketVersionForThisHost', 'For this TX-5DR')}
               </Chip>
             )}
             {item.installedVersion === entry.version && (
-              <Chip size="sm" variant="flat" color="success" className="h-5 text-[10px]">
+              <Chip size="sm" variant="soft" color="success" className="h-5 text-[10px]">
                 {t('plugins.marketInstalled', 'Installed')}
               </Chip>
             )}
             {entry.yanked && (
-              <Chip size="sm" variant="flat" color="danger" className="h-5 text-[10px]">
+              <Chip size="sm" variant="soft" color="danger" className="h-5 text-[10px]">
                 {t('plugins.marketVersionYanked', 'Withdrawn')}
               </Chip>
             )}

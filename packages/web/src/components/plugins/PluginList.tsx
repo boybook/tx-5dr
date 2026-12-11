@@ -10,15 +10,11 @@ import React, {
 import { useTranslation } from 'react-i18next';
 import {
   Card,
-  CardBody,
   Chip,
-  Divider,
+  Separator,
   Switch,
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
+  Tooltip,
 } from '@heroui/react';
-import type { ChipProps } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPuzzlePiece, faCircleQuestion } from '@fortawesome/free-solid-svg-icons';
 import type { PluginStatus, RadioOperatorConfig } from '@tx5dr/contracts';
@@ -408,7 +404,7 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
 
       {utilityPlugins.length > 0 && (
         <>
-          <Divider className="my-1" />
+          <Separator className="my-1" />
           <PluginSectionTitle
             label={t('plugins.utilityPlugins', 'Utility Plugins')}
             helpTitle={t('plugins.utilityPluginsHelpTitle', 'What is a utility plugin?')}
@@ -466,7 +462,7 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
 
       {loadFailures.length > 0 && (
         <>
-          <Divider className="my-1" />
+          <Separator className="my-1" />
           <PluginLoadFailureList
             failures={loadFailures}
             pluginApiVersion={pluginSnapshot.pluginApiVersion}
@@ -495,45 +491,31 @@ const PluginSectionTitle: React.FC<PluginSectionTitleProps> = ({
   label,
   helpTitle,
   helpDescription,
-}) => {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="flex items-center gap-1.5 text-xs text-muted/75 uppercase tracking-wider">
-      <span>{label}</span>
-      <Popover
-        placement="right"
-        isOpen={open}
-        onOpenChange={setOpen}
-        showArrow
+}) => (
+  <div className="flex items-center gap-1.5 text-xs text-muted/75 uppercase tracking-wider">
+    <span>{label}</span>
+    {/* Hover/focus help: shows immediately and hides as soon as the pointer or focus leaves. */}
+    <Tooltip delay={0} closeDelay={0}>
+      <Tooltip.Trigger
+        aria-label={helpTitle}
+        className="flex h-4 w-4 items-center justify-center rounded-full text-muted/75 transition-colors hover:text-muted"
       >
-        <PopoverTrigger>
-          <button
-            type="button"
-            aria-label={helpTitle}
-            className="flex h-4 w-4 items-center justify-center rounded-full text-muted/75 transition-colors hover:text-muted"
-            onMouseEnter={() => setOpen(true)}
-            onMouseLeave={() => setOpen(false)}
-            onFocus={() => setOpen(true)}
-            onBlur={() => setOpen(false)}
-          >
-            <FontAwesomeIcon icon={faCircleQuestion} className="text-[11px]" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="max-w-64 p-3">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-foreground normal-case tracking-normal">
-              {helpTitle}
-            </div>
-            <div className="text-xs text-muted normal-case tracking-normal">
-              {helpDescription}
-            </div>
+        <FontAwesomeIcon icon={faCircleQuestion} className="text-[11px]" />
+      </Tooltip.Trigger>
+      <Tooltip.Content placement="right" showArrow className="max-w-64 p-3">
+        <Tooltip.Arrow />
+        <div className="space-y-1">
+          <div className="text-xs font-semibold text-foreground normal-case tracking-normal">
+            {helpTitle}
           </div>
-        </PopoverContent>
-      </Popover>
-    </div>
-  );
-};
+          <div className="text-xs text-muted normal-case tracking-normal">
+            {helpDescription}
+          </div>
+        </div>
+      </Tooltip.Content>
+    </Tooltip>
+  </div>
+);
 
 interface PluginCardProps {
   plugin: PluginStatus;
@@ -549,7 +531,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
   const pluginTitle = resolvePluginName(plugin.name, plugin.name);
   const pluginDescription = resolvePluginDescription(plugin.name, plugin.description);
 
-  const statusColor: ChipProps['color'] = plugin.autoDisabled
+  const statusColor: 'danger' | 'success' | 'default' = plugin.autoDisabled
     ? 'danger'
     : (plugin.type === 'strategy'
       ? (plugin.assignedOperatorIds?.length ?? 0) > 0
@@ -570,11 +552,9 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
   return (
     <div ref={cardRef} className="w-full">
       <Card
-        shadow="none"
-        radius="lg"
-        className={`w-full border bg-surface transition-colors ${selected ? 'border-accent ring-1 ring-accent' : 'border-separator'}`}
+        className={`w-full gap-0 rounded-lg border bg-surface p-0 shadow-none transition-colors ${selected ? 'border-accent ring-1 ring-accent' : 'border-separator'}`}
       >
-        <CardBody className="py-2 px-3">
+        <Card.Content className="gap-0 py-2 px-3">
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => onSelect(plugin)} className="flex flex-1 min-w-0 items-center gap-2 rounded-sm text-left outline-hidden focus-visible:ring-2 focus-visible:ring-accent">
               <FontAwesomeIcon icon={faPuzzlePiece} className="text-muted/75 text-xs" />
@@ -583,15 +563,14 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
                   <span className="text-sm font-medium truncate">{pluginTitle}</span>
                   <span className="text-xs text-muted/75">v{plugin.version}</span>
                   {plugin.isBuiltIn && (
-                    <Chip as="span" size="sm" variant="flat" color="primary" className="text-xs h-4">
+                    <Chip size="sm" variant="soft" color="accent" className="text-xs h-4">
                       {t('plugins.builtin', 'Built-in')}
                     </Chip>
                   )}
                   {plugin.pluginApiCompatibility === 'legacy' && (
                     <Chip
-                      as="span"
                       size="sm"
-                      variant="flat"
+                      variant="soft"
                       color="warning"
                       className="text-xs h-4"
                       title={t('plugins.legacyPluginApiHint', {
@@ -611,19 +590,25 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
             <div className="flex items-center gap-2 shrink-0">
               {plugin.autoDisabled ? <PluginAutoDisableDetails plugin={plugin} /> : <Chip
                 size="sm"
-                variant="dot"
+                variant="soft"
                 color={statusColor}
                 className="text-xs"
               >
-                {statusLabel}
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                <Chip.Label>{statusLabel}</Chip.Label>
               </Chip>}
               {canToggle && (
                 <Switch
                   size="sm"
                   isSelected={plugin.enabled}
-                  onValueChange={(val) => onToggle(plugin, val)}
-                  onClick={(e) => e.stopPropagation()}
-                />
+                  onChange={(val) => onToggle(plugin, val)}
+                >
+                  <Switch.Content>
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                  </Switch.Content>
+                </Switch>
               )}
             </div>
           </div>
@@ -632,7 +617,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
               {plugin.errorCount > 0 && <>{t('plugins.errorCount', '{{count}} errors', { count: plugin.errorCount })}: </>}{plugin.lastError}
             </div>
           )}
-        </CardBody>
+        </Card.Content>
       </Card>
     </div>
   );

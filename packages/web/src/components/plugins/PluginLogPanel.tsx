@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Select, SelectItem } from '@heroui/react';
+import { Label, ListBox, Select } from '@heroui/react';
 import type {
   PluginLogHistoryEntry,
   PluginLogEntry,
@@ -244,29 +244,34 @@ export const PluginLogPanel: React.FC = () => {
           </p>
         </div>
         <Select
-          size="sm"
-          label={t('plugins.filterPlugin', 'Plugin')}
-          selectedKeys={[selectedTarget]}
-          onSelectionChange={(keys) => {
-            const nextTarget = Array.from(keys as Set<string>)[0];
-            if (nextTarget) {
-              setSelectedTarget(nextTarget);
-            }
+          value={selectedTarget}
+          onChange={(key) => {
+            // Single selection that can never be cleared (v2 disallowEmptySelection).
+            if (key == null || Array.isArray(key)) return;
+            setSelectedTarget(String(key));
           }}
-          disallowEmptySelection
-          variant="bordered"
+          fullWidth
           className="w-full sm:max-w-xs"
         >
-          {[
-            <SelectItem key="all">
-              {t('plugins.allPlugins', 'All plugins')}
-            </SelectItem>,
-            ...targetOptions.map((option) => (
-              <SelectItem key={option.key} textValue={option.label}>
-                {option.label}
-              </SelectItem>
-            )),
-          ]}
+          <Label>{t('plugins.filterPlugin', 'Plugin')}</Label>
+          <Select.Trigger>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              <ListBox.Item id="all" textValue={t('plugins.allPlugins', 'All plugins')}>
+                {t('plugins.allPlugins', 'All plugins')}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+              {targetOptions.map((option) => (
+                <ListBox.Item key={option.key} id={option.key} textValue={option.label}>
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
         </Select>
       </div>
 

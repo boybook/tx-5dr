@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardBody, CardHeader } from '@heroui/react';
+import { Card } from '@heroui/react';
 import type { PluginStatus } from '@tx5dr/contracts';
 import { PluginSettingField } from '../settings/PluginSettingField';
 import { resolvePluginName } from '../../utils/pluginLocales';
@@ -58,15 +58,15 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({
   }
 
   return (
-    <Card shadow="none" className={embedded ? 'border border-border/70 bg-default-soft/50' : 'border border-separator bg-surface'}>
-      <CardHeader className="pb-0 pt-2 px-3">
+    <Card className={`gap-0 rounded-xl p-0 shadow-none ${embedded ? 'border border-border/70 bg-default-soft/50' : 'border border-separator bg-surface'}`}>
+      <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
         <span className="text-xs font-medium text-muted">
           {embedded
             ? t('plugins.globalSettings', 'Global Settings')
             : `${t('plugins.globalSettings', 'Global Settings')}: ${pluginTitle}`}
         </span>
-      </CardHeader>
-      <CardBody className="gap-3 pt-2">
+      </Card.Header>
+      <Card.Content className="gap-3 px-3 pb-3 pt-2">
         {globalEntries.map(([key, descriptor]) => (
           <PluginSettingField
             key={key}
@@ -83,7 +83,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({
             {t('common:status.loading')}
           </div>
         )}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };

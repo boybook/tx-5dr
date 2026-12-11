@@ -39,8 +39,8 @@ export function DecoderHeader({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-foreground">{title}</span>
-            <Chip size="sm" color={statusColor} variant="flat" className="h-5 text-[10px]">
-              {statusLabel}
+            <Chip size="sm" color={statusColor} variant="soft" className="h-5 text-[10px]">
+              <Chip.Label>{statusLabel}</Chip.Label>
             </Chip>
           </div>
           {details !== undefined && (
@@ -54,9 +54,15 @@ export function DecoderHeader({
         size="sm"
         isSelected={enabled}
         isDisabled={switchDisabled}
-        onValueChange={onEnabledChange}
+        onChange={onEnabledChange}
         aria-label={switchAriaLabel}
-      />
+      >
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
+      </Switch>
     </div>
   );
 }

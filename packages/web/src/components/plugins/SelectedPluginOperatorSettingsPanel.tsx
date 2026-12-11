@@ -1,6 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardBody, Tab, Tabs } from '@heroui/react';
+import { Button, Card, Tabs } from '@heroui/react';
 import { api } from '@tx5dr/core';
 import type { PluginStatus, RadioOperatorConfig } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
@@ -226,14 +226,14 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
   }
 
   return (
-    <Card className="border border-border/70 bg-default-soft/50 shadow-none">
-      <CardBody className="gap-2 p-2">
+    <Card className="gap-0 rounded-xl border border-border/70 bg-default-soft/50 p-0 shadow-none">
+      <Card.Content className="gap-2 p-2">
         {operatorsError && (
           <div className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger-soft-foreground">
             <div>{t('plugins.operatorSettingsLoadFailed', 'Failed to load operator settings.')}</div>
             <div className="mt-1 text-danger-soft-foreground">{operatorsError}</div>
             {onRetryLoadOperators && (
-              <Button size="sm" variant="flat" color="danger" className="mt-2" onPress={onRetryLoadOperators}>
+              <Button size="sm" variant="danger-soft" className="mt-2" onPress={onRetryLoadOperators}>
                 {t('common:button.retry', 'Retry')}
               </Button>
             )}
@@ -248,22 +248,30 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
           </div>
         )}
         {!operatorsError && operators.length > 0 && activeOperatorId && (
+          // Like v2 Tabs, only the selected operator's panel is mounted; its draft
+          // state lives in the maps above, so switching tabs does not lose edits.
           <Tabs
-            aria-label={t('plugins.operatorScopedSettings', 'Operator Settings')}
             selectedKey={activeOperatorId}
             onSelectionChange={(key) => setActiveOperatorId(String(key))}
-            size="sm"
-            variant="underlined"
-            classNames={{
-              tabList: 'overflow-x-auto p-0',
-              tab: 'h-8 px-2',
-              panel: 'p-0 pt-1',
-            }}
+            variant="secondary"
           >
+            <Tabs.ListContainer>
+              <Tabs.List
+                aria-label={t('plugins.operatorScopedSettings', 'Operator Settings')}
+                className="overflow-x-auto p-0"
+              >
+                {operators.map((operator) => (
+                  <Tabs.Tab key={operator.id} id={operator.id} className="h-8 px-2 text-xs">
+                    {operator.myCallsign || operator.id}
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs.ListContainer>
             {operators.map((operator) => {
               const canConfigure = canConfigurePluginForOperator(plugin, operator.id);
               return (
-                <Tab key={operator.id} title={operator.myCallsign || operator.id}>
+                <Tabs.Panel key={operator.id} id={operator.id} className="p-0 pt-1">
                   <div>
                     {!canConfigure ? (
                       <div className="rounded-xl border border-border/70 bg-default-soft/40 px-4 py-3 text-xs text-muted/75">
@@ -274,8 +282,7 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
                         {errorMap[operator.id]}
                         <Button
                           size="sm"
-                          variant="flat"
-                          color="danger"
+                          variant="danger-soft"
                           className="mt-2"
                           onPress={() => {
                             void loadOperatorSettings(operator.id, true);
@@ -306,12 +313,12 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
                       />
                     )}
                   </div>
-                </Tab>
+                </Tabs.Panel>
               );
             })}
           </Tabs>
         )}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 });

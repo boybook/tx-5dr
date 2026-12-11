@@ -25,8 +25,15 @@ function ToneLevels({ signal }: { signal: RttySignal | null }) {
     [t('rtty.tuning.space', 'S'), signal ? signal.spaceDb : null],
   ];
   return (
-    <Tooltip content={t('rtty.receive.levelsHint', 'Mark and space levels: both bars rise when the tones sit on the signal')}>
-      <div className="flex h-6 items-end gap-0.5" data-testid="rtty-tone-levels" aria-hidden="true">
+    <Tooltip delay={0}>
+      {/* Decorative: hidden from assistive technology and out of the tab order. */}
+      <Tooltip.Trigger
+        className="flex h-6 items-end gap-0.5"
+        data-testid="rtty-tone-levels"
+        aria-hidden="true"
+        role="presentation"
+        tabIndex={-1}
+      >
         {bars.map(([label, db]) => (
           <div key={label} className="flex h-full flex-col items-center justify-end">
             <div className="relative h-4 w-1.5 overflow-hidden rounded-xs bg-default-hover">
@@ -38,7 +45,8 @@ function ToneLevels({ signal }: { signal: RttySignal | null }) {
             <span className="text-[8px] leading-none text-muted/75">{label}</span>
           </div>
         ))}
-      </div>
+      </Tooltip.Trigger>
+      <Tooltip.Content>{t('rtty.receive.levelsHint', 'Mark and space levels: both bars rise when the tones sit on the signal')}</Tooltip.Content>
     </Tooltip>
   );
 }
@@ -74,36 +82,29 @@ export const RttyReceiveControls: React.FC = () => {
     <div className="flex shrink-0 items-center gap-1.5">
       <ToneLevels signal={signal} />
       {(canAlign || signal?.afcLimited) && (
-        <Tooltip
-          content={signal?.afcLimited
-            ? t('rtty.receive.afcLimitedHint', 'The signal is too far from the tones for AFC. Re-centre, or double-click the signal on the waterfall.')
-            : t('rtty.receive.alignHint', 'Move the tones onto the signal (AFC is following it {{offset}} Hz away)', { offset: Math.round(offset) })}
-        >
+        <Tooltip delay={0}>
           <Button
             size="sm"
-            variant="flat"
-            color={signal?.afcLimited ? 'warning' : 'default'}
-            className="h-6 min-w-0 px-2 text-[11px]"
+            variant="tertiary"
+            className={`h-6 min-w-0 px-2 text-[11px] ${signal?.afcLimited ? 'bg-warning-soft text-warning-soft-foreground' : ''}`}
             isDisabled={!canAlign}
             onPress={() => save({ centerHz: Math.round(config.centerHz + offset) })}
             data-testid="rtty-afc-align"
           >
             {t('rtty.receive.align', 'Align {{offset}} Hz', { offset: `${offset > 0 ? '+' : ''}${Math.round(offset)}` })}
           </Button>
+          <Tooltip.Content>
+            {signal?.afcLimited
+              ? t('rtty.receive.afcLimitedHint', 'The signal is too far from the tones for AFC. Re-centre, or double-click the signal on the waterfall.')
+              : t('rtty.receive.alignHint', 'Move the tones onto the signal (AFC is following it {{offset}} Hz away)', { offset: Math.round(offset) })}
+          </Tooltip.Content>
         </Tooltip>
       )}
-      <Tooltip
-        content={config.reverse
-          ? t('rtty.receive.reverseOn', 'REV on: mark and space are swapped for receive and transmit')
-          : autoReversed
-            ? t('rtty.receive.reverseAuto', 'Receiving with reversed polarity (auto). Turn REV on to transmit reversed too.')
-            : t('rtty.receive.reverseOff', 'Swap mark and space (REV)')}
-      >
+      <Tooltip delay={0}>
         <Button
           size="sm"
-          variant={config.reverse ? 'solid' : 'flat'}
-          color={config.reverse ? 'warning' : autoReversed ? 'secondary' : 'default'}
-          className="h-6 min-w-0 px-2 text-[11px] font-semibold"
+          variant={config.reverse ? 'primary' : autoReversed ? 'secondary' : 'tertiary'}
+          className={`h-6 min-w-0 px-2 text-[11px] font-semibold ${config.reverse ? 'bg-warning text-warning-foreground' : ''}`}
           aria-pressed={config.reverse}
           isDisabled={!canConfigure || transmitting}
           onPress={() => save({ reverse: !config.reverse })}
@@ -111,6 +112,13 @@ export const RttyReceiveControls: React.FC = () => {
         >
           {autoReversed ? t('rtty.receive.reverseAutoLabel', 'REV (auto)') : 'REV'}
         </Button>
+        <Tooltip.Content>
+          {config.reverse
+            ? t('rtty.receive.reverseOn', 'REV on: mark and space are swapped for receive and transmit')
+            : autoReversed
+              ? t('rtty.receive.reverseAuto', 'Receiving with reversed polarity (auto). Turn REV on to transmit reversed too.')
+              : t('rtty.receive.reverseOff', 'Swap mark and space (REV)')}
+        </Tooltip.Content>
       </Tooltip>
     </div>
   );

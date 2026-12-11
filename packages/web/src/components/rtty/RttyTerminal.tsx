@@ -13,6 +13,7 @@ import { focusRttyTxBuffer } from './rttyFocus';
 import { focusRttyCallsign } from './rttyQsoActions';
 import { RttyReceiveControls } from './RttyReceiveControls';
 import { RttySignalBrowser } from './RttySignalBrowser';
+import { TooltipRegion } from '../../radio-capability/TooltipRegion';
 import { useCurrentOperatorId, useOperators } from '../../store/radioStore';
 
 const STICKY_BOTTOM_PX = 24;
@@ -243,7 +244,7 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
   const signal = decoderStatus?.signal ?? null;
   const state = decoderStatus?.state ?? 'disabled';
   const stateColor = state === 'listening'
-    ? (signal?.locked ? 'success' : 'primary')
+    ? (signal?.locked ? 'success' : 'accent')
     : state === 'muted' ? 'warning' : state === 'error' || state === 'unavailable' ? 'danger' : 'default';
   const hasText = transcript.segments.length > 0;
 
@@ -280,18 +281,20 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-sm font-semibold text-foreground">{t('rtty.terminal.title', 'RTTY Receive')}</span>
-              <Chip size="sm" color={stateColor} variant="flat" className="h-5 text-[10px]">
-                {signal?.locked && state === 'listening'
-                  ? t('rtty.terminal.locked', 'Locked')
-                  : t(`rtty.terminal.state.${state}`, state)}
+              <Chip size="sm" color={stateColor} variant="soft" className="h-5 text-[10px]">
+                <Chip.Label>
+                  {signal?.locked && state === 'listening'
+                    ? t('rtty.terminal.locked', 'Locked')
+                    : t(`rtty.terminal.state.${state}`, state)}
+                </Chip.Label>
               </Chip>
             </div>
             <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
               {profileSummary && (onOpenSettings ? (
-                <Tooltip content={settingsHint}>
+                <Tooltip delay={0}>
                   {/* The modem parameters double as the way into the settings. */}
-                  <button
-                    type="button"
+                  <Tooltip.Trigger<'button'>
+                    render={(props) => <button {...props} type="button" />}
                     className="flex h-6 shrink-0 items-center gap-1.5 rounded-md bg-default px-2 font-medium text-foreground transition-colors hover:bg-default-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-default"
                     disabled={!canConfigure}
                     onClick={onOpenSettings}
@@ -300,7 +303,8 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
                     <FontAwesomeIcon icon={faGear} className="text-[10px] text-muted" />
                     <span className="whitespace-nowrap">{profileSummary}</span>
                     <FontAwesomeIcon icon={faChevronDown} className="text-[8px] text-muted/75" />
-                  </button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>{settingsHint}</Tooltip.Content>
                 </Tooltip>
               ) : (
                 <span className="truncate">{profileSummary}</span>
@@ -312,33 +316,36 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
         <div className="flex shrink-0 items-center gap-1.5">
           <RttyReceiveControls />
           {onOpenSettings && (
-            <Tooltip content={settingsHint}>
-              <span className="hidden sm:inline-flex">
+            <Tooltip delay={0}>
+              {/* A wrapping region so the hint also shows while the button is disabled. */}
+              <TooltipRegion className="hidden sm:inline-flex">
                 <Button
                   size="sm"
-                  variant="flat"
-                  className="h-6 shrink-0 px-2 text-[11px]"
-                  startContent={<FontAwesomeIcon icon={faGear} className="text-[10px]" />}
+                  variant="tertiary"
+                  className="h-6 shrink-0 gap-1.5 px-2 text-[11px]"
                   aria-label={t('rtty.settings.title', 'RTTY settings')}
                   isDisabled={!canConfigure}
                   onPress={onOpenSettings}
                 >
+                  <FontAwesomeIcon icon={faGear} className="text-[10px]" />
                   {t('rtty.terminal.settings', 'Settings')}
                 </Button>
-              </span>
+              </TooltipRegion>
+              <Tooltip.Content>{settingsHint}</Tooltip.Content>
             </Tooltip>
           )}
-          <Tooltip content={t('rtty.terminal.clearHint', 'Clear this screen (other operators keep their text)')}>
+          <Tooltip delay={0}>
             <Button
               size="sm"
-              variant="light"
-              className="h-6 shrink-0 px-2 text-[11px]"
-              startContent={<FontAwesomeIcon icon={faBroom} className="text-[10px]" />}
+              variant="ghost"
+              className="h-6 shrink-0 gap-1.5 px-2 text-[11px]"
               onPress={() => { void clearTranscript(); }}
               isDisabled={!hasText}
             >
+              <FontAwesomeIcon icon={faBroom} className="text-[10px]" />
               {t('rtty.terminal.clear', 'Clear')}
             </Button>
+            <Tooltip.Content>{t('rtty.terminal.clearHint', 'Clear this screen (other operators keep their text)')}</Tooltip.Content>
           </Tooltip>
         </div>
       </div>
@@ -346,8 +353,8 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
       <RttySignalBrowser myCallsign={myCallsign} onCallsign={onCallsign} />
 
       {decoderStatus?.error && (
-        <Chip size="sm" variant="flat" color="danger" className="mt-3 max-w-full text-[11px]">
-          <span className="truncate">{describeRttyError({ message: decoderStatus.error }, t)}</span>
+        <Chip size="sm" variant="soft" color="danger" className="mt-3 max-w-full text-[11px]">
+          <Chip.Label className="truncate">{describeRttyError({ message: decoderStatus.error }, t)}</Chip.Label>
         </Chip>
       )}
 
@@ -380,9 +387,8 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
           <Button
             isIconOnly
             size="sm"
-            radius="full"
-            variant="flat"
-            className="absolute bottom-2 right-3 h-7 min-w-7 shadow-sm"
+            variant="tertiary"
+            className="absolute bottom-2 right-3 h-7 min-w-7 rounded-full shadow-sm"
             aria-label={t('rtty.terminal.latest', 'Jump to latest')}
             onPress={() => setStickToBottom(true)}
           >

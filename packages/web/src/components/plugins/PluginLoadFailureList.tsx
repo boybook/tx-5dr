@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardBody, Chip } from '@heroui/react';
+import { Card, Chip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import type { PluginLoadFailure } from '@tx5dr/contracts';
@@ -49,17 +49,17 @@ export const PluginLoadFailureList: React.FC<PluginLoadFailureListProps> = ({ fa
         const description = describePluginLoadFailure(failure);
         const name = failure.pluginName ?? failure.directoryName;
         return (
-          <Card key={failure.directoryName} className="w-full border border-warning/30 bg-warning-soft/40" shadow="none">
-            <CardBody className="gap-1 px-3 py-2">
+          <Card key={failure.directoryName} className="w-full gap-0 rounded-lg border border-warning/30 bg-warning-soft/40 p-0 shadow-none">
+            <Card.Content className="gap-1 px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <FontAwesomeIcon icon={faTriangleExclamation} className="text-xs text-warning" />
                 <span className="text-sm font-medium">{resolvePluginName(name, name)}</span>
                 {failure.version && <span className="text-xs text-muted/75">v{failure.version}</span>}
-                <Chip as="span" size="sm" variant="flat" color="warning" className="h-4 text-xs">
+                <Chip size="sm" variant="soft" color="warning" className="h-4 text-xs">
                   {t('plugins.loadFailureChip', 'Not loaded')}
                 </Chip>
                 {failure.source?.kind === 'marketplace' && (
-                  <Chip as="span" size="sm" variant="flat" className="h-4 text-xs">
+                  <Chip size="sm" variant="soft" className="h-4 text-xs">
                     {t('plugins.marketManagedByMarketplace', 'Managed by marketplace')}
                   </Chip>
                 )}
@@ -83,7 +83,7 @@ export const PluginLoadFailureList: React.FC<PluginLoadFailureListProps> = ({ fa
                   {failure.message}
                 </div>
               )}
-            </CardBody>
+            </Card.Content>
           </Card>
         );
       })}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardBody, CardHeader } from '@heroui/react';
+import { Card } from '@heroui/react';
 import type { DigitalRadioEngineEvents, PluginPanelMetaPayload } from '@tx5dr/contracts';
 import { useConnection } from '../../store/radioStore';
 import { useWSEvent } from '../../hooks/useWSEvent';
@@ -102,13 +102,13 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
       );
     }
     return (
-      <Card>
+      <Card className="gap-0 overflow-hidden rounded-xl p-0">
         {hasTitle && (
-          <CardHeader className="pb-0 pt-2 px-3">
+          <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
             <span className="text-xs font-medium text-muted">{effectiveTitle}</span>
-          </CardHeader>
+          </Card.Header>
         )}
-        <CardBody className="p-0 overflow-hidden">
+        <Card.Content className="gap-0 overflow-hidden p-0">
           <PluginIframeHost
             key={`${pluginName}:${pageId}:${pluginGeneration}`}
             pluginName={pluginName}
@@ -118,7 +118,7 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
             fillHeight={fillHeight}
             className={className}
           />
-        </CardBody>
+        </Card.Content>
       </Card>
     );
   }
@@ -160,13 +160,13 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
 
   // --- structured panel: card variant (default) ---
   return (
-    <Card>
+    <Card className="gap-0 overflow-hidden rounded-xl p-0">
       {hasTitle && (
-        <CardHeader className="pb-0 pt-2 px-3">
+        <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
           <span className="text-xs font-medium text-muted">{effectiveTitle}</span>
-        </CardHeader>
+        </Card.Header>
       )}
-      <CardBody className="pt-2">
+      <Card.Content className="gap-0 px-3 pb-3 pt-2">
         {data === null ? (
           <div className="text-xs text-muted/75 text-center py-2">
             {t('plugins.noData', 'No data yet')}
@@ -174,7 +174,7 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
         ) : (
           <PanelContent component={component} data={data} />
         )}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };

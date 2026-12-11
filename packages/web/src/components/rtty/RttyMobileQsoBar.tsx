@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Input } from '@heroui/react';
+import { Button, InputGroup, Spinner, TextField } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBook } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -42,41 +42,50 @@ export const RttyMobileQsoBar: React.FC = () => {
 
   return (
     <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-surface/80 p-1.5 shadow-xs ring-1 ring-border/60" data-testid="rtty-mobile-qso-bar">
-      <Input
-        size="sm"
-        variant="flat"
+      <TextField
         aria-label={t('rtty.qso.callsign', 'Callsign')}
-        placeholder={t('rtty.qso.callsignPlaceholder', 'Station callsign')}
         value={hisCallsign}
-        onValueChange={(value) => rttyQsoDraftStore.setHisCallsign(value)}
-        autoCapitalize="characters"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck="false"
+        onChange={(value) => rttyQsoDraftStore.setHisCallsign(value)}
         className="min-w-0 flex-1"
-        classNames={{ input: 'font-mono font-bold uppercase', inputWrapper: 'h-9 min-h-9' }}
-        endContent={showStatus ? <DupeBadge callsign={hisCallsign} /> : null}
-      />
-      <Input
-        size="sm"
-        variant="flat"
+      >
+        <InputGroup variant="secondary" fullWidth className="h-9 min-h-9">
+          <InputGroup.Input
+            placeholder={t('rtty.qso.callsignPlaceholder', 'Station callsign')}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck="false"
+            className="font-mono font-bold uppercase"
+          />
+          {showStatus && (
+            <InputGroup.Suffix>
+              <DupeBadge callsign={hisCallsign} />
+            </InputGroup.Suffix>
+          )}
+        </InputGroup>
+      </TextField>
+      <TextField
         aria-label={t('rtty.qso.rstReceived', 'RST Received')}
         value={rrst}
-        maxLength={3}
-        onValueChange={(value) => rttyQsoDraftStore.setRrst(value.slice(0, 3))}
-        startContent={<span className="text-[10px] text-muted/75">R</span>}
+        onChange={(value) => rttyQsoDraftStore.setRrst(value.slice(0, 3))}
         className="w-[4.5rem] shrink-0"
-        classNames={{ input: 'font-mono uppercase', inputWrapper: 'h-9 min-h-9 px-2' }}
-      />
+      >
+        <InputGroup variant="secondary" fullWidth className="h-9 min-h-9">
+          <InputGroup.Prefix className="pl-2 pr-0">
+            <span className="text-[10px] text-muted/75">R</span>
+          </InputGroup.Prefix>
+          <InputGroup.Input maxLength={3} className="min-w-0 px-1 font-mono uppercase" />
+        </InputGroup>
+      </TextField>
       <Button
         size="sm"
-        color="primary"
-        className="h-9 shrink-0 px-3"
-        startContent={<FontAwesomeIcon icon={faBook} className="text-xs" />}
+        variant="primary"
+        className="h-9 shrink-0 gap-1.5 px-3"
         isDisabled={!hisCallsign}
-        isLoading={logging}
+        isPending={logging}
         onPress={() => { void handleLog(); }}
       >
+        {logging ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faBook} className="text-xs" />}
         {t('rtty.mobile.log', 'Log')}
       </Button>
     </div>

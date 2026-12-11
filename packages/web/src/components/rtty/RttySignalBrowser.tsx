@@ -57,12 +57,12 @@ export const RttySignalBrowser: React.FC<RttySignalBrowserProps> = ({ myCallsign
         {channels.length > COLLAPSED_ROWS && (
           <Button
             size="sm"
-            variant="light"
-            className="h-5 min-w-0 px-1 text-[10px]"
+            variant="ghost"
+            className="h-5 min-w-0 gap-1 px-1 text-[10px]"
             onPress={() => setExpanded((value) => !value)}
-            endContent={<FontAwesomeIcon icon={expanded ? faChevronUp : faChevronDown} className="text-[9px]" />}
           >
             {expanded ? t('rtty.browser.less', 'Less') : t('rtty.browser.more', 'All')}
+            <FontAwesomeIcon icon={expanded ? faChevronUp : faChevronDown} className="text-[9px]" />
           </Button>
         )}
       </div>
@@ -91,11 +91,10 @@ export const RttySignalBrowser: React.FC<RttySignalBrowserProps> = ({ myCallsign
                   </span>
                 </button>
                 {callsign && onCallsign && (
-                  <Tooltip content={t('rtty.browser.useCallsign', 'Tune here and work {{callsign}}', { callsign })}>
+                  <Tooltip delay={0}>
                     <Button
                       size="sm"
-                      variant="flat"
-                      color="primary"
+                      variant="secondary"
                       className="h-5 min-w-0 shrink-0 px-1.5 font-mono text-[10px]"
                       isDisabled={transmitting}
                       onPress={() => {
@@ -105,6 +104,7 @@ export const RttySignalBrowser: React.FC<RttySignalBrowserProps> = ({ myCallsign
                     >
                       {callsign}
                     </Button>
+                    <Tooltip.Content>{t('rtty.browser.useCallsign', 'Tune here and work {{callsign}}', { callsign })}</Tooltip.Content>
                   </Tooltip>
                 )}
               </li>

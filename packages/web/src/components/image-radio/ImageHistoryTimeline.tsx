@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, ButtonGroup, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Spinner, Tooltip } from '@heroui/react';
+import { Button, ButtonGroup, Modal, Spinner, Tooltip } from '@heroui/react';
 import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -58,6 +58,21 @@ async function downloadBlob(blob: Blob, fileName: string, title: string): Promis
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/**
+ * The wrapper span keeps the tooltip working while the button is disabled
+ * (a disabled button receives no hover events).
+ */
+function HistoryActionTooltip({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <Tooltip delay={250} closeDelay={0}>
+      <Tooltip.Trigger<'span'> render={(props) => <span {...props} />} role="presentation" className="inline-flex">
+        {children}
+      </Tooltip.Trigger>
+      <Tooltip.Content placement="top">{label}</Tooltip.Content>
+    </Tooltip>
+  );
 }
 
 function HistoryEntry({
@@ -154,43 +169,36 @@ function HistoryEntry({
             </span>
             <div className="flex shrink-0 gap-0.5">
               {canReply ? (
-                <Button size="sm" variant="flat" color="primary" className="h-7 min-w-0 px-2 text-[11px]" startContent={<FontAwesomeIcon icon={faReply} />} onPress={onReply} aria-label={t('replyImage')}>
+                <Button size="sm" variant="secondary" className="h-7 min-w-0 px-2 text-[11px]" onPress={onReply} aria-label={t('replyImage')}>
+                  <FontAwesomeIcon icon={faReply} />
                   {t('replyImage')}
                 </Button>
               ) : null}
               {canInsert ? (
-                <Tooltip content={t('insertImage')} placement="top" delay={250} closeDelay={0}>
-                  <span className="inline-flex">
-                    <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-muted" onPress={onInsert} aria-label={t('insertImage')}>
-                      <FontAwesomeIcon icon={faPlus} className="text-[11px]" />
-                    </Button>
-                  </span>
-                </Tooltip>
+                <HistoryActionTooltip label={t('insertImage')}>
+                  <Button isIconOnly size="sm" variant="ghost" className="h-7 min-w-7 text-muted" onPress={onInsert} aria-label={t('insertImage')}>
+                    <FontAwesomeIcon icon={faPlus} className="text-[11px]" />
+                  </Button>
+                </HistoryActionTooltip>
               ) : null}
               {canResend ? (
-                <Tooltip content={t('sendImage')} placement="top" delay={250} closeDelay={0}>
-                  <span className="inline-flex">
-                    <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-muted" isLoading={resending} isDisabled={resendDisabled} onPress={onResend} aria-label={t('sendImage')}>
-                      <FontAwesomeIcon icon={faRepeat} className="text-[11px]" />
-                    </Button>
-                  </span>
-                </Tooltip>
-              ) : null}
-              <Tooltip content={t('downloadRecord')} placement="top" delay={250} closeDelay={0}>
-                <span className="inline-flex">
-                  <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-muted" isLoading={downloading} onPress={onDownload} aria-label={t('downloadRecord')}>
-                    <FontAwesomeIcon icon={faDownload} className="text-[11px]" />
+                <HistoryActionTooltip label={t('sendImage')}>
+                  <Button isIconOnly size="sm" variant="ghost" className="h-7 min-w-7 text-muted" isPending={resending} isDisabled={resendDisabled} onPress={onResend} aria-label={t('sendImage')}>
+                    {resending ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faRepeat} className="text-[11px]" />}
                   </Button>
-                </span>
-              </Tooltip>
+                </HistoryActionTooltip>
+              ) : null}
+              <HistoryActionTooltip label={t('downloadRecord')}>
+                <Button isIconOnly size="sm" variant="ghost" className="h-7 min-w-7 text-muted" isPending={downloading} onPress={onDownload} aria-label={t('downloadRecord')}>
+                  {downloading ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faDownload} className="text-[11px]" />}
+                </Button>
+              </HistoryActionTooltip>
               {canDelete ? (
-                <Tooltip content={t('deleteRecord')} placement="top" delay={250} closeDelay={0}>
-                  <span className="inline-flex">
-                    <Button isIconOnly size="sm" variant="light" color="danger" className="h-7 min-w-7" isLoading={deleting} onPress={onDelete} aria-label={t('deleteRecord')}>
-                      <FontAwesomeIcon icon={faTrash} className="text-[11px]" />
-                    </Button>
-                  </span>
-                </Tooltip>
+                <HistoryActionTooltip label={t('deleteRecord')}>
+                  <Button isIconOnly size="sm" variant="ghost" className="h-7 min-w-7 text-danger" isPending={deleting} onPress={onDelete} aria-label={t('deleteRecord')}>
+                    {deleting ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faTrash} className="text-[11px]" />}
+                  </Button>
+                </HistoryActionTooltip>
               ) : null}
             </div>
           </div>
@@ -285,31 +293,32 @@ export function ImageHistoryTimeline() {
       <div className="image-history-timeline flex h-full min-h-0 flex-col gap-2">
         <div className="flex shrink-0 items-center justify-between gap-2">
           {!isFax && canDelete ? (
-            <ButtonGroup size="sm" variant="flat">
-              {(['all', 'rx', 'tx'] as const).map((value) => (
+            <ButtonGroup size="sm" variant="tertiary">
+              {(['all', 'rx', 'tx'] as const).map((value, index) => (
                 <Button
                   key={value}
                   className={`min-w-0 px-2.5 ${direction === value ? 'bg-default-hover text-foreground' : ''}`}
-                  startContent={value === 'rx' ? <FontAwesomeIcon icon={faArrowDown} /> : value === 'tx' ? <FontAwesomeIcon icon={faArrowUp} /> : undefined}
                   onPress={() => setDirection(value)}
                 >
+                  {index > 0 ? <ButtonGroup.Separator /> : null}
+                  {value === 'rx' ? <FontAwesomeIcon icon={faArrowDown} /> : value === 'tx' ? <FontAwesomeIcon icon={faArrowUp} /> : null}
                   {t(value === 'all' ? 'allRecords' : value === 'rx' ? 'received' : 'sent')}
                 </Button>
               ))}
             </ButtonGroup>
           ) : <span />}
-          <Button isIconOnly size="sm" variant="light" onPress={() => void refresh()} aria-label={t('refresh')} title={t('refresh')}>
+          <Button isIconOnly size="sm" variant="ghost" onPress={() => void refresh()} aria-label={t('refresh')} render={(props) => <button {...props} title={t('refresh')} />}>
             <FontAwesomeIcon icon={faRotate} />
           </Button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {loading ? (
-            <div className="flex h-full items-center justify-center"><Spinner size="sm" color="default" /></div>
+            <div className="flex h-full items-center justify-center"><Spinner size="sm" color="current" className="text-muted" /></div>
           ) : error ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-muted">
               <FontAwesomeIcon icon={faTriangleExclamation} />
-              <Button size="sm" variant="flat" onPress={() => void refresh()}>{t('retry')}</Button>
+              <Button size="sm" variant="tertiary" onPress={() => void refresh()}>{t('retry')}</Button>
             </div>
           ) : groups.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-muted/75">
@@ -348,7 +357,10 @@ export function ImageHistoryTimeline() {
               ))}
               {hasMore ? (
                 <div className="flex justify-center pl-7">
-                  <Button size="sm" variant="light" isLoading={loadingMore} onPress={() => void loadMore()}>{t('loadMore')}</Button>
+                  <Button size="sm" variant="ghost" isPending={loadingMore} onPress={() => void loadMore()}>
+                    {loadingMore ? <Spinner size="sm" color="current" /> : null}
+                    {t('loadMore')}
+                  </Button>
                 </div>
               ) : null}
             </div>
@@ -356,16 +368,24 @@ export function ImageHistoryTimeline() {
         </div>
       </div>
 
-      <Modal isOpen={Boolean(deleteEntry)} onClose={() => { if (!deleting) setDeleteEntry(null); }} size="sm" placement="center">
-        <ModalContent>
-          <ModalHeader>{t('deleteRecord')}</ModalHeader>
-          <ModalBody><p className="text-sm text-muted">{t('deleteRecordConfirm')}</p></ModalBody>
-          <ModalFooter>
-            <Button variant="flat" isDisabled={deleting} onPress={() => setDeleteEntry(null)}>{t('common:button.cancel')}</Button>
-            <Button color="danger" isLoading={deleting} onPress={() => void confirmDelete()}>{t('common:button.delete')}</Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <Modal.Backdrop isOpen={Boolean(deleteEntry)} onOpenChange={(open) => { if (!open && !deleting) setDeleteEntry(null); }}>
+        <Modal.Container size="sm" placement="center">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>{t('deleteRecord')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body><p className="text-sm text-muted">{t('deleteRecordConfirm')}</p></Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" isDisabled={deleting} onPress={() => setDeleteEntry(null)}>{t('common:button.cancel')}</Button>
+              <Button variant="danger" isPending={deleting} onPress={() => void confirmDelete()}>
+                {deleting ? <Spinner size="sm" color="current" /> : null}
+                {t('common:button.delete')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
       <SstvCaptureConfirmModal
         isOpen={txStart.captureConfirmOpen}
         onCancel={txStart.cancelCaptureConfirmation}

@@ -47,6 +47,36 @@ const CHIP_BASE_CLASS = 'mx-0.5 inline-flex h-6 items-center rounded-md border p
 const RESOLVED_CHIP_CLASS = 'border-emerald-300 bg-emerald-200 text-emerald-950 dark:border-emerald-300/70 dark:bg-emerald-300';
 const MISSING_CHIP_CLASS = 'border-amber-300 bg-amber-200 text-amber-950 dark:border-amber-300/70 dark:bg-amber-300';
 const CONTROL_CHIP_CLASS = 'border-border-secondary bg-default-hover text-foreground dark:border-border-tertiary/60';
+const HINT_CHIP_CLASS = 'h-5 px-1 font-mono text-[10px] font-semibold';
+const PLACEHOLDER_HINT_CHIP_COLORS: Record<MessagePlaceholderName, 'accent' | 'warning' | 'success'> = {
+  MYCALL: 'accent',
+  HISCALL: 'warning',
+  TRST: 'success',
+  RRST: 'success',
+};
+
+/**
+ * Hover tooltip on an inline span. The trigger stays a plain span (no
+ * `role="button"`, not focusable) so chips inside slot buttons keep adding
+ * their text to the button's accessible name.
+ */
+function TooltipSpan({ tooltip, className, children }: {
+  tooltip: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tooltip delay={250}>
+      <Tooltip.Trigger<'span'>
+        render={(props) => <span {...props} role={undefined} />}
+        className={className}
+      >
+        {children}
+      </Tooltip.Trigger>
+      <Tooltip.Content>{tooltip}</Tooltip.Content>
+    </Tooltip>
+  );
+}
 
 export interface UseMessagePlaceholdersOptions {
   /** Values for {MYCALL} {HISCALL} {TRST} {RRST}; keep the object memoized. */
@@ -119,17 +149,15 @@ export function useMessagePlaceholders({
 
       if (segment.type === 'control') {
         const label = controlTokenLabels?.[segment.token];
-        const chip = (
-          <span className={`${CHIP_BASE_CLASS} ${CONTROL_CHIP_CLASS}`}>
+        const className = `${CHIP_BASE_CLASS} ${CONTROL_CHIP_CLASS}`;
+        return label ? (
+          <TooltipSpan key={`${segment.source}-${index}`} tooltip={label} className={className}>
+            {segment.source.toUpperCase()}
+          </TooltipSpan>
+        ) : (
+          <span key={`${segment.source}-${index}`} className={className}>
             {segment.source.toUpperCase()}
           </span>
-        );
-        return label ? (
-          <Tooltip key={`${segment.source}-${index}`} content={label} delay={250}>
-            {chip}
-          </Tooltip>
-        ) : (
-          <React.Fragment key={`${segment.source}-${index}`}>{chip}</React.Fragment>
         );
       }
 
@@ -142,11 +170,13 @@ export function useMessagePlaceholders({
       });
 
       return (
-        <Tooltip key={`${segment.source}-${index}`} content={tooltip} delay={250}>
-          <span className={`${CHIP_BASE_CLASS} ${segment.resolved ? RESOLVED_CHIP_CLASS : MISSING_CHIP_CLASS}`}>
-            {content}
-          </span>
-        </Tooltip>
+        <TooltipSpan
+          key={`${segment.source}-${index}`}
+          tooltip={tooltip}
+          className={`${CHIP_BASE_CLASS} ${segment.resolved ? RESOLVED_CHIP_CLASS : MISSING_CHIP_CLASS}`}
+        >
+          {content}
+        </TooltipSpan>
       );
     })
   ), [controlTokenLabels, getPlaceholderLabel, getPlaceholderMissingLabel, tx]);
@@ -155,37 +185,29 @@ export function useMessagePlaceholders({
     <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-surface-secondary px-2 py-1.5 text-[11px] text-muted">
       <span>{tx('placeholderHint')}</span>
       {MESSAGE_PLACEHOLDER_NAMES.map((placeholder) => (
-        <Tooltip
-          key={placeholder}
-          content={getPlaceholderLabel(placeholder)}
-          delay={250}
-        >
+        <TooltipSpan key={placeholder} tooltip={getPlaceholderLabel(placeholder)} className="inline-flex">
           <Chip
             size="sm"
-            variant="flat"
-            color={placeholder === 'MYCALL' ? 'primary' : placeholder === 'HISCALL' ? 'warning' : 'secondary'}
-            className="h-5 px-1 font-mono text-[10px] font-semibold"
+            variant="soft"
+            color={PLACEHOLDER_HINT_CHIP_COLORS[placeholder]}
+            className={HINT_CHIP_CLASS}
           >
-            {`{${placeholder}}`}
+            <Chip.Label>{`{${placeholder}}`}</Chip.Label>
           </Chip>
-        </Tooltip>
+        </TooltipSpan>
       ))}
       {(controlTokens ?? []).map((token) => {
         const label = controlTokenLabels?.[token];
         const chip = (
-          <Chip
-            key={token}
-            size="sm"
-            variant="flat"
-            color="default"
-            className="h-5 px-1 font-mono text-[10px] font-semibold"
-          >
-            {`{${token}}`}
+          <Chip size="sm" variant="soft" color="default" className={HINT_CHIP_CLASS}>
+            <Chip.Label>{`{${token}}`}</Chip.Label>
           </Chip>
         );
         return label ? (
-          <Tooltip key={token} content={label} delay={250}>{chip}</Tooltip>
-        ) : chip;
+          <TooltipSpan key={token} tooltip={label} className="inline-flex">{chip}</TooltipSpan>
+        ) : (
+          <React.Fragment key={token}>{chip}</React.Fragment>
+        );
       })}
       <span>{tx('placeholderHintSuffix')}</span>
     </div>

@@ -3,14 +3,7 @@ import { useConnection, useCurrentOperatorId, usePTTState } from '../../store/ra
 import { useAuth, useHasMinRole } from '../../store/authStore';
 import { UserRole } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-} from '@heroui/react';
+import { Button, Modal } from '@heroui/react';
 import { createLogger } from '../../utils/logger';
 import {
   PLUGIN_IFRAME_KEYBOARD_EVENT,
@@ -797,43 +790,42 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
         </div>
       </div>
 
-      <Modal isOpen={httpsRequiredModalOpen} onOpenChange={setHttpsRequiredModalOpen} placement="center"
-        scrollBehavior="inside"
-      >
-        <ModalContent>
-          {(onClose) => (
-            <>
-              <ModalHeader>{t('ptt.httpsRequiredTitle')}</ModalHeader>
-              <ModalBody className="space-y-3">
-                <p className="text-sm text-foreground">
-                  {t('ptt.httpsRequiredDescription', { origin: currentOrigin })}
+      <Modal.Backdrop isOpen={httpsRequiredModalOpen} onOpenChange={setHttpsRequiredModalOpen}>
+        <Modal.Container placement="center" scroll="inside">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>{t('ptt.httpsRequiredTitle')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="space-y-3 text-foreground">
+              <p className="text-sm text-foreground">
+                {t('ptt.httpsRequiredDescription', { origin: currentOrigin })}
+              </p>
+              <div className="rounded-lg border border-separator bg-default-soft px-3 py-3 text-sm text-foreground">
+                <p className="font-medium">{httpsRoleTitle}</p>
+                <p className="mt-1 text-muted">{httpsRoleBody}</p>
+              </div>
+              <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-3 text-sm text-warning-soft-foreground">
+                <p className="font-medium">{t('ptt.httpsRequiredCurrentIdentityLabel')}</p>
+                <p className="mt-1">
+                  {t('ptt.httpsRequiredCurrentIdentityValue', { role: currentRoleLabel })}
                 </p>
-                <div className="rounded-lg border border-separator bg-default-soft px-3 py-3 text-sm text-foreground">
-                  <p className="font-medium">{httpsRoleTitle}</p>
-                  <p className="mt-1 text-muted">{httpsRoleBody}</p>
-                </div>
-                <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-3 text-sm text-warning-soft-foreground">
-                  <p className="font-medium">{t('ptt.httpsRequiredCurrentIdentityLabel')}</p>
-                  <p className="mt-1">
-                    {t('ptt.httpsRequiredCurrentIdentityValue', { role: currentRoleLabel })}
-                  </p>
-                </div>
-                <p className="text-xs text-muted">
-                  {t('ptt.httpsRequiredBypassHint')}
-                </p>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={onClose}>
-                  {t('ptt.httpsRequiredCancel')}
-                </Button>
-                <Button color="primary" onPress={() => dismissHttpsWarning(true)}>
-                  {t('ptt.httpsRequiredDontWarnAgain')}
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
+              </div>
+              <p className="text-xs text-muted">
+                {t('ptt.httpsRequiredBypassHint')}
+              </p>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="ghost" slot="close">
+                {t('ptt.httpsRequiredCancel')}
+              </Button>
+              <Button variant="primary" onPress={() => dismissHttpsWarning(true)}>
+                {t('ptt.httpsRequiredDontWarnAgain')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </>
   );
 };

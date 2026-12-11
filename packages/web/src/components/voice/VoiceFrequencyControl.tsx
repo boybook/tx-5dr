@@ -3,11 +3,10 @@ import {
   Button,
   ButtonGroup,
   Card,
-  CardBody,
-  CardHeader,
-  Listbox,
-  ListboxItem,
-  ListboxSection,
+  Header,
+  Label,
+  ListBox,
+  Separator,
   Tooltip,
 } from '@heroui/react';
 import { addToast } from '../../utils/toast';
@@ -28,6 +27,7 @@ import { SPLIT_FREQUENCY_ROW_CLASS, SplitFrequencyLayout } from '../radio/freque
 import { SplitSettingsPopover } from '../radio/frequency/SplitSettingsPopover';
 import { deriveVoiceRadioModeOptions } from '../../utils/voiceRadioModeOptions';
 import { formatFrequencyMHz } from '../../utils/frequencyMHz';
+import { TooltipRegion } from '../../radio-capability/TooltipRegion';
 
 const logger = createLogger('VoiceFrequencyControl');
 const CURRENT_CUSTOM_FREQUENCY_KEY = '__current_custom_analog_frequency__';
@@ -772,14 +772,14 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
   }, [formatFrequencyLabel, loadVoicePresets, t]);
 
   return (
-    <Card className={`relative w-full h-full bg-default-soft dark:bg-default/50 border border-border dark:border-separator${compact ? ' text-sm' : ''}`} shadow="none">
-      <CardHeader className={hideTitle ? 'absolute right-1 top-1 z-20 w-auto p-1' : 'pb-1 shrink-0'}>
+    <Card className={`relative w-full h-full gap-0 p-0 shadow-none bg-default-soft dark:bg-default/50 border border-border dark:border-separator${compact ? ' text-sm' : ''}`}>
+      <Card.Header className={hideTitle ? 'absolute right-1 top-1 z-20 w-auto flex-row items-center p-1' : 'flex-row items-center p-3 pb-1 shrink-0'}>
         <div className={hideTitle ? 'flex items-center' : 'flex w-full items-center justify-between'}>
           {!hideTitle ? <span className="text-sm font-semibold">{t('frequency.title')}</span> : null}
           <SplitSettingsPopover />
         </div>
-      </CardHeader>
-      <CardBody className={`pt-1 overflow-hidden ${compact ? 'gap-1' : 'gap-3'}`}>
+      </Card.Header>
+      <Card.Content className={`min-h-0 p-3 pt-1 overflow-hidden ${compact ? 'gap-1' : 'gap-3'}`}>
         {/* Interactive frequency display */}
         <div className={`shrink-0 text-center ${compact ? 'py-0' : 'py-2'}`}>
           {showSplitFrequencyControls ? (
@@ -876,28 +876,29 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
 
         {/* Radio mode buttons */}
         <div className="shrink-0 flex justify-center">
-          <Tooltip content={modeWarningTooltip} isDisabled={!modeWriteWarning} placement="top">
-            <ButtonGroup
-              size="sm"
-              variant="flat"
-              className={modeWriteWarning ? 'border-2 border-warning rounded-[calc(theme(borderRadius.small)_+_theme(borderWidth.medium))]' : undefined}
-            >
-              {radioModeOptions.map((mode) => {
-                const isSelected = selectedRadioMode === mode;
-                return (
-                  <Button
-                    key={mode}
-                    color={isSelected ? 'primary' : 'default'}
-                    variant={isSelected ? 'solid' : 'flat'}
-                    onPress={async () => await handleRadioModeChange(mode)}
-                    isDisabled={!canSetFrequency}
-                    className="min-w-12"
-                  >
-                    {mode}
-                  </Button>
-                );
-              })}
-            </ButtonGroup>
+          <Tooltip delay={0} isDisabled={!modeWriteWarning}>
+            <TooltipRegion className="inline-flex">
+              <ButtonGroup
+                size="sm"
+                className={modeWriteWarning ? 'border-2 border-warning rounded-[calc(var(--radius-3xl)_+_2px)]' : undefined}
+              >
+                {radioModeOptions.map((mode) => {
+                  const isSelected = selectedRadioMode === mode;
+                  return (
+                    <Button
+                      key={mode}
+                      variant={isSelected ? 'primary' : 'tertiary'}
+                      onPress={async () => await handleRadioModeChange(mode)}
+                      isDisabled={!canSetFrequency}
+                      className="min-w-12"
+                    >
+                      {mode}
+                    </Button>
+                  );
+                })}
+              </ButtonGroup>
+            </TooltipRegion>
+            <Tooltip.Content placement="top">{modeWarningTooltip}</Tooltip.Content>
           </Tooltip>
         </div>
 
@@ -906,7 +907,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
           {isLoadingPresets ? (
             <div className="text-center text-muted/75 py-4 text-sm">{t('frequency.noPresets')}</div>
           ) : (
-              <Listbox
+            <ListBox
               aria-label={t('frequency.presets')}
               selectionMode="single"
               selectedKeys={new Set([currentPresetSelection.key])}
@@ -917,28 +918,31 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                 if (key === CURRENT_CUSTOM_FREQUENCY_KEY) return;
                 if (key) handlePresetSelect(key);
               }}
-              variant="flat"
               className={`p-0${!canWriteFrequency ? ' opacity-50 pointer-events-none' : ''}`}
             >
               {listboxSections.map(([band, bandPresets], sectionIndex) => (
-                <ListboxSection key={`voice-frequency-section-${sectionIndex}-${band}`} title={band} showDivider>
-                  {bandPresets.map((preset) => (
-                    <ListboxItem
-                      key={preset.key}
-                      textValue={preset.label}
-                      className="text-sm"
-                      endContent={
-                        <span className="text-xs text-muted/75 text-right">
+                <React.Fragment key={`voice-frequency-section-${sectionIndex}-${band}`}>
+                  {sectionIndex > 0 ? <Separator /> : null}
+                  <ListBox.Section>
+                    <Header>{band}</Header>
+                    {bandPresets.map((preset) => (
+                      <ListBox.Item
+                        key={preset.key}
+                        id={preset.key}
+                        textValue={preset.label}
+                        className="text-sm"
+                      >
+                        <Label>{preset.label}</Label>
+                        <span className="ms-auto text-xs text-muted/75 text-right">
                           {[preset.radioMode, preset.radioMode === 'FM' ? formatRepeaterDuplex(preset) : '', preset.radioMode === 'FM' ? formatToneSquelch(preset as PresetFrequency, t, { showNone: false }) : ''].filter(Boolean).join(' ')}
                         </span>
-                      }
-                    >
-                      {preset.label}
-                    </ListboxItem>
-                  ))}
-                </ListboxSection>
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox.Section>
+                </React.Fragment>
               ))}
-            </Listbox>
+            </ListBox>
           )}
         </div>
 
@@ -948,8 +952,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
             <div className="grid gap-2 grid-cols-2">
               <Button
                 size="sm"
-                variant="flat"
-                color="primary"
+                variant="secondary"
                 onPress={() => setIsAddPresetModalOpen(true)}
                 className="w-full h-auto min-h-8 whitespace-normal leading-tight"
               >
@@ -957,7 +960,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
               </Button>
               <Button
                 size="sm"
-                variant="flat"
+                variant="tertiary"
                 onPress={handleOpenVoicePresetSettings}
                 className="w-full h-auto min-h-8 whitespace-normal leading-tight"
               >
@@ -966,7 +969,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
             </div>
           </div>
         )}
-      </CardBody>
+      </Card.Content>
 
       <FrequencyPresetAddModal
         isOpen={isAddPresetModalOpen}

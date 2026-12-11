@@ -2,16 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Card,
-  Input,
-  Select,
-  SelectItem,
-  Tabs,
-  Tab,
   Chip,
-  Tooltip,
+  Input,
+  InputGroup,
+  ListBox,
   Popover,
-  PopoverContent,
-  PopoverTrigger,
+  Select,
+  Tabs,
+  TextField,
+  Tooltip,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
@@ -111,6 +110,18 @@ export interface KeyboardMacroPanelProps {
    * whose layout also needs room for a terminal. The edit view stays a list.
    */
   layout?: 'list' | 'grid';
+}
+
+/** v2 "warning flat" (waiting to repeat): v3 has no warning button variant. */
+const WAITING_SLOT_BUTTON_CLASS = 'bg-warning-soft text-warning-soft-foreground';
+/** v2 "warning solid" (repeat on). */
+const REPEAT_ON_CLASS = 'bg-warning text-warning-foreground';
+
+/** Slot button: transmitting = danger, waiting = tertiary + warning tone, missing placeholder = secondary, else primary. */
+function getSlotButtonVariant(transmitting: boolean, active: boolean, missing: boolean): 'danger' | 'tertiary' | 'secondary' | 'primary' {
+  if (transmitting) return 'danger';
+  if (active) return 'tertiary';
+  return missing ? 'secondary' : 'primary';
 }
 
 function getTxProgressStyle(durationMs: number): React.CSSProperties {
@@ -284,73 +295,71 @@ export function KeyboardMacroPanel({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {settingsContent !== undefined && (
-            <Popover placement="bottom-end">
-              <PopoverTrigger>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="flat"
-                  aria-label={tx('settings')}
-                  className="h-7 min-w-7 rounded-md"
-                >
-                  <FontAwesomeIcon icon={faGear} className="text-xs" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 gap-3 p-3">
-                {settingsContent}
-              </PopoverContent>
+            <Popover>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="tertiary"
+                aria-label={tx('settings')}
+                className="h-7 w-7 min-w-7 rounded-md"
+              >
+                <FontAwesomeIcon icon={faGear} className="text-xs" />
+              </Button>
+              <Popover.Content placement="bottom end" className="w-80 max-w-[calc(100vw-1rem)]">
+                <Popover.Dialog aria-label={tx('settings')} className="flex flex-col gap-3 p-3">
+                  {settingsContent}
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           )}
+          {/* Navigation only: the operate/edit views render below, outside the tabs. */}
           <Tabs
-            size="sm"
-            variant="solid"
             selectedKey={panelMode}
             onSelectionChange={(key) => macro.setPanelMode(key as MacroPanelMode)}
-            aria-label={tx('modeTabs')}
-            classNames={{
-              base: 'shrink-0',
-              tabList: 'h-7 gap-0 p-0.5',
-              tab: 'h-6 px-2 min-w-7',
-              tabContent: 'text-xs',
-            }}
+            className="shrink-0"
           >
-            <Tab
-              key="operate"
-              title={(
+            <Tabs.List aria-label={tx('modeTabs')} className="h-7 gap-0 p-0.5">
+              <Tabs.Tab id="operate" className="h-6 min-h-0 min-w-7 px-2 text-xs">
                 <span className="flex items-center gap-1">
                   <FontAwesomeIcon icon={faTowerBroadcast} className="text-[10px]" />
                   <span className="hidden sm:inline">{tx('operateMode')}</span>
                 </span>
-              )}
-            />
-            <Tab
-              key="edit"
-              title={(
+                <Tabs.Indicator />
+              </Tabs.Tab>
+              <Tabs.Tab id="edit" className="h-6 min-h-0 min-w-7 px-2 text-xs">
                 <span className="flex items-center gap-1">
                   <FontAwesomeIcon icon={faPen} className="text-[10px]" />
                   <span className="hidden sm:inline">{tx('editMode')}</span>
                 </span>
-              )}
-            />
+                <Tabs.Indicator />
+              </Tabs.Tab>
+            </Tabs.List>
           </Tabs>
           {operators.length > 0 && (
             <Select
-              size="sm"
-              variant="flat"
+              variant="secondary"
               aria-label={tx('operator')}
-              selectedKeys={currentOperatorId ? [currentOperatorId] : []}
-              onSelectionChange={(keys) => {
-                const selected = Array.from(keys)[0] as string;
-                if (selected) setCurrentOperatorId(selected);
+              value={currentOperatorId || null}
+              onChange={(key) => {
+                if (key == null || Array.isArray(key)) return;
+                setCurrentOperatorId(String(key));
               }}
               className="w-28"
-              classNames={{ trigger: 'h-7 min-h-7 px-2', value: 'font-mono text-xs' }}
             >
-              {operators.map((op) => (
-                <SelectItem key={op.id} textValue={op.context?.myCall || op.id}>
-                  {op.context?.myCall || op.id}
-                </SelectItem>
-              ))}
+              <Select.Trigger className="h-7 min-h-7 px-2">
+                <Select.Value className="font-mono text-xs" />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {operators.map((op) => (
+                    <ListBox.Item key={op.id} id={op.id} textValue={op.context?.myCall || op.id}>
+                      {op.context?.myCall || op.id}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
           )}
         </div>
@@ -369,27 +378,29 @@ export function KeyboardMacroPanel({
               {panelMode === 'edit' && (
                 <div className="flex items-center gap-1">
                   <span className="mr-1 text-xs text-muted/75">{panel?.slotCount ?? 0}</span>
-                  <Tooltip content={tx('decreaseSlots')}>
+                  <Tooltip delay={0}>
                     <Button
                       isIconOnly
                       size="sm"
-                      variant="light"
+                      variant="ghost"
                       onPress={() => void macro.changeSlotCount(-1)}
                       isDisabled={!macro.canDecreaseSlots}
                     >
                       <FontAwesomeIcon icon={faMinus} className="text-xs" />
                     </Button>
+                    <Tooltip.Content>{tx('decreaseSlots')}</Tooltip.Content>
                   </Tooltip>
-                  <Tooltip content={tx('increaseSlots')}>
+                  <Tooltip delay={0}>
                     <Button
                       isIconOnly
                       size="sm"
-                      variant="light"
+                      variant="ghost"
                       onPress={() => void macro.changeSlotCount(1)}
                       isDisabled={!macro.canIncreaseSlots}
                     >
                       <FontAwesomeIcon icon={faPlus} className="text-xs" />
                     </Button>
+                    <Tooltip.Content>{tx('increaseSlots')}</Tooltip.Content>
                   </Tooltip>
                 </div>
               )}
@@ -429,9 +440,8 @@ export function KeyboardMacroPanel({
 
                     const button = (
                       <Button
-                        color={transmitting ? 'danger' : active ? 'warning' : 'primary'}
-                        variant={transmitting ? 'solid' : active ? 'flat' : missing ? 'flat' : 'solid'}
-                        className={`relative h-11 w-full min-w-0 flex-col items-stretch justify-center gap-0 overflow-hidden rounded-md px-2 py-1 ${missing && !active ? 'ring-1 ring-amber-400/70' : ''}`}
+                        variant={getSlotButtonVariant(transmitting, active, missing)}
+                        className={`relative h-11 w-full min-w-0 flex-col items-stretch justify-center gap-0 overflow-hidden rounded-md px-2 py-1 ${active && !transmitting ? WAITING_SLOT_BUTTON_CLASS : ''} ${missing && !active ? 'ring-1 ring-amber-400/70' : ''}`}
                         onPress={() => onPlaySlot(slot)}
                         isDisabled={rowDisabled}
                         data-missing={missing || undefined}
@@ -475,32 +485,27 @@ export function KeyboardMacroPanel({
                     return (
                       <div key={slot.id} className="relative min-w-0">
                         {slot.text ? (
-                          <Tooltip
-                            delay={400}
-                            closeDelay={0}
-                            placement="top"
-                            content={(
+                          <Tooltip delay={400} closeDelay={0}>
+                            {button}
+                            <Tooltip.Content placement="top">
                               <div className="max-w-xs py-1 font-mono text-xs leading-6">
                                 {placeholders.renderSegments(resolvedSlot.segments)}
                               </div>
-                            )}
-                          >
-                            {button}
+                            </Tooltip.Content>
                           </Tooltip>
                         ) : button}
                         {repeat && slot.text && (
                           <Button
                             isIconOnly
                             size="sm"
-                            radius="sm"
-                            color={slot.repeatEnabled ? 'warning' : 'default'}
-                            variant={slot.repeatEnabled ? 'solid' : 'light'}
+                            variant={slot.repeatEnabled ? 'primary' : 'ghost'}
                             aria-label={tx('repeatToggle')}
                             aria-pressed={slot.repeatEnabled}
-                            title={`${tx('repeatToggle')} · ${intervalValue}s`}
+                            // RAC Button drops `title`; keep the native hover hint on the DOM button.
+                            render={(props) => <button {...props} title={`${tx('repeatToggle')} · ${intervalValue}s`} />}
                             onPress={() => repeat.onToggle(slot)}
                             isDisabled={rowDisabled}
-                            className={`absolute right-1 top-1 z-20 h-5 w-5 min-w-5 ${slot.repeatEnabled ? '' : 'text-white/70 hover:text-white data-[hover=true]:bg-white/20'} ${missing && !slot.repeatEnabled ? '!text-muted' : ''}`}
+                            className={`absolute right-1 top-1 z-20 h-5 w-5 min-w-5 rounded-sm ${slot.repeatEnabled ? REPEAT_ON_CLASS : 'text-white/70 hover:bg-white/20 hover:text-white'} ${missing && !slot.repeatEnabled ? '!text-muted' : ''}`}
                           >
                             <FontAwesomeIcon icon={slot.repeatEnabled ? faRepeat : faClock} className="text-[10px]" />
                           </Button>
@@ -530,9 +535,8 @@ export function KeyboardMacroPanel({
                     return (
                       <div key={slot.id} className={`flex items-center gap-1.5 rounded-lg p-1.5 transition-colors ${activeToneClass}`}>
                         <Button
-                          color={transmitting ? 'danger' : active ? 'warning' : 'primary'}
-                          variant={transmitting ? 'solid' : active ? 'flat' : 'solid'}
-                          className="relative h-9 min-w-0 flex-1 overflow-hidden rounded-md px-2"
+                          variant={getSlotButtonVariant(transmitting, active, false)}
+                          className={`relative h-9 min-w-0 flex-1 overflow-hidden rounded-md px-2 ${active && !transmitting ? WAITING_SLOT_BUTTON_CLASS : ''}`}
                           onPress={() => onPlaySlot(slot)}
                           isDisabled={rowDisabled}
                         >
@@ -552,11 +556,11 @@ export function KeyboardMacroPanel({
                           <div className="relative z-10 flex w-full min-w-0 items-center gap-2 text-left">
                             <Chip
                               size="sm"
-                              variant="flat"
+                              variant="soft"
                               color={active ? (waiting ? 'warning' : 'danger') : 'default'}
                               className="h-5 shrink-0 px-1 font-mono text-[10px] font-semibold"
                             >
-                              {getShortcutLabel(shortcutPreset)}
+                              <Chip.Label>{getShortcutLabel(shortcutPreset)}</Chip.Label>
                             </Chip>
                             <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold leading-6">
                               {slot.text
@@ -580,29 +584,30 @@ export function KeyboardMacroPanel({
                             <Button
                               isIconOnly
                               size="sm"
-                              color={slot.repeatEnabled ? 'warning' : 'default'}
-                              variant={slot.repeatEnabled ? 'solid' : 'flat'}
+                              variant={slot.repeatEnabled ? 'primary' : 'tertiary'}
                               aria-label={tx('repeatToggle')}
                               onPress={() => repeat.onToggle(slot)}
                               isDisabled={rowDisabled}
-                              className="h-8 min-w-8 shrink-0 rounded-md"
+                              className={`h-8 w-8 min-w-8 shrink-0 rounded-md ${slot.repeatEnabled ? REPEAT_ON_CLASS : ''}`}
                             >
                               <FontAwesomeIcon icon={slot.repeatEnabled ? faRepeat : faClock} className="text-xs" />
                             </Button>
-                            <Input
+                            <TextField
                               type="number"
-                              min={1}
-                              max={300}
-                              size="sm"
-                              variant="flat"
+                              variant="secondary"
                               value={String(intervalValue)}
                               aria-label={tx('repeatInterval')}
-                              endContent={<span className="text-[11px] text-muted/75">s</span>}
                               className="w-16 shrink-0"
-                              classNames={{ inputWrapper: 'h-8 min-h-8 px-2', input: 'text-xs font-mono' }}
-                              onValueChange={(value) => repeat.onIntervalChange(slot, value)}
+                              onChange={(value) => repeat.onIntervalChange(slot, value)}
                               isDisabled={rowDisabled}
-                            />
+                            >
+                              <InputGroup className="h-8 min-h-8">
+                                <InputGroup.Input min={1} max={300} className="px-2 py-0 font-mono text-xs" />
+                                <InputGroup.Suffix className="px-1.5">
+                                  <span className="text-[11px] text-muted/75">s</span>
+                                </InputGroup.Suffix>
+                              </InputGroup>
+                            </TextField>
                           </>
                         )}
                       </div>
@@ -637,79 +642,96 @@ export function KeyboardMacroPanel({
                           <FontAwesomeIcon icon={faGripVertical} className="text-xs" />
                         </span>
                         <Select
-                          size="sm"
-                          variant="flat"
+                          variant="secondary"
                           aria-label={tx('shortcutSelectAria', { slot: slot.index })}
-                          selectedKeys={[shortcutPreset]}
-                          onSelectionChange={(keys) => {
-                            const selected = Array.from(keys)[0] as KeyerShortcutPreset | undefined;
-                            if (selected) shortcuts.setSlotShortcut(slot, selected);
+                          value={shortcutPreset}
+                          onChange={(key) => {
+                            if (key == null || Array.isArray(key)) return;
+                            shortcuts.setSlotShortcut(slot, key as KeyerShortcutPreset);
                           }}
                           className="w-20 shrink-0"
-                          classNames={{
-                            trigger: 'h-8 min-h-8 rounded-full px-2 bg-default',
-                            value: 'font-mono text-[10px] font-semibold',
-                          }}
                           isDisabled={isBusy}
                         >
-                          {shortcuts.preferences.presets.map((preset) => (
-                            <SelectItem key={preset} textValue={getShortcutLabel(preset)}>
-                              {getShortcutLabel(preset)}
-                            </SelectItem>
-                          ))}
+                          <Select.Trigger className="h-8 min-h-8 rounded-full bg-default px-2">
+                            <Select.Value className="font-mono text-[10px] font-semibold" />
+                            <Select.Indicator />
+                          </Select.Trigger>
+                          <Select.Popover>
+                            <ListBox>
+                              {shortcuts.preferences.presets.map((preset) => (
+                                <ListBox.Item key={preset} id={preset} textValue={getShortcutLabel(preset)}>
+                                  {getShortcutLabel(preset)}
+                                  <ListBox.ItemIndicator />
+                                </ListBox.Item>
+                              ))}
+                            </ListBox>
+                          </Select.Popover>
                         </Select>
-                        <Input
-                          size="sm"
-                          variant="flat"
+                        <TextField
+                          variant="secondary"
                           value={slot.text}
                           aria-label={tx('messageText')}
-                          maxLength={500}
                           className={isGrid ? 'min-w-[9rem] flex-1' : 'min-w-0 flex-1'}
-                          classNames={{ input: 'font-mono text-xs font-semibold', inputWrapper: 'h-8 min-h-8 px-2' }}
-                          placeholder={tx('messageTextPlaceholder', { callsign })}
-                          onValueChange={(value) => macro.updateSlotLocal(slot.id, { text: value })}
-                          onBlur={(event) => void macro.updateSlot(slot.id, { text: event.currentTarget.value })}
+                          onChange={(value) => macro.updateSlotLocal(slot.id, { text: value })}
                           isDisabled={isBusy}
-                        />
-                        <Input
-                          size="sm"
-                          variant="flat"
+                        >
+                          <Input
+                            fullWidth
+                            maxLength={500}
+                            placeholder={tx('messageTextPlaceholder', { callsign })}
+                            className="h-8 px-2 py-0 font-mono text-xs font-semibold"
+                            onBlur={(event) => void macro.updateSlot(slot.id, { text: event.currentTarget.value })}
+                          />
+                        </TextField>
+                        <TextField
+                          variant="secondary"
                           value={slot.label}
                           aria-label={tx('messageLabel')}
-                          maxLength={32}
                           className={isGrid ? 'w-24 shrink-0' : 'w-28 shrink-0'}
-                          classNames={{ input: 'text-xs font-medium text-right', inputWrapper: 'h-8 min-h-8 pl-2 pr-4' }}
-                          onValueChange={(value) => macro.updateSlotLocal(slot.id, { label: value })}
-                          onBlur={(event) => void macro.updateSlot(slot.id, { label: event.currentTarget.value })}
+                          onChange={(value) => macro.updateSlotLocal(slot.id, { label: value })}
                           isDisabled={isBusy}
-                        />
-                        {isGrid && repeat && (
+                        >
                           <Input
+                            fullWidth
+                            maxLength={32}
+                            className="h-8 py-0 pl-2 pr-4 text-right text-xs font-medium"
+                            onBlur={(event) => void macro.updateSlot(slot.id, { label: event.currentTarget.value })}
+                          />
+                        </TextField>
+                        {isGrid && repeat && (
+                          <TextField
                             type="number"
-                            min={1}
-                            max={300}
-                            size="sm"
-                            variant="flat"
+                            variant="secondary"
                             value={String(clampRepeatIntervalSec(slot.repeatIntervalSec))}
                             aria-label={tx('repeatInterval')}
-                            title={tx('repeatInterval')}
-                            startContent={<FontAwesomeIcon icon={faRepeat} className="text-[10px] text-muted/75" />}
-                            endContent={<span className="text-[11px] text-muted/75">s</span>}
                             className="w-20 shrink-0"
-                            classNames={{ inputWrapper: 'h-8 min-h-8 px-2', input: 'text-xs font-mono' }}
-                            onValueChange={(value) => repeat.onIntervalChange(slot, value)}
+                            onChange={(value) => repeat.onIntervalChange(slot, value)}
                             isDisabled={isBusy}
-                          />
+                          >
+                            <InputGroup className="h-8 min-h-8">
+                              <InputGroup.Prefix className="px-1.5">
+                                <FontAwesomeIcon icon={faRepeat} className="text-[10px] text-muted/75" />
+                              </InputGroup.Prefix>
+                              <InputGroup.Input
+                                min={1}
+                                max={300}
+                                title={tx('repeatInterval')}
+                                className="px-1 py-0 font-mono text-xs"
+                              />
+                              <InputGroup.Suffix className="px-1.5">
+                                <span className="text-[11px] text-muted/75">s</span>
+                              </InputGroup.Suffix>
+                            </InputGroup>
+                          </TextField>
                         )}
                         <Button
                           isIconOnly
                           size="sm"
-                          variant="light"
-                          color="danger"
+                          variant="ghost"
                           aria-label={tx('clearSlot')}
                           onPress={() => void macro.deleteSlot(slot)}
                           isDisabled={!slot.text || isBusy}
-                          className="h-8 min-w-8 shrink-0 rounded-md"
+                          className="h-8 w-8 min-w-8 shrink-0 rounded-md text-danger"
                         >
                           <FontAwesomeIcon icon={faEraser} className="text-xs" />
                         </Button>
@@ -736,7 +758,7 @@ export function KeyboardMacroPanel({
   }
 
   return (
-    <Card className="w-full">
+    <Card className="w-full gap-0 p-0">
       {panelContent}
     </Card>
   );

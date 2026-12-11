@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Card, CardBody } from '@heroui/react';
+import { Card } from '@heroui/react';
 import { api, ApiError, getBandFromFrequency } from '@tx5dr/core';
 import type { LastFrequencyResponse } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
@@ -291,11 +291,11 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
   }, [applyTxFrequency]);
 
   return (
-    <Card className="relative w-full shrink-0 bg-default-soft dark:bg-default/50 border border-border dark:border-separator" shadow="none">
+    <Card className="relative w-full shrink-0 gap-0 p-0 shadow-none bg-default-soft dark:bg-default/50 border border-border dark:border-separator">
       <div className="absolute right-1 top-1 z-10">
         <SplitSettingsPopover className="h-6 min-w-6" />
       </div>
-      <CardBody className="px-3 py-1.5">
+      <Card.Content className="px-3 py-1.5">
         {showSplitFrequencyControls ? (
           <SplitFrequencyLayout>
             {/* RX */}
@@ -384,7 +384,7 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
             <span className="ml-2 flex-none self-center translate-y-1 text-[11px] font-semibold text-muted/75">{t('frequency.mhz')}</span>
           </div>
         )}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };

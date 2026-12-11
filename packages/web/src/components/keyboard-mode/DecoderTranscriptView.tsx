@@ -83,28 +83,28 @@ export function DecoderTranscriptView({
           {labels.title}
         </span>
         <div className="flex items-center gap-1">
-          <Tooltip content={callsignLabel}>
+          <Tooltip delay={0}>
             <Button
               isIconOnly
               size="sm"
-              variant="light"
-              color={callsign ? 'primary' : 'default'}
-              className="h-6 min-w-6 text-[11px]"
+              variant="ghost"
+              className={`h-6 w-6 min-w-6 text-[11px] ${callsign ? 'text-accent' : ''}`}
               isDisabled={!callsign}
               aria-label={callsignLabel}
               onPress={() => callsign && onUseCallsign(callsign)}
             >
               <FontAwesomeIcon icon={faUserTag} className="text-[10px]" />
             </Button>
+            <Tooltip.Content>{callsignLabel}</Tooltip.Content>
           </Tooltip>
           <Button
             size="sm"
-            variant="light"
+            variant="ghost"
             className="h-6 px-2 text-[11px]"
-            startContent={<FontAwesomeIcon icon={faBroom} className="text-[10px]" />}
             onPress={onClear}
             isDisabled={clearDisabled}
           >
+            <FontAwesomeIcon icon={faBroom} className="text-[10px]" />
             {labels.clear}
           </Button>
         </div>

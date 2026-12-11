@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Button,
   Alert,
-  Input,
-  Slider,
-  Tabs,
-  Tab,
+  Button,
   Chip,
+  InputGroup,
+  Slider,
   Switch,
+  Tabs,
+  type Key,
 } from '@heroui/react';
 import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -47,13 +47,15 @@ const REALTIME_CW_CHARACTER_PATTERN = /^[A-Z0-9.,?/=@\-+:;'"!&()_$]$/;
 
 type CWTextInputMode = 'buffered' | 'realtime';
 
+/**
+ * Compact alerts inside the keyer card: the alert must not grow inside the
+ * flex column, and its content must not stretch to the alert height.
+ */
 const CW_ALERT_CLASS_NAMES = {
-  base: '!flex-none !grow-0 py-2.5 px-3',
-  mainWrapper: '!h-auto !min-h-0 justify-center',
+  base: 'flex-none grow-0 gap-3 px-3 py-2.5',
+  content: 'h-auto min-h-0 justify-center',
   title: 'text-sm leading-5',
   description: 'text-xs leading-4',
-  iconWrapper: 'w-8 h-8',
-  alertIcon: 'w-5',
 } as const;
 
 /** CW keeps its `radio:cw.*` keys; only CW-worded defaults differ from the shared ones. */
@@ -430,7 +432,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
     try { localStorage.setItem('tx5dr_cw_sidetone_volume', String(v)); } catch {}
   };
 
-  const handleBackendChange = (key: React.Key) => {
+  const handleBackendChange = (key: Key) => {
     clearRealtimeInputQueue();
     const nextBackend: CWKeyerBackend = key === 'serial' ? 'serial' : 'cat';
     setLoadedConfig((prev) => ({
@@ -495,46 +497,36 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
         i18n={CW_KEYER_I18N}
         icon={faWaveSquare}
         statusChip={isActive && (
-          <Chip size="sm" variant="flat" color={statusMode === 'repeat-waiting' ? 'warning' : 'success'} className="h-5 text-[10px]">
-            {statusMode === 'keying' ? 'KEYING' : statusMode === 'playing' ? 'TX' : statusMode}
+          <Chip size="sm" variant="soft" color={statusMode === 'repeat-waiting' ? 'warning' : 'success'} className="h-5 text-[10px]">
+            <Chip.Label>{statusMode === 'keying' ? 'KEYING' : statusMode === 'playing' ? 'TX' : statusMode}</Chip.Label>
           </Chip>
         )}
         settingsContent={(
           <div className="flex w-full flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <span className="w-20 shrink-0 text-xs text-muted">{t('radio:cw.backendTabs', 'CW backend')}</span>
+              {/* Navigation only: picks the backend, no panels. */}
               <Tabs
-                size="sm"
-                variant="solid"
                 selectedKey={backend}
                 onSelectionChange={handleBackendChange}
-                aria-label={t('radio:cw.backendTabs', 'CW backend')}
-                classNames={{
-                  base: 'shrink-0',
-                  tabList: 'h-7 gap-0 rounded-lg p-0.5',
-                  cursor: 'rounded-md',
-                  tab: 'h-6 min-w-7 rounded-md px-2',
-                  tabContent: 'text-xs',
-                }}
+                className="shrink-0"
               >
-                <Tab
-                  key="cat"
-                  title={(
+                <Tabs.List aria-label={t('radio:cw.backendTabs', 'CW backend')} className="h-7 gap-0 rounded-lg p-0.5">
+                  <Tabs.Tab id="cat" className="h-6 min-h-0 min-w-7 rounded-md px-2 text-xs">
                     <span className="flex items-center gap-1">
                       <FontAwesomeIcon icon={faTowerBroadcast} className="text-[10px]" />
                       <span>{t('radio:cw.backendCat', 'Radio keyer')}</span>
                     </span>
-                  )}
-                />
-                <Tab
-                  key="serial"
-                  title={(
+                    <Tabs.Indicator className="rounded-md" />
+                  </Tabs.Tab>
+                  <Tabs.Tab id="serial" className="h-6 min-h-0 min-w-7 rounded-md px-2 text-xs">
                     <span className="flex items-center gap-1">
                       <FontAwesomeIcon icon={faPlug} className="text-[10px]" />
                       <span>{t('radio:cw.backendSerial', 'Key jack')}</span>
                     </span>
-                  )}
-                />
+                    <Tabs.Indicator className="rounded-md" />
+                  </Tabs.Tab>
+                </Tabs.List>
               </Tabs>
             </div>
             <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
@@ -547,14 +539,19 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
               <Switch
                 size="sm"
                 isSelected={textInputMode === 'realtime'}
-                onValueChange={handleTextInputModeChange}
+                onChange={handleTextInputModeChange}
                 aria-label={t('radio:cw.textInputModeRealtime', 'Realtime typing')}
-              />
+              >
+                <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
+              </Switch>
             </div>
             <div className="flex items-center gap-3">
               <span className="w-20 shrink-0 whitespace-nowrap text-xs text-muted">{t('radio:cw.wpm', 'WPM')}</span>
               <Slider
-                size="sm"
                 step={1}
                 minValue={WPM_MIN}
                 maxValue={WPM_MAX}
@@ -563,7 +560,12 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                 onChangeEnd={handleWpmChangeEnd}
                 className="flex-1"
                 aria-label={t('radio:cw.wpm', 'WPM')}
-              />
+              >
+                <Slider.Track>
+                  <Slider.Fill />
+                  <Slider.Thumb />
+                </Slider.Track>
+              </Slider>
               <span className="w-10 text-right font-mono text-xs text-foreground">{wpm}</span>
             </div>
             <div className="border-t border-border pt-2">
@@ -571,8 +573,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                 <span className="text-xs font-medium text-foreground">{t('radio:cw.sidetone', 'Sidetone')}</span>
                 <Button
                   size="sm"
-                  variant={sidetoneEnabled ? 'solid' : 'flat'}
-                  color={sidetoneEnabled ? 'primary' : 'default'}
+                  variant={sidetoneEnabled ? 'primary' : 'tertiary'}
                   onPress={() => handleSidetoneEnabledChange(!sidetoneEnabled)}
                   className="h-6 min-w-0 rounded-full px-3 text-[10px]"
                 >
@@ -584,7 +585,6 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                   <div className="flex items-center gap-3 mb-1.5">
                     <span className="w-20 shrink-0 text-xs text-muted">{t('radio:cw.sidetoneFrequency', 'Pitch')}</span>
                     <Slider
-                      size="sm"
                       step={10}
                       minValue={300}
                       maxValue={1200}
@@ -592,13 +592,17 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                       onChange={handleSidetoneFrequencyChange}
                       className="flex-1"
                       aria-label={t('radio:cw.sidetoneFrequency', 'Sidetone pitch')}
-                    />
+                    >
+                      <Slider.Track>
+                        <Slider.Fill />
+                        <Slider.Thumb />
+                      </Slider.Track>
+                    </Slider>
                     <span className="w-12 text-right font-mono text-xs text-foreground">{sidetoneFrequency}Hz</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="w-20 shrink-0 text-xs text-muted">{t('radio:cw.sidetoneVolume', 'Volume')}</span>
                     <Slider
-                      size="sm"
                       step={0.05}
                       minValue={0.05}
                       maxValue={1}
@@ -606,7 +610,12 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                       onChange={handleSidetoneVolumeChange}
                       className="flex-1"
                       aria-label={t('radio:cw.sidetoneVolume', 'Sidetone volume')}
-                    />
+                    >
+                      <Slider.Track>
+                        <Slider.Fill />
+                        <Slider.Thumb />
+                      </Slider.Track>
+                    </Slider>
                     <span className="w-12 text-right font-mono text-xs text-foreground">{Math.round(sidetoneVolume * 100)}%</span>
                   </div>
                 </>
@@ -617,28 +626,30 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
         alerts={(
           <>
             {showSerialPortAlert && (
-              <Alert
-                color="warning"
-                variant="flat"
-                title={t('radio:cw.serialPortMissingTitle', 'CW serial port is not configured')}
-                classNames={CW_ALERT_CLASS_NAMES}
-              >
-                <span className="text-xs leading-4">
-                  {t('radio:cw.serialPortMissingBody', 'Serial keying is selected, but no CW key port is configured. Set the CW key port in the radio profile before using the serial keyer.')}
-                </span>
+              <Alert status="warning" className={CW_ALERT_CLASS_NAMES.base}>
+                <Alert.Indicator />
+                <Alert.Content className={CW_ALERT_CLASS_NAMES.content}>
+                  <Alert.Title className={CW_ALERT_CLASS_NAMES.title}>
+                    {t('radio:cw.serialPortMissingTitle', 'CW serial port is not configured')}
+                  </Alert.Title>
+                  <Alert.Description className={CW_ALERT_CLASS_NAMES.description}>
+                    {t('radio:cw.serialPortMissingBody', 'Serial keying is selected, but no CW key port is configured. Set the CW key port in the radio profile before using the serial keyer.')}
+                  </Alert.Description>
+                </Alert.Content>
               </Alert>
             )}
 
             {showCatAlert && (
-              <Alert
-                color="warning"
-                variant="flat"
-                title={t('radio:cw.catUnavailableTitle', 'CAT CW is not available')}
-                classNames={CW_ALERT_CLASS_NAMES}
-              >
-                <span className="text-xs leading-4">
-                  {catUnavailableReason || t('radio:cw.catUnavailableBody', 'Connect a radio that supports CAT/radio CW text sending before using this backend.')}
-                </span>
+              <Alert status="warning" className={CW_ALERT_CLASS_NAMES.base}>
+                <Alert.Indicator />
+                <Alert.Content className={CW_ALERT_CLASS_NAMES.content}>
+                  <Alert.Title className={CW_ALERT_CLASS_NAMES.title}>
+                    {t('radio:cw.catUnavailableTitle', 'CAT CW is not available')}
+                  </Alert.Title>
+                  <Alert.Description className={CW_ALERT_CLASS_NAMES.description}>
+                    {catUnavailableReason || t('radio:cw.catUnavailableBody', 'Connect a radio that supports CAT/radio CW text sending before using this backend.')}
+                  </Alert.Description>
+                </Alert.Content>
               </Alert>
             )}
           </>
@@ -646,40 +657,47 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
         inputArea={(
           <>
             <div className="flex gap-2">
-              <Input
-                ref={textInputRef}
-                value={textInput}
-                onValueChange={(value) => {
-                  if (textInputMode === 'buffered') {
-                    setTextInput(value.toUpperCase());
-                  }
-                }}
-                onKeyDown={handleKeyDown}
-                onPaste={handleTextInputPaste}
-                placeholder={textInputMode === 'realtime'
-                  ? t('radio:cw.realtimeTextInputPlaceholder', 'Realtime typing: typed characters are queued for CW immediately')
-                  : t('radio:cw.textInputPlaceholder', 'Enter CW text...')}
-                className="flex-1"
-                endContent={textInputMode === 'buffered' ? (
-                  <Button
-                    isIconOnly
-                    size="sm"
-                    variant="light"
-                    onPress={() => handleSendText()}
-                    isDisabled={!textInput.trim() || (isActive && statusMode !== 'idle')}
-                    aria-label={t('radio:cw.send', 'Send')}
-                  >
-                    <FontAwesomeIcon icon={faPaperPlane} />
-                  </Button>
-                ) : null}
-              />
+              {/*
+                Standalone InputGroup (no TextField): the input stays a plain controlled
+                <input> with native key/paste handlers, so realtime mode can own
+                Backspace/Delete and key events still bubble to the global shortcuts.
+              */}
+              <InputGroup variant="secondary" fullWidth className="flex-1">
+                <InputGroup.Input
+                  ref={textInputRef}
+                  value={textInput}
+                  onChange={(event) => {
+                    if (textInputMode === 'buffered') {
+                      setTextInput(event.target.value.toUpperCase());
+                    }
+                  }}
+                  onKeyDown={handleKeyDown}
+                  onPaste={handleTextInputPaste}
+                  placeholder={textInputMode === 'realtime'
+                    ? t('radio:cw.realtimeTextInputPlaceholder', 'Realtime typing: typed characters are queued for CW immediately')
+                    : t('radio:cw.textInputPlaceholder', 'Enter CW text...')}
+                />
+                {textInputMode === 'buffered' && (
+                  <InputGroup.Suffix className="px-1">
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => handleSendText()}
+                      isDisabled={!textInput.trim() || (isActive && statusMode !== 'idle')}
+                      aria-label={t('radio:cw.send', 'Send')}
+                    >
+                      <FontAwesomeIcon icon={faPaperPlane} />
+                    </Button>
+                  </InputGroup.Suffix>
+                )}
+              </InputGroup>
             </div>
 
             {textInputMode === 'buffered' && lastSentText && (
               <div className={`rounded-lg p-2 transition-colors ${isManualTextPlaying ? 'bg-danger-soft dark:bg-danger-soft/20' : 'bg-surface-secondary'}`}>
                 <Button
-                  color={isManualTextPlaying ? 'danger' : 'default'}
-                  variant={isManualTextPlaying ? 'solid' : 'flat'}
+                  variant={isManualTextPlaying ? 'danger' : 'tertiary'}
                   className={`relative h-12 w-full overflow-hidden rounded-md px-2 transition-colors ${isManualTextPlaying ? '' : 'hover:bg-accent-soft dark:hover:bg-accent/10'}`}
                   onPress={() => isManualTextPlaying ? handleStopCW() : handleSendText(lastSentText)}
                   isDisabled={isActive && !isManualTextPlaying}
@@ -692,8 +710,8 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                     />
                   )}
                   <div className="relative z-10 flex w-full items-center gap-2 text-left">
-                    <Chip size="sm" color={isManualTextPlaying ? 'danger' : 'default'} variant="flat" className="shrink-0">
-                      {isManualTextPlaying ? 'TX' : t('radio:cw.lastSent', 'Last')}
+                    <Chip size="sm" color={isManualTextPlaying ? 'danger' : 'default'} variant="soft" className="shrink-0">
+                      <Chip.Label>{isManualTextPlaying ? 'TX' : t('radio:cw.lastSent', 'Last')}</Chip.Label>
                     </Chip>
                     <span className="min-w-0 flex-1 truncate font-mono text-xs">{lastSentText}</span>
                     <span className="shrink-0 text-[11px] opacity-80">

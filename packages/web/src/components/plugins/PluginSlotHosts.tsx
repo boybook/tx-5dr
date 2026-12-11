@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Card, CardBody, CardHeader } from '@heroui/react';
+import { Card } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { PersistentTabs, type PersistentTabItem } from '../common/PersistentTabs';
 import type { VisiblePluginPanelEntry } from './pluginPanelSlots';
@@ -25,13 +25,13 @@ export const PluginCardSlotStack: React.FC<PluginCardSlotStackProps> = ({
   return (
     <div className={`space-y-2 ${className}`.trim()}>
       {entries.map((entry) => (
-        <Card key={entry.key}>
+        <Card key={entry.key} className="gap-0 overflow-hidden rounded-xl p-0">
           {entry.resolvedTitle.trim().length > 0 && (
-            <CardHeader className="pb-0 pt-2 px-3">
+            <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
               <span className="text-xs font-medium text-muted">{entry.resolvedTitle}</span>
-            </CardHeader>
+            </Card.Header>
           )}
-          <CardBody className="p-0 overflow-hidden">
+          <Card.Content className="gap-0 overflow-hidden p-0">
             <PluginPanelRenderer
               pluginName={entry.pluginName}
               operatorId={operatorId}
@@ -46,7 +46,7 @@ export const PluginCardSlotStack: React.FC<PluginCardSlotStackProps> = ({
               className="h-full"
               initialPanelMeta={entry.initialPanelMeta}
             />
-          </CardBody>
+          </Card.Content>
         </Card>
       ))}
       {entries.length === 0 && (
