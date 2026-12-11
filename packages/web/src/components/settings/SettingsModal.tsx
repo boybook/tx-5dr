@@ -19,6 +19,7 @@ import { RigctldBridgeSettings } from './RigctldBridgeSettings';
 import { FrequencyPresetSettings } from './FrequencyPresetSettings';
 import { TokenManagement } from '../auth/TokenManagement';
 import { StationInfoSettings } from './StationInfoSettings';
+import { AnnouncementSettings } from './AnnouncementSettings';
 import { OpenWebRXSettings } from './OpenWebRXSettings';
 import { ShortcutSettings } from './ShortcutSettings';
 import { AboutPage } from '../../pages/AboutPage';
@@ -228,6 +229,8 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         return <RadioProfileSettings />;
       case 'station_info':
         return <StationInfoSettings />;
+      case 'announcements':
+        return <AnnouncementSettings />;
       case 'operator':
         return <OperatorSettings />;
       case 'frequency_presets':

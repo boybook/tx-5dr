@@ -115,5 +115,21 @@
     "panes": "Shown panes",
     "showInfo": "Station info",
     "showGlobe": "Globe"
+  },
+  "announcements": {
+    "heading": "Announcements",
+    "preview": "Preview",
+    "page": "{{current}} / {{total}}",
+    "important": "Important",
+    "acknowledge": "I have read this announcement",
+    "previous": "Previous",
+    "next": "Next",
+    "done": "Got it",
+    "newToast": "New announcement from the station",
+    "view": "View",
+    "unread": "Unread",
+    "unreadCount_one": "{{count}} unread announcement",
+    "unreadCount_other": "{{count}} unread announcements",
+    "viewAll": "Announcements ({{count}})"
   }
 }

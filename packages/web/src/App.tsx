@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, useState } from 'react';
 import './App.css';
 import { LeftLayout } from './layout/LeftLayout';
 import { RightLayout } from './layout/RightLayout';
@@ -13,6 +13,7 @@ import { UserRole } from '@tx5dr/contracts';
 import { useTheme } from './hooks/useTheme';
 import { ProfileSetupOverlay } from './components/radio/profile/ProfileSetupOverlay';
 import { ViewerWelcomeOverlay } from './components/app/ViewerWelcomeOverlay';
+import { AnnouncementsProvider } from './components/announcements/AnnouncementsProvider';
 import { ServerDisconnectedOverlay } from './components/app/ServerDisconnectedOverlay';
 import { AppErrorBoundary } from './components/app/AppErrorBoundary';
 import { ServerStatusPage } from './pages/ServerStatusPage';
@@ -51,6 +52,8 @@ function AppContent() {
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const activeOperatorId = currentOperatorId || null;
   const mainRightPanels = useVisiblePluginPanelsForSlot(activeOperatorId, 'main-right');
+  // Announcements wait until the visitor has closed the welcome dialog.
+  const [viewerWelcomeDismissed, setViewerWelcomeDismissed] = useState(false);
   // 容量拒绝始终使用稳定的状态页，避免已连接过的客户端退回到通用断线蒙层。
   // 首次业务握手完成前也不渲染主界面，避免组件抢先发受保护命令。
   if (shouldShowServerStatusPage(connectionState)) {
@@ -74,8 +77,10 @@ function AppContent() {
   const isCWMode = engineMode === 'cw';
   const isRttyMode = engineMode === 'rtty';
   const isImageMode = engineMode === 'image';
+  const announcementsBlocked = !profilesLoaded || showSetupOverlay || (showViewerWelcome && !viewerWelcomeDismissed);
 
   return (
+    <AnnouncementsProvider isPopupBlocked={announcementsBlocked}>
     <div className="App app-viewport-height relative flex w-full flex-col overflow-hidden">
       {/* PTT发射状态全局红色内描边 */}
       {pttStatus.isTransmitting && (
@@ -130,11 +135,12 @@ function AppContent() {
 
       {/* 首次使用引导（Admin）/ 观看者欢迎蒙层 */}
       <ProfileSetupOverlay isOpen={showSetupOverlay} />
-      <ViewerWelcomeOverlay isOpen={showViewerWelcome} />
+      <ViewerWelcomeOverlay isOpen={showViewerWelcome} onDismiss={() => setViewerWelcomeDismissed(true)} />
 
       {/* OpenWebRX SDR Profile 手动选择弹窗 */}
       <OpenWebRXProfileSelectModal />
     </div>
+    </AnnouncementsProvider>
   );
 }
 

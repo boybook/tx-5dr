@@ -88,7 +88,8 @@
         "bands": "常用波段",
         "qslBody": "通过 LoTW 和 eQSL 确认，纸质 QSL 请经卡片局。",
         "scriptNote": "脚本在隔离的框架中运行，这里用它显示实时 UTC 时间。"
-      }
+      },
+      "previewEmptyPlain": "写好的内容会显示在这里。"
     },
     "saveSuccess": "电台信息已保存",
     "saveFailed": "保存失败",
@@ -1308,6 +1309,7 @@
     "pages": {
       "radio_profile": "电台与音频",
       "station_info": "电台信息",
+      "announcements": "公告",
       "operator": "操作员",
       "frequency_presets": "频率预设",
       "data_sharing": "数据共享",
@@ -1329,6 +1331,7 @@
     "keywords": {
       "radio_profile": "电台 配置 Profile 串口 网络 ICOM WLAN TCI 声卡 音频 输入 输出 设备 连接",
       "station_info": "台站 呼号 网格 QTH 地址 介绍 公开",
+      "announcements": "公告 通知 消息 发布 重要 访客 维护",
       "operator": "操作员 呼号 网格 频率 发射 时隙 通联上限 策略 PTT",
       "frequency_presets": "频率 预设 波段 FT8 FT4 语音",
       "data_sharing": "PSKReporter 上报 接收 共享 日志 同步 QRZ LoTW Club Log UDP",
@@ -1385,5 +1388,70 @@
     "pluginsDesc": "QRZ、LoTW、Club Log 等日志同步和 UDP 广播由插件提供。",
     "pluginsRow": "查看已开启的同步服务，配置账号与上传方式",
     "openPlugins": "前往设置"
+  },
+  "announcements": {
+    "title": "公告",
+    "description": "向使用这个电台的人发布通知。打开页面的人会看到未读的公告，在线的人会立即收到。",
+    "new": "新建公告",
+    "edit": "编辑公告",
+    "back": "返回公告列表",
+    "empty": "还没有公告。维护通知、开放时间调整或操作守则，都可以发布在这里。",
+    "loadFailed": "无法加载公告列表。",
+    "untitled": "（无标题）",
+    "publishedAt": "发布于 {{time}}",
+    "editedAt": "编辑于 {{time}}",
+    "expiresAt": "{{time}} 过期",
+    "groups": {
+      "live": "正在显示",
+      "drafts": "草稿",
+      "expired": "已过期"
+    },
+    "audience": {
+      "everyone": "所有人",
+      "signedIn": "已登录用户",
+      "operators": "操作员和管理员"
+    },
+    "audienceDesc": {
+      "everyone": "包括未登录的访客。",
+      "signedIn": "登录后才能看到。",
+      "operators": "只有操作员和管理员能看到。"
+    },
+    "importance": {
+      "important": "重要"
+    },
+    "status": {
+      "new": "新公告，尚未保存。",
+      "draft": "草稿：只有能编辑电台信息的人看得到。",
+      "published": "已于 {{time}} 发布。",
+      "expired": "已过期，不再显示。"
+    },
+    "previewPopup": "预览弹窗",
+    "fields": {
+      "title": "标题",
+      "titlePlaceholder": "例如：今晚 20:00 起维护天线",
+      "body": "正文",
+      "bodyPlaceholder": "## 公告内容\n\n写下需要大家知道的事……",
+      "delivery": "发布方式",
+      "audience": "谁能看到",
+      "important": "重要公告",
+      "importantDesc": "读者必须勾选「已阅读」才能关闭弹窗。",
+      "expires": "自动过期",
+      "expiresDesc": "到期后不再显示，归入「已过期」。",
+      "expiresAt": "过期时间",
+      "expiresPast": "这个时间已经过去，公告不会显示。"
+    },
+    "saveFailed": "操作失败",
+    "actions": {
+      "delete": "删除",
+      "withdraw": "撤回",
+      "saveDraft": "保存草稿",
+      "save": "保存",
+      "publish": "发布",
+      "saveQuietly": "保存修改",
+      "notifyAgain": "保存并重新通知",
+      "publishedHint": "「保存修改」不会再提醒已读过的人；「保存并重新通知」会让所有人再看到一次。"
+    },
+    "deleteTitle": "删除公告",
+    "deleteConfirm": "确定删除「{{title}}」吗？删除后无法恢复。"
   }
 }

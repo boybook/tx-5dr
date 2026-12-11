@@ -115,5 +115,21 @@
     "panes": "表示する内容",
     "showInfo": "局情報",
     "showGlobe": "地球"
+  },
+  "announcements": {
+    "heading": "お知らせ",
+    "preview": "プレビュー",
+    "page": "{{current}} / {{total}}",
+    "important": "重要",
+    "acknowledge": "このお知らせを読みました",
+    "previous": "前へ",
+    "next": "次へ",
+    "done": "閉じる",
+    "newToast": "局から新しいお知らせがあります",
+    "view": "表示",
+    "unread": "未読",
+    "unreadCount_one": "未読のお知らせ {{count}} 件",
+    "unreadCount_other": "未読のお知らせ {{count}} 件",
+    "viewAll": "お知らせ（{{count}}）"
   }
 }

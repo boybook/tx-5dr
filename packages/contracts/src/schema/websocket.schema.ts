@@ -117,6 +117,8 @@ export enum WSMessageType {
   CLIENT_COUNT_CHANGED = 'clientCountChanged',
   CLOCK_STATUS_CHANGED = 'clockStatusChanged',
   RIGCTLD_STATUS = 'rigctldStatus',
+  /** Announcements were published, edited, withdrawn or deleted; clients fetch what they may see. */
+  ANNOUNCEMENTS_CHANGED = 'announcementsChanged',
   
   // ===== 电台操作员管理 =====
   GET_OPERATORS = 'getOperators',
@@ -2385,6 +2387,7 @@ export interface DigitalRadioEngineEvents {
   pluginRuntimeLog: (data: PluginRuntimeLogEntry) => void;
   pluginRuntimeLogHistory: (data: PluginRuntimeLogHistoryPayload) => void;
   rigctldStatus: (data: import('./rigctld.schema.js').RigctldStatus) => void;
+  announcementsChanged: (data: import('./announcement.schema.js').AnnouncementsChangedEvent) => void;
   pluginPagePush: (data: {
     pluginName: string;
     pageId: string;

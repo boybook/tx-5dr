@@ -8,7 +8,7 @@ import websocket from '@fastify/websocket';
 import multipart from '@fastify/multipart';
 import { timingSafeEqual } from 'node:crypto';
 import type { WebSocket } from 'ws';
-import { WSMessageType, type BootstrapPhaseId, type HelloResponse } from '@tx5dr/contracts';
+import { WSMessageType, type AnnouncementsChangedEvent, type BootstrapPhaseId, type HelloResponse } from '@tx5dr/contracts';
 import type { FastifyRequest, FastifyReply, FastifyError } from 'fastify';
 import { ConfigManager } from './config/config-manager.js';
 import { AudioDeviceManager } from './audio/audio-device-manager.js';
@@ -49,6 +49,8 @@ import { imageRadioRoutes } from './routes/image-radio.js';
 import { cwRoutes } from './routes/cw.js';
 import { rttyRoutes } from './routes/rtty.js';
 import { stationRoutes } from './routes/station.js';
+import { announcementRoutes } from './routes/announcements.js';
+import { AnnouncementService } from './services/AnnouncementService.js';
 import { callsignRoutes } from './routes/callsigns.js';
 import { openwebrxRoutes } from './routes/openwebrx.js';
 import { realtimeRoutes } from './routes/realtime.js';
@@ -820,6 +822,20 @@ export async function createServer() {
   // 公开路由：电台站信息（GET 无需认证，PUT 由路由内部 preHandler 保护）
   await fastify.register(stationRoutes, { prefix: '/api/station' });
   fastify.log.info('Station routes registered');
+
+  // Announcements: GET filters by who asks; managing them needs the station editor ability.
+  // Clients hear about changes over the WebSocket and fetch what they may see.
+  const announcementService = AnnouncementService.getInstance();
+  await announcementService.initialize();
+  const onAnnouncementsChanged = (event: AnnouncementsChangedEvent) => {
+    wsServer.broadcast(WSMessageType.ANNOUNCEMENTS_CHANGED, event);
+  };
+  announcementService.on('changed', onAnnouncementsChanged);
+  fastify.addHook('onClose', async () => {
+    announcementService.off('changed', onAnnouncementsChanged);
+  });
+  await fastify.register(announcementRoutes, { prefix: '/api/announcements', service: announcementService });
+  fastify.log.info('Announcement routes registered');
 
   // WebSocket endpoint for real-time communication
   fastify.get('/api/ws', { websocket: true }, (socket: WebSocket, req: FastifyRequest) => {

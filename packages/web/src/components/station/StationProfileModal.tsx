@@ -7,6 +7,7 @@ import type { StationInfo } from '@tx5dr/contracts';
 import { useMacTitlebarLeftInset, useMacTitlebarTopInset } from '../../hooks/useMacTitlebarInset';
 import { GLOBE_BACKDROP_CLASS } from '../globe/globeStyles';
 import { RichContent } from '../content/RichContent';
+import { AnnouncementHistory } from '../announcements/AnnouncementHistory';
 import { getStationMapPosition } from './stationMapPosition';
 import {
   clampShare,
@@ -161,10 +162,15 @@ export const StationProfileModal: React.FC<StationProfileModalProps> = ({ isOpen
     </header>
   );
 
-  const body = hasDescription ? (
-    <RichContent source={description!} format={descriptionFormat} title={t('profile.introduction', { station: title })} />
-  ) : (
-    <p className="text-sm text-muted">{t('profile.noIntroduction')}</p>
+  const body = (
+    <div className="flex flex-col gap-6">
+      <AnnouncementHistory />
+      {hasDescription ? (
+        <RichContent source={description!} format={descriptionFormat} title={t('profile.introduction', { station: title })} />
+      ) : (
+        <p className="text-sm text-muted">{t('profile.noIntroduction')}</p>
+      )}
+    </div>
   );
 
   // Text at the window's top left clears the macOS traffic lights (0 elsewhere).

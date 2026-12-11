@@ -9,6 +9,7 @@
 export type SettingsTab =
   | 'radio_profile'
   | 'station_info'
+  | 'announcements'
   | 'operator'
   | 'frequency_presets'
   | 'data_sharing'
@@ -70,6 +71,7 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
     pages: [
       { id: 'radio_profile', usesFooterSave: false, visible: (p) => p.canRadioConfig },
       { id: 'station_info', usesFooterSave: true, visible: (p) => p.canStationInfo },
+      { id: 'announcements', usesFooterSave: false, visible: (p) => p.canStationInfo },
     ],
   },
   {

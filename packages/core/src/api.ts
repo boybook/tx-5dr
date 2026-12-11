@@ -104,6 +104,11 @@ import type {
   PresetFrequency,
   StationInfo,
   StationInfoResponse,
+  AnnouncementListResponse,
+  AnnouncementResponse,
+  CreateAnnouncementRequest,
+  UpdateAnnouncementRequest,
+  PublishAnnouncementRequest,
   OpenWebRXStationConfig,
   OpenWebRXTestResult,
   OpenWebRXListenStatus,
@@ -2263,6 +2268,47 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(data),
     }, apiBase);
+  },
+
+  // ========== Announcements ==========
+
+  /** Published announcements the current user may see (works signed out too). */
+  async getAnnouncements(apiBase?: string): Promise<AnnouncementListResponse> {
+    return apiRequest<AnnouncementListResponse>('/announcements', undefined, apiBase);
+  },
+
+  /** Every announcement, drafts included; station editors only. */
+  async getManagedAnnouncements(apiBase?: string): Promise<AnnouncementListResponse> {
+    return apiRequest<AnnouncementListResponse>('/announcements/manage', undefined, apiBase);
+  },
+
+  async createAnnouncement(data: CreateAnnouncementRequest, apiBase?: string): Promise<AnnouncementResponse> {
+    return apiRequest<AnnouncementResponse>('/announcements/manage', { method: 'POST', body: JSON.stringify(data) }, apiBase);
+  },
+
+  async updateAnnouncement(id: string, data: UpdateAnnouncementRequest, apiBase?: string): Promise<AnnouncementResponse> {
+    return apiRequest<AnnouncementResponse>(`/announcements/manage/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }, apiBase);
+  },
+
+  async publishAnnouncement(id: string, data: PublishAnnouncementRequest = {}, apiBase?: string): Promise<AnnouncementResponse> {
+    return apiRequest<AnnouncementResponse>(`/announcements/manage/${encodeURIComponent(id)}/publish`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, apiBase);
+  },
+
+  async withdrawAnnouncement(id: string, apiBase?: string): Promise<AnnouncementResponse> {
+    return apiRequest<AnnouncementResponse>(`/announcements/manage/${encodeURIComponent(id)}/withdraw`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }, apiBase);
+  },
+
+  async deleteAnnouncement(id: string, apiBase?: string): Promise<{ success: boolean }> {
+    return apiRequest<{ success: boolean }>(`/announcements/manage/${encodeURIComponent(id)}`, { method: 'DELETE' }, apiBase);
   },
 
   // ===== 呼号追踪 =====

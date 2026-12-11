@@ -9,16 +9,19 @@ import { AuthLoginForm } from '../auth/AuthLoginForm';
 
 interface ViewerWelcomeOverlayProps {
   isOpen: boolean;
+  /** The visitor chose to look around without signing in. */
+  onDismiss?: () => void;
 }
 
-export function ViewerWelcomeOverlay({ isOpen }: ViewerWelcomeOverlayProps) {
+export function ViewerWelcomeOverlay({ isOpen, onDismiss }: ViewerWelcomeOverlayProps) {
   const { t } = useTranslation();
   const stationInfo = useStationInfo();
   const [dismissed, setDismissed] = useState(false);
 
   const handleDismiss = useCallback(() => {
     setDismissed(true);
-  }, []);
+    onDismiss?.();
+  }, [onDismiss]);
 
   if (dismissed) return null;
 

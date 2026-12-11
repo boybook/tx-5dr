@@ -10,6 +10,7 @@ import {
   faGlobe,
   faHeadphones,
   faIdCard,
+  faBullhorn,
   faKey,
   faKeyboard,
   faLink,
@@ -31,6 +32,7 @@ import type { SettingsGroupId, SettingsTab } from './settingsNavigation';
 export const SETTINGS_PAGE_ICONS: Record<SettingsTab, IconDefinition> = {
   radio_profile: faTowerBroadcast,
   station_info: faIdCard,
+  announcements: faBullhorn,
   operator: faUser,
   frequency_presets: faWaveSquare,
   data_sharing: faShareNodes,

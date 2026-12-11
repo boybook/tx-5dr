@@ -115,5 +115,21 @@
     "panes": "显示内容",
     "showInfo": "电台信息",
     "showGlobe": "地球"
+  },
+  "announcements": {
+    "heading": "站内公告",
+    "preview": "预览",
+    "page": "{{current}} / {{total}}",
+    "important": "重要",
+    "acknowledge": "我已阅读并了解这条公告",
+    "previous": "上一条",
+    "next": "下一条",
+    "done": "知道了",
+    "newToast": "电台发布了新公告",
+    "view": "查看",
+    "unread": "未读",
+    "unreadCount_one": "{{count}} 条未读公告",
+    "unreadCount_other": "{{count}} 条未读公告",
+    "viewAll": "查看公告（{{count}}）"
   }
 }

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Popover, Button, Separator, Skeleton } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faRadio, faLocationDot, faPencil, faComputer, faTowerBroadcast, faSliders, faExpand } from '@fortawesome/free-solid-svg-icons';
+import { faRadio, faLocationDot, faPencil, faComputer, faTowerBroadcast, faSliders, faExpand, faBullhorn } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
 import { useStationInfo } from '../../store/radioStore';
@@ -15,6 +15,7 @@ import { StationMapSnapshot } from './StationMapSnapshot';
 import { StationProfileModal } from './StationProfileModal';
 import { getStationMapPosition } from './stationMapPosition';
 import { RichContent } from '../content/RichContent';
+import { useAnnouncements } from '../announcements/AnnouncementsProvider';
 
 /** The map picture fills the card's width: w-72 (288 px) less p-3 on both sides. */
 const MAP_WIDTH = 264;
@@ -77,6 +78,7 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
   const inDesktopShell = hasDesktopCapability('stations');
   const tagVisible = useStationTagVisible();
   const { version, loading: versionLoading } = useStationVersion(isOpen);
+  const { announcements, unreadCount, open: openAnnouncements } = useAnnouncements();
 
   const handleEdit = () => {
     setIsOpen(false);
@@ -130,6 +132,12 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
           )}
           {tagDetail && (
             <span className={`text-muted/75 font-mono ${tagTitle ? 'hidden shrink-0 sm:inline' : 'min-w-0 truncate'}`}>{tagDetail}</span>
+          )}
+          {unreadCount > 0 && (
+            <span
+              aria-label={t('announcements.unreadCount', { count: unreadCount })}
+              className="size-1.5 shrink-0 rounded-full bg-accent"
+            />
           )}
         </Popover.Trigger>
         <Popover.Content placement="bottom start">
@@ -204,8 +212,26 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
                 )
               )}
 
+              {announcements.length > 0 && (
+                <Button
+                  size="sm"
+                  variant={unreadCount > 0 ? 'secondary' : 'tertiary'}
+                  fullWidth
+                  className="mt-3"
+                  onPress={() => {
+                    setIsOpen(false);
+                    openAnnouncements();
+                  }}
+                >
+                  <FontAwesomeIcon icon={faBullhorn} className="text-xs" />
+                  {unreadCount > 0
+                    ? t('announcements.unreadCount', { count: unreadCount })
+                    : t('announcements.viewAll', { count: announcements.length })}
+                </Button>
+              )}
+
               {(hasDescription || mapPosition) && (
-                <Button size="sm" variant="tertiary" fullWidth className="mt-3" onPress={openProfile}>
+                <Button size="sm" variant="tertiary" fullWidth className={announcements.length > 0 ? 'mt-2' : 'mt-3'} onPress={openProfile}>
                   <FontAwesomeIcon icon={faExpand} className="text-xs" />
                   {t('profile.open')}
                 </Button>

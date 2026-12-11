@@ -88,7 +88,8 @@
         "bands": "Bands",
         "qslBody": "Confirmed on LoTW and eQSL; paper QSL via the bureau.",
         "scriptNote": "Scripts run in an isolated frame; this one shows the time in UTC."
-      }
+      },
+      "previewEmptyPlain": "What you write appears here."
     },
     "saveSuccess": "Station info saved",
     "saveFailed": "Failed to save",
@@ -1308,6 +1309,7 @@
     "pages": {
       "radio_profile": "Radio & audio",
       "station_info": "Station info",
+      "announcements": "Announcements",
       "operator": "Operators",
       "frequency_presets": "Frequency presets",
       "data_sharing": "Data sharing",
@@ -1329,6 +1331,7 @@
     "keywords": {
       "radio_profile": "radio profile serial network ICOM WLAN TCI sound card audio input output device connection rig",
       "station_info": "station callsign grid locator QTH address description public",
+      "announcements": "announcement notice message publish important visitors maintenance",
       "operator": "operator callsign grid frequency transmit slot QSO limit strategy PTT",
       "frequency_presets": "frequency preset band FT8 FT4 voice",
       "data_sharing": "PSKReporter report reception sharing logbook sync QRZ LoTW Club Log UDP",
@@ -1385,5 +1388,70 @@
     "pluginsDesc": "Logbook sync with QRZ, LoTW, Club Log and UDP broadcasts are provided by plugins.",
     "pluginsRow": "See the sync services that are on, and set up accounts and uploads",
     "openPlugins": "Open settings"
+  },
+  "announcements": {
+    "title": "Announcements",
+    "description": "Notices for the people who use this station. Unread ones show when someone opens the page; people online get them at once.",
+    "new": "New announcement",
+    "edit": "Edit announcement",
+    "back": "Back to announcements",
+    "empty": "No announcements yet. Post maintenance notices, changed operating hours or house rules here.",
+    "loadFailed": "Could not load announcements.",
+    "untitled": "(Untitled)",
+    "publishedAt": "Published {{time}}",
+    "editedAt": "Edited {{time}}",
+    "expiresAt": "Expires {{time}}",
+    "groups": {
+      "live": "Showing now",
+      "drafts": "Drafts",
+      "expired": "Expired"
+    },
+    "audience": {
+      "everyone": "Everyone",
+      "signedIn": "Signed-in users",
+      "operators": "Operators and admins"
+    },
+    "audienceDesc": {
+      "everyone": "Including visitors who are not signed in.",
+      "signedIn": "Visible after signing in.",
+      "operators": "Only operators and administrators see it."
+    },
+    "importance": {
+      "important": "Important"
+    },
+    "status": {
+      "new": "New, not saved yet.",
+      "draft": "Draft: only people who can edit the station profile see it.",
+      "published": "Published {{time}}.",
+      "expired": "Expired; no longer shown."
+    },
+    "previewPopup": "Preview dialog",
+    "fields": {
+      "title": "Title",
+      "titlePlaceholder": "e.g. Antenna maintenance from 20:00 tonight",
+      "body": "Text",
+      "bodyPlaceholder": "## Announcement\n\nWhat everyone should know…",
+      "delivery": "Delivery",
+      "audience": "Who sees it",
+      "important": "Important",
+      "importantDesc": "Readers must tick “I have read this” before they can close it.",
+      "expires": "Expires",
+      "expiresDesc": "After this it is no longer shown and moves to Expired.",
+      "expiresAt": "Expiry time",
+      "expiresPast": "This time has passed, so the announcement will not show."
+    },
+    "saveFailed": "Could not complete the action",
+    "actions": {
+      "delete": "Delete",
+      "withdraw": "Withdraw",
+      "saveDraft": "Save draft",
+      "save": "Save",
+      "publish": "Publish",
+      "saveQuietly": "Save changes",
+      "notifyAgain": "Save and notify again",
+      "publishedHint": "“Save changes” does not remind people who have read it; “Save and notify again” shows it to everyone once more."
+    },
+    "deleteTitle": "Delete announcement",
+    "deleteConfirm": "Delete “{{title}}”? This cannot be undone."
   }
 }

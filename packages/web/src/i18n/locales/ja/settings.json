@@ -88,7 +88,8 @@
         "bands": "主なバンド",
         "qslBody": "LoTW と eQSL で確認します。紙の QSL はビューロー経由でお願いします。",
         "scriptNote": "スクリプトは隔離されたフレームで動きます。ここでは UTC の時刻を表示します。"
-      }
+      },
+      "previewEmptyPlain": "書いた内容がここに表示されます。"
     },
     "saveSuccess": "局情報を保存しました",
     "saveFailed": "保存に失敗しました",
@@ -1308,6 +1309,7 @@
     "pages": {
       "radio_profile": "無線機とオーディオ",
       "station_info": "局情報",
+      "announcements": "お知らせ",
       "operator": "オペレーター",
       "frequency_presets": "周波数プリセット",
       "data_sharing": "データ共有",
@@ -1329,6 +1331,7 @@
     "keywords": {
       "radio_profile": "無線機 プロファイル シリアル ネットワーク ICOM WLAN TCI サウンドカード オーディオ 入力 出力 デバイス 接続 radio",
       "station_info": "局 コールサイン グリッド QTH 住所 紹介 公開",
+      "announcements": "お知らせ 通知 メッセージ 公開 重要 訪問者 メンテナンス",
       "operator": "オペレーター コールサイン グリッド 周波数 送信 スロット 交信上限 ストラテジー PTT",
       "frequency_presets": "周波数 プリセット バンド FT8 FT4 音声",
       "data_sharing": "PSKReporter 報告 受信 共有 ログ 同期 QRZ LoTW Club Log UDP",
@@ -1385,5 +1388,70 @@
     "pluginsDesc": "QRZ・LoTW・Club Log とのログ同期や UDP ブロードキャストはプラグインが提供します。",
     "pluginsRow": "有効な同期サービスを確認し、アカウントとアップロードを設定します",
     "openPlugins": "設定を開く"
+  },
+  "announcements": {
+    "title": "お知らせ",
+    "description": "この局を使う人へのお知らせです。ページを開いた人には未読のお知らせが表示され、接続中の人にはすぐに届きます。",
+    "new": "新しいお知らせ",
+    "edit": "お知らせを編集",
+    "back": "お知らせ一覧に戻る",
+    "empty": "お知らせはまだありません。メンテナンスの予定、運用時間の変更、運用ルールなどを掲載できます。",
+    "loadFailed": "お知らせを読み込めませんでした。",
+    "untitled": "（無題）",
+    "publishedAt": "{{time}} に公開",
+    "editedAt": "{{time}} に編集",
+    "expiresAt": "{{time}} に終了",
+    "groups": {
+      "live": "表示中",
+      "drafts": "下書き",
+      "expired": "期限切れ"
+    },
+    "audience": {
+      "everyone": "全員",
+      "signedIn": "ログイン中のユーザー",
+      "operators": "オペレーターと管理者"
+    },
+    "audienceDesc": {
+      "everyone": "ログインしていない訪問者も含みます。",
+      "signedIn": "ログインすると表示されます。",
+      "operators": "オペレーターと管理者だけに表示されます。"
+    },
+    "importance": {
+      "important": "重要"
+    },
+    "status": {
+      "new": "新規（未保存）",
+      "draft": "下書き：局情報を編集できる人だけに表示されます。",
+      "published": "{{time}} に公開しました。",
+      "expired": "期限切れのため表示されません。"
+    },
+    "previewPopup": "ダイアログをプレビュー",
+    "fields": {
+      "title": "タイトル",
+      "titlePlaceholder": "例：今夜 20:00 からアンテナを点検します",
+      "body": "本文",
+      "bodyPlaceholder": "## お知らせ\n\n皆さんに知ってほしいこと…",
+      "delivery": "配信",
+      "audience": "表示する相手",
+      "important": "重要なお知らせ",
+      "importantDesc": "読者が「読みました」にチェックするまで閉じられません。",
+      "expires": "期限を設定",
+      "expiresDesc": "期限後は表示されず、「期限切れ」に移ります。",
+      "expiresAt": "終了日時",
+      "expiresPast": "この日時は過ぎているため、お知らせは表示されません。"
+    },
+    "saveFailed": "操作できませんでした",
+    "actions": {
+      "delete": "削除",
+      "withdraw": "取り下げ",
+      "saveDraft": "下書き保存",
+      "save": "保存",
+      "publish": "公開",
+      "saveQuietly": "変更を保存",
+      "notifyAgain": "保存して再通知",
+      "publishedHint": "「変更を保存」では既読の人に再通知しません。「保存して再通知」で全員にもう一度表示します。"
+    },
+    "deleteTitle": "お知らせを削除",
+    "deleteConfirm": "「{{title}}」を削除しますか？元に戻せません。"
   }
 }
