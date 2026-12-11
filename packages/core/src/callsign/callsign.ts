@@ -3,6 +3,7 @@
  * 用于从FT8消息中解析呼号、国家和国旗信息
  */
 
+import { getGridBounds, sanitizeGridInput } from '@tx5dr/contracts';
 import { FT8MessageParser } from '../parser/ft8-message-parser.js';
 import ctyCsvText from './cty-data.js';
 import { CtyIndex, parseCTYCsv, type CtyLookupRecord } from './cty.js';
@@ -1237,37 +1238,20 @@ export function getBandFromFrequency(frequency: number): string {
 }
 
 /**
- * 将网格定位符转换为经纬度坐标
- * @param grid 网格定位符（如 "FN31"）
- * @returns 经纬度坐标
+ * 将网格定位符转换为其所在格的中心经纬度
+ *
+ * 4 位返回方格（2°×1°）中心，6 位返回子方格（5′×2.5′）中心，
+ * 8 位返回扩展方格（30″×15″）中心；奇数位多出的字符被忽略。
+ * @param grid 网格定位符（如 "FN31"、"OM89EV"、"OM89EV45"）
+ * @returns 经纬度坐标，网格无效或不足 4 位时返回 null
  */
 export function gridToCoordinates(grid: string): GridCoordinates | null {
-  if (!grid || grid.length < 4) return null;
-  
-  const upperGrid = grid.toUpperCase();
-  
-  // 提取字段
-  const lon1 = upperGrid.charCodeAt(0) - 65; // A=0, R=17
-  const lat1 = upperGrid.charCodeAt(1) - 65; // A=0, R=17
-  const lon2 = parseInt(upperGrid[2]);
-  const lat2 = parseInt(upperGrid[3]);
-  
-  if (lon1 < 0 || lon1 > 17 || lat1 < 0 || lat1 > 17 || isNaN(lon2) || isNaN(lat2)) return null;
-  
-  // 计算经纬度
-  let lon = (lon1 * 20 + lon2 * 2) - 180 + 1;
-  let lat = (lat1 * 10 + lat2) - 90 + 0.5;
-  
-  // 如果有子网格（6位网格）
-  if (grid.length >= 6) {
-    const lon3 = upperGrid.charCodeAt(4) - 65;
-    const lat3 = upperGrid.charCodeAt(5) - 65;
-    if (lon3 < 0 || lon3 > 23 || lat3 < 0 || lat3 > 23) return null;
-    lon += lon3 * 5 / 60;
-    lat += lat3 * 2.5 / 60;
-  }
-  
-  return { lat, lon };
+  if (sanitizeGridInput(grid).length < 4) return null;
+
+  const bounds = getGridBounds(grid);
+  if (!bounds) return null;
+
+  return { lat: bounds.centerLat, lon: bounds.centerLon };
 }
 
 /**
