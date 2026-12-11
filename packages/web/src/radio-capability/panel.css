@@ -1,8 +1,9 @@
 /* Panel layout owns labels/help. Capability controls keep their shared behavior. */
+/* Close to the main screen's 16px cards; the 12px padding keeps content clear of the corners. */
 .radio-capability-panel .cap-card {
-  padding: 8px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 14px;
   background: color-mix(in oklab, var(--default-soft) 40%, transparent);
 }
 .radio-capability-panel .cap-card-field {
