@@ -249,10 +249,12 @@ interface RadioDeviceSettingsProps {
   initialConfig?: HamlibConfig;
   /** 受控模式：配置变更回调 */
   onChange?: (config: HamlibConfig) => void;
+  /** Inside a settings section that has its own title: drop the heading and the unsaved-changes note. */
+  embedded?: boolean;
 }
 
 export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDeviceSettingsProps>(
-  ({ onUnsavedChanges, initialConfig, onChange }, ref) => {
+  ({ onUnsavedChanges, initialConfig, onChange, embedded = false }, ref) => {
   const { t, i18n } = useTranslation('settings');
   const isControlled = initialConfig !== undefined;
   const [config, setConfig] = useState<HamlibConfig>(initialConfig ?? { type: 'none' } as HamlibConfig);
@@ -2097,12 +2099,14 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     return (
       <div className="space-y-6">
         {/* 页面标题和描述 */}
-        <div>
-          <h3 className="text-xl font-bold text-foreground mb-2">{t('radio.pageTitle')}</h3>
-          <p className="text-muted">
-            {t('radio.pageDescription')}
-          </p>
-        </div>
+        {!embedded && (
+          <div>
+            <h3 className="text-xl font-bold text-foreground mb-2">{t('radio.pageTitle')}</h3>
+            <p className="text-muted">
+              {t('radio.pageDescription')}
+            </p>
+          </div>
+        )}
 
         {/* 模式选择 */}
         <div className="inline-block max-w-full overflow-x-auto align-top sm:max-w-none sm:overflow-visible">
@@ -2140,11 +2144,13 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         {config.type !== 'none' && renderFakeFrequencyToggle()}
 
         {/* 状态提示 */}
-        <div className="flex justify-end">
-          <div className="text-sm text-muted">
-            {hasUnsavedChanges() && t('unsavedChanges')}
+        {!embedded && (
+          <div className="flex justify-end">
+            <div className="text-sm text-muted">
+              {hasUnsavedChanges() && t('unsavedChanges')}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     );
   }

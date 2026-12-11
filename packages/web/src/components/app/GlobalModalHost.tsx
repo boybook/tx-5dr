@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { AccountSecurityModal } from '../auth/AccountSecurityModal';
 
 const SettingsModal = lazy(() => import('../settings/SettingsModal').then(module => ({ default: module.SettingsModal })));
-const ProfileModal = lazy(() => import('../radio/profile/ProfileModal').then(module => ({ default: module.ProfileModal })));
 
 export const OPEN_ACCOUNT_SECURITY_MODAL_EVENT = 'openAccountSecurityModal';
 
@@ -17,13 +16,14 @@ function GlobalModalHostInner() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // A new object per event, so asking for the open page again still navigates to it.
   const [settingsRequest, setSettingsRequest] = useState<SettingsOpenRequest>({});
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAccountSecurityOpen, setIsAccountSecurityOpen] = useState(false);
 
   useEffect(() => {
+    // Radio profiles are managed on the settings dialog's "Radio & audio" page.
     const handleOpenProfileModal = () => {
       if (isAdmin) {
-        setIsProfileModalOpen(true);
+        setSettingsRequest({ tab: 'radio_profile' });
+        setIsSettingsOpen(true);
       }
     };
 
@@ -64,13 +64,6 @@ function GlobalModalHostInner() {
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
           request={settingsRequest}
-        />
-      )}</Suspense>
-
-      <Suspense fallback={pending}>{isAdmin && isProfileModalOpen && (
-        <ProfileModal
-          isOpen={isProfileModalOpen}
-          onClose={() => setIsProfileModalOpen(false)}
         />
       )}</Suspense>
 

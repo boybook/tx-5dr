@@ -223,14 +223,7 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
   const renderPage = () => {
     switch (activeTab) {
       case 'radio_profile':
-        return (
-          <RadioProfileSettings
-            onOpenProfiles={() => {
-              onClose();
-              window.dispatchEvent(new Event('openProfileModal'));
-            }}
-          />
-        );
+        return <RadioProfileSettings />;
       case 'station_info':
         return <StationInfoSettings />;
       case 'operator':

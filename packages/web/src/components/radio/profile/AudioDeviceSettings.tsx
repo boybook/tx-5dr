@@ -40,6 +40,8 @@ interface AudioDeviceSettingsProps {
   initialConfig?: AudioDeviceSettingsType;
   /** 受控模式：配置变更回调 */
   onChange?: (config: AudioDeviceSettingsType) => void;
+  /** Inside a settings section that has its own title: keep only the refresh button on the heading row. */
+  embedded?: boolean;
   /** 受控模式下用于解析 ICOM WLAN 等虚拟音频设备 */
   radioType?: HamlibConfig['type'];
 }
@@ -178,7 +180,7 @@ export function resolveUniqueRouteKey(devices: AudioDevice[], deviceName: string
 /** Device lists re-enumerate while open; skipping the popover keyframes avoids a flash. */
 const NO_ANIMATION_CLASS = 'data-[entering=true]:animate-none data-[exiting=true]:animate-none';
 
-export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDeviceSettingsProps>(({ onUnsavedChanges, initialConfig, onChange, radioType }, ref) => {
+export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDeviceSettingsProps>(({ onUnsavedChanges, initialConfig, onChange, radioType, embedded = false }, ref) => {
   const { t } = useTranslation('settings');
   const isControlled = initialConfig !== undefined;
   const [inputDevices, setInputDevices] = useState<AudioDevice[]>([]);
@@ -903,8 +905,8 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
       )}
 
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{t('audio.deviceConfig')}</h3>
+        <div className={`flex items-center ${embedded ? 'justify-end' : 'justify-between'}`}>
+          {!embedded && <h3 className="text-lg font-semibold">{t('audio.deviceConfig')}</h3>}
           <Button
             variant="secondary"
             size="sm"

@@ -1311,8 +1311,7 @@
     }
   },
   "radioProfilePage": {
-    "description": "The radio connection and audio devices in use. Create, edit or switch profiles under “Manage radio profiles”.",
-    "manage": "Manage radio profiles",
+    "description": "The radio profiles of this station. Each one pairs a radio connection with audio devices, and you can switch between them at any time.",
     "current": "Current profile",
     "profileName": "Profile name",
     "connection": "Connection",
@@ -1325,7 +1324,7 @@
     "none": "No radio profile selected",
     "noneDesc": "Create a profile under “Manage radio profiles” and make it current.",
     "all": "All profiles ({{count}})",
-    "allDesc": "Switching profiles disconnects the current radio and connects the selected one.",
+    "allDesc": "Drag to reorder. Switching profiles disconnects the current radio and connects the selected one.",
     "inUse": "In use",
     "status": {
       "connected": "Connected",
@@ -1334,6 +1333,16 @@
       "disconnected": "Disconnected",
       "not_configured": "No radio configured",
       "connection_lost": "Connection lost"
+    },
+    "use": "Use",
+    "reconnect": "Reconnect",
+    "radioUnknown": "Shown once connected",
+    "editor": {
+      "basics": "Basics",
+      "radio": "Radio connection",
+      "audio": "Audio devices",
+      "audioDesc": "The sound card, sample rate and buffer used to receive and transmit.",
+      "noChanges": "No changes"
     }
   },
   "dataSharingPage": {

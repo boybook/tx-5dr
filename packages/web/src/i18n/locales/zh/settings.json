@@ -1311,8 +1311,7 @@
     }
   },
   "radioProfilePage": {
-    "description": "当前使用的电台连接与音频设备。新建、编辑或切换配置请在“管理电台配置”中进行。",
-    "manage": "管理电台配置",
+    "description": "本站的电台配置。每个配置包含电台连接方式和音频设备，可随时切换。",
     "current": "当前配置",
     "profileName": "配置名称",
     "connection": "连接方式",
@@ -1325,7 +1324,7 @@
     "none": "尚未选择电台配置",
     "noneDesc": "在“管理电台配置”中新建一个配置，并设为当前配置。",
     "all": "全部配置（{{count}}）",
-    "allDesc": "切换配置会断开当前电台并连接所选配置。",
+    "allDesc": "拖动排序；切换配置会断开当前电台并连接所选配置。",
     "inUse": "使用中",
     "status": {
       "connected": "已连接",
@@ -1334,6 +1333,16 @@
       "disconnected": "未连接",
       "not_configured": "未配置电台",
       "connection_lost": "连接丢失"
+    },
+    "use": "使用",
+    "reconnect": "重新连接",
+    "radioUnknown": "连接后显示",
+    "editor": {
+      "basics": "基本信息",
+      "radio": "电台连接",
+      "audio": "音频设备",
+      "audioDesc": "接收与发射使用的声卡、采样率和缓冲。",
+      "noChanges": "没有修改"
     }
   },
   "dataSharingPage": {
