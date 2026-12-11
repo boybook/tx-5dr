@@ -422,7 +422,8 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                         className={`p-0 gap-0 shadow-none cursor-pointer border overflow-hidden w-full ${selectedProfileId === profile.id ? 'border-accent bg-accent-soft/50' : 'border-separator bg-surface'} transition-colors`}
                       >
                         <div className="flex">
-                          <div className={`w-1 shrink-0 ${getIndicatorColor(profile.id)}`} />
+                          {/* An inset pill: an edge bar would be clipped by the card's large radius. */}
+                          <div className={`my-3 ml-2 w-1 shrink-0 rounded-full ${getIndicatorColor(profile.id)}`} />
                           {canReorderProfiles && (
                             <div className="flex items-center pl-2 cursor-grab active:cursor-grabbing text-muted/50 hover:text-muted transition-colors">
                               <FontAwesomeIcon icon={faGripVertical} className="text-xs" />
