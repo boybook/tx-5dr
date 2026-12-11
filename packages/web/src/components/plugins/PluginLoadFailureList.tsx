@@ -49,8 +49,8 @@ export const PluginLoadFailureList: React.FC<PluginLoadFailureListProps> = ({ fa
         const description = describePluginLoadFailure(failure);
         const name = failure.pluginName ?? failure.directoryName;
         return (
-          <Card key={failure.directoryName} className="w-full gap-0 rounded-lg border border-warning/30 bg-warning-soft/40 p-0 shadow-none">
-            <Card.Content className="gap-1 px-3 py-2">
+          <Card key={failure.directoryName} className="w-full gap-0 border border-warning/30 bg-warning-soft/40 p-0 shadow-none">
+            <Card.Content className="gap-1 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <FontAwesomeIcon icon={faTriangleExclamation} className="text-xs text-warning" />
                 <span className="text-sm font-medium">{resolvePluginName(name, name)}</span>

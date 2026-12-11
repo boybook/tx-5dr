@@ -9,6 +9,9 @@ import { isElectron, isMacOS } from '../utils/config';
  */
 export const MAC_TRAFFIC_LIGHT_RESERVED_PT = 88;
 
+/** Height, in window points, of the toolbar row that holds the traffic lights. */
+export const MAC_TITLEBAR_ROW_PT = 48;
+
 function readZoomFactor(): number {
   const zoomFactor = window.electronAPI?.window?.getZoomFactor?.();
   return typeof zoomFactor === 'number' && Number.isFinite(zoomFactor) && zoomFactor > 0
@@ -24,11 +27,27 @@ export function windowPointsToCssPixels(points: number, zoomFactor: number): num
   return Math.ceil(points / zoomFactor);
 }
 
-function readInset(): number | null {
+function readInset(points: number): number | null {
   if (!isElectron() || !isMacOS()) {
     return null;
   }
-  return windowPointsToCssPixels(MAC_TRAFFIC_LIGHT_RESERVED_PT, readZoomFactor());
+  return windowPointsToCssPixels(points, readZoomFactor());
+}
+
+function useMacTitlebarInset(points: number): number | null {
+  const [inset, setInset] = useState<number | null>(() => readInset(points));
+
+  useEffect(() => {
+    if (!isElectron() || !isMacOS()) {
+      return;
+    }
+    const update = () => setInset(readInset(points));
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [points]);
+
+  return inset;
 }
 
 /**
@@ -37,17 +56,14 @@ function readInset(): number | null {
  * Page zoom changes the CSS viewport, so the window `resize` event covers it.
  */
 export function useMacTitlebarLeftInset(): number | null {
-  const [inset, setInset] = useState<number | null>(readInset);
+  return useMacTitlebarInset(MAC_TRAFFIC_LIGHT_RESERVED_PT);
+}
 
-  useEffect(() => {
-    if (!isElectron() || !isMacOS()) {
-      return;
-    }
-    const update = () => setInset(readInset());
-    update();
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, []);
-
-  return inset;
+/**
+ * Top inset, in CSS pixels, that keeps content at the window's top-left corner
+ * (such as a window-sized dialog) below the traffic lights. Null outside the macOS
+ * desktop app.
+ */
+export function useMacTitlebarTopInset(): number | null {
+  return useMacTitlebarInset(MAC_TITLEBAR_ROW_PT);
 }

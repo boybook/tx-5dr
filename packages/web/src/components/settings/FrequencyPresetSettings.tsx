@@ -292,7 +292,7 @@ export const FrequencyPresetSettings: React.FC<FrequencyPresetSettingsProps> = (
                 <Table.Column
                   id={column.key}
                   isRowHeader={column.key === 'frequency'}
-                  className={`h-9 bg-default-soft py-1.5 text-muted ${column.key === 'actions' ? 'text-end' : ''}`}
+                  className={`h-9 py-1.5 text-muted ${column.key === 'actions' ? 'text-end' : ''}`}
                 >
                   {column.label}
                 </Table.Column>

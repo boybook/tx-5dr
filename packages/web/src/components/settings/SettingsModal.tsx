@@ -38,6 +38,7 @@ import { usePluginSnapshot } from '../../hooks/usePluginSnapshot';
 import { resolvePluginDescription, resolvePluginName } from '../../utils/pluginLocales';
 import { getPluginSettingsPage } from '../plugins/pluginSettingsPage';
 import { SurfaceProvider } from '../common/SurfaceContext';
+import { useMacTitlebarTopInset } from '../../hooks/useMacTitlebarInset';
 
 const logger = createLogger('SettingsModal');
 
@@ -80,6 +81,7 @@ function namesAPage(tab: SettingsTabRequest | undefined): boolean {
 
 export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) {
   const { t } = useTranslation('settings');
+  const titlebarTopInset = useMacTitlebarTopInset();
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const isOperator = useHasMinRole(UserRole.OPERATOR);
   const canRadioConfig = useCan('update', 'RadioConfig');
@@ -348,19 +350,25 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         }}
         variant="opaque"
         className="animate-none"
+        // macOS desktop app: the dialog starts below the traffic-light row, so the
+        // lights sit on the backdrop instead of the dialog's top-left corner.
+        style={titlebarTopInset !== null && !isMobile
+          ? { '--settings-top-inset': `${titlebarTopInset}px` } as React.CSSProperties
+          : undefined}
       >
         <Modal.Container
           placement="center"
           scroll="inside"
           size={isMobile ? 'full' : 'lg'}
           // Desktop: leave a small margin on narrow windows instead of the large default one.
-          className={isMobile ? 'animate-none' : 'animate-none p-3 sm:w-auto sm:p-3'}
+          // The top margin is --settings-top-inset (see the backdrop) when set.
+          className={isMobile ? 'animate-none' : 'animate-none p-3 pt-(--settings-top-inset,0.75rem) sm:w-auto sm:p-3 sm:pt-(--settings-top-inset,0.75rem)'}
         >
           <Modal.Dialog
             className={
               isMobile
                 ? 'gap-0 p-0'
-                : 'gap-0 p-0 w-[calc(100vw-1.5rem)] max-w-6xl h-[min(840px,calc(100dvh-1.5rem))]'
+                : 'gap-0 p-0 w-[calc(100vw-1.5rem)] max-w-6xl h-[min(840px,calc(100dvh-0.75rem-var(--settings-top-inset,0.75rem)))]'
             }
           >
             <Modal.CloseTrigger />

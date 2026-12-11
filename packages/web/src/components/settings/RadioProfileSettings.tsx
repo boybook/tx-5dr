@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import { Reorder } from 'framer-motion';
 import { Button, Chip, Spinner, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -8,21 +9,28 @@ import { api } from '@tx5dr/core';
 import { RadioConnectionStatus, UserRole, type RadioProfile } from '@tx5dr/contracts';
 import { addToast } from '../../utils/toast';
 import { useHasMinRole } from '../../store/authStore';
-import { useProfiles, useRadioActions, useRadioConnectionState } from '../../store/radioStore';
+import { useProfiles, useRadioActions, useRadioConnectionState, useRadioErrors } from '../../store/radioStore';
 import { getRadioTypeLabel } from '../radio/profile/radioProfileLabels';
 import { PowerControlButton } from '../radio/profile/PowerControlButton';
 import { isProfileRedactedForModal } from '../radio/profile/profileDefaults';
 import { RadioProfileEditor } from './RadioProfileEditor';
 import { SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
 
-const STATUS_COLOR: Record<RadioConnectionStatus, 'success' | 'warning' | 'default' | 'danger'> = {
-  [RadioConnectionStatus.CONNECTED]: 'success',
-  [RadioConnectionStatus.CONNECTING]: 'warning',
-  [RadioConnectionStatus.RECONNECTING]: 'warning',
-  [RadioConnectionStatus.DISCONNECTED]: 'default',
-  [RadioConnectionStatus.NOT_CONFIGURED]: 'default',
-  [RadioConnectionStatus.CONNECTION_LOST]: 'danger',
+/** Text and dot colour for each connection status. */
+const STATUS_TONE: Record<RadioConnectionStatus, { text: string; dot: string }> = {
+  [RadioConnectionStatus.CONNECTED]: { text: 'text-success', dot: 'bg-success' },
+  [RadioConnectionStatus.CONNECTING]: { text: 'text-warning', dot: 'bg-warning' },
+  [RadioConnectionStatus.RECONNECTING]: { text: 'text-warning', dot: 'bg-warning' },
+  [RadioConnectionStatus.DISCONNECTED]: { text: 'text-muted', dot: 'bg-default-hover' },
+  [RadioConnectionStatus.NOT_CONFIGURED]: { text: 'text-muted', dot: 'bg-default-hover' },
+  [RadioConnectionStatus.CONNECTION_LOST]: { text: 'text-danger', dot: 'bg-danger' },
 };
+
+/** States where the radio is not working and the user needs a way to connect again. */
+const NEEDS_CONNECT = new Set<RadioConnectionStatus>([
+  RadioConnectionStatus.DISCONNECTED,
+  RadioConnectionStatus.CONNECTION_LOST,
+]);
 
 type View = { kind: 'list' } | { kind: 'create' } | { kind: 'edit'; profileId: string };
 
@@ -83,7 +91,8 @@ const ProfileList: React.FC<ProfileListProps> = ({ canManage, isRedacted, onCrea
   const { t } = useTranslation('settings');
   const { t: tRadio } = useTranslation('radio');
   const { profiles, activeProfileId, activeProfile } = useProfiles();
-  const { radioConnectionStatus, radioInfo } = useRadioConnectionState();
+  const { radioConnectionStatus, radioInfo, reconnectProgress } = useRadioConnectionState();
+  const { latestError } = useRadioErrors();
   const [ordered, setOrdered] = useState<RadioProfile[]>(profiles);
   const [activatingId, setActivatingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -153,11 +162,36 @@ const ProfileList: React.FC<ProfileListProps> = ({ canManage, isRedacted, onCrea
     }
   };
 
-  const audioLabel = (profile: RadioProfile, direction: 'input' | 'output') => {
+  /** "Device" when input and output share it, otherwise "Input X · Output Y". */
+  const audioSummary = (profile: RadioProfile) => {
     if (profile.audioLockedToRadio) return t('radioProfilePage.audioFromRadio');
-    const name = direction === 'input' ? profile.audio.inputDeviceName : profile.audio.outputDeviceName;
-    return name || t('radioProfilePage.audioDefault');
+    const input = profile.audio.inputDeviceName || t('radioProfilePage.audioDefault');
+    const output = profile.audio.outputDeviceName || t('radioProfilePage.audioDefault');
+    return input === output
+      ? input
+      : `${t('radioProfilePage.audioIn', { device: input })} · ${t('radioProfilePage.audioOut', { device: output })}`;
   };
+
+  // Is it working, and if not, why: the status line names the connected radio, the
+  // reconnect attempt, or the last error of this profile.
+  const statusDetail = (() => {
+    if (radioConnectionStatus === RadioConnectionStatus.CONNECTED && radioInfo) {
+      return `${radioInfo.manufacturer} ${radioInfo.model}`.trim();
+    }
+    if (radioConnectionStatus === RadioConnectionStatus.RECONNECTING && reconnectProgress) {
+      return reconnectProgress.maxAttempts > 0
+        ? `${reconnectProgress.attempt}/${reconnectProgress.maxAttempts}`
+        : String(reconnectProgress.attempt);
+    }
+    return null;
+  })();
+  const problem = activeProfile && NEEDS_CONNECT.has(radioConnectionStatus)
+    && latestError && latestError.profileId === activeProfile.id
+    ? (latestError.userMessageKey && i18n.exists(latestError.userMessageKey)
+      ? t(latestError.userMessageKey, latestError.userMessageParams ?? {})
+      : latestError.userMessage || latestError.message)
+    : null;
+  const tone = STATUS_TONE[radioConnectionStatus] ?? STATUS_TONE[RadioConnectionStatus.DISCONNECTED];
 
   return (
     <SettingsPage
@@ -170,27 +204,50 @@ const ProfileList: React.FC<ProfileListProps> = ({ canManage, isRedacted, onCrea
         </Button>
       ) : undefined}
     >
-      {/* The connection in use: what the radio and audio are right now. */}
-      <SettingsSection
-        title={t('radioProfilePage.current')}
-        actions={activeProfile ? (
-          <Chip size="sm" variant="soft" color={STATUS_COLOR[radioConnectionStatus] ?? 'default'}>
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-            <Chip.Label>{t(`radioProfilePage.status.${radioConnectionStatus}`)}</Chip.Label>
-          </Chip>
-        ) : undefined}
-      >
+      {/*
+        The connection in use. People come here mostly when something is wrong, so the
+        card answers "is it working, and if not why" first; the connection and audio
+        lines are what they check next. Everything else is in the list or the editor.
+      */}
+      <SettingsSection title={t('radioProfilePage.current')}>
         {activeProfile ? (
-          <div className="grid gap-x-6 gap-y-3 px-4 py-4 sm:grid-cols-2">
-            <Fact label={t('radioProfilePage.profileName')} value={activeProfile.name} strong />
-            <Fact label={t('radioProfilePage.connection')} value={getRadioTypeLabel(activeProfile.radio, tRadio)} />
-            <Fact
-              label={t('radioProfilePage.radio')}
-              value={radioInfo ? `${radioInfo.manufacturer} ${radioInfo.model}`.trim() : t('radioProfilePage.radioUnknown')}
-            />
-            <Fact label={t('radioProfilePage.audioInput')} value={audioLabel(activeProfile, 'input')} />
-            <Fact label={t('radioProfilePage.audioOutput')} value={audioLabel(activeProfile, 'output')} />
-            {activeProfile.description && <Fact label={t('radioProfilePage.notes')} value={activeProfile.description} />}
+          // The button sits beside the whole block, centred on it, so its height never
+          // stretches the status line and the padding stays even with or without it.
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+            <div className="flex min-w-60 flex-1 flex-col gap-1.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${tone.dot}`} />
+                <span className="min-w-0 truncate font-medium text-foreground">{activeProfile.name}</span>
+                <span className={`min-w-0 truncate text-sm ${tone.text}`}>
+                  {t(`radioProfilePage.status.${radioConnectionStatus}`)}
+                  {statusDetail && <span className="text-muted"> · {statusDetail}</span>}
+                </span>
+              </div>
+              {problem && <p className="pl-5 text-sm text-danger">{problem}</p>}
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 pl-5 text-sm">
+                <dt className="text-muted">{t('radioProfilePage.connection')}</dt>
+                <dd className="truncate text-foreground/90" title={getRadioTypeLabel(activeProfile.radio, tRadio)}>
+                  {getRadioTypeLabel(activeProfile.radio, tRadio)}
+                </dd>
+                <dt className="text-muted">{t('radioProfilePage.audio')}</dt>
+                <dd className="truncate text-foreground/90" title={audioSummary(activeProfile)}>{audioSummary(activeProfile)}</dd>
+              </dl>
+            </div>
+            {canManage && NEEDS_CONNECT.has(radioConnectionStatus) && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="ml-auto shrink-0"
+                isPending={activatingId === activeProfile.id}
+                isDisabled={activatingId !== null}
+                onPress={() => { void activate(activeProfile); }}
+              >
+                {activatingId === activeProfile.id
+                  ? <Spinner size="sm" color="current" />
+                  : <FontAwesomeIcon icon={faRotate} className="text-xs" />}
+                {t('radioProfilePage.reconnect')}
+              </Button>
+            )}
           </div>
         ) : (
           <SettingsRow label={t('radioProfilePage.none')} description={t('radioProfilePage.noneDesc')} />
@@ -289,10 +346,3 @@ const ProfileList: React.FC<ProfileListProps> = ({ canManage, isRedacted, onCrea
     </SettingsPage>
   );
 };
-
-const Fact: React.FC<{ label: string; value: string; strong?: boolean }> = ({ label, value, strong }) => (
-  <div className="min-w-0">
-    <div className="text-xs text-muted">{label}</div>
-    <div className={`mt-0.5 truncate text-sm ${strong ? 'font-medium text-foreground' : 'text-foreground/90'}`} title={value}>{value}</div>
-  </div>
-);

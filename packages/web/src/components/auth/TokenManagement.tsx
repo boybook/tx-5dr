@@ -38,6 +38,7 @@ import {
 import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest } from '@tx5dr/contracts';
 import { useOperators } from '../../store/radioStore';
 import { SettingsPage } from '../settings/SettingsLayout';
+import { SETTINGS_CARD_CLASS_NAME, SETTINGS_CARD_PROPS } from '../settings/settingsCardStyles';
 
 const ROLE_COLORS: Record<string, 'default' | 'accent' | 'warning'> = {
   viewer: 'default',
@@ -184,7 +185,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
     } catch { /* ignore */ }
   }, []);
   return (
-    <Card className={`gap-0 rounded-lg border border-separator bg-surface p-0 shadow-none ${token.revoked ? 'opacity-50' : ''}`}>
+    <Card {...SETTINGS_CARD_PROPS} className={`gap-0 p-0 ${SETTINGS_CARD_CLASS_NAME} ${token.revoked ? 'opacity-50' : ''}`}>
       <Card.Content className="gap-2 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">

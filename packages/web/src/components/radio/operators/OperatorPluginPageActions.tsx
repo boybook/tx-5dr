@@ -77,7 +77,7 @@ export const OperatorActionButton: React.FC<OperatorActionButtonProps> = ({ icon
     size="sm"
     variant="tertiary"
     onPress={onPress}
-    className="h-8 min-w-0 shrink-0 px-2 whitespace-nowrap"
+    className="h-8 min-w-0 shrink-0 px-3 whitespace-nowrap"
     aria-label={label}
     // RAC Button drops `title`; keep the native hover hint on the DOM button.
     render={(props) => <button {...props} title={label} />}
