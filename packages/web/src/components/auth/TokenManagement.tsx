@@ -315,7 +315,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
           )}
         </div>
         {token.token && !token.revoked && (
-          <div className="flex items-center gap-1 bg-default rounded-md px-2 py-1.5">
+          <div className="flex items-center gap-1 rounded-(--field-radius) bg-default px-3 py-1.5">
             <code className="flex-1 text-xs break-all text-muted select-all">
               {tokenVisible ? token.token : '•'.repeat(Math.min(token.token.length, 32))}
             </code>

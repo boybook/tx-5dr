@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Alert,
   Chip,
   Input,
   Label,
@@ -192,28 +191,8 @@ export const RealtimeAudioSettings: React.FC = () => {
       </SettingsSection>
 
       <SettingsSection title={t('system.realtimeTransportPolicy')} description={t('system.realtimeTransportPolicyDesc')}>
-        <SettingsBlock>
-          <div className="space-y-3">
-            <Alert status="default" className="text-xs">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description>{t('system.realtimeSettingsSimpleGuide')}</Alert.Description>
-              </Alert.Content>
-            </Alert>
-            <Alert status="accent" className="text-xs">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description className="block">
-                  <p>{t('system.realtimeRtcDataAudioBenefitsTitle')}</p>
-                  <p className="mt-1">{t('system.realtimeRtcDataAudioBenefitsDesc')}</p>
-                </Alert.Description>
-              </Alert.Content>
-            </Alert>
-          </div>
-        </SettingsBlock>
-
         <SettingsRow
-          label={t('system.realtimeTransportPolicy')}
+          label={t('system.realtimeTransportPolicyChoice')}
           description={realtimeTransportPolicy === 'force-compat'
             ? t('system.realtimeTransportPolicyCompatHint')
             : t('system.realtimeTransportPolicyAutoHint')}
@@ -293,26 +272,6 @@ export const RealtimeAudioSettings: React.FC = () => {
                     })
                   : t('system.rtcDataAudioPublicUdpHint')}
               </p>
-            </div>
-          </SettingsBlock>
-
-          <SettingsBlock>
-            <div className="space-y-3">
-              <Alert status="warning" className="text-xs">
-                <Alert.Indicator />
-                <Alert.Content>
-                  <Alert.Description className="block">
-                    <p>{t('system.realtimeFrpHintTitle')}</p>
-                    <p className="mt-1">{t('system.realtimeFrpHintDesc')}</p>
-                  </Alert.Description>
-                </Alert.Content>
-              </Alert>
-              <Alert status="default" className="text-xs">
-                <Alert.Indicator />
-                <Alert.Content>
-                  <Alert.Description>{t('system.realtimeRtcDataAudioApplyHint')}</Alert.Description>
-                </Alert.Content>
-              </Alert>
             </div>
           </SettingsBlock>
 
