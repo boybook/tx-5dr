@@ -11,6 +11,8 @@ interface RichContentProps {
   title: string;
   /** HTML only: taller pages scroll inside their frame. */
   maxHeight?: number;
+  /** Markdown type size; `sm` for cards and popovers. */
+  size?: 'sm' | 'md';
   className?: string;
 }
 
@@ -18,8 +20,8 @@ interface RichContentProps {
  * Text written by the station's administrator for everyone who visits: Markdown in the
  * page, an HTML page in a sandboxed frame. Station descriptions and announcements use it.
  */
-export const RichContent: React.FC<RichContentProps> = ({ source, format, title, maxHeight, className }) => (
+export const RichContent: React.FC<RichContentProps> = ({ source, format, title, maxHeight, size, className }) => (
   format === 'html'
     ? <SandboxedHtmlFrame html={source} title={title} maxHeight={maxHeight} className={className} />
-    : <MarkdownContent markdown={source} className={className} />
+    : <MarkdownContent markdown={source} size={size} className={className} />
 );

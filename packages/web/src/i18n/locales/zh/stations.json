@@ -104,5 +104,11 @@
     "manage": "管理电台",
     "openMap": "查看电台位置地图",
     "noPosition": "尚未设置电台位置"
+  },
+  "profile": {
+    "open": "查看电台主页",
+    "edit": "编辑",
+    "introduction": "{{station}} 的简介",
+    "noIntroduction": "这个电台还没有写简介。"
   }
 }

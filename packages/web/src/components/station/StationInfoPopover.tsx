@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Popover, Button, Separator, Skeleton } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faRadio, faLocationDot, faPencil, faComputer, faTowerBroadcast, faSliders } from '@fortawesome/free-solid-svg-icons';
+import { faRadio, faLocationDot, faPencil, faComputer, faTowerBroadcast, faSliders, faExpand } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
 import { useStationInfo } from '../../store/radioStore';
@@ -14,11 +14,13 @@ import { displayHost } from '../stations/stationText';
 import { StationMapSnapshot } from './StationMapSnapshot';
 import { StationProfileModal } from './StationProfileModal';
 import { getStationMapPosition } from './stationMapPosition';
-import { summarizeContent } from '../content/contentSummary';
+import { RichContent } from '../content/RichContent';
 
 /** The map picture fills the card's width: w-72 (288 px) less p-3 on both sides. */
 const MAP_WIDTH = 264;
 const MAP_HEIGHT = 132;
+/** The introduction scrolls within this height in the card; the station page shows it whole. */
+const DESCRIPTION_MAX_HEIGHT = 240;
 
 function hasStationProfile(stationInfo: StationInfo | null | undefined): boolean {
   return Boolean(stationInfo?.callsign || stationInfo?.name || stationInfo?.qth?.grid || stationInfo?.description);
@@ -68,7 +70,7 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
   const stationInfo = useStationInfo();
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const [isOpen, setIsOpen] = useState(false);
-  const [isMapOpen, setIsMapOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const desktopStation = useCurrentDesktopStation();
   // Connection details and the station manager belong to the desktop shell; a
   // browser shows the station profile as it always has.
@@ -78,6 +80,7 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
 
   const handleEdit = () => {
     setIsOpen(false);
+    setIsProfileOpen(false);
     window.dispatchEvent(new CustomEvent('openSettingsModal', { detail: { tab: 'station_info' } }));
   };
 
@@ -89,8 +92,7 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
   if (!tagVisible) return null;
 
   const { callsign, name, description, descriptionFormat, qth } = stationInfo ?? {};
-  // The card has room for a few lines; the whole introduction belongs on the station page.
-  const descriptionSummary = description ? summarizeContent(description, descriptionFormat, 240) : '';
+  const hasDescription = Boolean(description?.trim());
   // The shell reports this window's kind synchronously; the label and address arrive with getCurrent.
   const isRemote = (desktopStation?.kind ?? getDesktopStationKind()) === 'remote';
   const kindIcon: IconDefinition = !inDesktopShell ? faRadio : isRemote ? faTowerBroadcast : faComputer;
@@ -104,9 +106,9 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
   const showVersion = Boolean(version || versionLoading);
 
   const mapPosition = getStationMapPosition(qth);
-  const openMap = () => {
+  const openProfile = () => {
     setIsOpen(false);
-    setIsMapOpen(true);
+    setIsProfileOpen(true);
   };
 
   return (
@@ -132,7 +134,7 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
         </Popover.Trigger>
         <Popover.Content placement="bottom start">
           <Popover.Dialog aria-label={tagTitle ?? kindLabel} className="p-0">
-            <div className="p-3 w-72 max-h-[28rem] overflow-y-auto">
+            <div className="p-3 w-72 max-h-[min(40rem,calc(100vh-5rem))] overflow-y-auto">
               <div className="flex items-center gap-2 mb-2">
                 <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${isRemote ? 'bg-violet-500/10 text-violet-500' : 'bg-accent/10 text-accent'}`}>
                   <FontAwesomeIcon icon={kindIcon} className="text-sm" />
@@ -183,12 +185,30 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
 
               {mapPosition && (
                 <div className="mb-2">
-                  <StationMapSnapshot position={mapPosition} width={MAP_WIDTH} height={MAP_HEIGHT} onOpen={openMap} />
+                  <StationMapSnapshot position={mapPosition} width={MAP_WIDTH} height={MAP_HEIGHT} onOpen={openProfile} />
                 </div>
               )}
 
-              {descriptionSummary && (
-                <p className="line-clamp-4 text-xs leading-relaxed text-muted">{descriptionSummary}</p>
+              {hasDescription && (
+                descriptionFormat === 'html' ? (
+                  <RichContent
+                    source={description!}
+                    format="html"
+                    title={t('profile.introduction', { station: tagTitle ?? '' })}
+                    maxHeight={DESCRIPTION_MAX_HEIGHT}
+                  />
+                ) : (
+                  <div className="overflow-y-auto" style={{ maxHeight: DESCRIPTION_MAX_HEIGHT }}>
+                    <RichContent source={description!} size="sm" title={t('profile.introduction', { station: tagTitle ?? '' })} />
+                  </div>
+                )
+              )}
+
+              {(hasDescription || mapPosition) && (
+                <Button size="sm" variant="tertiary" fullWidth className="mt-3" onPress={openProfile}>
+                  <FontAwesomeIcon icon={faExpand} className="text-xs" />
+                  {t('profile.open')}
+                </Button>
               )}
 
               {(inDesktopShell || showVersion) && (
@@ -229,7 +249,12 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
           </Popover.Dialog>
         </Popover.Content>
       </Popover>
-      <StationProfileModal isOpen={isMapOpen} onOpenChange={setIsMapOpen} stationInfo={stationInfo} />
+      <StationProfileModal
+        isOpen={isProfileOpen}
+        onOpenChange={setIsProfileOpen}
+        stationInfo={stationInfo}
+        onEdit={isAdmin ? handleEdit : undefined}
+      />
     </>
   );
 };

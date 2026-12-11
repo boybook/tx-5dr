@@ -49,7 +49,8 @@ ${label(t, 'qslBody')}
     build: (t, callsign) => {
       const text = (key: string) => escapeHtml(label(t, key));
       return `<style>
-  .station { display: grid; gap: 12px; }
+  /* The frame is as wide as where it is shown: a small card, or a page. */
+  .station { display: grid; gap: 10px; max-width: 560px; }
   .hero {
     padding: 18px 20px;
     border: 1px solid var(--tx5dr-border);
@@ -59,7 +60,7 @@ ${label(t, 'qslBody')}
   .hero h1 { margin: 0; font-size: 22px; letter-spacing: 0.02em; }
   .hero p { margin: 4px 0 0; color: var(--tx5dr-muted); }
   .clock { margin-top: 10px; font: 600 13px ui-monospace, monospace; color: var(--tx5dr-accent); }
-  .gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .gear { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
   .gear div {
     padding: 10px 12px;
     border: 1px solid var(--tx5dr-border);
@@ -67,6 +68,18 @@ ${label(t, 'qslBody')}
     background: var(--tx5dr-surface);
   }
   .gear span { display: block; font-size: 12px; color: var(--tx5dr-muted); }
+
+  /* Narrow, as in the station card: tighter, two items a row. */
+  @media (max-width: 360px) {
+    body { font-size: 13px; }
+    .station { gap: 6px; }
+    .hero { padding: 12px 14px; border-radius: 12px; }
+    .hero h1 { font-size: 18px; }
+    .clock { margin-top: 6px; font-size: 12px; }
+    .gear { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .gear div { padding: 7px 9px; border-radius: 10px; }
+    .gear span { font-size: 11px; }
+  }
 </style>
 
 <div class="station">

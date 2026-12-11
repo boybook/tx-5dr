@@ -104,5 +104,11 @@
     "manage": "局を管理",
     "openMap": "局の位置の地図を開く",
     "noPosition": "局の位置は未設定です"
+  },
+  "profile": {
+    "open": "局のページを開く",
+    "edit": "編集",
+    "introduction": "{{station}} の紹介",
+    "noIntroduction": "この局の紹介はまだありません。"
   }
 }

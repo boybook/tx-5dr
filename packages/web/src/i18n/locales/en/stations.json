@@ -104,5 +104,11 @@
     "manage": "Manage Stations",
     "openMap": "Open station map",
     "noPosition": "No station position set"
+  },
+  "profile": {
+    "open": "Open station page",
+    "edit": "Edit",
+    "introduction": "Introduction of {{station}}",
+    "noIntroduction": "This station has no introduction yet."
   }
 }
