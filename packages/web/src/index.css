@@ -47,6 +47,23 @@
   align-items: center;
 }
 
+/*
+ * v2 flat button backgrounds, for buttons on a default-soft card where v3's
+ * secondary/tertiary grey disappears. They set the variables .button reads,
+ * so v3 still handles hover and press.
+ */
+@utility button-flat {
+  --button-bg: color-mix(in oklab, var(--default-foreground) 8%, transparent);
+  --button-bg-hover: color-mix(in oklab, var(--default-foreground) 12%, transparent);
+  --button-bg-pressed: color-mix(in oklab, var(--default-foreground) 12%, transparent);
+}
+
+@utility button-flat-accent {
+  --button-bg: var(--accent-soft);
+  --button-bg-hover: var(--accent-soft-hover);
+  --button-bg-pressed: var(--accent-soft-hover);
+}
+
 /* v2 truncated a long select value on one line; v3 wraps it. */
 .select__value {
   min-width: 0;

@@ -890,7 +890,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                       variant={isSelected ? 'primary' : 'tertiary'}
                       onPress={async () => await handleRadioModeChange(mode)}
                       isDisabled={!canSetFrequency}
-                      className="min-w-12"
+                      className={isSelected ? 'min-w-12' : 'min-w-12 button-flat'}
                     >
                       {mode}
                     </Button>
@@ -955,7 +955,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                 size="sm"
                 variant="secondary"
                 onPress={() => setIsAddPresetModalOpen(true)}
-                className="w-full h-auto min-h-8 whitespace-normal leading-tight [--button-bg:var(--accent-soft)] [--button-bg-hover:var(--accent-soft-hover)] [--button-bg-pressed:var(--accent-soft-hover)]"
+                className="w-full h-auto min-h-8 whitespace-normal leading-tight button-flat-accent"
               >
                 {currentPresetForEdit ? t('frequency.editCurrentPreset') : t('frequency.addCurrentPreset')}
               </Button>
@@ -963,7 +963,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                 size="sm"
                 variant="tertiary"
                 onPress={handleOpenVoicePresetSettings}
-                className="w-full h-auto min-h-8 whitespace-normal leading-tight [--button-bg:color-mix(in_oklab,var(--default-foreground)_8%,transparent)] [--button-bg-hover:color-mix(in_oklab,var(--default-foreground)_12%,transparent)] [--button-bg-pressed:color-mix(in_oklab,var(--default-foreground)_12%,transparent)]"
+                className="w-full h-auto min-h-8 whitespace-normal leading-tight button-flat"
               >
                 {t('frequency.managePresets')}
               </Button>
