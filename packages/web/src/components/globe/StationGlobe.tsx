@@ -1,9 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Globe from 'react-globe.gl';
+import * as THREE from 'three';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEarthAsia, faMap } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
+import { intersectGlobe } from '../../utils/globePicking';
+import { intersectFlatMap } from '../../utils/globeMapProjection';
+import { GRID_SHELL_ALTITUDE } from '../../utils/maidenheadGridLayer';
 import { useGlobeTrackpadGestures } from '../logbook/useGlobeTrackpadGestures';
 import {
   GLOBE_BACKDROP_CLASS,
@@ -23,10 +27,31 @@ export const STATION_GLOBE_ALTITUDE = 0.32;
 const SNAPSHOT_SETTLE_FRAMES = 12;
 /** Give up on a picture after this long (no WebGL, textures never arrive). */
 const SNAPSHOT_TIMEOUT_MS = 20_000;
+/** A press that moves less than this and ends within CLICK_MAX_MS picks; anything else pans. */
+const CLICK_MAX_MOVE_PX = 4;
+const CLICK_MAX_MS = 500;
+/** The map glides to a picked point, where the grid and the ground line up. */
+const PICK_GLIDE_MS = 600;
 
-export interface StationGlobeProps {
+export interface GlobePoint {
   lat: number;
   lng: number;
+}
+
+export interface StationGlobeProps {
+  /** Where the camera looks; it glides there when this changes. */
+  lat: number;
+  lng: number;
+  /** Where the home glyph sits; by default where the camera looks, null for none. */
+  marker?: GlobePoint | null;
+  /**
+   * A click (not a drag) on the Earth hands over the point under it and centres the map
+   * there. Close to the ground the overlays float visibly above it, so the point is the
+   * one under the grid the user aims with, and centring lines them up again.
+   */
+  onPick?: (point: GlobePoint) => void;
+  /** Closest zoom; lower than the logbook's to pick within a 6-character subsquare. */
+  minAltitude?: number;
   /** Size of the canvas in CSS pixels; by default the size of the parent. */
   width?: number;
   height?: number;
@@ -65,6 +90,9 @@ function useParentSize(ref: React.RefObject<HTMLElement | null>, enabled: boolea
 const StationGlobe: React.FC<StationGlobeProps> = ({
   lat,
   lng,
+  marker: markerProp,
+  onPick,
+  minAltitude,
   width: fixedWidth,
   height: fixedHeight,
   altitude = STATION_GLOBE_ALTITUDE,
@@ -82,6 +110,7 @@ const StationGlobe: React.FC<StationGlobeProps> = ({
 
   const {
     globeRef,
+    mapProjection,
     view,
     setView,
     getPanLimits,
@@ -97,11 +126,14 @@ const StationGlobe: React.FC<StationGlobeProps> = ({
     adaptiveResolution: !snapshot,
   });
 
+  const marker = markerProp === undefined ? { lat, lng } : markerProp;
+  const markerLat = marker?.lat;
+  const markerLng = marker?.lng;
   useEffect(() => {
-    markerLayer.setMarkers([{
-      id: 'home', lat, lng, shape: 'home', size: HOME_SIZE, color: HOME_COLOR, opacity: 1, priority: 10, data: null,
+    markerLayer.setMarkers(markerLat === undefined || markerLng === undefined ? [] : [{
+      id: 'home', lat: markerLat, lng: markerLng, shape: 'home', size: HOME_SIZE, color: HOME_COLOR, opacity: 1, priority: 10, data: null,
     }]);
-  }, [markerLayer, lat, lng]);
+  }, [markerLayer, markerLat, markerLng]);
 
   // The globe exists once it has a size. A picture keeps still; an interactive map
   // zooms but does not spin on its own.
@@ -112,8 +144,11 @@ const StationGlobe: React.FC<StationGlobeProps> = ({
     controls.autoRotate = false;
     controls.enableZoom = !snapshot;
     if (snapshot) controls.enabled = false;
+    if (minAltitude !== undefined) {
+      (controls as { minDistance?: number }).minDistance = globe.getGlobeRadius() * (1 + minAltitude);
+    }
     controls.update?.();
-  }, [globeRef, hasCanvas, snapshot]);
+  }, [globeRef, hasCanvas, snapshot, minAltitude]);
 
   // Look down on the station whenever it moves or the globe is (re)built; the first
   // view is set at once, later moves glide.
@@ -128,7 +163,34 @@ const StationGlobe: React.FC<StationGlobeProps> = ({
 
   useGlobeTrackpadGestures(containerRef, globeRef, (pov) => {
     if (!snapshot) syncViewportState(pov);
-  }, getPanLimits);
+  }, getPanLimits, minAltitude);
+
+  // Picking: the ray under the pointer meets the globe, or the flat map once unrolled.
+  const pressRef = useRef<{ x: number; y: number; at: number } | null>(null);
+  const pickAt = (clientX: number, clientY: number) => {
+    const globe = globeRef.current;
+    const canvas = containerRef.current?.querySelector('canvas');
+    if (!globe || !canvas || !onPick) return;
+    // Mid-way between globe and map nothing is picked.
+    const morph = mapProjection.morph;
+    if (morph > 0 && morph < 1) return;
+    const rect = canvas.getBoundingClientRect();
+    const camera = globe.camera();
+    const pointer = new THREE.Vector3(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+      0.5,
+    ).unproject(camera);
+    const direction = pointer.sub(camera.position);
+    const radius = globe.getGlobeRadius();
+    const hit = morph >= 1
+      ? intersectFlatMap(camera.position, direction, radius)
+      : intersectGlobe(camera.position, direction, radius * (1 + GRID_SHELL_ALTITUDE));
+    if (!hit) return;
+    const wrappedLng = ((((hit.lng + 180) % 360) + 360) % 360) - 180;
+    globe.pointOfView({ lat: hit.lat, lng: wrappedLng }, PICK_GLIDE_MS);
+    onPick({ lat: hit.lat, lng: wrappedLng });
+  };
 
   // The picture: once the textures are in, let a few frames settle, read the canvas,
   // then stop drawing and give the GPU context back.
@@ -174,7 +236,22 @@ const StationGlobe: React.FC<StationGlobeProps> = ({
   }, [snapshot, globeRef, hasCanvas, texturesReady, width, height]);
 
   return (
-    <div ref={containerRef} className={`relative h-full w-full overflow-hidden ${GLOBE_BACKDROP_CLASS} ${className}`}>
+    <div
+      ref={containerRef}
+      className={`relative h-full w-full overflow-hidden ${GLOBE_BACKDROP_CLASS} ${onPick ? 'cursor-crosshair' : ''} ${className}`}
+      onPointerDown={onPick ? (event) => {
+        pressRef.current = { x: event.clientX, y: event.clientY, at: performance.now() };
+      } : undefined}
+      onPointerUp={onPick ? (event) => {
+        const press = pressRef.current;
+        pressRef.current = null;
+        if (!press || !(event.target instanceof HTMLCanvasElement)) return;
+        const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+        if (moved <= CLICK_MAX_MOVE_PX && performance.now() - press.at <= CLICK_MAX_MS) {
+          pickAt(event.clientX, event.clientY);
+        }
+      } : undefined}
+    >
       {!snapshot && <div className={`${GLOBE_LENS_CLASS} ${view === 'flat' ? 'opacity-0' : 'opacity-80'}`} />}
       {width > 0 && height > 0 && (
         <Globe

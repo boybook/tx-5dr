@@ -40,6 +40,7 @@
       "deviceDenied": "没有获得定位权限，请在浏览器或系统设置中允许后重试。",
       "deviceTimeout": "定位超时，请稍后重试，或直接输入坐标。",
       "deviceFailed": "无法获取位置，请稍后重试，或直接输入坐标。",
+      "mapHint": "点击地图放置电台；拖动平移，滚轮或双指缩放。离地面越近，选点越精确。",
       "coordinates": "坐标",
       "coordinatesPlaceholder": "39.9042, 116.4074",
       "coordinatesDesc": "可粘贴十进制度数、度分秒，或 Google、Apple、OpenStreetMap 的地图链接。留空则只用网格。",

@@ -40,6 +40,7 @@
       "deviceDenied": "Location permission was denied. Allow it in your browser or system settings and try again.",
       "deviceTimeout": "Locating timed out. Try again later, or enter coordinates.",
       "deviceFailed": "Could not get a location. Try again later, or enter coordinates.",
+      "mapHint": "Click the map to place the station; drag to pan, scroll or pinch to zoom. Zoom in closer for a more precise spot.",
       "coordinates": "Coordinates",
       "coordinatesPlaceholder": "39.9042, 116.4074",
       "coordinatesDesc": "Paste decimal degrees, degrees-minutes-seconds, or a Google, Apple or OpenStreetMap link. Leave empty to use a grid only.",

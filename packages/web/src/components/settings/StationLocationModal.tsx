@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -17,12 +17,18 @@ import { faLocationCrosshairs } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import {
   coordinatesToGrid,
+  getGridBounds,
   gridLengthForAccuracy,
   sanitizeGridInput,
   type GridLength,
   type StationQth,
 } from '@tx5dr/contracts';
 import { formatCoordinates, parseCoordinates, roundCoordinate } from '../../utils/parseCoordinates';
+import { GLOBE_BACKDROP_CLASS } from '../globe/globeStyles';
+import type { GlobePoint } from '../globe/StationGlobe';
+
+// three.js and the globe load only when the dialog opens.
+const StationGlobe = lazy(() => import('../globe/StationGlobe'));
 
 const GRID_PATTERN = /^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/;
 const GRID_LENGTHS: GridLength[] = [4, 6, 8];
@@ -44,6 +50,32 @@ function deviceErrorKey(error: GeolocationPositionError): string {
   if (error.code === error.PERMISSION_DENIED) return 'stationInfo.locationModal.deviceDenied';
   if (error.code === error.TIMEOUT) return 'stationInfo.locationModal.deviceTimeout';
   return 'stationInfo.locationModal.deviceFailed';
+}
+
+interface MapFocus extends GlobePoint {
+  altitude: number;
+}
+
+/** Close enough to the ground to place the station within a subsquare or so. */
+const MAP_PLACE_ALTITUDE = 0.3;
+/**
+ * Close enough to tell 6-character subsquares (about 9 x 4.6 km) apart, and still above
+ * the overlay shells, the highest of which is the grid (see GRID_SHELL_ALTITUDE).
+ */
+const MAP_MIN_ALTITUDE = 0.015;
+/** With no position yet: half the Earth, around the longitude of this device's time zone. */
+const MAP_OVERVIEW_ALTITUDE = 1.8;
+
+function initialMapFocus(position: StationPosition): MapFocus {
+  if (position.latitude != null && position.longitude != null) {
+    return { lat: position.latitude, lng: position.longitude, altitude: MAP_PLACE_ALTITUDE };
+  }
+  const bounds = position.grid ? getGridBounds(position.grid) : null;
+  if (bounds) {
+    return { lat: bounds.centerLat, lng: bounds.centerLon, altitude: MAP_PLACE_ALTITUDE };
+  }
+  const timeZoneLng = Math.max(-180, Math.min(180, -new Date().getTimezoneOffset() / 4));
+  return { lat: 25, lng: timeZoneLng, altitude: MAP_OVERVIEW_ALTITUDE };
 }
 
 function initialGridLength(position: StationPosition): GridLength {
@@ -73,6 +105,9 @@ export const StationLocationModal: React.FC<StationLocationModalProps> = ({ isOp
   const [gridLength, setGridLength] = useState<GridLength>(6);
   const [manualGrid, setManualGrid] = useState('');
   const [device, setDevice] = useState<DeviceState>({ status: 'idle' });
+  // Where the map looks: it follows a position fix or typed coordinates. A click on the
+  // map centres it there by itself, at the altitude the user zoomed to.
+  const [mapFocus, setMapFocus] = useState<MapFocus>(() => initialMapFocus(position));
 
   // Start from the page's position each time the dialog opens, not on every page render.
   const positionRef = useRef(position);
@@ -87,6 +122,7 @@ export const StationLocationModal: React.FC<StationLocationModalProps> = ({ isOp
     setGridLength(initialGridLength(position));
     setManualGrid(hasCoordinates ? '' : position.grid ?? '');
     setDevice({ status: 'idle' });
+    setMapFocus(initialMapFocus(position));
   }, [isOpen]);
 
   const deviceAvailable = canUseDevicePosition();
@@ -105,6 +141,7 @@ export const StationLocationModal: React.FC<StationLocationModalProps> = ({ isOp
         setSource('device');
         setAccuracy(fixAccuracy);
         setGridLength(gridLengthForAccuracy(fixAccuracy));
+        setMapFocus({ lat: coords.latitude, lng: coords.longitude, altitude: MAP_PLACE_ALTITUDE });
         setDevice({ status: 'idle' });
       },
       (error) => setDevice({ status: 'error', messageKey: deviceErrorKey(error) }),
@@ -124,6 +161,12 @@ export const StationLocationModal: React.FC<StationLocationModalProps> = ({ isOp
         }
       : { grid: manualGrid || undefined });
     onClose();
+  };
+
+  const pick = (point: GlobePoint) => {
+    setCoordinateText(formatCoordinates(point.lat, point.lng));
+    setSource('map');
+    setAccuracy(undefined);
   };
 
   const clear = () => {
@@ -170,6 +213,24 @@ export const StationLocationModal: React.FC<StationLocationModalProps> = ({ isOp
               )}
             </div>
 
+            <div className="flex flex-col gap-1.5">
+              <div className={`h-72 overflow-hidden rounded-xl ${GLOBE_BACKDROP_CLASS}`}>
+                {isOpen && (
+                  <Suspense fallback={null}>
+                    <StationGlobe
+                      lat={mapFocus.lat}
+                      lng={mapFocus.lng}
+                      altitude={mapFocus.altitude}
+                      marker={parsed ? { lat: parsed.latitude, lng: parsed.longitude } : null}
+                      onPick={pick}
+                      minAltitude={MAP_MIN_ALTITUDE}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <p className="text-xs text-muted">{t('stationInfo.locationModal.mapHint')}</p>
+            </div>
+
             <TextField
               fullWidth
               value={coordinateText}
@@ -177,6 +238,14 @@ export const StationLocationModal: React.FC<StationLocationModalProps> = ({ isOp
                 setCoordinateText(value);
                 setSource('manual');
                 setAccuracy(undefined);
+                const typed = parseCoordinates(value);
+                if (typed) {
+                  setMapFocus(focus => ({
+                    lat: typed.latitude,
+                    lng: typed.longitude,
+                    altitude: Math.min(focus.altitude, MAP_PLACE_ALTITUDE),
+                  }));
+                }
               }}
               isInvalid={coordinateError}
             >
