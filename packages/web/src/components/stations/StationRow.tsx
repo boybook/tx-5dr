@@ -90,11 +90,9 @@ export const StationRow: React.FC<StationRowProps> = ({
           </Button>
           {(onEdit || onRemove) && (
             <Dropdown>
-              <Dropdown.Trigger>
-                <Button isIconOnly size="sm" variant="ghost" aria-label={t('actions.more')}>
-                  <FontAwesomeIcon icon={faEllipsisVertical} className="text-muted" />
-                </Button>
-              </Dropdown.Trigger>
+              <Button isIconOnly size="sm" variant="ghost" aria-label={t('actions.more')}>
+                <FontAwesomeIcon icon={faEllipsisVertical} className="text-muted" />
+              </Button>
               <Dropdown.Popover placement="bottom end">
                 <Dropdown.Menu
                   aria-label={t('actions.more')}

@@ -27,6 +27,11 @@
   --default-ring-color: var(--focus);
 }
 
+/* HeroUI v3 waits 1.5 s before showing a tooltip; v2 showed it almost at once. */
+:root {
+  --tooltip-delay: 300ms;
+}
+
 /* Hides a scroll container's scrollbar; HeroUI v2 shipped this utility. */
 @utility scrollbar-hide {
   -ms-overflow-style: none;
