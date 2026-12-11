@@ -1,15 +1,5 @@
 import { useState, useCallback } from 'react';
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-  Select,
-  SelectItem,
-  Alert,
-} from '@heroui/react';
+import { Alert, Button, Label, ListBox, Modal, Select, Spinner } from '@heroui/react';
 import { addToast } from '../../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -140,90 +130,114 @@ export function OpenWebRXProfileSelectModal() {
   const targetFreqMHz = request ? (request.targetFrequency / 1_000_000).toFixed(3) : '';
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      size="lg"
-      scrollBehavior="inside"
-      placement="center"
-    >
-      <ModalContent>
-        <ModalHeader>
-          {t('settings:openwebrx.profileSelect.title')}
-        </ModalHeader>
-        <ModalBody>
-          <Alert color="warning" variant="flat">
-            {t('settings:openwebrx.profileSelect.explanation', {
-              frequency: targetFreqMHz,
-            })}
-          </Alert>
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => { if (!open) handleClose(); }}>
+      <Modal.Container size="lg" scroll="inside" placement="center">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{t('settings:openwebrx.profileSelect.title')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body>
+            <Alert status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>
+                  {t('settings:openwebrx.profileSelect.explanation', {
+                    frequency: targetFreqMHz,
+                  })}
+                </Alert.Description>
+              </Alert.Content>
+            </Alert>
 
-          <Alert color="danger" variant="flat" className="mt-3">
-            {t('settings:openwebrx.profileSelect.botWarning')}
-          </Alert>
+            <Alert status="danger" className="mt-3">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{t('settings:openwebrx.profileSelect.botWarning')}</Alert.Description>
+              </Alert.Content>
+            </Alert>
 
-          <div className="mt-4">
-            <span className="text-sm text-muted">
-              {t('settings:openwebrx.profileSelect.targetFrequency')}:
-            </span>{' '}
-            <span className="font-mono font-semibold">{targetFreqMHz} MHz</span>
-          </div>
-
-          <Select
-            className="mt-3"
-            label={t('settings:openwebrx.profileSelect.selectProfile')}
-            selectedKeys={selectedProfileId ? [selectedProfileId] : []}
-            onSelectionChange={(keys) => {
-              const selected = Array.from(keys)[0] as string;
-              if (selected) {
-                setSelectedProfileId(selected);
-                setVerifyResult(null);
-              }
-            }}
-          >
-            {(request?.profiles ?? []).map((profile) => (
-              <SelectItem key={profile.id}>{profile.name}</SelectItem>
-            ))}
-          </Select>
-
-          {verifyResult && (
-            <div className="mt-3">
-              {verifyResult.success ? (
-                <Alert color="success" variant="flat">
-                  {t('settings:openwebrx.profileSelect.verifySuccess')}
-                </Alert>
-              ) : (
-                <Alert color="danger" variant="flat">
-                  {verifyResult.centerFreq != null && verifyResult.sampRate != null
-                    ? t('settings:openwebrx.profileSelect.verifyFailed', {
-                        centerFreq: (verifyResult.centerFreq / 1_000_000).toFixed(3),
-                        bandwidth: (verifyResult.sampRate / 2 / 1_000_000).toFixed(3),
-                      })
-                    : verifyResult.error ?? t('settings:openwebrx.profileSelect.verifyFailed', {
-                        centerFreq: '?',
-                        bandwidth: '?',
-                      })}
-                </Alert>
-              )}
+            <div className="mt-4">
+              <span className="text-sm text-muted">
+                {t('settings:openwebrx.profileSelect.targetFrequency')}:
+              </span>{' '}
+              <span className="font-mono font-semibold">{targetFreqMHz} MHz</span>
             </div>
-          )}
-        </ModalBody>
-        <ModalFooter>
-          <Button variant="flat" onPress={handleClose}>
-            {t('common:button.cancel')}
-          </Button>
-          <Button
-            color="primary"
-            isLoading={isVerifying}
-            isDisabled={!selectedProfileId || isVerifying}
-            onPress={handleVerify}
-          >
-            {isVerifying
-              ? t('settings:openwebrx.profileSelect.verifying')
-              : t('settings:openwebrx.profileSelect.verify')}
-          </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+
+            <Select
+              className="mt-3"
+              value={selectedProfileId || null}
+              onChange={(key) => {
+                // Re-choosing the selected profile never clears it.
+                if (key == null || Array.isArray(key)) return;
+                setSelectedProfileId(String(key));
+                setVerifyResult(null);
+              }}
+            >
+              <Label>{t('settings:openwebrx.profileSelect.selectProfile')}</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(request?.profiles ?? []).map((profile) => (
+                    <ListBox.Item key={profile.id} id={profile.id} textValue={profile.name}>
+                      {profile.name}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+
+            {verifyResult && (
+              <div className="mt-3">
+                {verifyResult.success ? (
+                  <Alert status="success">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{t('settings:openwebrx.profileSelect.verifySuccess')}</Alert.Description>
+                    </Alert.Content>
+                  </Alert>
+                ) : (
+                  <Alert status="danger">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>
+                        {verifyResult.centerFreq != null && verifyResult.sampRate != null
+                          ? t('settings:openwebrx.profileSelect.verifyFailed', {
+                              centerFreq: (verifyResult.centerFreq / 1_000_000).toFixed(3),
+                              bandwidth: (verifyResult.sampRate / 2 / 1_000_000).toFixed(3),
+                            })
+                          : verifyResult.error ?? t('settings:openwebrx.profileSelect.verifyFailed', {
+                              centerFreq: '?',
+                              bandwidth: '?',
+                            })}
+                      </Alert.Description>
+                    </Alert.Content>
+                  </Alert>
+                )}
+              </div>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="tertiary" onPress={handleClose}>
+              {t('common:button.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              isPending={isVerifying}
+              isDisabled={!selectedProfileId || isVerifying}
+              onPress={handleVerify}
+            >
+              {isVerifying && <Spinner size="sm" color="current" />}
+              {isVerifying
+                ? t('settings:openwebrx.profileSelect.verifying')
+                : t('settings:openwebrx.profileSelect.verify')}
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }

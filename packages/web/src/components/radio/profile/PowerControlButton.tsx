@@ -1,18 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Tooltip,
-} from '@heroui/react';
+import { Button, Dropdown, Label, Modal, Spinner, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPowerOff, faMoon, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { addToast } from '../../../utils/toast';
@@ -186,10 +174,11 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
   if (support.reason === 'none-mode') return null;
   if (!support.canPowerOn && !support.canPowerOff) {
     return compact ? null : (
-      <Tooltip content={unsupportedReason} placement="top">
-        <Button size="sm" isIconOnly variant="light" isDisabled>
+      <Tooltip>
+        <Button size="sm" isIconOnly variant="ghost" isDisabled>
           <FontAwesomeIcon icon={faPowerOff} className="text-muted/50" />
         </Button>
+        <Tooltip.Content placement="top">{unsupportedReason}</Tooltip.Content>
       </Tooltip>
     );
   }
@@ -206,15 +195,14 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
       <Button
         size={compact ? 'sm' : 'md'}
         isIconOnly={compact}
-        color="success"
-        variant={compact ? 'light' : 'flat'}
+        variant={compact ? 'ghost' : 'tertiary'}
+        className={compact ? 'text-success' : 'bg-success-soft text-success-soft-foreground'}
         isDisabled={disabled}
-        isLoading={pending}
+        isPending={pending}
         onPress={() => {
           if (!support.canPowerOn) return;
           void triggerPower('on');
         }}
-        startContent={!compact && !pending ? <FontAwesomeIcon icon={faPlay} fixedWidth /> : undefined}
         aria-label={t('power.on.label')}
       >
         {compact ? (
@@ -224,21 +212,30 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
             <FontAwesomeIcon icon={faPlay} fixedWidth />
           )
         ) : (
-          t('power.on.label')
+          <>
+            {pending ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faPlay} fixedWidth />}
+            {t('power.on.label')}
+          </>
         )}
       </Button>
     );
-    return tooltip ? <Tooltip content={tooltip} placement="top">{button}</Tooltip> : button;
+    return tooltip ? (
+      <Tooltip>
+        {button}
+        <Tooltip.Content placement="top">{tooltip}</Tooltip.Content>
+      </Tooltip>
+    ) : button;
   }
 
   // 已连接：Select 下拉
   const supportedStates = getRenderablePowerTargets(support);
   if (supportedStates.length === 0) {
     return compact ? null : (
-      <Tooltip content={unsupportedReason ?? t('power.unsupported.modelUnsupported')} placement="top">
-        <Button size="sm" isIconOnly variant="light" isDisabled>
+      <Tooltip>
+        <Button size="sm" isIconOnly variant="ghost" isDisabled>
           <FontAwesomeIcon icon={faPowerOff} className="text-muted/50" />
         </Button>
+        <Tooltip.Content placement="top">{unsupportedReason ?? t('power.unsupported.modelUnsupported')}</Tooltip.Content>
       </Tooltip>
     );
   }
@@ -248,40 +245,39 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
     const disabled = !canPower || pending;
     return (
       <>
-        <Dropdown placement="bottom-end">
-          <DropdownTrigger>
-            <Button
-              size="sm"
-              isIconOnly
-              color="warning"
-              variant="light"
-              isDisabled={disabled}
-              isLoading={pending}
-              aria-label={t('power.dropdownLabel')}
-            >
-              <FontAwesomeIcon icon={faPowerOff} fixedWidth />
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu
+        <Dropdown>
+          <Button
+            size="sm"
+            isIconOnly
+            variant="ghost"
+            className="text-warning"
+            isDisabled={disabled}
+            isPending={pending}
             aria-label={t('power.dropdownLabel')}
-            onAction={(key) => handleSelect(String(key) as RadioPowerTarget)}
-            classNames={{ base: 'max-w-[210px]' }}
-            bottomContent={
-              <p className="px-2 py-1.5 text-xs text-muted border-t border-separator whitespace-normal leading-snug">
-                {t('power.compatibilityNote')}
-              </p>
-            }
           >
-            {supportedStates.map((state) => (
-              <DropdownItem
-                key={state}
-                color={state === 'off' ? 'danger' : undefined}
-                startContent={<FontAwesomeIcon icon={TARGET_ICON[state]} fixedWidth className="w-4" />}
-              >
-                {t(`power.${state}.label`)}
-              </DropdownItem>
-            ))}
-          </DropdownMenu>
+            {pending ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faPowerOff} fixedWidth />}
+          </Button>
+          <Dropdown.Popover placement="bottom end" className="max-w-[210px]">
+            <Dropdown.Menu
+              aria-label={t('power.dropdownLabel')}
+              onAction={(key) => handleSelect(String(key) as RadioPowerTarget)}
+            >
+              {supportedStates.map((state) => (
+                <Dropdown.Item
+                  key={state}
+                  id={state}
+                  textValue={t(`power.${state}.label`)}
+                  variant={state === 'off' ? 'danger' : 'default'}
+                >
+                  <FontAwesomeIcon icon={TARGET_ICON[state]} fixedWidth className="w-4" />
+                  <Label>{t(`power.${state}.label`)}</Label>
+                </Dropdown.Item>
+              ))}
+            </Dropdown.Menu>
+            <p className="px-2 py-1.5 text-xs text-muted border-t border-separator whitespace-normal leading-snug">
+              {t('power.compatibilityNote')}
+            </p>
+          </Dropdown.Popover>
         </Dropdown>
         <PowerConfirmModal
           target={pendingConfirm}
@@ -303,13 +299,15 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
           <Button
             key={state}
             size="sm"
-            variant="flat"
-            color={state === 'off' ? 'danger' : state === 'standby' ? 'warning' : 'default'}
+            variant={state === 'off' ? 'danger-soft' : 'tertiary'}
+            className={state === 'standby' ? 'bg-warning-soft text-warning-soft-foreground' : undefined}
             isDisabled={disabled}
-            isLoading={pending && lastTargetRef.current === state}
+            isPending={pending && lastTargetRef.current === state}
             onPress={() => handleSelect(state)}
-            startContent={<FontAwesomeIcon icon={TARGET_ICON[state]} fixedWidth className="w-4" />}
           >
+            {pending && lastTargetRef.current === state
+              ? <Spinner size="sm" color="current" />
+              : <FontAwesomeIcon icon={TARGET_ICON[state]} fixedWidth className="w-4" />}
             {t(`power.${state}.label`)}
           </Button>
         ))}
@@ -336,23 +334,26 @@ interface PowerConfirmModalProps {
 
 function PowerConfirmModal({ target, text, onCancel, onConfirm, t }: PowerConfirmModalProps) {
   return (
-    <Modal isOpen={target !== null} onClose={onCancel} size="sm" placement="center"
-      scrollBehavior="inside"
-    >
-      <ModalContent>
-        <ModalHeader>{t('power.confirmTitle')}</ModalHeader>
-        <ModalBody>
-          <p className="text-sm text-foreground">{text}</p>
-        </ModalBody>
-        <ModalFooter>
-          <Button variant="light" onPress={onCancel}>
-            {t('common:button.cancel')}
-          </Button>
-          <Button color="danger" onPress={onConfirm}>
-            {t('common:button.confirm')}
-          </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+    <Modal.Backdrop isOpen={target !== null} onOpenChange={(open) => { if (!open) onCancel(); }}>
+      <Modal.Container size="sm" placement="center" scroll="inside">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{t('power.confirmTitle')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body>
+            <p className="text-sm text-foreground">{text}</p>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="ghost" onPress={onCancel}>
+              {t('common:button.cancel')}
+            </Button>
+            <Button variant="danger" onPress={onConfirm}>
+              {t('common:button.confirm')}
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }
