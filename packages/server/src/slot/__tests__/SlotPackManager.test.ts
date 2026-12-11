@@ -63,6 +63,16 @@ describe('SlotPackManager event routing', () => {
   // 2026-04-19 BG5DRB 事故修复（方案 A）：晚到解码重决策必须与 TX echo 写入事件分离，
   // 否则 addTransmissionFrame 会把当前 TX 槽的 slotPack 当成「上一 RX 槽的晚到解码」
   // 喂给 standard-qso，污染 QSO 上下文。
+  it('announces every in-memory clear so clients drop their copies', () => {
+    const manager = new SlotPackManager();
+    const cleared = vi.fn();
+    manager.on('slotPacksCleared', cleared);
+
+    manager.clearInMemory();
+
+    expect(cleared).toHaveBeenCalledTimes(1);
+  });
+
   it('processDecodeResult emits both slotPackUpdated and slotPackDecodeUpdated', () => {
     const manager = new SlotPackManager();
     manager.setPersistenceEnabled(false);

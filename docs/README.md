@@ -38,6 +38,7 @@ in the site repository. Host, SDK, plugin and data-format versions are separate.
 - [WSJT-X staged decode lifecycle](decisions/wsjtx-decode-lifecycle.md)
 - [RTTY over AFSK](decisions/rtty-afsk.md)
 - [Desktop shell, stations and the bridge contract](decisions/desktop-remote-station.md)
+- [Virtual frequency shift and decode history](decisions/virtual-frequency-decode-history.md)
 
 ## Development
 

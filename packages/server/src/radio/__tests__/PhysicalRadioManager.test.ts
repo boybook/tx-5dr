@@ -1969,5 +1969,85 @@ describe('PhysicalRadioManager', () => {
       expect(restore).toHaveBeenNthCalledWith(2, 7074000);
       expect(manager.isTxDialOffsetActive()).toBe(false);
     });
+
+    function attachQueuedRadio() {
+      const radio = { dial: 7074000 };
+      const pendingReads: Array<() => void> = [];
+      const connection = Object.assign(new EventEmitter(), {
+        setKnownFrequency: vi.fn(),
+        isCriticalOperationActive: vi.fn().mockReturnValue(false),
+        setFrequency: vi.fn(async (frequency: number) => { radio.dial = frequency; }),
+        // A queued normal-priority read: it resolves with whatever the dial is
+        // when the queue reaches it, after any critical write that jumped ahead.
+        getFrequency: vi.fn(() => new Promise<number>((resolve) => {
+          pendingReads.push(() => resolve(radio.dial));
+        })),
+      });
+      const testManager = asTestManager(manager);
+      testManager.connection = connection as unknown as TestRadioConnection;
+      testManager.lastKnownFrequency = 7074000;
+      (manager as unknown as { lastObservedFrequency: number | null }).lastObservedFrequency = 7074000;
+      testManager.setupConnectionEventForwarding();
+      vi.spyOn(manager, 'isConnected').mockReturnValue(true);
+      const events: number[] = [];
+      manager.on('radioFrequencyChanged', (frequency) => events.push(frequency));
+      return {
+        connection,
+        events,
+        flushReads: () => pendingReads.splice(0).forEach((resolve) => resolve()),
+      };
+    }
+
+    it('does not publish a frequency poll that the critical TX dial write overtook', async () => {
+      const { events, flushReads } = attachQueuedRadio();
+
+      const poll = asTestManager(manager).checkFrequencyChange();
+      await Promise.resolve();
+      await manager.setTxDialOffset(681);
+      flushReads();
+      await poll;
+
+      expect(events).toEqual([]);
+      expect(asTestManager(manager).lastKnownFrequency).toBe(7074000);
+    });
+
+    it('answers public frequency reads with the RX dial while the TX shift is engaged', async () => {
+      const { connection, events } = attachQueuedRadio();
+      await manager.setTxDialOffset(681);
+
+      await expect(manager.getFrequency()).resolves.toBe(7074000);
+
+      expect(connection.getFrequency).not.toHaveBeenCalled();
+      expect(events).toEqual([]);
+      expect(asTestManager(manager).lastKnownFrequency).toBe(7074000);
+    });
+
+    it('ignores a late echo of the shifted dial after the RX dial restore', async () => {
+      const { connection, events } = attachQueuedRadio();
+      await manager.setTxDialOffset(681);
+      await manager.clearTxDialOffset();
+
+      connection.emit('frequencyChanged', 7074681);
+      expect(events).toEqual([]);
+      expect(asTestManager(manager).lastKnownFrequency).toBe(7074000);
+
+      // After the settle window the same dial is a genuine retune.
+      const later = Date.now() + 5000;
+      vi.spyOn(Date, 'now').mockReturnValue(later);
+      connection.emit('frequencyChanged', 7074681);
+      expect(events).toEqual([7074681]);
+    });
+
+    it('drops the TX shift with the CAT session so a later stop has nothing stale to restore', async () => {
+      const { connection } = attachQueuedRadio();
+      await manager.setTxDialOffset(681);
+      expect(manager.isTxDialOffsetActive()).toBe(true);
+
+      (manager as unknown as { cleanupAfterDisconnect: () => void }).cleanupAfterDisconnect();
+
+      expect(manager.isTxDialOffsetActive()).toBe(false);
+      await expect(manager.clearTxDialOffset()).resolves.toBeUndefined();
+      expect(connection.setFrequency).toHaveBeenCalledTimes(1);
+    });
   });
 });

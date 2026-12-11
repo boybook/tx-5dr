@@ -30,7 +30,7 @@ import type {
   BootstrapStatus,
   FrequencyState,
 } from '@tx5dr/contracts';
-import { RadioConnectionStatus, UserRole } from '@tx5dr/contracts';
+import { RadioConnectionStatus, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, UserRole } from '@tx5dr/contracts';
 import type { RadioService } from '../../services/radioService';
 import {
   getHandshakeOperatorIds,
@@ -150,6 +150,10 @@ export function createRadioEventMap({
   const pendingOperatorStatuses = new Map<string, OperatorStatus>();
   let operatorStatusFlushTimer: ReturnType<typeof setTimeout> | null = null;
   let handshakeCompleted = false;
+  // Compatibility with servers that predate SLOT_PACKS_RESET_ON_CLEAR_FEATURE:
+  // only those still need the client to clear its slot history on a
+  // frequency change. Remove once such servers are no longer supported.
+  let serverAnnouncesSlotPackClears = false;
   let pendingEnabledOperatorIds: string[] | null = null;
 
   const flushPendingOperatorStatuses = () => {
@@ -203,6 +207,7 @@ export function createRadioEventMap({
   return {
     connected: () => {
       handshakeCompleted = false;
+      serverAnnouncesSlotPackClears = false;
       pendingEnabledOperatorIds = null;
       connectionDispatch({ type: 'connected' });
       const authState = authStateRef.current;
@@ -226,6 +231,7 @@ export function createRadioEventMap({
     },
     reconnecting: (data: unknown) => {
       handshakeCompleted = false;
+      serverAnnouncesSlotPackClears = false;
       pendingEnabledOperatorIds = null;
       const reconnectData = data as { attempt: number; delayMs: number };
       logger.info('WebSocket reconnecting', reconnectData);
@@ -273,6 +279,7 @@ export function createRadioEventMap({
     },
     disconnected: () => {
       handshakeCompleted = false;
+      serverAnnouncesSlotPackClears = false;
       pendingEnabledOperatorIds = null;
       connectionDispatch({ type: 'disconnected' });
     },
@@ -530,8 +537,12 @@ export function createRadioEventMap({
       if (typeof freqData.radioMode === 'string' && freqData.radioMode.trim()) {
         radioDispatch({ type: 'voiceRadioModeChanged', payload: freqData.radioMode });
       }
-      logger.debug('Frequency changed, clearing local slot history', { frequency: freqData.frequency });
-      slotPacksDispatch({ type: 'CLEAR_DATA' });
+      // The server owns the decode history and announces every clear with
+      // slotPacksReset; a frequency event alone never discards it.
+      if (!serverAnnouncesSlotPackClears) {
+        logger.debug('Frequency changed on a legacy server, clearing local slot history', { frequency: freqData.frequency });
+        slotPacksDispatch({ type: 'CLEAR_DATA' });
+      }
     },
     pttStatusChanged: (data: unknown) => {
       const pttData = data as { isTransmitting: boolean; operatorIds: string[] };
@@ -570,9 +581,12 @@ export function createRadioEventMap({
     handshakeComplete: async (data: unknown) => {
       const handshakeData = data as {
         finalSelectedOperatorId?: string | null;
+        supportedFeatures?: unknown;
       };
       logger.info('Handshake complete', handshakeData);
       handshakeCompleted = true;
+      serverAnnouncesSlotPackClears = Array.isArray(handshakeData.supportedFeatures)
+        && handshakeData.supportedFeatures.includes(SLOT_PACKS_RESET_ON_CLEAR_FEATURE);
       connectionDispatch({ type: 'handshakeComplete' });
       if (Object.prototype.hasOwnProperty.call(handshakeData, 'finalSelectedOperatorId')) {
         const finalSelectedOperatorId = handshakeData.finalSelectedOperatorId ?? null;

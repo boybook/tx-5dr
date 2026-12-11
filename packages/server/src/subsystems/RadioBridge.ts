@@ -75,6 +75,12 @@ export class RadioBridge {
   private restoreStartInProgress = false;
   private frequencyEventTail: Promise<void> = Promise.resolve();
   private latestFrequencyRevision = 0;
+  /**
+   * Logical frequency and mode the in-memory decode history belongs to. The
+   * history is cleared only when a published operating state moves away from
+   * it, never merely because a frequency event arrived.
+   */
+  private decodeHistoryKey: { frequency: number; mode: string } | null = null;
   private recoveryStop: Promise<void> = Promise.resolve();
   private leaseRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
   private leaseRecoveryAttempt = 0;
@@ -226,8 +232,13 @@ export class RadioBridge {
               await this.persistFrequencyInfo(frequencyInfo);
             }
 
-            slotPackManager.clearInMemory();
-            logger.debug('Cleared historical decode data');
+            if (this.moveDecodeHistoryKey(frequencyInfo)) {
+              slotPackManager.clearInMemory();
+              logger.debug('Cleared historical decode data after a logical frequency change', {
+                frequency: frequencyInfo.frequency,
+                mode: frequencyInfo.mode,
+              });
+            }
 
             engineEmitter.emit('frequencyChanged', {
               frequency: frequencyInfo.frequency,
@@ -358,6 +369,14 @@ export class RadioBridge {
     } else {
       this.deps.operatorManager.cancelRadioRecovery?.();
     }
+  }
+
+  /** Record the operating state the decode history belongs to; true when it changed. */
+  private moveDecodeHistoryKey(frequencyInfo: { frequency: number; mode: string }): boolean {
+    const previous = this.decodeHistoryKey;
+    this.decodeHistoryKey = { frequency: frequencyInfo.frequency, mode: frequencyInfo.mode };
+    return previous !== null
+      && (previous.frequency !== frequencyInfo.frequency || previous.mode !== frequencyInfo.mode);
   }
 
   private resolveFrequencyInfo(

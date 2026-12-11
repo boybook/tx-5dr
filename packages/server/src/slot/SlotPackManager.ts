@@ -22,6 +22,8 @@ export interface SlotPackManagerEvents {
    * 「自己/其他 operator 的 TX echo 写入当前 TX 槽」当作「上一 RX 槽的晚到解码」。
    */
   'slotPackDecodeUpdated': (slotPack: SlotPack) => void;
+  /** The in-memory history was discarded; clients must drop their copies. */
+  'slotPacksCleared': () => void;
 }
 
 type SlotPackPersistenceLike = Pick<
@@ -79,6 +81,7 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
     this.decodeWindowCompletions.clear();
     this.lastSlotPack = null;
     this.lastClearTimestamp = this.now();
+    this.emit('slotPacksCleared');
   }
 
   /**

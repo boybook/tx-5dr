@@ -180,6 +180,14 @@ export class ClockCoordinator {
       engineEmitter.emit('slotPackUpdated', slotPack as any);
     });
 
+    // A cleared history is published as an empty replacement through the
+    // reset protocol, so every client drops its copy at the same moment the
+    // server does. Clients never infer a clear from other events.
+    this.lm.listen(slotPackManager, 'slotPacksCleared', () => {
+      engineEmitter.emit('slotPacksReset', { phase: 'start' });
+      engineEmitter.emit('slotPacksReset', { phase: 'complete' });
+    });
+
     // 晚到解码重决策订阅 decode-only 事件，避免被 addTransmissionFrame 的 TX echo
     // slotPackUpdated 错误触发（会把当前 TX 槽的 slotPack 当成上一 RX 槽喂给
     // standard-qso，污染 QSO 上下文——见 2026-04-19 BG5DRB 事故）。

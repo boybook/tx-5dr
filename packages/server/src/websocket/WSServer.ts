@@ -2,7 +2,7 @@
 // WebSocket服务器 - 事件处理和消息传递需要使用any类型以保持灵活性
 
 import { RttyPlayMessageSchema, RttyTxAppendSchema, RttyTxRetractSchema } from '@tx5dr/contracts';
-import { ServerMessageKey, WSMessageType, RadioConnectionStatus, UserRole, WriteCapabilityPayloadSchema, WriteCapabilityGroupPayloadSchema, SetSplitFrequencyPayloadSchema, TuneToneStartPayloadSchema, SstvTxStartCommandSchema, SstvTxCancelCommandSchema, FaxCalibrationSetCommandSchema, FaxCalibrationResetCommandSchema, SpectrumViewportSchema, SLOT_PACK_HISTORY_LIMIT, type AppAction, type AppSubject } from '@tx5dr/contracts';
+import { ServerMessageKey, WSMessageType, RadioConnectionStatus, UserRole, WriteCapabilityPayloadSchema, WriteCapabilityGroupPayloadSchema, SetSplitFrequencyPayloadSchema, TuneToneStartPayloadSchema, SstvTxStartCommandSchema, SstvTxCancelCommandSchema, FaxCalibrationSetCommandSchema, FaxCalibrationResetCommandSchema, SpectrumViewportSchema, SLOT_PACK_HISTORY_LIMIT, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, type AppAction, type AppSubject } from '@tx5dr/contracts';
 import type {
   ClockStatusSummary,
   DecodeErrorInfo,
@@ -581,6 +581,10 @@ export class WSServer extends WSMessageHandler {
 
     this.digitalRadioEngine.on('slotPackUpdated', async (slotPack) => {
       await this.broadcastSlotPackUpdated(slotPack);
+    });
+
+    this.digitalRadioEngine.on('slotPacksReset', (data) => {
+      this.broadcast(WSMessageType.SLOT_PACKS_RESET, data);
     });
 
     this.spectrumCoordinator.on('frame', (frame) => {
@@ -3418,6 +3422,7 @@ export class WSServer extends WSMessageHandler {
           'handshakeProtocol',
           'spectrumSubscriptions',
           'selectedOperatorScopedAnalysis',
+          SLOT_PACKS_RESET_ON_CLEAR_FEATURE,
         ],
         finalEnabledOperatorIds,
         finalSelectedOperatorId,

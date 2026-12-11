@@ -1366,6 +1366,14 @@ export const WSServerHandshakeCompleteMessageSchema = WSBaseMessageSchema.extend
   }),
 });
 
+/**
+ * Handshake feature: the server announces every discard of its decode history
+ * with a `slotPacksReset` start/complete pair, so clients must not clear their
+ * slot history on `frequencyChanged`. Clients of servers without it keep the
+ * older clear-on-frequency-change behaviour.
+ */
+export const SLOT_PACKS_RESET_ON_CLEAR_FEATURE = 'slotPacksResetOnClear';
+
 export const WSSlotPacksResetMessageSchema = WSBaseMessageSchema.extend({
   type: z.literal(WSMessageType.SLOT_PACKS_RESET),
   data: z.object({

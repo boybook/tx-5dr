@@ -571,4 +571,45 @@ describe('RadioBridge', () => {
       revision: 2,
     }));
   });
+
+  it('clears decode history only when the published logical frequency or mode moves', async () => {
+    const radioManager = createRadioManagerStub();
+    const engineEmitter = new EventEmitter();
+    const frequencyChanged = vi.fn();
+    engineEmitter.on('frequencyChanged', frequencyChanged);
+    vi.spyOn(ConfigManager.getInstance(), 'updateLastSelectedFrequency').mockResolvedValue();
+    const clearInMemory = vi.fn();
+    let modeName = 'FT8';
+    const bridge = new RadioBridge({
+      engineEmitter: engineEmitter as any,
+      radioManager: radioManager as any,
+      frequencyManager: { getPresets: vi.fn().mockReturnValue([]) } as any,
+      slotPackManager: { clearInMemory } as any,
+      operatorManager: { stopAllOperators: vi.fn() } as any,
+      getTransmissionPipeline: () => ({ getIsPTTActive: vi.fn().mockReturnValue(false) } as any),
+      getEngineLifecycle: () => ({ getIsRunning: vi.fn().mockReturnValue(false) } as any),
+      getEngineMode: () => 'digital',
+      getCurrentModeName: () => modeName,
+    });
+    bridge.setupListeners();
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Baseline, then republished snapshots and mismatch echoes of the same
+    // frequency: the operating state did not move, so history is kept.
+    radioManager.emit('radioFrequencyChanged', 14_074_000, { revision: 1, confirmation: 'confirmed', source: 'bootstrap' });
+    radioManager.emit('radioFrequencyChanged', 14_074_000, { revision: 2, confirmation: 'confirmed', source: 'program' });
+    radioManager.emit('radioFrequencyChanged', 14_074_000, { revision: 3, confirmation: 'mismatch', source: 'program' });
+    await settle();
+    expect(frequencyChanged).toHaveBeenCalledTimes(3);
+    expect(clearInMemory).not.toHaveBeenCalled();
+
+    radioManager.emit('radioFrequencyChanged', 7_074_000, { revision: 4, confirmation: 'confirmed', source: 'radio' });
+    await settle();
+    expect(clearInMemory).toHaveBeenCalledTimes(1);
+
+    modeName = 'FT4';
+    radioManager.emit('radioFrequencyChanged', 7_074_000, { revision: 5, confirmation: 'confirmed', source: 'program' });
+    await settle();
+    expect(clearInMemory).toHaveBeenCalledTimes(2);
+  });
 });
