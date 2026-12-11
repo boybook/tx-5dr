@@ -1,6 +1,7 @@
 /**
- * HeroUI v2 theme colors. Kept equal to the TX-5DR tokens in
- * src/styles/tokens.css by src/styles/tokens.test.ts; remove with HeroUI v2.
+ * HeroUI theme colors, passed to the HeroUI plugin by tailwind.config.js.
+ * The plugin theme (packages/plugin-api/src/ui/theme.ts) follows the primary
+ * colors; its theme.test.ts checks them against this file.
  */
 module.exports = {
   light: {

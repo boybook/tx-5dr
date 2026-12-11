@@ -101,45 +101,12 @@ when its element is offscreen or the document is hidden, and resumes when both
 are visible. Pausing drawing does not stop data synchronization or discard
 camera state.
 
-## Styles: HeroUI v2 and v3 together
+## Theme colors
 
-During the HeroUI v3 migration both generations ship in the web bundle: v2 as
-`@heroui/react`, v3 under the alias `@heroui-v3/react`. Every entry imports
-`styles/global.ts`, which loads two separately built stylesheets in this order:
-
-1. `styles/heroui-v3.css`: the v3 component CSS, compiled against the v3 theme.
-   It emits no utilities and no preflight.
-2. `index.css`: Tailwind, the v2 plugin (`tailwind.config.js` through
-   `@config`) and the app's own CSS.
-
-They are separate builds because the two generations give the same Tailwind
-color names different meanings. v2 `bg-overlay` is the black modal backdrop,
-v3 `bg-overlay` is the popover surface. v2 `bg-default` is a zinc-300 fill, v3
-`bg-default` a light one. One build can hold only one meaning, and v2's own
-components need theirs.
-
-The two builds share only raw custom properties, whose names do not overlap:
-v2 uses `--heroui-*`, v3 uses unprefixed names. Where both emit the same
-Tailwind theme variable (for example `--radius-lg`), the values are equal and
-`index.css` wins because it loads later. The v3 sheet leaves out the v3
-global border-color reset and the v3 `dark` variant, which also follows the
-system color scheme. Theme switching stays class-based (`light`/`dark` on
-`<html>` and `<body>`), and both generations read it. v3 overlays sit at
-z-index 100000, above every v2 overlay, so do not open a v2 popover inside a
-v3 modal.
-
-`styles/tokens.css` holds the brand colors as `--tx-*` tokens: accent,
-background, foreground, surfaces, muted, separator and status colors. It maps
-them onto the v3 variables. v2 keeps its own copy in `heroui-v2-themes.cjs`,
-and `styles/tokens.test.ts` keeps the two equal. The plugin theme that the
+The HeroUI theme colors live in `packages/web/heroui-v2-themes.cjs`, which
+`tailwind.config.js` passes to the HeroUI plugin. The plugin theme that the
 Host injects into plugin pages (`packages/plugin-api/src/ui/theme.ts`) takes
-its primary colors from the accent token; its own test checks that. App code that adopts v3
-classes may use the v3 color names v2 does not use (`surface`, `muted`,
-`accent`, `separator`, `default-soft` and others, registered in `index.css`).
-The shared names keep their v2 meaning until v2 is removed.
-
-`dev/heroui-coexistence.html` shows both generations side by side on the Vite
-dev server (`?theme=dark` for dark). It is not a build input.
+its primary colors from the same file; `theme.test.ts` there checks it.
 
 ## Guard checks
 
@@ -161,9 +128,7 @@ dev server (`?theme=dark` for dark). It is not a build input.
 - `store/__tests__/radioStore.spectrumSession.test.ts`: unchanged session state
   keeps its reference.
 - `test/reactAriaUseId.test.tsx`: react-aria ids register once across
-  re-renders (fails if the `@react-aria/utils` resolution is lost).
-- `styles/tokens.test.ts`: the `--tx-*` tokens equal the colors HeroUI v2
-  renders.
+  re-renders (fails if the dependency patch is lost).
 
 All paths above are relative to `packages/web/src`. Browser performance records
 must identify the workload, source revision, viewport and development/production

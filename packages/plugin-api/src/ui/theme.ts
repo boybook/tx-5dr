@@ -1,7 +1,7 @@
 /**
  * Shared Host theme CSS and the source for the SDK token reference.
- * The primary colors follow the Host accent (`--tx-accent` in the web app's
- * src/styles/tokens.css); theme.test.ts keeps them equal.
+ * The primary colors follow the Host theme (packages/web/heroui-v2-themes.cjs);
+ * theme.test.ts keeps them equal.
  */
 export function getPluginThemeCss(theme: 'dark' | 'light'): string {
   const dark = theme === 'dark';

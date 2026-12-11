@@ -1079,36 +1079,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@heroui-v3/react@npm:@heroui/react@3.2.9":
-  version: 3.2.9
-  resolution: "@heroui/react@npm:3.2.9"
-  dependencies:
-    "@heroui/styles": "npm:3.2.9"
-    input-otp: "npm:1.5.0"
-    tailwind-variants: "npm:4.1.0"
-  peerDependencies:
-    "@internationalized/date": ^3.12.4
-    react: ">=19.0.0"
-    react-aria: ^3.54.0
-    react-aria-components: ^1.23.0
-    react-dom: ">=19.0.0"
-    tailwindcss: ">=4.0.0"
-  checksum: 10c0/259b3b42e57a1f12fded931be068323552a109c8e0607bf569919fda5e1d621a6b8c6b27041813780dee4a1b98ca47a2b8f5546346a3ba7ad0a3a65fef8b1da4
-  languageName: node
-  linkType: hard
-
-"@heroui-v3/styles@npm:@heroui/styles@3.2.9, @heroui/styles@npm:3.2.9":
-  version: 3.2.9
-  resolution: "@heroui/styles@npm:3.2.9"
-  dependencies:
-    tailwind-variants: "npm:4.1.0"
-    tw-animate-css: "npm:1.4.0"
-  peerDependencies:
-    tailwindcss: ">=4.0.0"
-  checksum: 10c0/b030d53cc679ff540d10cf7e4a6f22e666fc5fb0415132cb0bc620f5cf857ddf69956b81be6595221aee3de9eddbc3ccfc3b0051e20b733b356ae4de4f95b6a5
-  languageName: node
-  linkType: hard
-
 "@heroui/accordion@npm:2.2.29":
   version: 2.2.29
   resolution: "@heroui/accordion@npm:2.2.29"
@@ -6328,13 +6298,10 @@ __metadata:
     "@fortawesome/free-solid-svg-icons": "npm:^6.7.2"
     "@fortawesome/react-fontawesome": "npm:^0.2.2"
     "@heroicons/react": "npm:^2.2.0"
-    "@heroui-v3/react": "npm:@heroui/react@3.2.9"
-    "@heroui-v3/styles": "npm:@heroui/styles@3.2.9"
     "@heroui/react": "npm:2.8.10"
     "@heroui/system": "npm:2.4.28"
     "@heroui/theme": "npm:2.4.26"
     "@heroui/toast": "npm:2.0.22"
-    "@internationalized/date": "npm:^3.12.4"
     "@tailwindcss/postcss": "npm:^4.3.5"
     "@tanstack/react-virtual": "npm:^3.13.23"
     "@testing-library/dom": "npm:^10.4.0"
@@ -6355,8 +6322,6 @@ __metadata:
     postcss: "npm:^8.5.3"
     qrcode.react: "npm:^4.2.0"
     react: "npm:^19.3.1"
-    react-aria: "npm:3.54.0"
-    react-aria-components: "npm:1.23.0"
     react-color-palette: "npm:^7.3.0"
     react-dom: "npm:^19.3.1"
     react-globe.gl: "npm:^2.32.0"
@@ -9371,16 +9336,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"input-otp@npm:1.5.0":
-  version: 1.5.0
-  resolution: "input-otp@npm:1.5.0"
-  peerDependencies:
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0.0 || ^19.0.0-rc
-  checksum: 10c0/08e43da5f654a5b93051c92c83a9af6aed8313b218488de41ddb099947e2c9cf6c42e295beb9ad05473e8d1713af64f85fae9185ee0139368702f8a5527b8334
-  languageName: node
-  linkType: hard
-
 "internmap@npm:1 - 2":
   version: 2.0.3
   resolution: "internmap@npm:2.0.3"
@@ -12161,13 +12116,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tailwind-variants@npm:4.1.0":
-  version: 4.1.0
-  resolution: "tailwind-variants@npm:4.1.0"
-  checksum: 10c0/1802d2244b0f37b81643ed3e5b87c2ba098b5d95dd804a8213d99d190e8b23fa09b8d48cbfa358fd2728ac1b847a230a63c655900e50bd13d2ba8443bd099e6e
-  languageName: node
-  linkType: hard
-
 "tailwindcss@npm:4.3.5, tailwindcss@npm:^4.3.5":
   version: 4.3.5
   resolution: "tailwindcss@npm:4.3.5"
@@ -12535,13 +12483,6 @@ __metadata:
   bin:
     turbo: bin/turbo
   checksum: 10c0/f1dca8a1814c8f2df01cb774055549feaea66281606e69a6cf7ad216c8ac2f02e08a3ca7eeefe03c1b9c5be3f99b0608012b7299c779cd5ec930bf825804255c
-  languageName: node
-  linkType: hard
-
-"tw-animate-css@npm:1.4.0":
-  version: 1.4.0
-  resolution: "tw-animate-css@npm:1.4.0"
-  checksum: 10c0/6cfbc19ccc73883ec80ef1f9147f43e736cb01ee99c8172968b37eb81b720523d30e38b1a96aef92db3c586d864204db5510b51744ddacbbf0ad8e3c7fb56ec7
   languageName: node
   linkType: hard
 

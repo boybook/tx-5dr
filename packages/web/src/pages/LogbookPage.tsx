@@ -7,7 +7,7 @@ import { useTheme } from '../hooks/useTheme';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import LogbookViewer from '../components/logbook/LogbookViewer';
 import { useTranslation } from 'react-i18next';
-import '../styles/global';
+import '../index.css';
 import { createLogger } from '../utils/logger';
 import { useViewportHeightCssVar } from '../hooks/useViewportHeight';
 import { useLanguage } from '../hooks/useLanguage';

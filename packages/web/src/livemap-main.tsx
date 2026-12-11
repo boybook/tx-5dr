@@ -5,7 +5,7 @@ import { HeroUIProvider } from '@heroui/react';
 import { configureApi } from '@tx5dr/core';
 import { getApiBaseUrl } from './utils/config';
 import { LiveMapPage } from './pages/LiveMapPage';
-import './styles/global';
+import './index.css';
 
 configureApi(getApiBaseUrl());
 

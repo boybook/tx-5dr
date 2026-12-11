@@ -7,7 +7,7 @@ import { ToastProvider } from '@heroui/toast';
 import { configureApi } from '@tx5dr/core';
 import { getApiBaseUrl } from './utils/config';
 import App from './App';
-import './styles/global';
+import './index.css';
 
 // 配置API基础URL
 configureApi(getApiBaseUrl());
