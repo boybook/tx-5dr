@@ -59,14 +59,13 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
 
           <div className="flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
             <Button
-              color="primary"
-              variant="flat"
-              startContent={<FontAwesomeIcon icon={faRotateRight} />}
+              variant="secondary"
               onPress={this.handleRetry}
             >
+              <FontAwesomeIcon icon={faRotateRight} />
               {i18n.t('common:appError.retry')}
             </Button>
-            <Button variant="light" onPress={() => window.location.reload()}>
+            <Button variant="ghost" onPress={() => window.location.reload()}>
               {i18n.t('common:appError.refresh')}
             </Button>
           </div>

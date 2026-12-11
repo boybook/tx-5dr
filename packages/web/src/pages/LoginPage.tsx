@@ -56,11 +56,11 @@ const DesktopStationFooter: React.FC = () => {
       </span>
       <Button
         size="sm"
-        variant="light"
+        variant="ghost"
         className="shrink-0 text-muted"
-        startContent={<FontAwesomeIcon icon={faSliders} className="text-[11px]" />}
         onPress={() => void openStationManager()}
       >
+        <FontAwesomeIcon icon={faSliders} className="text-[11px]" />
         {t('tag.manage')}
       </Button>
     </div>

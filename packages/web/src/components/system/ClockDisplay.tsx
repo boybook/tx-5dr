@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, Switch, Tooltip } from '@heroui/react';
+import { Button, InputGroup, Label, Popover, Spinner, Switch, TextField, Tooltip } from '@heroui/react';
 import type { ClockStatusDetail, ClockStatusSummary } from '@tx5dr/contracts';
 import { UserRole } from '@tx5dr/contracts';
 import { ApiError, api } from '@tx5dr/core';
@@ -238,116 +238,133 @@ export const ClockDisplay: React.FC = () => {
   const autoApplyEnabled = detail?.autoApplyOffset ?? false;
 
   return (
-    <Popover isOpen={isOpen} onOpenChange={setIsOpen} placement="bottom-end">
-      <Tooltip content={tooltipContent} placement="bottom" isDisabled={isOpen}>
-        <div>
-          <PopoverTrigger>{clockElement}</PopoverTrigger>
-        </div>
+    <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
+      {/*
+        The tooltip sits on a wrapper around the popover trigger instead of sharing
+        one element with it, and is off while the popover is open.
+      */}
+      <Tooltip delay={300} isDisabled={isOpen}>
+        <Tooltip.Trigger role="presentation" tabIndex={-1}>
+          <Popover.Trigger tabIndex={0}>{clockElement}</Popover.Trigger>
+        </Tooltip.Trigger>
+        <Tooltip.Content placement="bottom">{tooltipContent}</Tooltip.Content>
       </Tooltip>
-      <PopoverContent className="w-80 p-3">
-        <div className="flex flex-col gap-3">
-          <div className="text-sm font-medium">{t('clock.title')}</div>
+      <Popover.Content placement="bottom end" className="w-80">
+        <Popover.Dialog aria-label={t('clock.title')} className="p-3">
+          <div className="flex flex-col gap-3">
+            <div className="text-sm font-medium">{t('clock.title')}</div>
 
-          {feedback && (
-            <div className={`text-xs px-2 py-1.5 rounded-md ${
-              feedback.type === 'success'
-                ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft/10 dark:text-success'
-                : 'bg-danger-soft text-danger-soft-foreground dark:bg-danger-soft/10 dark:text-danger'
-            }`}>
-              {feedback.message}
-            </div>
-          )}
-
-          <div className="flex flex-col gap-1 text-xs text-muted">
-            {!connectionState.isConnected && (
-              <div className="text-warning-soft-foreground dark:text-warning">{t('clock.unavailable')}</div>
-            )}
-            <div className="flex justify-between gap-2">
-              <span>{t('clock.measuredOffset')}</span>
-              <span className="font-mono">{measuredOffsetLabel}</span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span>{t('clock.appliedOffset')}</span>
-              <span className="font-mono">{formatOffset(appliedOffset)}ms</span>
-            </div>
-            {lastSyncLabel && (
-              <div className="flex justify-between gap-2">
-                <span>{t('clock.lastSync')}</span>
-                <span className="text-right">{lastSyncLabel}</span>
+            {feedback && (
+              <div className={`text-xs px-2 py-1.5 rounded-md ${
+                feedback.type === 'success'
+                  ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft/10 dark:text-success'
+                  : 'bg-danger-soft text-danger-soft-foreground dark:bg-danger-soft/10 dark:text-danger'
+              }`}>
+                {feedback.message}
               </div>
             )}
-            {detail?.errorMessage && (
-              <div className="text-danger">{t('clock.error', { message: detail.errorMessage })}</div>
+
+            <div className="flex flex-col gap-1 text-xs text-muted">
+              {!connectionState.isConnected && (
+                <div className="text-warning-soft-foreground dark:text-warning">{t('clock.unavailable')}</div>
+              )}
+              <div className="flex justify-between gap-2">
+                <span>{t('clock.measuredOffset')}</span>
+                <span className="font-mono">{measuredOffsetLabel}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>{t('clock.appliedOffset')}</span>
+                <span className="font-mono">{formatOffset(appliedOffset)}ms</span>
+              </div>
+              {lastSyncLabel && (
+                <div className="flex justify-between gap-2">
+                  <span>{t('clock.lastSync')}</span>
+                  <span className="text-right">{lastSyncLabel}</span>
+                </div>
+              )}
+              {detail?.errorMessage && (
+                <div className="text-danger">{t('clock.error', { message: detail.errorMessage })}</div>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-separator px-3 py-2">
+              <Switch
+                size="sm"
+                isSelected={autoApplyEnabled}
+                onChange={handleAutoApplyChange}
+                isDisabled={isLoadingDetail || isSaving || isMeasuring || isUpdatingAutoApply || !connectionState.isConnected}
+              >
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+                <Switch.Content>
+                  <Label className="text-xs font-medium">{t('clock.autoApplyNtp')}</Label>
+                </Switch.Content>
+              </Switch>
+            </div>
+
+            <div className="flex gap-1.5">
+              <Button
+                size="sm"
+                variant="tertiary"
+                onPress={handleMeasure}
+                isPending={isMeasuring}
+                isDisabled={!connectionState.isConnected || isLoadingDetail || isSaving}
+                className="flex-1"
+              >
+                {isMeasuring && <Spinner size="sm" color="current" />}
+                {t('clock.measure')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={handleApplyMeasured}
+                isDisabled={
+                  isLoadingDetail
+                  || isSaving
+                  || isMeasuring
+                  || !detail
+                  || (detail.syncState !== 'synced' && detail.syncState !== 'stale')
+                }
+                className="flex-1"
+              >
+                {t('clock.applyNtp')}
+              </Button>
+            </div>
+
+            <div className="flex gap-1.5 items-end">
+              <TextField
+                type="number"
+                className="min-w-0 flex-1"
+                value={manualOffset}
+                onChange={setManualOffset}
+                isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
+              >
+                <Label className="text-xs">{t('clock.manualOffset')}</Label>
+                <InputGroup>
+                  <InputGroup.Input className="text-right font-mono" />
+                  <InputGroup.Suffix>
+                    <span className="text-xs text-muted/75">ms</span>
+                  </InputGroup.Suffix>
+                </InputGroup>
+              </TextField>
+              <Button
+                size="sm"
+                variant="tertiary"
+                onPress={handleSetManual}
+                isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
+                className="shrink-0"
+              >
+                {t('clock.apply')}
+              </Button>
+            </div>
+
+            {isLoadingDetail && (
+              <div className="text-xs text-muted/75">{t('clock.loading')}</div>
             )}
           </div>
-
-          <div className="rounded-lg border border-separator px-3 py-2">
-            <Switch
-              size="sm"
-              isSelected={autoApplyEnabled}
-              onValueChange={handleAutoApplyChange}
-              isDisabled={isLoadingDetail || isSaving || isMeasuring || isUpdatingAutoApply || !connectionState.isConnected}
-            >
-              <span className="text-xs font-medium">{t('clock.autoApplyNtp')}</span>
-            </Switch>
-          </div>
-
-          <div className="flex gap-1.5">
-            <Button
-              size="sm"
-              variant="flat"
-              onPress={handleMeasure}
-              isLoading={isMeasuring}
-              isDisabled={!connectionState.isConnected || isLoadingDetail || isSaving}
-              className="flex-1"
-            >
-              {t('clock.measure')}
-            </Button>
-            <Button
-              size="sm"
-              color="primary"
-              variant="flat"
-              onPress={handleApplyMeasured}
-              isDisabled={
-                isLoadingDetail
-                || isSaving
-                || isMeasuring
-                || !detail
-                || (detail.syncState !== 'synced' && detail.syncState !== 'stale')
-              }
-              className="flex-1"
-            >
-              {t('clock.applyNtp')}
-            </Button>
-          </div>
-
-          <div className="flex gap-1.5 items-end">
-            <Input
-              size="sm"
-              type="number"
-              label={t('clock.manualOffset')}
-              value={manualOffset}
-              onValueChange={setManualOffset}
-              endContent={<span className="text-xs text-muted/75">ms</span>}
-              classNames={{ input: 'text-right font-mono' }}
-              isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
-            />
-            <Button
-              size="sm"
-              variant="flat"
-              onPress={handleSetManual}
-              isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
-              className="shrink-0"
-            >
-              {t('clock.apply')}
-            </Button>
-          </div>
-
-          {isLoadingDetail && (
-            <div className="text-xs text-muted/75">{t('clock.loading')}</div>
-          )}
-        </div>
-      </PopoverContent>
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 };

@@ -33,10 +33,10 @@ const AdminServerHealthButton: React.FC = () => {
 
   return (
     <>
-      <Tooltip content={t('serverHealth.tooltip')} placement="bottom">
+      <Tooltip delay={300}>
         <Button
           isIconOnly
-          variant="light"
+          variant="ghost"
           size="sm"
           onPress={() => setIsOpen(true)}
           aria-label={t('serverHealth.tooltip')}
@@ -52,6 +52,7 @@ const AdminServerHealthButton: React.FC = () => {
             />
           )}
         </Button>
+        <Tooltip.Content placement="bottom">{t('serverHealth.tooltip')}</Tooltip.Content>
       </Tooltip>
 
       <ServerHealthModal

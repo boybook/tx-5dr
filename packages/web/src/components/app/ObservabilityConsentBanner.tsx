@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@heroui/react';
+import { Button, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChartLine } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
@@ -98,20 +98,22 @@ export function ObservabilityConsentBanner({ enabled }: ObservabilityConsentBann
         <div className="flex shrink-0 flex-row justify-end gap-2 self-end lg:self-auto">
           <Button
             size="sm"
-            variant="flat"
+            variant="tertiary"
             onPress={() => void saveChoice(false)}
             isDisabled={isSaving}
-            isLoading={pendingChoice === 'decline'}
+            isPending={pendingChoice === 'decline'}
           >
+            {pendingChoice === 'decline' && <Spinner size="sm" color="current" />}
             {t('system.anonymousTelemetryDecline')}
           </Button>
           <Button
             size="sm"
-            color="primary"
+            variant="primary"
             onPress={() => void saveChoice(true)}
             isDisabled={isSaving}
-            isLoading={pendingChoice === 'accept'}
+            isPending={pendingChoice === 'accept'}
           >
+            {pendingChoice === 'accept' && <Spinner size="sm" color="current" />}
             {t('system.anonymousTelemetryAccept')}
           </Button>
         </div>

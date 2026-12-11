@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Avatar, Button, Card, CardBody, CardHeader, Chip } from '@heroui/react';
+import { Avatar, Button, Card, Chip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
 import { useSponsors, type Sponsor, type SponsorTier } from '../../hooks/useSponsors';
@@ -8,12 +8,22 @@ import { openExternal } from '../../utils/openExternal';
 
 const TIER_ORDER: SponsorTier[] = ['gold', 'silver', 'bronze', 'individual'];
 
-const TIER_COLORS: Record<SponsorTier, 'warning' | 'default' | 'primary' | 'secondary'> = {
+// HeroUI v3 chips have no secondary (purple) colour; bronze falls back to default.
+const TIER_COLORS: Record<SponsorTier, 'warning' | 'default' | 'accent'> = {
   gold: 'warning',
   silver: 'default',
-  bronze: 'secondary',
-  individual: 'primary',
+  bronze: 'default',
+  individual: 'accent',
 };
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('')
+    .slice(0, 2);
+}
 
 const SPONSOR_URL = 'https://github.com/boybook/tx-5dr#-sponsor';
 
@@ -38,12 +48,12 @@ export const SponsorList: React.FC = () => {
   const isEmpty = !loading && sponsors.length === 0;
 
   return (
-    <Card shadow="none">
-      <CardHeader className="flex flex-col items-start gap-1 px-6 pt-5 pb-2">
+    <Card className="gap-0 p-0 shadow-none">
+      <Card.Header className="flex flex-col items-start gap-1 px-6 pt-5 pb-2">
         <h2 className="text-lg font-semibold text-foreground">{t('sponsors.title')}</h2>
         <p className="text-xs text-muted">{t('sponsors.subtitle')}</p>
-      </CardHeader>
-      <CardBody className="gap-5 px-6 pb-5">
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-5 px-6 pb-5">
         {loading && (
           <p className="text-sm text-muted">{t('loading')}</p>
         )}
@@ -52,8 +62,7 @@ export const SponsorList: React.FC = () => {
           <div className="flex flex-col items-center gap-3 py-6">
             <p className="text-sm text-muted">{t('sponsors.empty')}</p>
             <Button
-              color="primary"
-              variant="flat"
+              variant="secondary"
               size="sm"
               onPress={() => openExternal(SPONSOR_URL)}
             >
@@ -76,12 +85,10 @@ export const SponsorList: React.FC = () => {
                     key={`${tier}-${sponsor.name}-${idx}`}
                     className="flex items-start gap-3"
                   >
-                    <Avatar
-                      src={sponsor.avatar}
-                      name={sponsor.name}
-                      size="md"
-                      className="shrink-0"
-                    />
+                    <Avatar size="md" className="shrink-0">
+                      {sponsor.avatar ? <Avatar.Image src={sponsor.avatar} alt={sponsor.name} /> : null}
+                      <Avatar.Fallback>{initials(sponsor.name)}</Avatar.Fallback>
+                    </Avatar>
                     <div className="flex flex-col flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         {sponsor.url ? (
@@ -100,8 +107,10 @@ export const SponsorList: React.FC = () => {
                           <span className="text-foreground font-medium">{sponsor.name}</span>
                         )}
                         {sponsor.amount && (
-                          <Chip size="sm" variant="flat" color={TIER_COLORS[tier]}>
-                            {sponsor.amount}
+                          <Chip size="sm" variant="soft" color={TIER_COLORS[tier]}>
+                            <Chip.Label>
+                              {sponsor.amount}
+                            </Chip.Label>
                           </Chip>
                         )}
                         <span className="text-xs text-muted/75">
@@ -120,7 +129,7 @@ export const SponsorList: React.FC = () => {
             </div>
           );
         })}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };

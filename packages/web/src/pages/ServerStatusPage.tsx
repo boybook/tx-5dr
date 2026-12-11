@@ -72,7 +72,7 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
   if (isConnecting && !connectError) {
     return (
       <div className="app-viewport-min-height w-full overflow-y-auto flex flex-col items-center justify-center gap-4 bg-background px-6 py-6">
-        <Spinner size="lg" color="primary" />
+        <Spinner size="lg" />
         <p className="text-muted text-sm">{t('common:serverStatus.connecting')}</p>
       </div>
     );
@@ -146,17 +146,14 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
           </p>
 
           <Button
-            color="primary"
-            variant="flat"
-            startContent={
-              isRetrying
-                ? <Spinner size="sm" color="current" />
-                : <FontAwesomeIcon icon={faRotateRight} />
-            }
+            variant="secondary"
             onPress={handleRetry}
             isDisabled={isRetrying}
             className="w-full sm:w-auto"
           >
+            {isRetrying
+              ? <Spinner size="sm" color="current" />
+              : <FontAwesomeIcon icon={faRotateRight} />}
             {isRetrying ? t('common:serverStatus.retrying') : t('common:serverStatus.originDenied.retry')}
           </Button>
         </main>
@@ -186,17 +183,14 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
 
         {/* 重试按钮 */}
         <Button
-          color="primary"
-          variant="flat"
-          startContent={
-            isRetrying
-              ? <Spinner size="sm" color="current" />
-              : <FontAwesomeIcon icon={faRotateRight} />
-          }
+          variant="secondary"
           onPress={handleRetry}
           isDisabled={isRetrying}
           className="w-full max-w-xs"
         >
+          {isRetrying
+            ? <Spinner size="sm" color="current" />
+            : <FontAwesomeIcon icon={faRotateRight} />}
           {isRetrying ? t('common:serverStatus.retrying') : t('common:serverStatus.retry')}
         </Button>
 

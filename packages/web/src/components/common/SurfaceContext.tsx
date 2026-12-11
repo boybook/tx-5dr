@@ -22,7 +22,7 @@ export function useSurface(): Surface {
   return useContext(SurfaceContext);
 }
 
-/** Card class names for the current surface: bordered on a panel, plain on a page. */
-export function useSurfaceCardClassNames(): { base?: string } {
-  return useSurface() === 'panel' ? { base: 'border border-separator bg-surface' } : {};
+/** Card class name for the current surface: bordered on a panel, plain on a page. */
+export function useSurfaceCardClassName(): string {
+  return useSurface() === 'panel' ? 'border border-separator bg-surface' : '';
 }

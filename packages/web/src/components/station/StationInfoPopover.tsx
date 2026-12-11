@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Popover, PopoverTrigger, PopoverContent, Button, Divider, Skeleton } from '@heroui/react';
+import { Popover, Button, Separator, Skeleton } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faRadio, faLocationDot, faPencil, faComputer, faTowerBroadcast, faSliders } from '@fortawesome/free-solid-svg-icons';
@@ -173,192 +173,191 @@ export const StationInfoPopover: React.FC = () => {
     : mapData?.type === 'grid' ? mapData.href : undefined;
 
   return (
-    <Popover placement="bottom-start" isOpen={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger>
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label={inDesktopShell ? `${kindLabel}: ${tagTitle}` : tagTitle ?? tagDetail ?? undefined}
-          className="flex max-w-[16rem] items-center gap-1.5 rounded-md bg-default px-2 py-1 text-xs
-                     cursor-pointer select-none transition-[background-color,transform] duration-150
-                     hover:bg-default-hover active:scale-[0.97] outline-hidden
-                     data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-focus focus-visible:ring-2 focus-visible:ring-focus"
-          onKeyDown={e => e.key === 'Enter' && setIsOpen(o => !o)}
-        >
-          <FontAwesomeIcon icon={kindIcon} className={`text-xs ${isRemote ? 'text-violet-500' : 'text-accent'}`} />
-          {tagTitle && (
-            <span className={`truncate text-foreground ${callsign ? 'font-bold' : 'font-medium'}`}>{tagTitle}</span>
-          )}
-          {tagDetail && (
-            <span className="shrink-0 text-muted/75 font-mono">{tagDetail}</span>
-          )}
-        </div>
-      </PopoverTrigger>
-      <PopoverContent>
-        <div className="p-3 w-72 max-h-[28rem] overflow-y-auto">
-          <div className="flex items-center gap-2 mb-2">
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${isRemote ? 'bg-violet-500/10 text-violet-500' : 'bg-accent/10 text-accent'}`}>
-              <FontAwesomeIcon icon={kindIcon} className="text-sm" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate">
-                {tagTitle && (
-                  <span className={`text-foreground text-sm mr-1 ${callsign ? 'font-bold' : 'font-semibold'}`}>{tagTitle}</span>
-                )}
-                {callsign && name && (
-                  <span className="text-muted text-xs">{name}</span>
-                )}
+    <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
+      {/* Popover.Trigger supplies the button role and Enter/Space handling. */}
+      <Popover.Trigger
+        tabIndex={0}
+        aria-label={inDesktopShell ? `${kindLabel}: ${tagTitle}` : tagTitle ?? tagDetail ?? undefined}
+        className="flex max-w-[16rem] items-center gap-1.5 rounded-md bg-default px-2 py-1 text-xs
+                   cursor-pointer select-none transition-[background-color,transform] duration-150
+                   hover:bg-default-hover active:scale-[0.97] outline-hidden
+                   data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-focus focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        <FontAwesomeIcon icon={kindIcon} className={`text-xs ${isRemote ? 'text-violet-500' : 'text-accent'}`} />
+        {tagTitle && (
+          <span className={`truncate text-foreground ${callsign ? 'font-bold' : 'font-medium'}`}>{tagTitle}</span>
+        )}
+        {tagDetail && (
+          <span className="shrink-0 text-muted/75 font-mono">{tagDetail}</span>
+        )}
+      </Popover.Trigger>
+      <Popover.Content placement="bottom start">
+        <Popover.Dialog aria-label={tagTitle ?? kindLabel} className="p-0">
+          <div className="p-3 w-72 max-h-[28rem] overflow-y-auto">
+            <div className="flex items-center gap-2 mb-2">
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${isRemote ? 'bg-violet-500/10 text-violet-500' : 'bg-accent/10 text-accent'}`}>
+                <FontAwesomeIcon icon={kindIcon} className="text-sm" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate">
+                  {tagTitle && (
+                    <span className={`text-foreground text-sm mr-1 ${callsign ? 'font-bold' : 'font-semibold'}`}>{tagTitle}</span>
+                  )}
+                  {callsign && name && (
+                    <span className="text-muted text-xs">{name}</span>
+                  )}
+                </div>
+                {inDesktopShell && <p className="truncate text-xs text-muted">{kindLabel}</p>}
               </div>
-              {inDesktopShell && <p className="truncate text-xs text-muted">{kindLabel}</p>}
+              {isAdmin && (
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="ghost"
+                  onPress={handleEdit}
+                  className="text-muted/75 hover:text-accent shrink-0"
+                >
+                  <FontAwesomeIcon icon={faPencil} className="text-xs" />
+                </Button>
+              )}
             </div>
-            {isAdmin && (
-              <Button
-                isIconOnly
-                size="sm"
-                variant="light"
-                onPress={handleEdit}
-                className="text-muted/75 hover:text-accent shrink-0"
+
+            {(qth?.location || qth?.grid) && (
+              <div className="flex items-center gap-1.5 text-xs text-muted mb-2">
+                <FontAwesomeIcon icon={faLocationDot} className="text-xs shrink-0" />
+                <span>
+                  {qth?.location}
+                  {qth?.location && qth?.grid && ' · '}
+                  {qth?.grid && (
+                    <a
+                      href={`https://www.qrz.com/gridmapper?grid=${qth.grid}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent hover:underline"
+                    >
+                      {qth.grid}
+                    </a>
+                  )}
+                </span>
+              </div>
+            )}
+
+            {mapData && (
+              <a
+                href={mapHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block mb-2 overflow-hidden cursor-pointer rounded-lg"
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: CONTAINER_H,
+                }}
               >
-                <FontAwesomeIcon icon={faPencil} className="text-xs" />
+                {/* 3×3 瓦片背景 */}
+                <div style={{
+                  position: 'absolute',
+                  left: mapData.grid.gridLeft,
+                  top: mapData.grid.gridTop,
+                  width: CSS_TILE * 3,
+                  height: CSS_TILE * 3,
+                }}>
+                  {mapData.grid.tiles.map(tile => (
+                    <img
+                      key={tile.url}
+                      src={tile.url}
+                      alt=""
+                      style={{
+                        position: 'absolute',
+                        left: tile.left,
+                        top: tile.top,
+                        width: CSS_TILE,
+                        height: CSS_TILE,
+                        pointerEvents: 'none',
+                        userSelect: 'none',
+                      }}
+                      loading="lazy"
+                    />
+                  ))}
+                </div>
+
+                {/* 精确坐标：红点标记 */}
+                {mapData.type === 'point' && (
+                  <div style={{
+                    position: 'absolute',
+                    left: '50%',
+                    top: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: 10,
+                    height: 10,
+                    backgroundColor: '#e53935',
+                    borderRadius: '50%',
+                    border: '2px solid white',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
+                    pointerEvents: 'none',
+                  }} />
+                )}
+
+                {/* 网格模式：半透明矩形区域 */}
+                {mapData.type === 'grid' && (
+                  <div style={{
+                    position: 'absolute',
+                    left: mapData.rect.left,
+                    top: mapData.rect.top,
+                    width: mapData.rect.width,
+                    height: mapData.rect.height,
+                    backgroundColor: 'rgba(229, 57, 53, 0.25)',
+                    border: '2px solid rgba(229, 57, 53, 0.8)',
+                    pointerEvents: 'none',
+                  }} />
+                )}
+              </a>
+            )}
+
+            {description && (
+              <div className="prose prose-sm dark:prose-invert max-w-none text-xs text-muted leading-relaxed
+                              [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>h1]:text-sm [&>h2]:text-sm [&>h3]:text-xs">
+                <ReactMarkdown>{description}</ReactMarkdown>
+              </div>
+            )}
+
+            {(inDesktopShell || showVersion) && (
+              <>
+                <Separator className="my-2.5" />
+                <div className="flex flex-col gap-1.5">
+                  {inDesktopShell && (
+                    <InfoRow label={t('tag.connection')}>
+                      {/* The header already names the station when it has no callsign or name. */}
+                      {isRemote && desktopStation?.label && (callsign || name) ? `${kindLabel} · ${desktopStation.label}` : kindLabel}
+                    </InfoRow>
+                  )}
+                  {address && (
+                    <InfoRow label={t('tag.address')}><span className="font-mono">{address}</span></InfoRow>
+                  )}
+                  {showVersion && (
+                    <InfoRow label={t('tag.version')}>
+                      {version ?? <Skeleton className="ml-auto h-3 w-14 rounded-lg" />}
+                    </InfoRow>
+                  )}
+                </div>
+              </>
+            )}
+
+            {inDesktopShell && (
+              <Button
+                size="sm"
+                variant="tertiary"
+                fullWidth
+                className="mt-3"
+                onPress={handleManage}
+              >
+                <FontAwesomeIcon icon={faSliders} className="text-xs" />
+                {t('tag.manage')}
               </Button>
             )}
           </div>
-
-          {(qth?.location || qth?.grid) && (
-            <div className="flex items-center gap-1.5 text-xs text-muted mb-2">
-              <FontAwesomeIcon icon={faLocationDot} className="text-xs shrink-0" />
-              <span>
-                {qth?.location}
-                {qth?.location && qth?.grid && ' · '}
-                {qth?.grid && (
-                  <a
-                    href={`https://www.qrz.com/gridmapper?grid=${qth.grid}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent hover:underline"
-                  >
-                    {qth.grid}
-                  </a>
-                )}
-              </span>
-            </div>
-          )}
-
-          {mapData && (
-            <a
-              href={mapHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block mb-2 overflow-hidden cursor-pointer rounded-lg"
-              style={{
-                position: 'relative',
-                width: '100%',
-                height: CONTAINER_H,
-              }}
-            >
-              {/* 3×3 瓦片背景 */}
-              <div style={{
-                position: 'absolute',
-                left: mapData.grid.gridLeft,
-                top: mapData.grid.gridTop,
-                width: CSS_TILE * 3,
-                height: CSS_TILE * 3,
-              }}>
-                {mapData.grid.tiles.map(tile => (
-                  <img
-                    key={tile.url}
-                    src={tile.url}
-                    alt=""
-                    style={{
-                      position: 'absolute',
-                      left: tile.left,
-                      top: tile.top,
-                      width: CSS_TILE,
-                      height: CSS_TILE,
-                      pointerEvents: 'none',
-                      userSelect: 'none',
-                    }}
-                    loading="lazy"
-                  />
-                ))}
-              </div>
-
-              {/* 精确坐标：红点标记 */}
-              {mapData.type === 'point' && (
-                <div style={{
-                  position: 'absolute',
-                  left: '50%',
-                  top: '50%',
-                  transform: 'translate(-50%, -50%)',
-                  width: 10,
-                  height: 10,
-                  backgroundColor: '#e53935',
-                  borderRadius: '50%',
-                  border: '2px solid white',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
-                  pointerEvents: 'none',
-                }} />
-              )}
-
-              {/* 网格模式：半透明矩形区域 */}
-              {mapData.type === 'grid' && (
-                <div style={{
-                  position: 'absolute',
-                  left: mapData.rect.left,
-                  top: mapData.rect.top,
-                  width: mapData.rect.width,
-                  height: mapData.rect.height,
-                  backgroundColor: 'rgba(229, 57, 53, 0.25)',
-                  border: '2px solid rgba(229, 57, 53, 0.8)',
-                  pointerEvents: 'none',
-                }} />
-              )}
-            </a>
-          )}
-
-          {description && (
-            <div className="prose prose-sm dark:prose-invert max-w-none text-xs text-muted leading-relaxed
-                            [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>h1]:text-sm [&>h2]:text-sm [&>h3]:text-xs">
-              <ReactMarkdown>{description}</ReactMarkdown>
-            </div>
-          )}
-
-          {(inDesktopShell || showVersion) && (
-            <>
-              <Divider className="my-2.5" />
-              <div className="flex flex-col gap-1.5">
-                {inDesktopShell && (
-                  <InfoRow label={t('tag.connection')}>
-                    {/* The header already names the station when it has no callsign or name. */}
-                    {isRemote && desktopStation?.label && (callsign || name) ? `${kindLabel} · ${desktopStation.label}` : kindLabel}
-                  </InfoRow>
-                )}
-                {address && (
-                  <InfoRow label={t('tag.address')}><span className="font-mono">{address}</span></InfoRow>
-                )}
-                {showVersion && (
-                  <InfoRow label={t('tag.version')}>
-                    {version ?? <Skeleton className="ml-auto h-3 w-14 rounded-lg" />}
-                  </InfoRow>
-                )}
-              </div>
-            </>
-          )}
-
-          {inDesktopShell && (
-            <Button
-              size="sm"
-              variant="flat"
-              fullWidth
-              className="mt-3"
-              startContent={<FontAwesomeIcon icon={faSliders} className="text-xs" />}
-              onPress={handleManage}
-            >
-              {t('tag.manage')}
-            </Button>
-          )}
-        </div>
-      </PopoverContent>
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 };

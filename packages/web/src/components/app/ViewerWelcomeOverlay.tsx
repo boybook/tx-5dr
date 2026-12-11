@@ -1,13 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-} from '@heroui/react';
+import { Button, Modal } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEye } from '@fortawesome/free-solid-svg-icons';
 import { useStationInfo } from '../../store/radioStore';
@@ -30,59 +23,54 @@ export function ViewerWelcomeOverlay({ isOpen }: ViewerWelcomeOverlayProps) {
   if (dismissed) return null;
 
   return (
-    <Modal
+    // Blocking first-run overlay: no backdrop click, no Escape, no close button.
+    <Modal.Backdrop
       isOpen={isOpen}
       isDismissable={false}
-      hideCloseButton
-      size="lg"
-      placement="center"
-      backdrop="blur"
-      classNames={{
-        body: "px-6 pt-2 pb-4",
-        header: "px-6 pt-6 pb-2",
-        footer: "border-t border-separator px-6 py-3",
-      }}
-      scrollBehavior="inside"
+      isKeyboardDismissDisabled
+      variant="blur"
     >
-      <ModalContent>
-        <ModalHeader>
-          <div className="w-full text-center">
-            <h2 className="text-xl font-bold">{t('settings:profileSetup.welcome')}</h2>
-          </div>
-        </ModalHeader>
-
-        <ModalBody>
-          <div className="flex flex-col items-center gap-4">
-            {stationInfo && (
-              <div className="w-full flex justify-center">
-                <StationInfoCard stationInfo={stationInfo} />
-              </div>
-            )}
-
-            <p className="text-muted text-sm text-center">
-              {t('settings:profileSetup.viewerWelcomeDesc')}
-            </p>
-
-            <div className="w-full max-w-sm space-y-3">
-              <AuthLoginForm autoFocus />
+      <Modal.Container placement="center" size="lg" scroll="inside">
+        <Modal.Dialog aria-label={t('settings:profileSetup.welcome')} className="p-0">
+          <Modal.Header className="px-6 pt-6 pb-2">
+            <div className="w-full text-center">
+              <h2 className="text-xl font-bold">{t('settings:profileSetup.welcome')}</h2>
             </div>
-          </div>
-        </ModalBody>
+          </Modal.Header>
 
-        <ModalFooter>
-          <div className="w-full flex justify-center">
-            <Button
-              variant="light"
-              size="sm"
-              className="text-muted/75"
-              onPress={handleDismiss}
-              startContent={<FontAwesomeIcon icon={faEye} className="text-xs" />}
-            >
-              {t('settings:profileSetup.viewerContinue')}
-            </Button>
-          </div>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+          <Modal.Body className="px-6 pt-2 pb-4 text-foreground">
+            <div className="flex flex-col items-center gap-4">
+              {stationInfo && (
+                <div className="w-full flex justify-center">
+                  <StationInfoCard stationInfo={stationInfo} />
+                </div>
+              )}
+
+              <p className="text-muted text-sm text-center">
+                {t('settings:profileSetup.viewerWelcomeDesc')}
+              </p>
+
+              <div className="w-full max-w-sm space-y-3">
+                <AuthLoginForm autoFocus />
+              </div>
+            </div>
+          </Modal.Body>
+
+          <Modal.Footer className="border-t border-separator px-6 py-3">
+            <div className="w-full flex justify-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted/75"
+                onPress={handleDismiss}
+              >
+                <FontAwesomeIcon icon={faEye} className="text-xs" />
+                {t('settings:profileSetup.viewerContinue')}
+              </Button>
+            </div>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, CardBody } from '@heroui/react';
+import { Card } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRadio, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import type { StationInfo } from '@tx5dr/contracts';
@@ -21,8 +21,8 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
     : null;
 
   return (
-    <Card className="w-full max-w-md mx-4 mb-3 border border-border bg-surface">
-      <CardBody className="gap-2 px-6 py-4">
+    <Card className="w-full max-w-md mx-4 mb-3 gap-0 p-0 border border-border bg-surface">
+      <Card.Content className="flex flex-col gap-2 px-6 py-4">
         <div className="flex items-center gap-2">
           <FontAwesomeIcon icon={faRadio} className="text-accent text-sm shrink-0" />
           <div className="min-w-0">
@@ -60,7 +60,7 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
             {descPreview}
           </p>
         )}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };

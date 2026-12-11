@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from '@heroui/react';
+import { Button, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCog } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -22,19 +22,21 @@ export function SettingsButton() {
   };
 
   return (
-    <Button
-      onPress={handleOpenSettings}
-      isIconOnly
-      variant="light"
-      size="sm"
-      title={t('action.openSettings')}
-      aria-label={t('action.openSettings')}
-      className="relative"
-    >
-      <FontAwesomeIcon icon={faCog} className="text-muted/75 text-sm" />
-      {isUnreadUpdateAvailable && (
-        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-danger ring-2 ring-surface" />
-      )}
-    </Button>
+    <Tooltip delay={300}>
+      <Button
+        onPress={handleOpenSettings}
+        isIconOnly
+        variant="ghost"
+        size="sm"
+        aria-label={t('action.openSettings')}
+        className="relative"
+      >
+        <FontAwesomeIcon icon={faCog} className="text-muted/75 text-sm" />
+        {isUnreadUpdateAvailable && (
+          <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-danger ring-2 ring-surface" />
+        )}
+      </Button>
+      <Tooltip.Content>{t('action.openSettings')}</Tooltip.Content>
+    </Tooltip>
   );
 }

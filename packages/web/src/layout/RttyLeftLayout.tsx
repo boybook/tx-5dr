@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, CardBody } from '@heroui/react';
+import { Button, Card, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { RadioMetersPanel } from '../components/radio/control/RadioMetersPanel';
@@ -95,17 +95,19 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
           {!isElectron() && (
             <div className="text-lg font-bold text-foreground cursor-default select-none pl-1 md:pl-2 flex shrink-0 items-center gap-1 whitespace-nowrap">
               <AppBrandAboutLink />
-              <Button
-                onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
-                isIconOnly
-                variant="light"
-                size="sm"
-                title="Github"
-                aria-label="Github"
-                className="hidden md:inline-flex"
-              >
-                <FontAwesomeIcon icon={faGithub} className="text-muted/75 text-sm" />
-              </Button>
+              <Tooltip delay={300}>
+                <Button
+                  onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Github"
+                  className="hidden md:inline-flex"
+                >
+                  <FontAwesomeIcon icon={faGithub} className="text-muted/75 text-sm" />
+                </Button>
+                <Tooltip.Content>Github</Tooltip.Content>
+              </Tooltip>
             </div>
           )}
           <div
@@ -136,10 +138,10 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
         <RttyFrequencyControl />
 
         {/* Audio spectrum with the draggable mark/space pair */}
-        <Card shadow="sm" className="shrink-0 overflow-hidden">
-          <CardBody className="p-0 overflow-hidden">
+        <Card className="gap-0 p-0 shrink-0 overflow-hidden">
+          <Card.Content className="p-0 overflow-hidden">
             <RttyTuningOverlay height={isMobile ? 80 : isShort ? 68 : 120} />
-          </CardBody>
+          </Card.Content>
         </Card>
 
         {/* Radio Meters (left out on short screens, where the terminal needs the room) */}

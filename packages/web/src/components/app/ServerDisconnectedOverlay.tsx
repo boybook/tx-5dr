@@ -103,7 +103,7 @@ export function ServerDisconnectedOverlay({ isConnected, isConnecting, radioServ
       <div className="flex flex-col items-center gap-4 text-center">
         {connecting ? (
           <>
-            <Spinner size="lg" color="primary" />
+            <Spinner size="lg" />
             <p className="text-muted text-sm">{t('common:serverError.connecting')}</p>
           </>
         ) : (
@@ -116,8 +116,7 @@ export function ServerDisconnectedOverlay({ isConnected, isConnecting, radioServ
               <p className="text-muted/75 text-sm mt-1">{t('common:serverError.checkNetwork')}</p>
             </div>
             <Button
-              color="primary"
-              variant="flat"
+              variant="secondary"
               onPress={handleReconnect}
               className="mt-2"
             >

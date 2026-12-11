@@ -29,8 +29,10 @@ export const AboutHeader: React.FC = () => {
               {t('version')}: {displayVersion}
             </span>
             {isNightly && (
-              <Chip size="sm" variant="flat" color="warning" className="h-5">
-                {t('channel.nightly')}
+              <Chip size="sm" variant="soft" color="warning" className="h-5">
+                <Chip.Label>
+                  {t('channel.nightly')}
+                </Chip.Label>
               </Chip>
             )}
             {packaged && buildInfo && (

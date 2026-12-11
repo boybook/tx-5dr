@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@heroui/react';
+import { Button, Popover, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBell, faBellSlash } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -18,29 +18,31 @@ export function ClientNotificationButton() {
   const title = t('clientNotifications.title');
 
   return (
-    <Popover placement="bottom-end" isOpen={open} onOpenChange={setOpen} aria-label={title}>
-      <Tooltip content={title} isDisabled={open}>
-        <div className="inline-flex">
-          <PopoverTrigger>
-            <Button isIconOnly variant="light" size="sm" aria-label={title} className={color}>
-              <FontAwesomeIcon icon={enabled ? faBell : faBellSlash} className="text-sm" />
-            </Button>
-          </PopoverTrigger>
-        </div>
+    <Popover isOpen={open} onOpenChange={setOpen}>
+      {/* The tooltip and the popover share the button; the tooltip is off while the popover is open. */}
+      <Tooltip delay={300} isDisabled={open}>
+        <Button isIconOnly variant="ghost" size="sm" aria-label={title} className={color}>
+          <FontAwesomeIcon icon={enabled ? faBell : faBellSlash} className="text-sm" />
+        </Button>
+        <Tooltip.Content>{title}</Tooltip.Content>
       </Tooltip>
-      <PopoverContent className="w-80 max-w-[calc(100vw-24px)] rounded-lg p-4"
-        onKeyDownCapture={event => {
-          if (event.key === 'Escape' && !event.currentTarget.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]')) {
-            event.preventDefault();
-            event.stopPropagation();
-            setOpen(false);
-          }
-        }}>
-        <div className="flex w-full min-w-0 flex-col gap-4">
-          <h3 className="text-sm font-semibold">{title}</h3>
-          {open && <ClientNotificationSettings />}
-        </div>
-      </PopoverContent>
+      <Popover.Content placement="bottom end" className="w-80 max-w-[calc(100vw-24px)] rounded-lg">
+        <Popover.Dialog aria-label={title}>
+          <div
+            className="flex w-full min-w-0 flex-col gap-4"
+            onKeyDownCapture={event => {
+              if (event.key === 'Escape' && !event.currentTarget.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]')) {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+              }
+            }}
+          >
+            <h3 className="text-sm font-semibold">{title}</h3>
+            {open && <ClientNotificationSettings />}
+          </div>
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 }

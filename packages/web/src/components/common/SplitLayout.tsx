@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, createContext, useContext } from 'react';
-import { Tabs, Tab } from '@heroui/react';
+import { Tabs } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faListUl, faMicrophone, faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -234,46 +234,39 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           </div>
 
           <div className="app-safe-area-pb shrink-0 border-t border-separator bg-surface-secondary">
+            {/* Navigation only: the panes above stay mounted, so no Tabs.Panel is rendered here. */}
             <Tabs
-              aria-label={t('splitLayout.pageSwitch')}
               selectedKey={selectedTab}
-              onSelectionChange={(key) => setSelectedTab(key as string)}
-              variant="light"
-              size="lg"
-              fullWidth
-              classNames={{
-                tabList: 'w-full',
-              }}
+              onSelectionChange={(key) => setSelectedTab(String(key))}
+              className="w-full"
             >
-              <Tab
-                key="left"
-                title={(
-                  <div className="flex items-center gap-2">
-                    <FontAwesomeIcon icon={leftIcon} className="text-sm" />
-                    <span>{resolvedLeftLabel}</span>
-                  </div>
-                )}
-              />
-              <Tab
-                key="right"
-                title={(
-                  <div className="flex items-center gap-2">
-                    <FontAwesomeIcon icon={rightIcon} className="text-sm" />
-                    <span>{resolvedRightLabel}</span>
-                  </div>
-                )}
-              />
-              {hasExtraPane && (
-                <Tab
-                  key="extra"
-                  title={(
+              <Tabs.ListContainer className="bg-transparent">
+                <Tabs.List aria-label={t('splitLayout.pageSwitch')} className="w-full">
+                  <Tabs.Tab id="left" className="h-10">
                     <div className="flex items-center gap-2">
-                      <FontAwesomeIcon icon={faPuzzlePiece} className="text-sm" />
-                      <span>{resolvedExtraLabel}</span>
+                      <FontAwesomeIcon icon={leftIcon} className="text-sm" />
+                      <span>{resolvedLeftLabel}</span>
                     </div>
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                  <Tabs.Tab id="right" className="h-10">
+                    <div className="flex items-center gap-2">
+                      <FontAwesomeIcon icon={rightIcon} className="text-sm" />
+                      <span>{resolvedRightLabel}</span>
+                    </div>
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                  {hasExtraPane && (
+                    <Tabs.Tab id="extra" className="h-10">
+                      <div className="flex items-center gap-2">
+                        <FontAwesomeIcon icon={faPuzzlePiece} className="text-sm" />
+                        <span>{resolvedExtraLabel}</span>
+                      </div>
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
                   )}
-                />
-              )}
+                </Tabs.List>
+              </Tabs.ListContainer>
             </Tabs>
           </div>
         </div>

@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  Button,
-  Dropdown,
-  DropdownTrigger,
-  DropdownMenu,
-  DropdownItem,
-  Tooltip
-} from '@heroui/react';
+import { Button, Description, Dropdown, Label, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSun, faMoon, faCircleHalfStroke } from '@fortawesome/free-solid-svg-icons';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
@@ -52,10 +45,10 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
 
   if (variant === 'button') {
     return (
-      <Tooltip content={theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')}>
+      <Tooltip delay={300}>
         <Button
           isIconOnly
-          variant="light"
+          variant="ghost"
           size={size}
           className={className}
           onPress={toggleTheme}
@@ -66,56 +59,61 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
             <FontAwesomeIcon icon={faMoon} className="text-muted/75" />
           }
         </Button>
+        <Tooltip.Content>{theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')}</Tooltip.Content>
       </Tooltip>
     );
   }
 
   return (
     <Dropdown>
-      <DropdownTrigger>
-        <Button
-          isIconOnly
-          variant="light"
-          size={size}
-          className={className}
-          aria-label={t('theme.select')}
-        >
-          {getThemeIcon(themeMode)}
-        </Button>
-      </DropdownTrigger>
-      <DropdownMenu
+      <Button
+        isIconOnly
+        variant="ghost"
+        size={size}
+        className={className}
         aria-label={t('theme.select')}
-        selectedKeys={[themeMode]}
-        selectionMode="single"
-        onSelectionChange={(keys) => {
-          const selectedKey = Array.from(keys)[0] as ThemeMode;
-          if (selectedKey) {
-            setThemeMode(selectedKey);
-          }
-        }}
       >
-        <DropdownItem
-          key="light"
-          startContent={<FontAwesomeIcon icon={faSun} className="text-sm text-muted/75" />}
-          description={t('theme.lightDesc')}
+        {getThemeIcon(themeMode)}
+      </Button>
+      <Dropdown.Popover>
+        <Dropdown.Menu
+          aria-label={t('theme.select')}
+          selectedKeys={[themeMode]}
+          selectionMode="single"
+          onSelectionChange={(keys) => {
+            if (keys === 'all') return;
+            const selectedKey = Array.from(keys)[0] as ThemeMode | undefined;
+            if (selectedKey) {
+              setThemeMode(selectedKey);
+            }
+          }}
         >
-          {t('theme.light')}
-        </DropdownItem>
-        <DropdownItem
-          key="dark"
-          startContent={<FontAwesomeIcon icon={faMoon} className="text-sm text-muted/75" />}
-          description={t('theme.darkDesc')}
-        >
-          {t('theme.dark')}
-        </DropdownItem>
-        <DropdownItem
-          key="system"
-          startContent={<FontAwesomeIcon icon={faCircleHalfStroke} className="text-sm text-muted/75" />}
-          description={t('theme.systemDesc')}
-        >
-          {t('theme.system')}
-        </DropdownItem>
-      </DropdownMenu>
+          <Dropdown.Item id="light" textValue={t('theme.light')}>
+            <FontAwesomeIcon icon={faSun} className="w-4 shrink-0 text-sm text-muted/75" />
+            <div className="flex flex-col">
+              <Label>{t('theme.light')}</Label>
+              <Description>{t('theme.lightDesc')}</Description>
+            </div>
+            <Dropdown.ItemIndicator />
+          </Dropdown.Item>
+          <Dropdown.Item id="dark" textValue={t('theme.dark')}>
+            <FontAwesomeIcon icon={faMoon} className="w-4 shrink-0 text-sm text-muted/75" />
+            <div className="flex flex-col">
+              <Label>{t('theme.dark')}</Label>
+              <Description>{t('theme.darkDesc')}</Description>
+            </div>
+            <Dropdown.ItemIndicator />
+          </Dropdown.Item>
+          <Dropdown.Item id="system" textValue={t('theme.system')}>
+            <FontAwesomeIcon icon={faCircleHalfStroke} className="w-4 shrink-0 text-sm text-muted/75" />
+            <div className="flex flex-col">
+              <Label>{t('theme.system')}</Label>
+              <Description>{t('theme.systemDesc')}</Description>
+            </div>
+            <Dropdown.ItemIndicator />
+          </Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
     </Dropdown>
   );
 }; 

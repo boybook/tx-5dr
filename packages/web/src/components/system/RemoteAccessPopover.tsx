@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Popover, PopoverTrigger, PopoverContent, Button, Chip, Divider } from '@heroui/react';
+import { Popover, Button, Chip, Separator, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGlobe, faCopy, faCheck, faHouseLaptop, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
 import { QRCodeSVG } from 'qrcode.react';
@@ -67,152 +67,159 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
 
   return (
     <Popover
-      placement="bottom-end"
       isOpen={isOpen}
       onOpenChange={setIsOpen}
     >
-      <PopoverTrigger>
-        <div
-          className="bg-surface dark:bg-surface-secondary rounded-md px-2 md:px-3 h-6 flex shrink-0 items-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
-          aria-label={t('common:remoteAccess.title')}
-          title={t('common:remoteAccess.title')}
-        >
-          <FontAwesomeIcon icon={faGlobe} className="text-muted/75 text-xs" />
-          {clientCount > 1 && (
-            <div className="text-xs font-mono text-muted">
-              {clientCount}
+      <Popover.Trigger
+        tabIndex={0}
+        className="bg-surface dark:bg-surface-secondary rounded-md px-2 md:px-3 h-6 flex shrink-0 items-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
+        aria-label={t('common:remoteAccess.title')}
+        title={t('common:remoteAccess.title')}
+      >
+        <FontAwesomeIcon icon={faGlobe} className="text-muted/75 text-xs" />
+        {clientCount > 1 && (
+          <div className="text-xs font-mono text-muted">
+            {clientCount}
+          </div>
+        )}
+      </Popover.Trigger>
+      <Popover.Content placement="bottom end">
+        <Popover.Dialog aria-label={t('common:remoteAccess.title')} className="p-0">
+          <div className="w-72 p-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h4 className="text-sm font-semibold text-foreground">
+                {t('common:remoteAccess.title')}
+              </h4>
+              {preset && (
+                <Chip size="sm" variant="soft" color={isLocal ? 'default' : preset === 'lan' ? 'accent' : 'warning'}>
+                  <Chip.Label>
+                    {t(`system.remoteAccessPreset.${preset}.title`)}
+                  </Chip.Label>
+                </Chip>
+              )}
             </div>
-          )}
-        </div>
-      </PopoverTrigger>
-      <PopoverContent>
-        <div className="w-72 p-3">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h4 className="text-sm font-semibold text-foreground">
-              {t('common:remoteAccess.title')}
-            </h4>
-            {preset && (
-              <Chip size="sm" variant="flat" color={isLocal ? 'default' : preset === 'lan' ? 'primary' : 'warning'}>
-                {t(`system.remoteAccessPreset.${preset}.title`)}
-              </Chip>
+
+            {isLocal ? (
+              <div className="space-y-3">
+                <div className="rounded-xl bg-default-soft px-3 py-3">
+                  <p className="text-sm font-medium text-foreground">{t('common:remoteAccess.localTitle')}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.localDescription')}</p>
+                </div>
+
+                <div className="grid gap-2">
+                  <button
+                    type="button"
+                    className="rounded-xl border border-accent/30 bg-accent-soft/70 p-3 text-left transition hover:border-accent/60 dark:bg-accent/10"
+                    onClick={() => openAccessSettings('lan')}
+                  >
+                    <div className="flex items-center gap-2 text-sm font-medium text-accent-soft-foreground dark:text-accent">
+                      <FontAwesomeIcon icon={faHouseLaptop} />
+                      {t('common:remoteAccess.enableLan')}
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.enableLanDesc')}</p>
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-xl border border-separator bg-surface p-3 text-left transition hover:border-warning/60"
+                    onClick={() => openAccessSettings('public')}
+                  >
+                    <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                      <FontAwesomeIcon icon={faShieldHalved} className="text-warning" />
+                      {t('common:remoteAccess.configurePublic')}
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.configurePublicDesc')}</p>
+                  </button>
+                </div>
+
+                <p className="text-[11px] leading-4 text-muted/75">{t('common:remoteAccess.saveInSettingsHint')}</p>
+              </div>
+            ) : networkInfo && networkInfo.addresses.length > 0 ? (
+              <>
+                <p className="text-xs text-muted mb-2">
+                  {t('common:remoteAccess.description')}
+                </p>
+
+                {/* 地址列表 */}
+                <div className="space-y-1.5 mb-3">
+                  {networkInfo.addresses.map((addr) => (
+                    <div key={addr.ip} className="flex items-center gap-1.5 bg-default rounded-md px-2 py-1.5">
+                      <code className="flex-1 text-xs text-foreground truncate">{addr.url}</code>
+                      <Tooltip delay={300}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          isIconOnly
+                          className="min-w-6 w-6 h-6"
+                          onPress={() => handleCopy(addr.url)}
+                          aria-label={t('common:remoteAccess.copyLink')}
+                        >
+                          <FontAwesomeIcon
+                            icon={copiedUrl === addr.url ? faCheck : faCopy}
+                            className={copiedUrl === addr.url ? 'text-success text-xs' : 'text-muted/75 text-xs'}
+                          />
+                        </Button>
+                        <Tooltip.Content>{t('common:remoteAccess.copyLink')}</Tooltip.Content>
+                      </Tooltip>
+                    </div>
+                  ))}
+                </div>
+
+                {/* QR 码 */}
+                {primaryUrl && (
+                  <div className="flex flex-col items-center gap-1.5">
+                    <div className="bg-white p-2 rounded-md">
+                      <QRCodeSVG value={primaryUrl} size={120} />
+                    </div>
+                    <span className="text-xs text-muted/75">
+                      {t('common:remoteAccess.scanToAccess')}
+                    </span>
+                  </div>
+                )}
+
+                {/* 客户端数量 */}
+                {clientCount > 1 && (
+                  <>
+                    <Separator className="my-2" />
+                    <p className="text-xs text-muted/75 text-center">
+                      {t('common:remoteAccess.clientCount', { count: clientCount })}
+                    </p>
+                  </>
+                )}
+                {settings && (
+                  <>
+                    <Separator className="my-3" />
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-medium text-foreground">{t('common:remoteAccess.publicViewer')}</p>
+                        <p className="text-[11px] text-muted/75">{settings.allowPublicViewing ? t('common:remoteAccess.publicOn') : t('common:remoteAccess.loginRequired')}</p>
+                      </div>
+                      <Chip size="sm" variant="soft" color={settings.allowPublicViewing ? 'warning' : 'success'}>
+                        <Chip.Label>
+                          {settings.allowPublicViewing ? t('common:remoteAccess.enabled') : t('common:remoteAccess.disabled')}
+                        </Chip.Label>
+                      </Chip>
+                    </div>
+                  </>
+                )}
+                <Button fullWidth size="sm" variant="tertiary" className="mt-3" onPress={() => openAccessSettings()}>
+                  {t('common:remoteAccess.manageSettings')}
+                </Button>
+              </>
+            ) : networkInfo ? (
+              <div className="space-y-3">
+                <p className="text-xs text-muted/75">{t('common:remoteAccess.sameNetworkHint')}</p>
+                <Button fullWidth size="sm" variant="tertiary" onPress={() => openAccessSettings()}>
+                  {t('common:remoteAccess.manageSettings')}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-xs text-muted/75">
+                {t('common:status.loading')}
+              </p>
             )}
           </div>
-
-          {isLocal ? (
-            <div className="space-y-3">
-              <div className="rounded-xl bg-default-soft px-3 py-3">
-                <p className="text-sm font-medium text-foreground">{t('common:remoteAccess.localTitle')}</p>
-                <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.localDescription')}</p>
-              </div>
-
-              <div className="grid gap-2">
-                <button
-                  type="button"
-                  className="rounded-xl border border-accent/30 bg-accent-soft/70 p-3 text-left transition hover:border-accent/60 dark:bg-accent/10"
-                  onClick={() => openAccessSettings('lan')}
-                >
-                  <div className="flex items-center gap-2 text-sm font-medium text-accent-soft-foreground dark:text-accent">
-                    <FontAwesomeIcon icon={faHouseLaptop} />
-                    {t('common:remoteAccess.enableLan')}
-                  </div>
-                  <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.enableLanDesc')}</p>
-                </button>
-                <button
-                  type="button"
-                  className="rounded-xl border border-separator bg-surface p-3 text-left transition hover:border-warning/60"
-                  onClick={() => openAccessSettings('public')}
-                >
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <FontAwesomeIcon icon={faShieldHalved} className="text-warning" />
-                    {t('common:remoteAccess.configurePublic')}
-                  </div>
-                  <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.configurePublicDesc')}</p>
-                </button>
-              </div>
-
-              <p className="text-[11px] leading-4 text-muted/75">{t('common:remoteAccess.saveInSettingsHint')}</p>
-            </div>
-          ) : networkInfo && networkInfo.addresses.length > 0 ? (
-            <>
-              <p className="text-xs text-muted mb-2">
-                {t('common:remoteAccess.description')}
-              </p>
-
-              {/* 地址列表 */}
-              <div className="space-y-1.5 mb-3">
-                {networkInfo.addresses.map((addr) => (
-                  <div key={addr.ip} className="flex items-center gap-1.5 bg-default rounded-md px-2 py-1.5">
-                    <code className="flex-1 text-xs text-foreground truncate">{addr.url}</code>
-                    <Button
-                      size="sm"
-                      variant="light"
-                      isIconOnly
-                      className="min-w-6 w-6 h-6"
-                      onPress={() => handleCopy(addr.url)}
-                      title={t('common:remoteAccess.copyLink')}
-                    >
-                      <FontAwesomeIcon
-                        icon={copiedUrl === addr.url ? faCheck : faCopy}
-                        className={copiedUrl === addr.url ? 'text-success text-xs' : 'text-muted/75 text-xs'}
-                      />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-
-              {/* QR 码 */}
-              {primaryUrl && (
-                <div className="flex flex-col items-center gap-1.5">
-                  <div className="bg-white p-2 rounded-md">
-                    <QRCodeSVG value={primaryUrl} size={120} />
-                  </div>
-                  <span className="text-xs text-muted/75">
-                    {t('common:remoteAccess.scanToAccess')}
-                  </span>
-                </div>
-              )}
-
-              {/* 客户端数量 */}
-              {clientCount > 1 && (
-                <>
-                  <Divider className="my-2" />
-                  <p className="text-xs text-muted/75 text-center">
-                    {t('common:remoteAccess.clientCount', { count: clientCount })}
-                  </p>
-                </>
-              )}
-              {settings && (
-                <>
-                  <Divider className="my-3" />
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-medium text-foreground">{t('common:remoteAccess.publicViewer')}</p>
-                      <p className="text-[11px] text-muted/75">{settings.allowPublicViewing ? t('common:remoteAccess.publicOn') : t('common:remoteAccess.loginRequired')}</p>
-                    </div>
-                    <Chip size="sm" variant="flat" color={settings.allowPublicViewing ? 'warning' : 'success'}>
-                      {settings.allowPublicViewing ? t('common:remoteAccess.enabled') : t('common:remoteAccess.disabled')}
-                    </Chip>
-                  </div>
-                </>
-              )}
-              <Button fullWidth size="sm" variant="flat" className="mt-3" onPress={() => openAccessSettings()}>
-                {t('common:remoteAccess.manageSettings')}
-              </Button>
-            </>
-          ) : networkInfo ? (
-            <div className="space-y-3">
-              <p className="text-xs text-muted/75">{t('common:remoteAccess.sameNetworkHint')}</p>
-              <Button fullWidth size="sm" variant="flat" onPress={() => openAccessSettings()}>
-                {t('common:remoteAccess.manageSettings')}
-              </Button>
-            </div>
-          ) : (
-            <p className="text-xs text-muted/75">
-              {t('common:status.loading')}
-            </p>
-          )}
-        </div>
-      </PopoverContent>
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 };

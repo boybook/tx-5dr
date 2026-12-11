@@ -1,7 +1,7 @@
 import { ImagePersistenceNotice } from '../components/image-radio/ImagePersistenceNotice';
 import { useImageRadioControls } from '../hooks/useImageRadio';
 import React, { useEffect, useState } from 'react';
-import { Button, Card, CardBody } from '@heroui/react';
+import { Button, Card, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { UserRole } from '@tx5dr/contracts';
@@ -95,17 +95,19 @@ export function ImageLeftLayout() {
           {!isElectron() && (
             <div className="flex shrink-0 cursor-default select-none items-center gap-1 whitespace-nowrap pl-1 text-lg font-bold text-foreground md:pl-2">
               <AppBrandAboutLink />
-              <Button
-                onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
-                isIconOnly
-                variant="light"
-                size="sm"
-                title="Github"
-                aria-label="Github"
-                className="hidden md:inline-flex"
-              >
-                <FontAwesomeIcon icon={faGithub} className="text-sm text-muted/75" />
-              </Button>
+              <Tooltip delay={300}>
+                <Button
+                  onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Github"
+                  className="hidden md:inline-flex"
+                >
+                  <FontAwesomeIcon icon={faGithub} className="text-sm text-muted/75" />
+                </Button>
+                <Tooltip.Content>Github</Tooltip.Content>
+              </Tooltip>
             </div>
           )}
           <div
@@ -138,8 +140,8 @@ export function ImageLeftLayout() {
               ? { height: containerHeight > 0 ? `${leadingPaneHeightPx}px` : `${splitPercent}%` }
               : undefined}
           >
-            <Card shadow="sm" className="h-full w-full overflow-hidden">
-              <CardBody className="h-full p-0"><ImagePersistenceNotice persistence={status?.persistence} />{imageAvailable && <div className="min-h-0 flex-1"><ImageReceiveCanvas /></div>}</CardBody>
+            <Card className="gap-0 p-0 h-full w-full overflow-hidden">
+              <Card.Content className="h-full gap-0 p-0"><ImagePersistenceNotice persistence={status?.persistence} />{imageAvailable && <div className="min-h-0 flex-1"><ImageReceiveCanvas /></div>}</Card.Content>
             </Card>
           </div>
           <HorizontalPaneDivider
@@ -153,7 +155,7 @@ export function ImageLeftLayout() {
             <VoiceFrequencyControl presetMode={presetMode} compact hideTitle />
           </div>
         </div>
-        <Card shadow="sm" className={`${isSpectrumCollapsed ? 'h-8' : 'h-24'} shrink-0 overflow-hidden motion-safe:transition-[height] motion-safe:duration-150`}><CardBody className="p-0"><SpectrumDisplay height={96} showMarkers={false} onCollapsedChange={setIsSpectrumCollapsed} /></CardBody></Card>
+        <Card className={`gap-0 p-0 ${isSpectrumCollapsed ? 'h-8' : 'h-24'} shrink-0 overflow-hidden motion-safe:transition-[height] motion-safe:duration-150`}><Card.Content className="p-0"><SpectrumDisplay height={96} showMarkers={false} onCollapsedChange={setIsSpectrumCollapsed} /></Card.Content></Card>
         {/* 电台数值表（无电台模式下隐藏，不支持时由组件内部返回 null） */}
         <RadioMetersPanel className="shrink-0" enableAlcOverLimitPrompt={false} />
       </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Tab, Tabs } from '@heroui/react';
+import { Tabs } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faImages, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 
@@ -51,21 +51,28 @@ export function ImageRightLayout() {
           data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
+          {/* Navigation only: the history and transmit panes below stay mounted. */}
           <Tabs
-            aria-label="Image radio"
             isDisabled={!imageAvailable}
-            variant="underlined"
+            variant="secondary"
             selectedKey={selectedTab}
             onSelectionChange={(key) => setSelectedTab(key as 'history' | 'transmit')}
-            classNames={{
-              base: 'w-auto',
-              tabList: 'w-auto gap-1 p-0',
-              tab: 'w-auto px-3',
-              panel: 'hidden p-0',
-            }}
+            className="w-auto"
           >
-            <Tab key="history" title={<span className="flex items-center gap-2"><FontAwesomeIcon icon={faImages} /><span>{t('history')}</span></span>} />
-            {!isFax ? <Tab key="transmit" title={<span className="flex items-center gap-2"><FontAwesomeIcon icon={faPaperPlane} /><span>{t('transmit')}</span></span>} /> : null}
+            <Tabs.ListContainer>
+              <Tabs.List aria-label="Image radio" className="w-auto gap-1 p-0">
+                <Tabs.Tab id="history" className="w-auto px-3">
+                  <span className="flex items-center gap-2"><FontAwesomeIcon icon={faImages} /><span>{t('history')}</span></span>
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+                {!isFax ? (
+                  <Tabs.Tab id="transmit" className="w-auto px-3">
+                    <span className="flex items-center gap-2"><FontAwesomeIcon icon={faPaperPlane} /><span>{t('transmit')}</span></span>
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                ) : null}
+              </Tabs.List>
+            </Tabs.ListContainer>
           </Tabs>
         </div>
         <div

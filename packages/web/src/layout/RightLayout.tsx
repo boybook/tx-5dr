@@ -1,10 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import {
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from '@heroui/react';
+import { Button, Popover } from '@heroui/react';
 import { useCurrentOperatorId, useOperators } from '../store/radioStore';
 import { useAuth } from '../store/authStore';
 import { AuthLoginForm } from '../components/auth/AuthLoginForm';
@@ -283,12 +278,10 @@ export const RightLayout: React.FC = () => {
           <div className="flex items-center gap-1">
             {/* 通联机制（有操作员时才显示） */}
             {operators.length > 0 && automationOperatorId && (
-              <Popover placement="bottom-start">
-                <PopoverTrigger>
+              <Popover>
                   <Button
-                    variant="light"
+                    variant="ghost"
                     size="sm"
-                    title={t('automation.title')}
                     className={`${isAutoMode ? 'bg-success-soft select-auto-mode' : 'bg-surface-secondary select-manual-mode'} rounded-md px-3 h-6 text-xs font-mono text-muted leading-none`}
                   >
                     <div className="flex items-center gap-1">
@@ -297,78 +290,80 @@ export const RightLayout: React.FC = () => {
                       <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs -mr-1" />
                     </div>
                   </Button>
-                </PopoverTrigger>
-                <PopoverContent className="overflow-hidden p-0">
-                  <div className="max-h-[min(72vh,calc(100vh-5rem))] overflow-y-auto overscroll-contain px-1 py-1">
-                    <AutomationSettingsPanel operatorId={automationOperatorId} />
-                  </div>
-                </PopoverContent>
+                <Popover.Content placement="bottom start" className="overflow-hidden">
+                  <Popover.Dialog aria-label={t('automation.title')} className="flex flex-col items-center p-0">
+                    <div className="max-h-[min(72vh,calc(100vh-5rem))] overflow-y-auto overscroll-contain px-1 py-1">
+                      <AutomationSettingsPanel operatorId={automationOperatorId} />
+                    </div>
+                  </Popover.Dialog>
+                </Popover.Content>
               </Popover>
             )}
 
             {/* 认证状态 UI */}
             {showAuthenticatedIdentity ? (
                 // 已认证：显示用户信息 + 登出
-                <Popover placement="bottom-end">
-                  <PopoverTrigger>
+                <Popover>
                     <Button
-                      variant="light"
+                      variant="ghost"
                       size="sm"
                       className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none"
                     >
                       <FontAwesomeIcon icon={faUser} className="text-muted/75 text-xs" />
                       {authState.role === 'admin' ? t('role.admin') : (authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user'))}
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="p-3 gap-2">
-                    <div className="text-sm font-medium">
-                      {authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
-                    </div>
-                    <div className="text-xs text-muted">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
-                    {authState.authEnabled && authState.jwt && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="flat"
-                          startContent={<FontAwesomeIcon icon={faLock} />}
-                          onPress={handleOpenAccountSecurity}
-                        >
-                          {t('auth:accountSecurity.trigger')}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="flat"
-                          color="danger"
-                          startContent={<FontAwesomeIcon icon={faRightFromBracket} />}
-                          onPress={logout}
-                          className="mt-1"
-                        >
-                          {t('auth.logout')}
-                        </Button>
-                      </>
-                    )}
-                  </PopoverContent>
+                  <Popover.Content placement="bottom end">
+                    <Popover.Dialog
+                      aria-label={authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
+                      className="flex flex-col items-center p-3 gap-2"
+                    >
+                      <div className="text-sm font-medium">
+                        {authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
+                      </div>
+                      <div className="text-xs text-muted">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
+                      {authState.authEnabled && authState.jwt && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="tertiary"
+                            onPress={handleOpenAccountSecurity}
+                          >
+                            <FontAwesomeIcon icon={faLock} />
+                            {t('auth:accountSecurity.trigger')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="danger-soft"
+                            onPress={logout}
+                            className="mt-1"
+                          >
+                            <FontAwesomeIcon icon={faRightFromBracket} />
+                            {t('auth.logout')}
+                          </Button>
+                        </>
+                      )}
+                    </Popover.Dialog>
+                  </Popover.Content>
                 </Popover>
               ) : showLoginEntry ? (
                 // 公开观察者：显示登录入口
                 <Popover
-                  placement="bottom-end"
                   isOpen={loginPopoverOpen}
                   onOpenChange={setLoginPopoverOpen}
-                  >
-                    <PopoverTrigger>
-                      <Button variant="light" size="sm" className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none">
+                    >
+                      <Button variant="ghost" size="sm" className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none">
                       <FontAwesomeIcon icon={faKey} className="text-muted/75 text-xs" />
                       {t('auth.login')}
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="p-3 w-80">
-                    <AuthLoginForm
-                      compact
-                      autoFocus
-                      onSuccess={() => setLoginPopoverOpen(false)}
-                    />
-                  </PopoverContent>
+                  <Popover.Content placement="bottom end" className="w-80">
+                    <Popover.Dialog aria-label={t('auth.login')} className="flex flex-col items-center p-3">
+                      <AuthLoginForm
+                        compact
+                        autoFocus
+                        onSuccess={() => setLoginPopoverOpen(false)}
+                      />
+                    </Popover.Dialog>
+                  </Popover.Content>
                 </Popover>
               ) : null}
           </div>
