@@ -346,9 +346,9 @@ export const FrequencyPresetSettings = forwardRef<
                       case 'frequency':
                         return <Table.Cell className={`${CELL_CLASS} font-mono`}>{formatFrequency(preset.frequency)}</Table.Cell>;
                       case 'repeaterDuplex':
-                        return <Table.Cell className={`${CELL_CLASS} font-mono text-xs text-muted`}>{formatRepeaterDuplex(preset, t)}</Table.Cell>;
+                        return <Table.Cell className={`${CELL_CLASS} whitespace-nowrap font-mono text-xs text-muted`}>{formatRepeaterDuplex(preset, t)}</Table.Cell>;
                       case 'toneSquelch':
-                        return <Table.Cell className={`${CELL_CLASS} font-mono text-xs text-muted`}>{preset.mode === 'VOICE' && preset.radioMode === 'FM' ? formatToneSquelch(preset, t) : t('freqPresets.toneSquelchOptions.none')}</Table.Cell>;
+                        return <Table.Cell className={`${CELL_CLASS} whitespace-nowrap font-mono text-xs text-muted`}>{preset.mode === 'VOICE' && preset.radioMode === 'FM' ? formatToneSquelch(preset, t) : t('freqPresets.toneSquelchOptions.none')}</Table.Cell>;
                       case 'description':
                         return <Table.Cell className={`${CELL_CLASS} text-muted`}>{preset.description || ''}</Table.Cell>;
                       case 'actions':

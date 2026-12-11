@@ -2586,6 +2586,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                   key={column.key}
                   id={column.key}
                   allowsSorting={column.sortable}
+                  isRowHeader={column.key === 'callsign'}
                   className={column.hideOnMobile ? 'hidden md:table-cell' : ''}
                 >
                   {({ sortDirection }) => column.sortable ? (

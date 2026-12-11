@@ -32,6 +32,21 @@
   --tooltip-delay: 300ms;
 }
 
+/* A v3 tab is width: 100% of a max-content list, which lets an icon + label wrap. */
+.tabs__tab {
+  white-space: nowrap;
+}
+
+/* v2 table headers never wrapped; v3 lets them break inside a narrow column. */
+.table__column {
+  white-space: nowrap;
+}
+
+/* The v3 trigger stretches its value to full height, so a fixed-height trigger shows the text at the top. */
+.select__trigger {
+  align-items: center;
+}
+
 /* Hides a scroll container's scrollbar; HeroUI v2 shipped this utility. */
 @utility scrollbar-hide {
   -ms-overflow-style: none;
