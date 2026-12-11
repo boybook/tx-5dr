@@ -182,7 +182,7 @@ function Sparkline({
         {/* Tooltip */}
         {hoveredIndex !== null && (
           <div
-            className="absolute bottom-full mb-1.5 pointer-events-none z-50 bg-black/80 text-white text-xs rounded px-2 py-1 whitespace-nowrap"
+            className="absolute bottom-full mb-1.5 pointer-events-none z-50 bg-black/80 text-white text-xs rounded-sm px-2 py-1 whitespace-nowrap"
             style={{
               left: `${tooltipPct}%`,
               transform: `translateX(${tooltipTranslate})`,
@@ -194,7 +194,7 @@ function Sparkline({
             {computedSeries.map((s) => (
               <div key={`tip-${s.label}`} className="flex items-center gap-1.5">
                 <span
-                  className="inline-block rounded-full flex-shrink-0"
+                  className="inline-block rounded-full shrink-0"
                   style={{ width: 6, height: 6, backgroundColor: s.color }}
                 />
                 <span className="text-default-300">{s.label}</span>
@@ -287,7 +287,7 @@ function Sparkline({
       )}
       {hoveredIndex !== null && (
         <div
-          className="absolute bottom-full mb-1.5 pointer-events-none z-50 bg-black/80 text-white text-xs rounded px-2 py-1 whitespace-nowrap"
+          className="absolute bottom-full mb-1.5 pointer-events-none z-50 bg-black/80 text-white text-xs rounded-sm px-2 py-1 whitespace-nowrap"
           style={{
             left: `${tooltipPct}%`,
             transform: `translateX(${tooltipTranslate})`,
@@ -361,7 +361,7 @@ function MetricCard({
         <div className="flex flex-col gap-1.5 mt-1">
           {rows.map((row) => (
             <div key={row.label} className="flex items-center justify-between gap-2">
-              <span className="text-xs text-default-500 w-20 flex-shrink-0">{row.label}</span>
+              <span className="text-xs text-default-500 w-20 shrink-0">{row.label}</span>
               {row.barPercent !== undefined ? (
                 <div className="flex-1 h-1.5 rounded-full bg-default-200 overflow-hidden">
                   <div
@@ -571,7 +571,7 @@ function CpuLoadValue({ snapshot }: { snapshot: ProcessSnapshot }) {
         <span
           role="button"
           tabIndex={0}
-          className="inline-flex cursor-help rounded outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="inline-flex cursor-help rounded-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40"
           onMouseEnter={() => setIsOpen(true)}
           onMouseLeave={() => setIsOpen(false)}
           onFocus={() => setIsOpen(true)}
@@ -926,7 +926,7 @@ function DecodeWorkersCard({
                   {formatWorkerJob(worker)}
                 </div>
               </div>
-              <div className="flex-shrink-0 text-right">
+              <div className="shrink-0 text-right">
                 <div className="text-xs font-mono text-default-700">{formatDecodeWorkerCpuPercent(worker.cpu.total, snapshot)}</div>
                 <div className="text-xs font-mono text-default-500">{formatBytes(worker.memory.rss)}</div>
               </div>

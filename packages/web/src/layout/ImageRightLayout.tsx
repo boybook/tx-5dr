@@ -42,7 +42,7 @@ export function ImageRightLayout() {
   return (
     <div className="image-right-layout flex h-full min-h-0 flex-col overflow-hidden">
       <div
-        className="flex flex-shrink-0 items-center justify-between gap-2 p-1 px-2 md:p-2 md:px-3"
+        className="flex shrink-0 items-center justify-between gap-2 p-1 px-2 md:p-2 md:px-3"
         data-tauri-drag-region="deep"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties & { WebkitAppRegion: string }}
       >
@@ -87,7 +87,7 @@ export function ImageRightLayout() {
         ) : null}
       </div>
       {!isFax ? (
-        <div className="flex-shrink-0 px-2 py-2 md:px-5">
+        <div className="shrink-0 px-2 py-2 md:px-5">
           <VoiceQSOLogCard
             collapsed={qsoCollapsed}
             onCollapsedChange={setQsoCollapsed}
@@ -102,7 +102,7 @@ export function ImageRightLayout() {
           />
         </div>
       ) : null}
-      <div className={`image-radio-bottom-controls flex-shrink-0 gap-2 px-2 pb-2 md:px-5 md:pb-5 ${isFax ? 'image-radio-bottom-controls--fax' : ''}`}>
+      <div className={`image-radio-bottom-controls shrink-0 gap-2 px-2 pb-2 md:px-5 md:pb-5 ${isFax ? 'image-radio-bottom-controls--fax' : ''}`}>
         {!isFax ? <div className="image-radio-voice-ptt"><VoicePTTButton voiceCaptureController={voiceCaptureController} idleLabel={t('voice')} /></div> : null}
         <div className="min-w-0 flex-1"><RadioControl onOpenRadioSettings={() => window.dispatchEvent(new Event('openProfileModal'))} voiceCaptureController={isFax ? undefined : voiceCaptureController} /></div>
       </div>

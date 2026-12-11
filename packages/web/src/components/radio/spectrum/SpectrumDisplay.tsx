@@ -2676,7 +2676,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     }
 
     return (
-      <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-medium bg-black/35 px-0.5 py-0.5 backdrop-blur-sm">
+      <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-medium bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
         {shouldShowDigitalSpectrumWindowControl && (
           <Tooltip
             content={
@@ -2941,7 +2941,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               selectedKey={selectedKind}
               onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
               classNames={{
-                tabList: 'min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-sm',
+                tabList: 'min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs',
                 tab: 'min-h-0 h-6 px-2 text-[11px]',
                 tabContent: 'text-[11px] leading-none',
               }}
@@ -3055,7 +3055,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         }}
       />
       {spectrumRecoveryState.isStale && !pauseNoFrameRecovery && (
-        <div className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[11px] text-white/85 backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[11px] text-white/85 backdrop-blur-xs">
           {spectrumRecoveryState.exhausted
             ? t('spectrum.noData')
             : t('spectrum.retrying', {
@@ -3072,7 +3072,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             selectedKey={selectedKind}
             onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
             classNames={{
-              tabList: 'min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-sm',
+              tabList: 'min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs',
               tab: 'min-h-0 h-6 px-2 text-[11px]',
               tabContent: 'text-[11px] leading-none',
             }}

@@ -73,7 +73,7 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
     >
       <PopoverTrigger>
         <div
-          className="bg-content1 dark:bg-content2 rounded-md px-2 md:px-3 h-6 flex flex-shrink-0 items-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
+          className="bg-content1 dark:bg-content2 rounded-md px-2 md:px-3 h-6 flex shrink-0 items-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
           aria-label={t('common:remoteAccess.title')}
           title={t('common:remoteAccess.title')}
         >

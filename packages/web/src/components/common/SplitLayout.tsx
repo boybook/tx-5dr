@@ -43,7 +43,7 @@ function Divider({ isDragging, onMouseDown }: { isDragging: boolean; onMouseDown
   return (
     <div
       className={[
-        'w-1 cursor-col-resize flex-shrink-0 group transition-all duration-200',
+        'w-1 cursor-col-resize shrink-0 group transition-all duration-200',
         isDragging ? 'bg-primary-400' : 'bg-transparent hover:bg-primary-200',
       ].join(' ')}
       onMouseDown={onMouseDown}
@@ -233,7 +233,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
             )}
           </div>
 
-          <div className="app-safe-area-pb flex-shrink-0 border-t border-divider bg-content2">
+          <div className="app-safe-area-pb shrink-0 border-t border-divider bg-content2">
             <Tabs
               aria-label={t('splitLayout.pageSwitch')}
               selectedKey={selectedTab}
@@ -292,7 +292,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           className={`app-viewport-height flex w-full ${className}`}
         >
           <div
-            className="flex-shrink-0 overflow-hidden"
+            className="shrink-0 overflow-hidden"
             style={{ width: `${leftWidth}%` }}
           >
             <div className="h-full overflow-auto bg-content2 dark:bg-content1">
@@ -322,7 +322,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
         className={`app-viewport-height flex w-full ${className}`}
       >
         <div
-          className="flex-shrink-0 overflow-hidden"
+          className="shrink-0 overflow-hidden"
           style={{ width: `${leftWidth}%` }}
         >
           <div className="h-full overflow-auto bg-content2 dark:bg-content1">
@@ -344,7 +344,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
         <Divider isDragging={dragTarget === 'extra'} onMouseDown={handleMouseDown('extra')} />
 
         <div
-          className="flex-shrink-0 overflow-hidden"
+          className="shrink-0 overflow-hidden"
           style={{ width: `${extraWidth}%` }}
         >
           <div className="h-full overflow-auto bg-content1">

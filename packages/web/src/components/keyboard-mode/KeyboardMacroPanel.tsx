@@ -168,7 +168,7 @@ function CompactSegments({ segments }: { segments: MessageSegment[] }) {
         }
         return segment.resolved
           ? <React.Fragment key={index}>{segment.text}</React.Fragment>
-          : <span key={index} className="rounded-sm bg-amber-200 px-0.5 text-amber-950 dark:bg-amber-300">{segment.source.toUpperCase()}</span>;
+          : <span key={index} className="rounded-xs bg-amber-200 px-0.5 text-amber-950 dark:bg-amber-300">{segment.source.toUpperCase()}</span>;
       })}
     </>
   );
@@ -447,7 +447,7 @@ export function KeyboardMacroPanel({
                           <WaitProgress nextRunAt={nextRunAt} intervalSec={intervalValue} />
                         )}
                         <span className={`relative z-10 flex w-full min-w-0 items-center gap-1.5 text-left ${repeat ? 'pr-5' : ''}`}>
-                          <span className="shrink-0 rounded bg-black/15 px-1 font-mono text-[10px] font-semibold leading-4 dark:bg-white/15">
+                          <span className="shrink-0 rounded-sm bg-black/15 px-1 font-mono text-[10px] font-semibold leading-4 dark:bg-white/15">
                             {getShortcutLabel(shortcutPreset)}
                           </span>
                           <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-5">
@@ -727,7 +727,7 @@ export function KeyboardMacroPanel({
 
   if (embedded) {
     return (
-      <div className={`${fitContent ? '' : 'h-full min-h-0 overflow-hidden'} w-full rounded-xl bg-content1/80 p-3 shadow-sm ring-1 ring-default-200/60`}>
+      <div className={`${fitContent ? '' : 'h-full min-h-0 overflow-hidden'} w-full rounded-xl bg-content1/80 p-3 shadow-xs ring-1 ring-default-200/60`}>
         <div className={fitContent ? 'flex flex-col' : 'flex h-full min-h-0 flex-col'}>
           {panelContent}
         </div>

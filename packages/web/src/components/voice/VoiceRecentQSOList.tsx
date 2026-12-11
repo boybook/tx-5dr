@@ -169,7 +169,7 @@ export const VoiceRecentQSOList: React.FC<VoiceRecentQSOListProps> = ({
             return (
               <React.Fragment key={qso.id}>
                 {showDateSep && (
-                  <div className="px-1 pt-1 pb-1 sticky top-6 z-[5] bg-background/80 backdrop-blur-sm border-b border-default-200 dark:border-white/10">
+                  <div className="px-1 pt-1 pb-1 sticky top-6 z-[5] bg-background/80 backdrop-blur-xs border-b border-default-200 dark:border-white/10">
                     <span className="text-xs text-default-400 font-medium">
                       {formatDateLabel(qso.startTime)}
                     </span>

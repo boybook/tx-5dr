@@ -19,7 +19,7 @@ export const AboutHeader: React.FC = () => {
         <img
           src="./favicon.svg"
           alt={t('appName')}
-          className="w-16 h-16 flex-shrink-0"
+          className="w-16 h-16 shrink-0"
         />
         <div className="flex flex-col">
           <h1 className="text-2xl font-bold text-foreground">{t('appName')}</h1>

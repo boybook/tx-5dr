@@ -121,7 +121,7 @@ function HistoryEntry({
       <div className="image-history-entry rounded-md bg-content2/60 p-2">
         <button
           type="button"
-          className="image-history-thumb overflow-hidden rounded bg-black"
+          className="image-history-thumb overflow-hidden rounded-sm bg-black"
           onClick={() => url && window.open(url, '_blank')}
           aria-label={t('openRecord')}
         >
@@ -283,7 +283,7 @@ export function ImageHistoryTimeline() {
   return (
     <>
       <div className="image-history-timeline flex h-full min-h-0 flex-col gap-2">
-        <div className="flex flex-shrink-0 items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2">
           {!isFax && canDelete ? (
             <ButtonGroup size="sm" variant="flat">
               {(['all', 'rx', 'tx'] as const).map((value) => (

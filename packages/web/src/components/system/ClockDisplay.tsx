@@ -225,7 +225,7 @@ export const ClockDisplay: React.FC = () => {
       <div className="text-xs font-mono text-default-500 whitespace-nowrap">
         <span className="hidden md:inline">UTC </span>{currentTime}
       </div>
-      <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${syncDotColor}`} />
+      <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncDotColor}`} />
     </div>
   );
 
@@ -337,7 +337,7 @@ export const ClockDisplay: React.FC = () => {
               variant="flat"
               onPress={handleSetManual}
               isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
-              className="flex-shrink-0"
+              className="shrink-0"
             >
               {t('clock.apply')}
             </Button>

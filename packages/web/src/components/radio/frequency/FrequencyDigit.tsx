@@ -111,11 +111,11 @@ export const FrequencyDigit: React.FC<{
       {!disabled && (
         <>
           <div
-            className="absolute inset-x-0 top-0 h-1/2 cursor-pointer rounded-sm transition-colors duration-150 hover:bg-danger/25"
+            className="absolute inset-x-0 top-0 h-1/2 cursor-pointer rounded-xs transition-colors duration-150 hover:bg-danger/25"
             onClick={onIncrement}
           />
           <div
-            className="absolute inset-x-0 bottom-0 h-1/2 cursor-pointer rounded-sm transition-colors duration-150 hover:bg-primary/25"
+            className="absolute inset-x-0 bottom-0 h-1/2 cursor-pointer rounded-xs transition-colors duration-150 hover:bg-primary/25"
             onClick={onDecrement}
           />
         </>

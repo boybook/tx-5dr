@@ -13,7 +13,7 @@ export function PluginAutoDisableDetails({ plugin }: { plugin: PluginStatus }) {
         <button
           type="button"
           aria-label={t('plugins.disableDetailsAction')}
-          className="rounded-full outline-none transition-opacity hover:opacity-75 focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2"
+          className="rounded-full outline-hidden transition-opacity hover:opacity-75 focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2"
         >
           <Chip as="span" size="sm" variant="dot" color="danger" className="text-xs cursor-pointer">
             <span className="underline decoration-dotted underline-offset-2">

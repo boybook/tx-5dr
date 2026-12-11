@@ -141,7 +141,7 @@ export const StationEditorModal: React.FC<StationEditorModalProps> = ({ isOpen, 
                 />
                 <Button
                   variant="flat"
-                  className="mb-6 flex-shrink-0"
+                  className="mb-6 shrink-0"
                   isLoading={probing}
                   isDisabled={!url.trim()}
                   onPress={() => void runProbe()}

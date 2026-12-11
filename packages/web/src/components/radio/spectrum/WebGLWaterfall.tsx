@@ -4897,7 +4897,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                     style={{ left: `${markerPosition}%` }}
                   >
                     <div className={`h-full w-px ${primary ? 'bg-amber-300/90' : 'bg-sky-300/80'}`} />
-                    <div className={`absolute top-1 left-1 whitespace-nowrap rounded bg-black/60 px-1 text-[9px] font-semibold select-none ${primary ? 'text-amber-200' : 'text-sky-200'}`}>
+                    <div className={`absolute top-1 left-1 whitespace-nowrap rounded-sm bg-black/60 px-1 text-[9px] font-semibold select-none ${primary ? 'text-amber-200' : 'text-sky-200'}`}>
                       {marker.label}
                     </div>
                   </div>
@@ -4937,7 +4937,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                 onPointerDown={canDragCenter ? (event) => handleFrequencyBandOverlayPointerDown(event, overlay, 'center') : undefined}
               >
                 <div className={`mx-auto h-full w-px bg-cyan-100 transition-opacity ${isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
-                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-sm select-none">
+                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-xs select-none">
                   {label}
                 </div>
               </div>
@@ -5017,7 +5017,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               >
                 <div className={`w-0.5 h-full ${lineClassName}`} />
                 {overlay.label && (
-                  <div className={`absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded select-none ${labelClassName}`}>
+                  <div className={`absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm select-none ${labelClassName}`}>
                     {overlay.label}
                   </div>
                 )}
@@ -5056,7 +5056,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
             >
               <div className="w-0.5 h-full bg-amber-400/55" />
               <div
-                className={`absolute bottom-1 left-1/2 -translate-x-1/2 max-w-[5rem] truncate px-1 text-xs font-semibold bg-black/60 rounded text-amber-300 select-none transition-opacity ${
+                className={`absolute bottom-1 left-1/2 -translate-x-1/2 max-w-[5rem] truncate px-1 text-xs font-semibold bg-black/60 rounded-sm text-amber-300 select-none transition-opacity ${
                   isHovered ? 'opacity-100' : 'opacity-0'
                 }`}
               >
@@ -5127,7 +5127,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
             >
               <div className={`w-0.5 h-full ${isDragging ? 'bg-red-500' : 'bg-red-500/50'}`} />
               <div
-                className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded text-red-500 select-none"
+                className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-red-500 select-none"
               >
                 TX
               </div>
@@ -5189,7 +5189,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                   onPointerDown={(event) => event.stopPropagation()}
                   aria-label={tRadio('fakeFrequency.lowPowerTitle')}
                 >
-                  <FontAwesomeIcon icon={faTriangleExclamation} className="text-warning text-[10px] drop-shadow" />
+                  <FontAwesomeIcon icon={faTriangleExclamation} className="text-warning text-[10px] drop-shadow-sm" />
                 </div>
               </PopoverTrigger>
               <PopoverContent
@@ -5247,7 +5247,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                 >
                   <div className="w-0.5 h-full bg-green-500/50" />
                   <div
-                    className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded text-green-500 select-none"
+                    className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-green-500 select-none"
                   >
                     RX
                   </div>

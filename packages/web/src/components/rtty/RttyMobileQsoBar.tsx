@@ -13,7 +13,7 @@ function DupeBadge({ callsign }: { callsign: string }) {
   const status = useWorkedStatus(callsign);
   if (status !== 'dupe') return null;
   return (
-    <span className="shrink-0 rounded bg-warning-100 px-1 text-[10px] font-semibold text-warning-700 dark:bg-warning-500/20 dark:text-warning-400">
+    <span className="shrink-0 rounded-sm bg-warning-100 px-1 text-[10px] font-semibold text-warning-700 dark:bg-warning-500/20 dark:text-warning-400">
       {t('rtty.mobile.dupe', 'DUPE')}
     </span>
   );
@@ -41,7 +41,7 @@ export const RttyMobileQsoBar: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-shrink-0 items-center gap-1.5 rounded-xl bg-content1/80 p-1.5 shadow-sm ring-1 ring-default-200/60" data-testid="rtty-mobile-qso-bar">
+    <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-content1/80 p-1.5 shadow-xs ring-1 ring-default-200/60" data-testid="rtty-mobile-qso-bar">
       <Input
         size="sm"
         variant="flat"

@@ -101,7 +101,7 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
             <p className="text-xs font-medium text-default-500">
               {t('common:serverStatus.originDenied.currentAddress')}
             </p>
-            <code className="mt-2 block break-all rounded bg-default-100 px-3 py-2 text-sm text-foreground">
+            <code className="mt-2 block break-all rounded-sm bg-default-100 px-3 py-2 text-sm text-foreground">
               {originExample}
             </code>
           </section>
@@ -114,19 +114,19 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
               <li>{t('common:serverStatus.originDenied.ssh')}</li>
               <li>
                 <p>{t('common:serverStatus.originDenied.stop')}</p>
-                <code className="mt-2 block overflow-x-auto rounded bg-default-100 px-3 py-2 text-xs text-foreground">
+                <code className="mt-2 block overflow-x-auto rounded-sm bg-default-100 px-3 py-2 text-xs text-foreground">
                   sudo tx5dr stop
                 </code>
               </li>
               <li>
                 <p>{t('common:serverStatus.originDenied.edit')}</p>
-                <code className="mt-2 block overflow-x-auto rounded bg-default-100 px-3 py-2 text-xs text-foreground">
+                <code className="mt-2 block overflow-x-auto rounded-sm bg-default-100 px-3 py-2 text-xs text-foreground">
                   sudoedit /var/lib/tx5dr/config/auth.json
                 </code>
               </li>
               <li>
                 <p>{t('common:serverStatus.originDenied.fields')}</p>
-                <pre className="mt-2 overflow-x-auto rounded bg-default-100 px-3 py-2 text-xs text-foreground"><code>{`"preset": "public",
+                <pre className="mt-2 overflow-x-auto rounded-sm bg-default-100 px-3 py-2 text-xs text-foreground"><code>{`"preset": "public",
 "allowedOrigins": ["${originExample}"]`}</code></pre>
                 <p className="mt-2 text-xs text-warning-700">
                   {t('common:serverStatus.originDenied.preserve')}
@@ -134,7 +134,7 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
               </li>
               <li>
                 <p>{t('common:serverStatus.originDenied.start')}</p>
-                <code className="mt-2 block overflow-x-auto rounded bg-default-100 px-3 py-2 text-xs text-foreground">
+                <code className="mt-2 block overflow-x-auto rounded-sm bg-default-100 px-3 py-2 text-xs text-foreground">
                   sudo tx5dr start
                 </code>
               </li>
@@ -217,7 +217,7 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
               <p className="text-xs font-semibold text-default-600 mb-1">{group.label}</p>
               <ul className="space-y-1">
                 {group.items.map((item) => (
-                  <li key={item} className="text-xs text-default-500 font-mono bg-default-100 rounded px-2 py-1 break-all">
+                  <li key={item} className="text-xs text-default-500 font-mono bg-default-100 rounded-sm px-2 py-1 break-all">
                     {item}
                   </li>
                 ))}

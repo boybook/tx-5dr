@@ -80,7 +80,7 @@ export const SponsorList: React.FC = () => {
                       src={sponsor.avatar}
                       name={sponsor.name}
                       size="md"
-                      className="flex-shrink-0"
+                      className="shrink-0"
                     />
                     <div className="flex flex-col flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">

@@ -582,7 +582,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
       case 'idle':
       default:
         return {
-          buttonClass: 'border-0 bg-danger-50/20 text-danger-600 ring-4 ring-inset ring-danger-500/70 shadow-sm shadow-danger-500/10 hover:bg-danger-50/80 hover:ring-danger-600/80 active:bg-danger-100/80 dark:bg-danger-950/10 dark:text-danger-300 dark:ring-danger-400/70 dark:hover:bg-danger-950/25 dark:hover:ring-danger-300/80',
+          buttonClass: 'border-0 bg-danger-50/20 text-danger-600 ring-4 ring-inset ring-danger-500/70 shadow-xs shadow-danger-500/10 hover:bg-danger-50/80 hover:ring-danger-600/80 active:bg-danger-100/80 dark:bg-danger-950/10 dark:text-danger-300 dark:ring-danger-400/70 dark:hover:bg-danger-950/25 dark:hover:ring-danger-300/80',
           label: primaryLabel,
           subLabel: t('ptt.shortcutHint', { shortcut: shortcutLabel }),
         };
@@ -720,7 +720,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
             <button
               type="button"
               aria-label={t('ptt.shortcutSelectAria')}
-              className={`flex h-5 items-center justify-end gap-0.5 bg-transparent px-0 py-0 text-[10px] font-medium uppercase tracking-wide outline-none transition-opacity hover:opacity-100 ${shortcutToneClass}`}
+              className={`flex h-5 items-center justify-end gap-0.5 bg-transparent px-0 py-0 text-[10px] font-medium uppercase tracking-wide outline-hidden transition-opacity hover:opacity-100 ${shortcutToneClass}`}
               onClick={() => {
                 setShortcutMenuOpen((open) => !open);
               }}
@@ -731,7 +731,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
               <ShortcutChevronIcon open={shortcutMenuOpen} className={shortcutToneClass} />
             </button>
             {shortcutMenuOpen && (
-              <div className="absolute bottom-full right-0 mb-1.5 min-w-[4.5rem] rounded-md border border-white/15 bg-black/80 p-1 shadow-lg backdrop-blur-sm">
+              <div className="absolute bottom-full right-0 mb-1.5 min-w-[4.5rem] rounded-md border border-white/15 bg-black/80 p-1 shadow-lg backdrop-blur-xs">
                 {VOICE_PTT_SHORTCUT_PRESETS.map((preset) => {
                   const selected = preset === shortcutPreset;
 
@@ -739,7 +739,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
                     <button
                       key={preset}
                       type="button"
-                      className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11px] font-medium text-white transition-colors ${
+                      className={`flex w-full items-center justify-between rounded-sm px-2 py-1 text-left text-[11px] font-medium text-white transition-colors ${
                         selected ? 'bg-white/15' : 'hover:bg-white/10'
                       }`}
                       onClick={() => {

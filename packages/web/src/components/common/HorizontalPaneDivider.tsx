@@ -18,7 +18,7 @@ export const HorizontalPaneDivider: React.FC<HorizontalPaneDividerProps> = ({
   return (
     <div
       className={[
-        'group touch-none flex-shrink-0 cursor-row-resize transition-all duration-200',
+        'group touch-none shrink-0 cursor-row-resize transition-all duration-200',
         isDragging ? 'bg-primary-400' : 'bg-transparent hover:bg-primary-200',
       ].join(' ')}
       style={{ height: `${heightPx}px` }}

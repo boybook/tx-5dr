@@ -576,7 +576,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
       >
         <CardBody className="py-2 px-3">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => onSelect(plugin)} className="flex flex-1 min-w-0 items-center gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <button type="button" onClick={() => onSelect(plugin)} className="flex flex-1 min-w-0 items-center gap-2 rounded-sm text-left outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
               <FontAwesomeIcon icon={faPuzzlePiece} className="text-default-400 text-xs" />
               <span className="flex-1 min-w-0">
                 <span className="flex items-center gap-2">
@@ -608,7 +608,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
                 )}
               </span>
             </button>
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {plugin.autoDisabled ? <PluginAutoDisableDetails plugin={plugin} /> : <Chip
                 size="sm"
                 variant="dot"

@@ -40,7 +40,7 @@ export function OperatorTransmitIssueIndicator({ issue }: { issue: OperatorTrans
       <button
         type="button"
         aria-label={title}
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-warning-600 outline-none transition-colors hover:bg-warning/20 focus-visible:ring-2 focus-visible:ring-warning dark:text-warning-500"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-warning-600 outline-hidden transition-colors hover:bg-warning/20 focus-visible:ring-2 focus-visible:ring-warning dark:text-warning-500"
         onClick={(event) => {
           // The card header selects the operator on click; keep this local.
           event.stopPropagation();

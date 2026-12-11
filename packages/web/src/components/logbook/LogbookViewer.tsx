@@ -2240,7 +2240,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               classNames={{
                 wrapper: "gap-0 overflow-visible h-8",
                 item: "w-8 h-8 text-xs min-w-8",
-                cursor: "shadow-sm",
+                cursor: "shadow-xs",
               }}
             />
           )}

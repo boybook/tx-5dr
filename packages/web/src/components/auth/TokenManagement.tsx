@@ -1317,7 +1317,7 @@ export function TokenManagement() {
             {/* QR 码 + 分享链接 */}
             {shareUrl ? (
               <div className="flex flex-col items-center gap-3">
-                <div className="bg-white p-4 rounded-xl shadow-sm">
+                <div className="bg-white p-4 rounded-xl shadow-xs">
                   <QRCodeSVG value={shareUrl} size={200} />
                 </div>
                 <div className="flex items-center gap-2 w-full bg-default-100 rounded-lg px-3 py-2">

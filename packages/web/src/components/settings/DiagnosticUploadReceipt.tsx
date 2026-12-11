@@ -24,7 +24,7 @@ export const ReceiptIdField: React.FC<{ uploadId: string; size?: 'sm' | 'md' }> 
   return (
     <div className="flex min-w-0 items-center gap-2">
       <code
-        className={`min-w-0 select-all break-all rounded bg-default-100 px-2 py-1 font-mono text-default-800 ${size === 'sm' ? 'text-xs' : 'text-sm'}`}
+        className={`min-w-0 select-all break-all rounded-sm bg-default-100 px-2 py-1 font-mono text-default-800 ${size === 'sm' ? 'text-xs' : 'text-sm'}`}
       >
         {uploadId}
       </code>

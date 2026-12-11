@@ -82,7 +82,7 @@ function CallsignStatus({ hidden }: { hidden: boolean }) {
 function ShortcutHints() {
   const { t } = useTranslation('radio');
   const keys = rttyShortcutLabels();
-  const kbd = 'rounded border border-default-300 bg-default-100 px-1 font-mono text-[10px] text-default-600';
+  const kbd = 'rounded-sm border border-default-300 bg-default-100 px-1 font-mono text-[10px] text-default-600';
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-default-400 [@media(pointer:coarse)]:hidden" data-testid="rtty-shortcut-hints">
       <span><kbd className={kbd}>{keys.grab}</kbd> {t('rtty.flow.grabHint', 'grab the latest received callsign')}</span>

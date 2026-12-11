@@ -181,7 +181,7 @@ export const DisplayNotificationSettings = forwardRef<
                 <button
                   type="button"
                   aria-label={color}
-                  className={`h-5 w-5 rounded border-2 transition-transform hover:scale-110 ${
+                  className={`h-5 w-5 rounded-sm border-2 transition-transform hover:scale-110 ${
                     currentColor === color ? 'border-default-500' : 'border-transparent'
                   }`}
                   style={{ backgroundColor: color }}
@@ -205,7 +205,7 @@ export const DisplayNotificationSettings = forwardRef<
         label={(
           <span className="flex items-center gap-2">
             <span
-              className="h-3 w-3 shrink-0 rounded-sm"
+              className="h-3 w-3 shrink-0 rounded-xs"
               style={{ backgroundColor: isEnabled ? config.color : '#d4d4d8', opacity: isEnabled ? 1 : 0.5 }}
             />
             {highlightTypeLabels[type]}
@@ -243,7 +243,7 @@ export const DisplayNotificationSettings = forwardRef<
         {previewRows.map((row) => (
           <div
             key={row.cycle}
-            className="grid grid-cols-[56px_44px_1fr] items-center gap-2 rounded px-3 py-1.5 font-mono text-xs"
+            className="grid grid-cols-[56px_44px_1fr] items-center gap-2 rounded-sm px-3 py-1.5 font-mono text-xs"
             style={{ backgroundColor: row.color }}
           >
             <span>{row.time}</span>
@@ -340,7 +340,7 @@ export const DisplayNotificationSettings = forwardRef<
                 const config = settings.highlights[type];
                 return (
                   <div key={type} className="flex items-center gap-3">
-                    <div className="h-5 w-1 rounded" style={{ backgroundColor: config.color }} />
+                    <div className="h-5 w-1 rounded-sm" style={{ backgroundColor: config.color }} />
                     <span className="text-sm">
                       {t('settings:highlight.exampleFT8')} - {highlightTypeLabels[type]}
                     </span>

@@ -509,7 +509,7 @@ const MessageRow = React.memo<MessageRowProps>(({
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
           {isTarget && (
             <span
-              className="w-2 h-2 rounded-full bg-danger-500 flex-shrink-0 -ml-3"
+              className="w-2 h-2 rounded-full bg-danger-500 shrink-0 -ml-3"
               style={{
                 animation: 'pulse-glow 2s ease-in-out infinite',
                 boxShadow: '0 0 0 1.5px rgba(244, 63, 94, 0.1)'
@@ -590,7 +590,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     return (
       <button
         type="button"
-        className={`${className} relative w-full cursor-pointer rounded-sm text-default-400 outline-none transition-colors hover:text-default-600 focus-visible:bg-default-100 focus-visible:text-default-700`}
+        className={`${className} relative w-full cursor-pointer rounded-xs text-default-400 outline-hidden transition-colors hover:text-default-600 focus-visible:bg-default-100 focus-visible:text-default-700`}
         title={sortLabel}
         aria-label={sortLabel}
         aria-pressed={isActive}
@@ -799,7 +799,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
         className={`${className} relative flex flex-col rounded-lg overflow-hidden cursor-default`}
       >
         {/* 固定表头 */}
-        <div className="flex-shrink-0 cursor-default select-none">
+        <div className="shrink-0 cursor-default select-none">
           <div className={`grid ${gridCols} gap-0 ${isNarrow ? 'px-2' : 'px-3'} py-1`}>
             <div className={`text-left text-xs font-medium text-default-400 ${isNarrow ? '' : 'pl-1'}`}>UTC</div>
             {renderSortableHeader('db', 'dB', 'text-right text-xs font-medium text-default-400')}
@@ -863,7 +863,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                     >
                       {/* 左侧装饰条：与原始完全一致 */}
                       <div
-                        className="absolute left-0 top-1 bottom-1 z-[2] w-1 rounded-sm"
+                        className="absolute left-0 top-1 bottom-1 z-[2] w-1 rounded-xs"
                         style={{
                           backgroundColor: getBorderColor(group.cycle, group.type)
                         }}

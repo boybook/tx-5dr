@@ -51,7 +51,7 @@ export const StationRow: React.FC<StationRowProps> = ({
     <div className="flex flex-col gap-3 px-4 py-3.5">
       <div className="flex items-center gap-3">
         <span
-          className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-medium transition-colors duration-200 ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-medium transition-colors duration-200 ${
             isOpen ? 'bg-primary text-primary-foreground' : 'bg-default-100 text-default-500'
           }`}
         >
@@ -93,7 +93,7 @@ export const StationRow: React.FC<StationRowProps> = ({
             {subtitle}
           </p>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             size="sm"
             color="primary"

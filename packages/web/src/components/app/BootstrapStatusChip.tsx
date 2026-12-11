@@ -176,12 +176,12 @@ export function BootstrapStatusChip(): JSX.Element | null {
     <div className="fixed left-1/2 top-2 z-[9000] -translate-x-1/2 pointer-events-auto">
       <Popover placement="bottom" showArrow>
         <PopoverTrigger>
-          <button type="button" className="outline-none" aria-label={t('bootstrapStatus.viewAria', 'View startup status')}>
+          <button type="button" className="outline-hidden" aria-label={t('bootstrapStatus.viewAria', 'View startup status')}>
             <Chip
               size="sm"
               color={copy.color}
               variant="shadow"
-              className="cursor-pointer border border-white/30 px-2 text-xs backdrop-blur"
+              className="cursor-pointer border border-white/30 px-2 text-xs backdrop-blur-sm"
               startContent={running ? <Spinner size="sm" color="current" className="scale-75" /> : undefined}
             >
               {copy.label}

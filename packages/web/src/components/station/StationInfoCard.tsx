@@ -24,7 +24,7 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
     <Card className="w-full max-w-md mx-4 mb-3 border border-default-200 bg-content1">
       <CardBody className="gap-2 px-6 py-4">
         <div className="flex items-center gap-2">
-          <FontAwesomeIcon icon={faRadio} className="text-primary text-sm flex-shrink-0" />
+          <FontAwesomeIcon icon={faRadio} className="text-primary text-sm shrink-0" />
           <div className="min-w-0">
             {callsign && (
               <span className="font-bold text-foreground text-base mr-2">{callsign}</span>
@@ -37,7 +37,7 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
 
         {(qth?.location || qth?.grid) && (
           <div className="flex items-center gap-2 text-sm text-default-500">
-            <FontAwesomeIcon icon={faLocationDot} className="text-xs flex-shrink-0" />
+            <FontAwesomeIcon icon={faLocationDot} className="text-xs shrink-0" />
             <span>
               {qth.location}
               {qth.location && qth.grid && ' · '}

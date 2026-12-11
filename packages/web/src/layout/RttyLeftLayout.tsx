@@ -83,7 +83,7 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
     <div className="h-full flex flex-col">
       {/* Top toolbar */}
       <div
-        className="flex-shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none"
+        className="shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
@@ -120,7 +120,7 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
           </div>
         </div>
         <div
-          className="flex flex-shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap"
+          className="flex shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap"
           data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
@@ -136,14 +136,14 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
         <RttyFrequencyControl />
 
         {/* Audio spectrum with the draggable mark/space pair */}
-        <Card shadow="sm" className="flex-shrink-0 overflow-hidden">
+        <Card shadow="sm" className="shrink-0 overflow-hidden">
           <CardBody className="p-0 overflow-hidden">
             <RttyTuningOverlay height={isMobile ? 80 : isShort ? 68 : 120} />
           </CardBody>
         </Card>
 
         {/* Radio Meters (left out on short screens, where the terminal needs the room) */}
-        {!isShort && <RadioMetersPanel className="flex-shrink-0" enableAlcOverLimitPrompt={false} />}
+        {!isShort && <RadioMetersPanel className="shrink-0" enableAlcOverLimitPrompt={false} />}
 
         {isMobile && <RttyMobileQsoBar />}
 
@@ -154,7 +154,7 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <div className="flex-shrink-0">
+        <div className="shrink-0">
           <RttyMacroPanel embedded />
         </div>
       </div>

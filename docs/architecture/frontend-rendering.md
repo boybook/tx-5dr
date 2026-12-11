@@ -26,9 +26,11 @@ The reducer keeps the previous state reference when that payload is unchanged,
 so the mode and spectrum contexts do not re-render their consumers at the
 frame rate. A long-lived control must not re-render with every frame: each
 render of a HeroUI control used to leave a `FinalizationRegistry` entry behind
-until unmount. The `@react-aria/utils` patch in `.yarn/patches` registers each
-id once; when HeroUI changes its pinned version, carry the patch forward or
-confirm the new version contains the upstream fix (`react-aria` 3.51 and later).
+until unmount. The upstream fix (`react-aria` 3.51 and later) registers each id
+once. HeroUI pins several packages to a `@react-aria/utils` release without it,
+so the root `resolutions` maps that release to a fixed one; when HeroUI changes
+its pins, update the mapping and keep `src/test/reactAriaUseId.test.tsx`, which
+renders a control through one of the pinned packages.
 
 The CW decoder owns its transcript and control state. Its spectrum tuning
 projection contains only the target, width, visibility and tuning actions.

@@ -98,7 +98,7 @@ function ErrorItemDetail({ error }: { error: RadioErrorRecord }) {
           <summary className="text-default-400 cursor-pointer text-xs">
             {t('error.technicalDetails')}
           </summary>
-          <pre className="text-xs bg-default-100 p-2 rounded overflow-auto max-h-48 mt-1 whitespace-pre-wrap break-words">
+          <pre className="text-xs bg-default-100 p-2 rounded-sm overflow-auto max-h-48 mt-1 whitespace-pre-wrap break-words">
             {rawHamlibTrace || error.message}
           </pre>
         </details>
@@ -106,7 +106,7 @@ function ErrorItemDetail({ error }: { error: RadioErrorRecord }) {
       {error.stack && (
         <details>
           <summary className="text-default-400 cursor-pointer text-xs">{t('errorHistory.stack')}</summary>
-          <pre className="text-xs bg-default-100 p-2 rounded overflow-auto max-h-32 mt-1 whitespace-pre-wrap break-words">
+          <pre className="text-xs bg-default-100 p-2 rounded-sm overflow-auto max-h-32 mt-1 whitespace-pre-wrap break-words">
             {error.stack}
           </pre>
         </details>

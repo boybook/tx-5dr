@@ -23,9 +23,9 @@ export const LiveMapButton: React.FC = () => {
         type="button"
         onClick={() => openLiveMapWindow()}
         aria-label={t('liveMap.open')}
-        className="flex flex-shrink-0 items-center gap-1.5 rounded-md bg-default-100 px-2 py-1 text-xs text-foreground
+        className="flex shrink-0 items-center gap-1.5 rounded-md bg-default-100 px-2 py-1 text-xs text-foreground
                    select-none transition-[background-color,transform] duration-150 hover:bg-default-200 active:scale-[0.97]
-                   outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                   outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
       >
         <FontAwesomeIcon icon={faEarthAsia} className="text-xs text-primary" />
         <span className="hidden font-medium sm:inline">{t('liveMap.open')}</span>

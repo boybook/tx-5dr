@@ -512,7 +512,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                 className={
                   isMobile
                     ? 'min-w-0 w-full px-3 py-2 border-b border-divider'
-                    : 'py-5 pl-5 pr-0 min-h-0 overflow-y-auto overflow-x-hidden flex-shrink-0 bg-content1 scrollbar-hide self-stretch'
+                    : 'py-5 pl-5 pr-0 min-h-0 overflow-y-auto overflow-x-hidden shrink-0 bg-content1 scrollbar-hide self-stretch'
                 }
                 onWheel={isMobile ? (e) => {
                   const tabList = e.currentTarget.querySelector('[role="tablist"]');

@@ -261,12 +261,12 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
           </span>
           {/* A repeat always returns to receive after each message: its chip says enough. */}
           {finishing && !repeatText && (
-            <span className="min-w-0 truncate rounded bg-default-100 px-1.5 py-px text-default-600" data-testid="rtty-finishing">
+            <span className="min-w-0 truncate rounded-sm bg-default-100 px-1.5 py-px text-default-600" data-testid="rtty-finishing">
               {t('rtty.tx.finishing', 'Returns to receive after this')}
             </span>
           )}
           {repeatText && (
-            <span className="flex min-w-0 shrink items-center gap-1 truncate rounded bg-warning-100 px-1.5 py-px text-warning-700 dark:bg-warning-500/20 dark:text-warning-400" data-testid="rtty-repeat">
+            <span className="flex min-w-0 shrink items-center gap-1 truncate rounded-sm bg-warning-100 px-1.5 py-px text-warning-700 dark:bg-warning-500/20 dark:text-warning-400" data-testid="rtty-repeat">
               <FontAwesomeIcon icon={faRepeat} className="text-[9px]" />
               <span className="truncate">{repeatText}</span>
             </span>
@@ -346,16 +346,16 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
             onKeyDown={handleRealtimeKey}
             onChange={handleRealtimeInput}
             onPaste={handlePaste}
-            className="absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-transparent opacity-0 outline-none"
+            className="absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-transparent opacity-0 outline-hidden"
           />
           {txStatus && (txStatus.sentText || txStatus.committedText || pendingText) ? (
             <>
               <span className="text-default-400" data-testid="rtty-sent">{txStatus.sentText}</span>
               <span className="text-danger-500 dark:text-danger-400" data-testid="rtty-committed">{txStatus.committedText}</span>
-              <span className="rounded-sm bg-primary/10 text-primary" data-testid="rtty-pending">{pendingText}</span>
+              <span className="rounded-xs bg-primary/10 text-primary" data-testid="rtty-pending">{pendingText}</span>
               {finishing && (
                 <span
-                  className="mx-0.5 inline-flex h-5 items-center rounded border border-default-300 bg-default-200 px-1 align-middle font-mono text-[10px] font-bold leading-none text-default-700"
+                  className="mx-0.5 inline-flex h-5 items-center rounded-sm border border-default-300 bg-default-200 px-1 align-middle font-mono text-[10px] font-bold leading-none text-default-700"
                   title={t('rtty.tx.finishing', 'Returns to receive after this')}
                   data-testid="rtty-rx-marker"
                 >

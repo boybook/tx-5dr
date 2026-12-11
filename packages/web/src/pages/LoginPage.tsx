@@ -57,7 +57,7 @@ const DesktopStationFooter: React.FC = () => {
       <Button
         size="sm"
         variant="light"
-        className="flex-shrink-0 text-default-500"
+        className="shrink-0 text-default-500"
         startContent={<FontAwesomeIcon icon={faSliders} className="text-[11px]" />}
         onPress={() => void openStationManager()}
       >
@@ -87,7 +87,7 @@ export function LoginPage() {
       {isElectron() && isMacOS() && (
         <div
           aria-hidden
-          className="h-10 w-full flex-shrink-0"
+          className="h-10 w-full shrink-0"
           data-tauri-drag-region="deep"
           style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
         />
@@ -115,7 +115,7 @@ export function LoginPage() {
             <div className="flex flex-col">
               <button
                 type="button"
-                className="flex w-fit items-center gap-1.5 rounded-small text-tiny text-default-400 outline-none transition-colors hover:text-default-600 focus-visible:ring-2 focus-visible:ring-focus"
+                className="flex w-fit items-center gap-1.5 rounded-small text-tiny text-default-400 outline-hidden transition-colors hover:text-default-600 focus-visible:ring-2 focus-visible:ring-focus"
                 aria-expanded={helpExpanded}
                 onClick={() => setHelpExpanded(!helpExpanded)}
               >

@@ -29,9 +29,9 @@ function ToneLevels({ signal }: { signal: RttySignal | null }) {
       <div className="flex h-6 items-end gap-0.5" data-testid="rtty-tone-levels" aria-hidden="true">
         {bars.map(([label, db]) => (
           <div key={label} className="flex h-full flex-col items-center justify-end">
-            <div className="relative h-4 w-1.5 overflow-hidden rounded-sm bg-default-200">
+            <div className="relative h-4 w-1.5 overflow-hidden rounded-xs bg-default-200">
               <div
-                className={`absolute inset-x-0 bottom-0 rounded-sm ${signal?.locked ? 'bg-success' : 'bg-primary'} transition-[height] duration-200`}
+                className={`absolute inset-x-0 bottom-0 rounded-xs ${signal?.locked ? 'bg-success' : 'bg-primary'} transition-[height] duration-200`}
                 style={{ height: `${db === null ? 0 : levelPercent(db)}%` }}
               />
             </div>

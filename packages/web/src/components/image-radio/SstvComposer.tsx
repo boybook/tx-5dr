@@ -808,7 +808,7 @@ export function SstvComposer() {
   return (
     <>
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto pr-1" style={{ containerType: 'inline-size' }}>
-      <div className="sticky top-0 z-20 -mx-1 flex flex-shrink-0 flex-col gap-2 border-b border-default-200/70 bg-background/95 px-1 pb-2 pt-1 backdrop-blur">
+      <div className="sticky top-0 z-20 -mx-1 flex shrink-0 flex-col gap-2 border-b border-default-200/70 bg-background/95 px-1 pb-2 pt-1 backdrop-blur-sm">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(10rem,1.2fr)_minmax(6rem,.6fr)_minmax(10rem,1fr)]">
           <Input ref={hisCallInputRef} size="sm" label={t('to')} value={hisCall} onValueChange={(value) => setHisCall(value.toUpperCase())} />
           <Input size="sm" label="RSV" value={rsv} onValueChange={setRsv} />
@@ -847,7 +847,7 @@ export function SstvComposer() {
         </div>
         {txStart.starting ? <Progress size="sm" value={txProgress} aria-label={t('transmitting')} /> : null}
       </div>
-      <div className="flex min-w-0 flex-shrink-0 items-center gap-2 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           <span className="shrink-0 px-1 text-[11px] font-medium text-default-500">{t('templateGroup')}</span>
           {templates.map((template) => (
@@ -877,13 +877,13 @@ export function SstvComposer() {
         </div>
       </div>
       {templateSaveOpen ? (
-        <div className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-default-50/40 p-1">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-lg bg-default-50/40 p-1">
           <Input size="sm" placeholder={t('template')} value={templateName} onValueChange={setTemplateName} className="min-w-0 flex-1" />
           <Button isIconOnly size="sm" color="primary" isDisabled={!templateName.trim() || !operatorId} onPress={() => void saveTemplate()} aria-label={t('saveTemplate')} title={t('saveTemplate')}><FontAwesomeIcon icon={faSave} /></Button>
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-shrink-0 items-center gap-1.5 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="group" aria-label={t('assetsGroup')}>
           <ButtonGroup size="sm" variant="flat" className="shrink-0" aria-label={t('background')}>
             <Button as="label" isLoading={backgroundSaving} startContent={<FontAwesomeIcon icon={faImage} />}>
@@ -1018,7 +1018,7 @@ export function SstvComposer() {
           ) : null}
         </div>
       </div>
-      {cropEditing ? <div className="flex-shrink-0 text-center text-[11px] text-default-500">{t('cropHint')}</div> : null}
+      {cropEditing ? <div className="shrink-0 text-center text-[11px] text-default-500">{t('cropHint')}</div> : null}
 
     </div>
 

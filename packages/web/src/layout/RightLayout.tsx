@@ -268,7 +268,7 @@ export const RightLayout: React.FC = () => {
       <div className="h-full min-h-0 overflow-hidden flex flex-col">
       {/* 顶部工具栏 */}
       <div
-        className="flex-shrink-0 flex justify-between items-center p-1 px-2 md:p-2 md:px-3"
+        className="shrink-0 flex justify-between items-center p-1 px-2 md:p-2 md:px-3"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
@@ -292,7 +292,7 @@ export const RightLayout: React.FC = () => {
                     className={`${isAutoMode ? 'bg-success-50 select-auto-mode' : 'bg-content2 select-manual-mode'} rounded-md px-3 h-6 text-xs font-mono text-default-600 leading-none`}
                   >
                     <div className="flex items-center gap-1">
-                      <div className="w-2 h-2 bg-success-500 rounded-full flex-shrink-0"></div>
+                      <div className="w-2 h-2 bg-success-500 rounded-full shrink-0"></div>
                       <span className="truncate">{t('automation.title')}</span>
                       <FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs -mr-1" />
                     </div>
@@ -407,7 +407,7 @@ export const RightLayout: React.FC = () => {
                 <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 md:px-4 pt-2 pb-4 [scrollbar-gutter:stable]">
                   <RadioOperatorList onCreateOperator={handleCreateOperator} />
                 </div>
-                <div className="relative z-10 flex-shrink-0 px-2 md:px-4">
+                <div className="relative z-10 shrink-0 px-2 md:px-4">
                   <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
                 </div>
               </>
@@ -424,12 +424,12 @@ export const RightLayout: React.FC = () => {
                   onDoubleClick={handleSplitDividerDoubleClick}
                   resetHint={t('rightLayout.resetSplitToAuto')}
                 />
-                <div className="relative z-10 flex-shrink-0 min-h-0 max-h-[70%] flex flex-col overflow-hidden">
+                <div className="relative z-10 shrink-0 min-h-0 max-h-[70%] flex flex-col overflow-hidden">
                   {/* 间距与 main 对齐：分割条 8px + pt-2 8px = 16px（原 gap-4）；pb-4 16px 同理 */}
                   <div className="min-h-0 overflow-y-auto overscroll-contain px-2 md:px-4 pt-2 pb-4 [scrollbar-gutter:stable]">
                     <RadioOperatorList onCreateOperator={handleCreateOperator} />
                   </div>
-                  <div className="relative z-10 flex-shrink-0 px-2 md:px-4">
+                  <div className="relative z-10 shrink-0 px-2 md:px-4">
                     <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
                   </div>
                 </div>

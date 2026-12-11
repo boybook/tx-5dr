@@ -33,7 +33,7 @@ const ConnectSteps: React.FC<{ phase: DesktopStationConnectState['phase'] | unde
         const active = index === current;
         return (
           <li key={step.phase} className="flex items-center gap-3">
-            <span className="relative flex h-6 w-6 flex-shrink-0 items-center justify-center">
+            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
               <AnimatePresence mode="wait" initial={false}>
                 {done ? (
                   <motion.span
@@ -108,7 +108,7 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
   return (
     <Card shadow="md" className="w-full max-w-[480px] border border-default-100">
       <CardHeader className="flex items-center gap-3 px-6 pb-3 pt-5">
-        <span className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-large transition-colors duration-200 ${certificateIssue ? 'bg-warning/15 text-warning' : view === 'failed' ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'}`}>
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-large transition-colors duration-200 ${certificateIssue ? 'bg-warning/15 text-warning' : view === 'failed' ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'}`}>
           <FontAwesomeIcon icon={certificateIssue ? faShieldHalved : faTowerBroadcast} />
         </span>
         <div className="min-w-0 flex-1">

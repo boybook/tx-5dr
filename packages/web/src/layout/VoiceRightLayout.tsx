@@ -261,7 +261,7 @@ export const VoiceRightLayout: React.FC = () => {
                   lastDeletedId={lastDeletedId}
                 />
               </div>
-              <div className="flex-shrink-0">
+              <div className="shrink-0">
                 <VoiceQSOLogCard
                   editingQSO={selectedQSO}
                   collapsed={collapseState.qsoCollapsed}
@@ -276,7 +276,7 @@ export const VoiceRightLayout: React.FC = () => {
         />
       </div>
 
-      <div ref={bottomControlsRef} className="flex-shrink-0 min-h-0 overflow-visible p-2 pt-0 md:px-5 md:pb-5 md:pt-0">
+      <div ref={bottomControlsRef} className="shrink-0 min-h-0 overflow-visible p-2 pt-0 md:px-5 md:pb-5 md:pt-0">
         <div className="mb-3 md:mb-4">
           <VoiceKeyerCard
             collapsed={collapseState.keyerCollapsed}
@@ -285,8 +285,8 @@ export const VoiceRightLayout: React.FC = () => {
         </div>
         {/* PTT Button + Radio Control */}
         {/* Mobile: stacked vertically. Desktop: side-by-side */}
-        <div className="flex-shrink-0 flex flex-col md:flex-row gap-2 md:gap-3 md:items-stretch">
-          <div className="flex-shrink-0 md:order-none md:self-stretch md:flex">
+        <div className="shrink-0 flex flex-col md:flex-row gap-2 md:gap-3 md:items-stretch">
+          <div className="shrink-0 md:order-none md:self-stretch md:flex">
             <VoicePTTButton voiceCaptureController={voiceCaptureController} />
           </div>
           <div className="flex-1 min-w-0">

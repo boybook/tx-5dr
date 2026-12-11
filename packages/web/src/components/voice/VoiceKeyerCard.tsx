@@ -958,7 +958,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                             <button
                               type="button"
                               aria-label={t('keyer.shortcutSelectAria', { slot: slot.index })}
-                              className="flex h-6 min-w-10 items-center gap-0.5 rounded-md bg-default-100 px-1.5 font-mono text-xs font-semibold text-default-700 outline-none transition-colors hover:bg-default-200 disabled:opacity-50 dark:bg-default-100/10 dark:text-default-300 dark:hover:bg-default-100/20"
+                              className="flex h-6 min-w-10 items-center gap-0.5 rounded-md bg-default-100 px-1.5 font-mono text-xs font-semibold text-default-700 outline-hidden transition-colors hover:bg-default-200 disabled:opacity-50 dark:bg-default-100/10 dark:text-default-300 dark:hover:bg-default-100/20"
                               disabled={!canOperate}
                               onClick={() => {
                                 setShortcutMenuSlotId(current => current === slot.id ? null : slot.id);
@@ -976,7 +976,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                                     <button
                                       key={preset}
                                       type="button"
-                                      className={`flex h-6 w-full items-center justify-between gap-2 rounded px-2 text-left text-xs font-medium transition-colors ${
+                                      className={`flex h-6 w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-xs font-medium transition-colors ${
                                         selected
                                           ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'
                                           : 'text-default-700 hover:bg-default-100 dark:text-default-300 dark:hover:bg-default-100/10'

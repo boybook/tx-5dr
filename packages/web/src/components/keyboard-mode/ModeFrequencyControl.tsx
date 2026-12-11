@@ -291,7 +291,7 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
   }, [applyTxFrequency]);
 
   return (
-    <Card className="relative w-full flex-shrink-0 bg-default-50 dark:bg-default-100/50 border border-default-200 dark:border-default-100" shadow="none">
+    <Card className="relative w-full shrink-0 bg-default-50 dark:bg-default-100/50 border border-default-200 dark:border-default-100" shadow="none">
       <div className="absolute right-1 top-1 z-10">
         <SplitSettingsPopover className="h-6 min-w-6" />
       </div>

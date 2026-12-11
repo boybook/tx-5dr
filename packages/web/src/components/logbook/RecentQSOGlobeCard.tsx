@@ -2163,11 +2163,11 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
               {workedGridItems.length > 0 && !workedGridLoading && !workedGridError && (
                 <span className="flex items-center gap-2.5">
                   <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-sm bg-[rgb(239,68,68)]" aria-hidden="true" />
+                    <span className="h-2 w-2 rounded-xs bg-[rgb(239,68,68)]" aria-hidden="true" />
                     {t('globe.legendWorked')}
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-sm bg-[rgb(52,211,153)]" aria-hidden="true" />
+                    <span className="h-2 w-2 rounded-xs bg-[rgb(52,211,153)]" aria-hidden="true" />
                     {t('globe.legendConfirmed')}
                   </span>
                 </span>

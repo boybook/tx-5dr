@@ -773,7 +773,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
 
   return (
     <Card className={`relative w-full h-full bg-default-50 dark:bg-default-100/50 border border-default-200 dark:border-default-100${compact ? ' text-sm' : ''}`} shadow="none">
-      <CardHeader className={hideTitle ? 'absolute right-1 top-1 z-20 w-auto p-1' : 'pb-1 flex-shrink-0'}>
+      <CardHeader className={hideTitle ? 'absolute right-1 top-1 z-20 w-auto p-1' : 'pb-1 shrink-0'}>
         <div className={hideTitle ? 'flex items-center' : 'flex w-full items-center justify-between'}>
           {!hideTitle ? <span className="text-sm font-semibold">{t('frequency.title')}</span> : null}
           <SplitSettingsPopover />
@@ -781,7 +781,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
       </CardHeader>
       <CardBody className={`pt-1 overflow-hidden ${compact ? 'gap-1' : 'gap-3'}`}>
         {/* Interactive frequency display */}
-        <div className={`flex-shrink-0 text-center ${compact ? 'py-0' : 'py-2'}`}>
+        <div className={`shrink-0 text-center ${compact ? 'py-0' : 'py-2'}`}>
           {showSplitFrequencyControls ? (
             /* Split mode: show RX and TX rows */
             <SplitFrequencyLayout>
@@ -875,7 +875,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
         </div>
 
         {/* Radio mode buttons */}
-        <div className="flex-shrink-0 flex justify-center">
+        <div className="shrink-0 flex justify-center">
           <Tooltip content={modeWarningTooltip} isDisabled={!modeWriteWarning} placement="top">
             <ButtonGroup
               size="sm"
@@ -944,7 +944,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
 
         {/* Voice frequency actions */}
         {canManageFrequencyPresets && !compact && (
-          <div className="flex-shrink-0">
+          <div className="shrink-0">
             <div className="grid gap-2 grid-cols-2">
               <Button
                 size="sm"

@@ -103,7 +103,7 @@ function CallsignButton({ callsign, confidence, onCallsign }: {
       type="button"
       tabIndex={-1}
       data-worked={status ?? 'unknown'}
-      className={`rounded px-0.5 font-semibold underline-offset-2 hover:bg-primary/10 ${style} ${confidenceOpacity(confidence)}`}
+      className={`rounded-sm px-0.5 font-semibold underline-offset-2 hover:bg-primary/10 ${style} ${confidenceOpacity(confidence)}`}
       title={hint ? `${title} · ${hint}` : title}
       onClick={() => {
         onCallsign(callsign);
@@ -171,7 +171,7 @@ const SegmentView = React.memo(function SegmentView({ segment, onCallsign, onRep
               <button
                 type="button"
                 tabIndex={-1}
-                className={`rounded px-0.5 hover:bg-default-200 ${confidenceClass(word.confidence)}`}
+                className={`rounded-sm px-0.5 hover:bg-default-200 ${confidenceClass(word.confidence)}`}
                 title={t('rtty.terminal.useReport', 'Use {{report}} as received report', { report: word.text })}
                 onClick={() => {
                   onReport(word.text);
@@ -271,7 +271,7 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
     : '';
 
   return (
-    <div className={`flex min-h-0 flex-col rounded-xl bg-content1/80 p-3 shadow-sm ring-1 ring-default-200/60 ${className ?? ''}`}>
+    <div className={`flex min-h-0 flex-col rounded-xl bg-content1/80 p-3 shadow-xs ring-1 ring-default-200/60 ${className ?? ''}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -382,7 +382,7 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
             size="sm"
             radius="full"
             variant="flat"
-            className="absolute bottom-2 right-3 h-7 min-w-7 shadow"
+            className="absolute bottom-2 right-3 h-7 min-w-7 shadow-sm"
             aria-label={t('rtty.terminal.latest', 'Jump to latest')}
             onPress={() => setStickToBottom(true)}
           >

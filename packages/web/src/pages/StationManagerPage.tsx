@@ -43,7 +43,7 @@ const listItem = {
 const TitlebarDragRegion: React.FC = () => (
   isMacOS() ? (
     <div
-      className="h-10 w-full flex-shrink-0"
+      className="h-10 w-full shrink-0"
       data-tauri-drag-region="deep"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     />
@@ -223,7 +223,7 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
               <React.Fragment key={station.instanceId}>
                 {index > 0 && <Divider />}
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-medium bg-default-100 text-default-500">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-medium bg-default-100 text-default-500">
                     <FontAwesomeIcon icon={faTowerBroadcast} className="text-small" />
                   </span>
                   <div className="min-w-0 flex-1">

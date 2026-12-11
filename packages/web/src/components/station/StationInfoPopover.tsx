@@ -93,7 +93,7 @@ function useStationVersion(enabled: boolean): { version: string | null; loading:
 
 const InfoRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex items-baseline justify-between gap-3 text-tiny">
-    <span className="flex-shrink-0 text-default-500">{label}</span>
+    <span className="shrink-0 text-default-500">{label}</span>
     <span className="min-w-0 truncate text-right text-foreground">{children}</span>
   </div>
 );
@@ -181,7 +181,7 @@ export const StationInfoPopover: React.FC = () => {
           aria-label={inDesktopShell ? `${kindLabel}: ${tagTitle}` : tagTitle ?? tagDetail ?? undefined}
           className="flex max-w-[16rem] items-center gap-1.5 rounded-md bg-default-100 px-2 py-1 text-xs
                      cursor-pointer select-none transition-[background-color,transform] duration-150
-                     hover:bg-default-200 active:scale-[0.97] outline-none
+                     hover:bg-default-200 active:scale-[0.97] outline-hidden
                      data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-focus focus-visible:ring-2 focus-visible:ring-focus"
           onKeyDown={e => e.key === 'Enter' && setIsOpen(o => !o)}
         >
@@ -190,14 +190,14 @@ export const StationInfoPopover: React.FC = () => {
             <span className={`truncate text-foreground ${callsign ? 'font-bold' : 'font-medium'}`}>{tagTitle}</span>
           )}
           {tagDetail && (
-            <span className="flex-shrink-0 text-default-400 font-mono">{tagDetail}</span>
+            <span className="shrink-0 text-default-400 font-mono">{tagDetail}</span>
           )}
         </div>
       </PopoverTrigger>
       <PopoverContent>
         <div className="p-3 w-72 max-h-[28rem] overflow-y-auto">
           <div className="flex items-center gap-2 mb-2">
-            <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-medium ${isRemote ? 'bg-secondary/10 text-secondary' : 'bg-primary/10 text-primary'}`}>
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-medium ${isRemote ? 'bg-secondary/10 text-secondary' : 'bg-primary/10 text-primary'}`}>
               <FontAwesomeIcon icon={kindIcon} className="text-sm" />
             </span>
             <div className="min-w-0 flex-1">
@@ -217,7 +217,7 @@ export const StationInfoPopover: React.FC = () => {
                 size="sm"
                 variant="light"
                 onPress={handleEdit}
-                className="text-default-400 hover:text-primary flex-shrink-0"
+                className="text-default-400 hover:text-primary shrink-0"
               >
                 <FontAwesomeIcon icon={faPencil} className="text-xs" />
               </Button>
@@ -226,7 +226,7 @@ export const StationInfoPopover: React.FC = () => {
 
           {(qth?.location || qth?.grid) && (
             <div className="flex items-center gap-1.5 text-xs text-default-500 mb-2">
-              <FontAwesomeIcon icon={faLocationDot} className="text-xs flex-shrink-0" />
+              <FontAwesomeIcon icon={faLocationDot} className="text-xs shrink-0" />
               <span>
                 {qth?.location}
                 {qth?.location && qth?.grid && ' · '}

@@ -201,7 +201,7 @@ export function RemoteAccessSettingsCard({
         {network?.addresses?.length ? (
           <SettingsBlock>
             <div className="flex flex-wrap gap-2">
-              {network.addresses.map(address => <code key={address.ip} className="rounded bg-default-100 px-2 py-1 text-xs">{address.url}</code>)}
+              {network.addresses.map(address => <code key={address.ip} className="rounded-sm bg-default-100 px-2 py-1 text-xs">{address.url}</code>)}
             </div>
           </SettingsBlock>
         ) : null}

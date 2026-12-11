@@ -84,7 +84,7 @@ export function ImageLeftLayout() {
         <div className="fixed inset-0 z-[9999] cursor-row-resize bg-transparent" />
       )}
       <div
-        className="flex flex-shrink-0 items-center justify-between gap-2 p-1 px-2 cursor-default select-none md:p-2 md:px-3"
+        className="flex shrink-0 items-center justify-between gap-2 p-1 px-2 cursor-default select-none md:p-2 md:px-3"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
@@ -120,7 +120,7 @@ export function ImageLeftLayout() {
           </div>
         </div>
         <div
-          className="flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap md:gap-1"
+          className="flex shrink-0 items-center gap-0.5 whitespace-nowrap md:gap-1"
           data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
@@ -149,13 +149,13 @@ export function ImageLeftLayout() {
             onDoubleClick={handleDividerDoubleClick}
             resetHint={t('rightLayout.resetSplitToAuto')}
           />
-          <div className={`min-h-0 overflow-hidden ${hasCustomSplit ? 'flex-1' : 'h-48 flex-shrink-0'}`}>
+          <div className={`min-h-0 overflow-hidden ${hasCustomSplit ? 'flex-1' : 'h-48 shrink-0'}`}>
             <VoiceFrequencyControl presetMode={presetMode} compact hideTitle />
           </div>
         </div>
-        <Card shadow="sm" className={`${isSpectrumCollapsed ? 'h-8' : 'h-24'} flex-shrink-0 overflow-hidden motion-safe:transition-[height] motion-safe:duration-150`}><CardBody className="p-0"><SpectrumDisplay height={96} showMarkers={false} onCollapsedChange={setIsSpectrumCollapsed} /></CardBody></Card>
+        <Card shadow="sm" className={`${isSpectrumCollapsed ? 'h-8' : 'h-24'} shrink-0 overflow-hidden motion-safe:transition-[height] motion-safe:duration-150`}><CardBody className="p-0"><SpectrumDisplay height={96} showMarkers={false} onCollapsedChange={setIsSpectrumCollapsed} /></CardBody></Card>
         {/* 电台数值表（无电台模式下隐藏，不支持时由组件内部返回 null） */}
-        <RadioMetersPanel className="flex-shrink-0" enableAlcOverLimitPrompt={false} />
+        <RadioMetersPanel className="shrink-0" enableAlcOverLimitPrompt={false} />
       </div>
     </div>
   );

@@ -177,7 +177,7 @@ function SnrSparkline({ values, timestamps }: { values: number[]; timestamps: st
         {/* Tooltip */}
         {hoveredIndex !== null && hoveredXPct !== null && (
           <div
-            className="absolute bottom-full mb-1 pointer-events-none z-50 bg-black/80 text-white text-[10px] rounded px-1.5 py-0.5 whitespace-nowrap"
+            className="absolute bottom-full mb-1 pointer-events-none z-50 bg-black/80 text-white text-[10px] rounded-sm px-1.5 py-0.5 whitespace-nowrap"
             style={{ left: `${hoveredXPct}%`, transform: `translateX(${tooltipTranslate})` }}
           >
             <span className="text-default-300">{timestamps[hoveredIndex]}</span>

@@ -366,7 +366,7 @@ export function OpenWebRXSettings() {
                         <p className="mt-0.5 text-xs leading-5 text-default-500">{station.description}</p>
                       )}
                     </div>
-                    <div className="flex gap-2 flex-shrink-0">
+                    <div className="flex gap-2 shrink-0">
                       <Button
                         size="sm"
                         variant="flat"

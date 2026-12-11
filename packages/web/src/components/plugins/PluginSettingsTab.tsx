@@ -404,7 +404,7 @@ const DirectoryField: React.FC<DirectoryFieldProps> = ({
   <>
     <span className="whitespace-nowrap text-xs text-default-500">{label}</span>
     <code
-      className="min-w-0 truncate rounded bg-content1 px-2 py-1 text-xs text-default-700"
+      className="min-w-0 truncate rounded-sm bg-content1 px-2 py-1 text-xs text-default-700"
       title={value}
     >
       {value ?? loadingLabel}

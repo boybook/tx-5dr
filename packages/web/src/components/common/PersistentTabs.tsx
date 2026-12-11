@@ -49,7 +49,7 @@ export const PersistentTabs: React.FC<PersistentTabsProps> = ({
   return (
     <div className={`h-full min-h-0 flex flex-col ${className}`.trim()}>
       {showTabBar && (
-        <div className={`flex-shrink-0 border-b border-default-200/70 px-2 pt-2 ${tabBarClassName}`.trim()}>
+        <div className={`shrink-0 border-b border-default-200/70 px-2 pt-2 ${tabBarClassName}`.trim()}>
           <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl bg-content2/90 p-1">
             {items.map((item) => {
               const selected = item.key === selectedKey;
@@ -61,7 +61,7 @@ export const PersistentTabs: React.FC<PersistentTabsProps> = ({
                   className={[
                     'min-w-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
                     selected
-                      ? 'bg-content1 text-foreground shadow-sm'
+                      ? 'bg-content1 text-foreground shadow-xs'
                       : 'text-default-500 hover:bg-content1/70 hover:text-foreground',
                   ].join(' ')}
                 >

@@ -430,7 +430,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                         }}
                       >
                         <div className="flex">
-                          <div className={`w-1 flex-shrink-0 ${getIndicatorColor(profile.id)}`} />
+                          <div className={`w-1 shrink-0 ${getIndicatorColor(profile.id)}`} />
                           {canReorderProfiles && (
                             <div className="flex items-center pl-2 cursor-grab active:cursor-grabbing text-default-300 hover:text-default-500 transition-colors">
                               <FontAwesomeIcon icon={faGripVertical} className="text-xs" />
@@ -450,7 +450,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                                 </p>
                               </div>
                               {canManageThisProfile && (
-                                <div className="flex items-center gap-1 flex-shrink-0">
+                                <div className="flex items-center gap-1 shrink-0">
                                   <PowerControlButton profileId={profile.id} compact onPowerOnSuccess={onClose} />
                                   <Button
                                     size="sm"

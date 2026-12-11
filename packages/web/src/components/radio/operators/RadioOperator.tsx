@@ -1192,7 +1192,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           {operatorColor && (
             <span
               aria-hidden="true"
-              className="mr-2 h-2.5 w-2.5 flex-shrink-0 rounded-full"
+              className="mr-2 h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: operatorColorCss(operatorColor) }}
             />
           )}

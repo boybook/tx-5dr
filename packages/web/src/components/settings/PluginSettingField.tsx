@@ -200,10 +200,10 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                 <button
                   key={opt.value}
                   type="button"
-                  className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-primary-50 text-primary-700' : 'text-default-600 hover:bg-default-100'}`}
+                  className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-primary-50 text-primary-700' : 'text-default-600 hover:bg-default-100'}`}
                   onClick={() => toggleOption(opt.value)}
                 >
-                  <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border text-[10px] ${selected ? 'border-primary-500 bg-primary-500 text-white' : 'border-default-300 bg-content1'}`}>
+                  <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border text-[10px] ${selected ? 'border-primary-500 bg-primary-500 text-white' : 'border-default-300 bg-content1'}`}>
                     {selected ? '✓' : ''}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{optionLabel}</span>
@@ -407,10 +407,10 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                         <button
                           key={opt.value}
                           type="button"
-                          className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-primary-50 text-primary-700' : 'text-default-600 hover:bg-default-100'}`}
+                          className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-primary-50 text-primary-700' : 'text-default-600 hover:bg-default-100'}`}
                           onClick={() => toggleOption(opt.value)}
                         >
-                          <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border text-[10px] ${selected ? 'border-primary-500 bg-primary-500 text-white' : 'border-default-300 bg-content1'}`}>
+                          <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border text-[10px] ${selected ? 'border-primary-500 bg-primary-500 text-white' : 'border-default-300 bg-content1'}`}>
                             {selected ? '✓' : ''}
                           </span>
                           <span className="min-w-0 flex-1 truncate">{optionLabel}</span>

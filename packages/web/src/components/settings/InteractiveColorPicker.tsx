@@ -55,7 +55,7 @@ export const InteractiveColorPicker: React.FC<InteractiveColorPickerProps> = ({
           className={`h-8 bg-default-100 px-3 hover:bg-default-200 ${buttonClassName}`}
           startContent={
             <div
-              className="w-4 h-4 rounded border border-default-300"
+              className="w-4 h-4 rounded-sm border border-default-300"
               style={{ backgroundColor: value }}
             />
           }

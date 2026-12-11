@@ -529,12 +529,12 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
           <span className="flex items-center gap-2">
             {option.device ? formatDeviceText(t, option.device) : option.deviceName}
             {option.device && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-default-100 text-default-600 dark:bg-default-800 dark:text-default-300">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default-100 text-default-600 dark:bg-default-800 dark:text-default-300">
                 {t(`audio.deviceCategory.${getAudioDeviceCategory(option.device)}`)}
               </span>
             )}
             {option.isMissing && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-warning-100 text-warning-700 dark:bg-warning-900 dark:text-warning-300">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-warning-100 text-warning-700 dark:bg-warning-900 dark:text-warning-300">
                 {t('audio.deviceUnavailableShort')}
               </span>
             )}
@@ -655,7 +655,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         </Select>
         {selectedStatusDevice && (
           <div className="flex flex-wrap items-center gap-1.5" aria-label={t('audio.selectedDeviceStatus')}>
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-default-100 text-default-600 dark:bg-default-800 dark:text-default-300">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default-100 text-default-600 dark:bg-default-800 dark:text-default-300">
               {t(`audio.deviceCategory.${getAudioDeviceCategory(selectedStatusDevice)}`)}
             </span>
             {getAudioDeviceStatusBadges(selectedStatusDevice).map((badge) => (
@@ -903,7 +903,7 @@ function getStatusBadgeClassName(tone: 'default' | 'primary' | 'success' | 'warn
     warning: 'bg-warning-100 text-warning-700 dark:bg-warning-900 dark:text-warning-300',
     danger: 'bg-danger-100 text-danger-700 dark:bg-danger-900 dark:text-danger-300',
   }[tone];
-  return `inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${colorClass}`;
+  return `inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium ${colorClass}`;
 }
 
 export function resolveOutputSampleFormat(settings: AudioDeviceSettingsType | undefined): AudioOutputSampleFormat {

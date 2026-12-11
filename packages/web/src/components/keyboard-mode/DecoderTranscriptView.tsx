@@ -116,7 +116,7 @@ export function DecoderTranscriptView({
         role="textbox"
         aria-multiline="true"
         aria-readonly="true"
-        className="h-16 overflow-y-auto rounded-lg bg-content2 px-2.5 py-2 font-mono text-sm leading-6 text-foreground whitespace-pre-wrap break-words outline-none"
+        className="h-16 overflow-y-auto rounded-lg bg-content2 px-2.5 py-2 font-mono text-sm leading-6 text-foreground whitespace-pre-wrap break-words outline-hidden"
       >
         {hasTranscript ? (
           <>

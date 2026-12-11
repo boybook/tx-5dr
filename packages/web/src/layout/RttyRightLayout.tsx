@@ -160,7 +160,7 @@ export const RttyRightLayout: React.FC = () => {
                   lastDeletedId={lastDeletedId}
                 />
               </div>
-              <div className="flex-shrink-0">
+              <div className="shrink-0">
                 <RttyQSOLogCard
                   editingQSO={selectedQSO}
                   onEditComplete={handleEditComplete}
@@ -174,7 +174,7 @@ export const RttyRightLayout: React.FC = () => {
       </div>
 
       {/* Bottom area: Radio Control (fixed) */}
-      <div className="flex-shrink-0 p-2 pt-0 md:px-5 md:pb-5">
+      <div className="shrink-0 p-2 pt-0 md:px-5 md:pb-5">
         <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
       </div>
     </div>

@@ -51,7 +51,7 @@ export const PluginSettingHelpIcon: React.FC<PluginSettingHelpIconProps> = ({
     >
       <span
         className={cx(
-          'pointer-events-auto inline-flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full text-default-400 transition-colors hover:text-default-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
+          'pointer-events-auto inline-flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full text-default-400 transition-colors hover:text-default-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400',
           className,
         )}
         tabIndex={0}
