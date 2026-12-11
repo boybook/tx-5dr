@@ -317,7 +317,10 @@
     "firstPage": "第一页",
     "firstPageShort": "首页",
     "lastPage": "最后页",
-    "lastPageShort": "尾页"
+    "lastPageShort": "尾页",
+    "previous": "上一页",
+    "next": "下一页",
+    "label": "分页"
   },
   "sync": {
     "sync": "同步",

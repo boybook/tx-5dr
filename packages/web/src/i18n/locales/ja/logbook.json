@@ -317,7 +317,10 @@
     "firstPage": "最初のページ",
     "firstPageShort": "ホームページ",
     "lastPage": "最後のページ",
-    "lastPageShort": "最後のページ"
+    "lastPageShort": "最後のページ",
+    "previous": "前のページ",
+    "next": "次のページ",
+    "label": "ページ"
   },
   "sync": {
     "sync": "同期する",

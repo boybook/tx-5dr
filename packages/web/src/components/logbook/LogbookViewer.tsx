@@ -1,39 +1,32 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
   Button,
-  Input,
   Chip,
+  CloseButton,
+  DateField,
+  Description,
+  FieldError,
+  Label,
   Pagination,
+  RangeCalendar,
+  SearchField,
   Spinner,
   Dropdown,
-  DropdownTrigger,
-  DropdownMenu,
-  DropdownItem,
   Alert,
   Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
   Radio,
   RadioGroup,
   DateRangePicker,
   Switch,
   Tooltip,
 } from '@heroui/react';
-import type { DateRangePickerProps } from '@heroui/react';
+import type { DateValue, RangeValue, Selection } from 'react-aria-components';
 import QSOFormModal from './QSOFormModal';
 import IncompleteQsoReview from './IncompleteQsoReview';
 import AnimatedLogbookGlobe from './AnimatedLogbookGlobe';
-import { SearchIcon } from '@heroui/shared-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronDown, faSync, faDownload, faUpload, faEdit, faTrash, faFolderOpen, faCog, faPlus, faTableCells, faListCheck } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faMagnifyingGlass, faSync, faDownload, faUpload, faEdit, faTrash, faFolderOpen, faCog, faPlus, faTableCells, faListCheck } from '@fortawesome/free-solid-svg-icons';
 import type {
   QSORecord,
   LogBookStatistics,
@@ -113,7 +106,7 @@ const EXPORT_FILE_EXTENSIONS: Record<ExportFormat, string> = {
   csv: 'csv',
 };
 type ExportRangeMode = 'all' | 'range';
-type ExportDateRange = NonNullable<DateRangePickerProps['value']>;
+type ExportDateRange = RangeValue<DateValue>;
 type ExportDateValue = ExportDateRange['start'];
 
 function normalizeGridFilterValue(value: string): string {
@@ -140,6 +133,40 @@ function formatDateValueForUtcExport(value: ExportDateValue): string {
     String(value.month).padStart(2, '0'),
     String(value.day).padStart(2, '0'),
   ].join('-');
+}
+
+/** Plugins name a v2-style colour for their sync button; v3 outline buttons take it as text colour. */
+const SYNC_PROVIDER_COLOR_CLASS: Record<string, string> = {
+  primary: 'text-accent',
+  secondary: 'text-accent',
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-danger',
+};
+
+/**
+ * Page numbers for the compact pager: the first and last page, the current page with one
+ * neighbour on each side, and an ellipsis for the gaps (seven slots at most).
+ */
+function getCompactPageItems(page: number, total: number): Array<number | 'ellipsis-left' | 'ellipsis-right'> {
+  const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
+  if (total <= 7) return range(1, total);
+  const left = Math.max(page - 1, 1);
+  const right = Math.min(page + 1, total);
+  const showLeftEllipsis = left > 3;
+  const showRightEllipsis = right < total - 2;
+  if (!showLeftEllipsis) return [...range(1, 5), 'ellipsis-right', total];
+  if (!showRightEllipsis) return [1, 'ellipsis-left', ...range(total - 4, total)];
+  return [1, 'ellipsis-left', ...range(left, right), 'ellipsis-right', total];
+}
+
+/** Menu item id for the "all" entry of a filter menu: it clears the filter. */
+const FILTER_ALL_KEY = '__all__';
+
+/** The chosen filter value of a single-selection filter menu, or undefined to clear it. */
+function selectedFilterKey(keys: Selection): string | undefined {
+  const key = keys === 'all' ? undefined : Array.from(keys)[0];
+  return key === undefined || key === FILTER_ALL_KEY ? undefined : String(key);
 }
 
 const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, operatorCallsign }) => {
@@ -607,17 +634,18 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
       params: { ...pageParams, launchId, callsign: operatorCallsign || '' } });
   };
   useEffect(() => { syncStatus.refresh(); }, [actionModal, isSyncConfigOpen, syncStatus.refresh]);
-  const actionBodyRef = useRef<HTMLDivElement>(null);
+  // Callback ref: the dialog body mounts in a portal when the modal opens.
+  const [actionBodyNode, setActionBodyNode] = useState<HTMLDivElement | null>(null);
   const closeSyncPage = React.useCallback(() => {
     setActionModal(null);
     void refreshLogbookDataRef.current();
   }, []);
   useEffect(() => {
-    const body = actionBodyRef.current;
+    const body = actionBodyNode;
     if (!body || !actionModal) return;
     body.addEventListener('plugin-request-close', closeSyncPage);
     return () => body.removeEventListener('plugin-request-close', closeSyncPage);
-  }, [actionModal, closeSyncPage]);
+  }, [actionBodyNode, actionModal, closeSyncPage]);
 
 
   const refreshSyncProviders = async (callsign: string) => {
@@ -1186,8 +1214,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                 ariaLabel={t('qso.callsignInfo', { callsign: qso.callsign })}
               />
               {qso.dxccNeedsReview && (
-                <Chip size="sm" variant="flat" color="danger" className="h-4">
-                  {t('editQso.reviewBadge')}
+                <Chip size="sm" variant="soft" color="danger" className="h-4">
+                  <Chip.Label>{t('editQso.reviewBadge')}</Chip.Label>
                 </Chip>
               )}
             </div>
@@ -1196,8 +1224,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                 {qso.dxccEntity && <span>{qso.dxccEntity}</span>}
                 {qso.dxccId && <span>· DXCC {qso.dxccId}</span>}
                 {qso.dxccStatus === 'deleted' && (
-                  <Chip size="sm" variant="flat" color="warning" className="h-4">
-                    {t('editQso.statusValue.deleted')}
+                  <Chip size="sm" variant="soft" color="warning" className="h-4">
+                    <Chip.Label>{t('editQso.statusValue.deleted')}</Chip.Label>
                   </Chip>
                 )}
               </div>
@@ -1206,14 +1234,14 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         );
       case "grid":
         return qso.grid ? (
-          <Chip size="sm" variant="flat" color="primary">
-            {qso.grid}
+          <Chip size="sm" variant="soft" color="accent">
+            <Chip.Label>{qso.grid}</Chip.Label>
           </Chip>
         ) : '-';
       case "myGrid":
         return qso.myGrid ? (
-          <Chip size="sm" variant="flat" color="default">
-            {qso.myGrid}
+          <Chip size="sm" variant="soft" color="default">
+            <Chip.Label>{qso.myGrid}</Chip.Label>
           </Chip>
         ) : '-';
       case "frequency":
@@ -1224,8 +1252,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         ) : '-';
       case "mode":
         return (
-          <Chip size="sm" variant="flat" color="secondary">
-            {getDisplayMode(qso)}
+          <Chip size="sm" variant="soft" color="default">
+            <Chip.Label>{getDisplayMode(qso)}</Chip.Label>
           </Chip>
         );
       case "reportSent":
@@ -1266,44 +1294,51 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         }
 
         return (
-          <Tooltip content={details.join(', ')}>
-            <Chip
-              size="sm"
-              variant="flat"
-              color={isConfirmed ? 'success' : 'primary'}
-            >
-              {isConfirmed ? t('qslStatus.confirmed') : t('qslStatus.uploaded')}
-            </Chip>
+          <Tooltip>
+            {/* Plain inline trigger: the chip is not a button. */}
+            <Tooltip.Trigger<'span'> render={(props) => <span {...props} role={undefined} />}>
+              <Chip
+                size="sm"
+                variant="soft"
+                color={isConfirmed ? 'success' : 'accent'}
+              >
+                <Chip.Label>{isConfirmed ? t('qslStatus.confirmed') : t('qslStatus.uploaded')}</Chip.Label>
+              </Chip>
+            </Tooltip.Trigger>
+            <Tooltip.Content>{details.join(', ')}</Tooltip.Content>
           </Tooltip>
         );
       }
       case "actions":
         return (
           <div className="flex items-center gap-1 md:gap-2">
-            <Tooltip content={t('action.edit')}>
+            <Tooltip>
               <Button
                 size="sm"
-                variant="light"
+                variant="ghost"
                 isIconOnly
+                aria-label={t('action.edit')}
                 isDisabled={!viewPolicy.writable}
                 onPress={() => handleEditClick(qso)}
-                className="min-w-unit-8 w-8 h-8"
+                className="h-8 w-8 min-w-8"
               >
                 <FontAwesomeIcon icon={faEdit} className="text-accent text-sm" />
               </Button>
+              <Tooltip.Content>{t('action.edit')}</Tooltip.Content>
             </Tooltip>
-            <Tooltip content={t('action.delete')}>
+            <Tooltip>
               <Button
                 size="sm"
-                variant="light"
-                color="danger"
+                variant="ghost"
                 isIconOnly
+                aria-label={t('action.delete')}
                 isDisabled={!viewPolicy.writable}
                 onPress={() => handleDeleteClick(qso)}
-                className="min-w-unit-8 w-8 h-8"
+                className="h-8 w-8 min-w-8 text-danger"
               >
                 <FontAwesomeIcon icon={faTrash} className="text-sm" />
               </Button>
+              <Tooltip.Content>{t('action.delete')}</Tooltip.Content>
             </Tooltip>
           </div>
         );
@@ -1421,14 +1456,14 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                   <div className="mt-2 flex items-baseline gap-2">
                     <p className="text-3xl font-semibold text-sky-200">{currentWorked}</p>
                     {deletedWorked > 0 && (
-                      <Tooltip
-                        content={t('stats.dxccDeletedHelp', { count: deletedWorked })}
-                        placement="top"
-                        delay={150}
-                      >
-                        <p className="cursor-help text-[11px] text-[rgba(203,213,225,0.45)]">
+                      <Tooltip delay={150}>
+                        <Tooltip.Trigger<'p'>
+                          render={(props) => <p {...props} role={undefined} />}
+                          className="cursor-help text-[11px] text-[rgba(203,213,225,0.45)]"
+                        >
                           {t('stats.dxccTotalOnly', { total: totalWorked })}
-                        </p>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content placement="top">{t('stats.dxccDeletedHelp', { count: deletedWorked })}</Tooltip.Content>
                       </Tooltip>
                     )}
                   </div>
@@ -1442,14 +1477,14 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                   <div className="mt-2 flex items-baseline gap-2">
                     <p className="text-3xl font-semibold text-emerald-200">{currentConfirmed}</p>
                     {deletedConfirmed > 0 && (
-                      <Tooltip
-                        content={t('stats.dxccDeletedHelp', { count: deletedConfirmed })}
-                        placement="top"
-                        delay={150}
-                      >
-                        <p className="cursor-help text-[11px] text-[rgba(203,213,225,0.45)]">
+                      <Tooltip delay={150}>
+                        <Tooltip.Trigger<'p'>
+                          render={(props) => <p {...props} role={undefined} />}
+                          className="cursor-help text-[11px] text-[rgba(203,213,225,0.45)]"
+                        >
                           {t('stats.dxccTotalOnly', { total: totalConfirmed })}
-                        </p>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content placement="top">{t('stats.dxccDeletedHelp', { count: deletedConfirmed })}</Tooltip.Content>
                       </Tooltip>
                     )}
                   </div>
@@ -1630,150 +1665,153 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
     const searchAndFilterControls = (
       <>
         {isSearchExpanded ? (
-          <Input
+          <SearchField
             autoFocus
-            isClearable
-            size="sm"
+            aria-label={t('action.search')}
             className="w-40 md:w-64 transition-all duration-200"
-            placeholder={t('filter.searchPlaceholder')}
-            startContent={<SearchIcon />}
             value={filters.callsign || ''}
             onClear={() => handleFilterChange('callsign', undefined)}
-            onValueChange={(value) => handleFilterChange('callsign', value)}
+            onChange={(value) => handleFilterChange('callsign', value)}
             onBlur={() => {
               if (!filters.callsign) {
                 setIsSearchExpanded(false);
               }
             }}
-          />
+          >
+            <SearchField.Group>
+              <SearchField.SearchIcon>
+                <FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs" />
+              </SearchField.SearchIcon>
+              <SearchField.Input placeholder={t('filter.searchPlaceholder')} />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
         ) : (
           <Button
-            variant="flat"
+            variant="tertiary"
             size="sm"
-            startContent={<SearchIcon className="hidden md:inline" />}
+            aria-label={t('action.search')}
             onPress={() => setIsSearchExpanded(true)}
             className="transition-all duration-200 min-w-0"
           >
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs" />
             <span className="hidden md:inline">{t('action.search')}</span>
-            <SearchIcon className="md:hidden" />
           </Button>
         )}
 
         {isGridSearchExpanded ? (
-          <Input
+          <SearchField
             autoFocus
-            isClearable
-            size="sm"
+            aria-label={t('filter.grid')}
             className="w-36 md:w-32 transition-all duration-200"
-            placeholder={t('filter.gridPlaceholder')}
-            startContent={<FontAwesomeIcon icon={faTableCells} className="text-muted/75 text-xs" />}
             value={filters.grid || ''}
             onClear={() => handleFilterChange('grid', undefined)}
-            onValueChange={(value) => handleFilterChange('grid', normalizeGridFilterValue(value))}
+            onChange={(value) => handleFilterChange('grid', normalizeGridFilterValue(value))}
             onBlur={() => {
               if (!filters.grid) {
                 setIsGridSearchExpanded(false);
               }
             }}
-          />
+          >
+            <SearchField.Group>
+              <SearchField.SearchIcon>
+                <FontAwesomeIcon icon={faTableCells} className="text-muted/75 text-xs" />
+              </SearchField.SearchIcon>
+              <SearchField.Input placeholder={t('filter.gridPlaceholder')} />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
         ) : (
           <Button
-            variant="flat"
+            variant={filters.grid ? 'secondary' : 'tertiary'}
             size="sm"
-            color={filters.grid ? 'primary' : 'default'}
-            startContent={<FontAwesomeIcon icon={faTableCells} className="hidden md:inline text-xs" />}
+            aria-label={t('filter.grid')}
             onPress={() => setIsGridSearchExpanded(true)}
             className="transition-all duration-200 min-w-0"
           >
+            <FontAwesomeIcon icon={faTableCells} className="text-xs" />
             <span className="hidden md:inline">{t('filter.grid')}</span>
-            <FontAwesomeIcon icon={faTableCells} className="md:hidden text-xs" />
           </Button>
         )}
 
         <Dropdown>
-          <DropdownTrigger>
-            <Button
-              variant="flat"
-              size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
-              color={filters.band ? "primary" : "default"}
-              className="min-w-0"
-            >
-              <span className="hidden md:inline">{t('filter.band')}{filters.band ? `: ${filters.band}` : ''}</span>
-              <span className="md:hidden">{filters.band || t('filter.band')}</span>
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu
+          <Button
+            variant={filters.band ? 'secondary' : 'tertiary'}
+            size="sm"
+            className="min-w-0"
+          >
+            <span className="hidden md:inline">{t('filter.band')}{filters.band ? `: ${filters.band}` : ''}</span>
+            <span className="md:hidden">{filters.band || t('filter.band')}</span>
+            <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />
+          </Button>
+          <Dropdown.Popover>
+          <Dropdown.Menu
             aria-label={t('filter.bandFilter')}
             selectedKeys={filters.band ? [filters.band] : []}
             selectionMode="single"
             onSelectionChange={(keys) => {
-              const selected = Array.from(keys as Set<string>);
-              handleFilterChange('band', selected[0]);
+              handleFilterChange('band', selectedFilterKey(keys));
             }}
           >
             {[
-              <DropdownItem key="">{t('filter.allBands')}</DropdownItem>,
+              <Dropdown.Item key={FILTER_ALL_KEY} id={FILTER_ALL_KEY} textValue={t('filter.allBands')}><Dropdown.ItemIndicator /><Label>{t('filter.allBands')}</Label></Dropdown.Item>,
               ...LOGBOOK_BAND_OPTIONS.map(option => (
-                <DropdownItem key={option.key}>{option.label}</DropdownItem>
+                <Dropdown.Item key={option.key} id={option.key} textValue={option.label}><Dropdown.ItemIndicator /><Label>{option.label}</Label></Dropdown.Item>
               )),
             ]}
-          </DropdownMenu>
+          </Dropdown.Menu>
+          </Dropdown.Popover>
         </Dropdown>
 
         <Dropdown>
-          <DropdownTrigger>
-            <Button
-              variant="flat"
-              size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
-              color={filters.mode ? "primary" : "default"}
-              className="min-w-0"
-            >
-              <span className="hidden md:inline">{t('filter.mode')}{filters.mode ? `: ${filters.mode}` : ''}</span>
-              <span className="md:hidden">{filters.mode || t('filter.mode')}</span>
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu
+          <Button
+            variant={filters.mode ? 'secondary' : 'tertiary'}
+            size="sm"
+            className="min-w-0"
+          >
+            <span className="hidden md:inline">{t('filter.mode')}{filters.mode ? `: ${filters.mode}` : ''}</span>
+            <span className="md:hidden">{filters.mode || t('filter.mode')}</span>
+            <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />
+          </Button>
+          <Dropdown.Popover>
+          <Dropdown.Menu
             aria-label={t('filter.modeFilter')}
             selectedKeys={filters.mode ? [filters.mode] : []}
             selectionMode="single"
             onSelectionChange={(keys) => {
-              const selected = Array.from(keys as Set<string>);
-              handleFilterChange('mode', selected[0]);
+              handleFilterChange('mode', selectedFilterKey(keys));
             }}
           >
             {[
-              <DropdownItem key="">{t('filter.allModes')}</DropdownItem>,
+              <Dropdown.Item key={FILTER_ALL_KEY} id={FILTER_ALL_KEY} textValue={t('filter.allModes')}><Dropdown.ItemIndicator /><Label>{t('filter.allModes')}</Label></Dropdown.Item>,
               ...MODE_FILTER_OPTIONS.map((mode) => (
-                <DropdownItem key={mode}>{mode}</DropdownItem>
+                <Dropdown.Item key={mode} id={mode} textValue={mode}><Dropdown.ItemIndicator /><Label>{mode}</Label></Dropdown.Item>
               )),
             ]}
-          </DropdownMenu>
+          </Dropdown.Menu>
+          </Dropdown.Popover>
         </Dropdown>
 
         <Dropdown>
-          <DropdownTrigger>
-            <Button
-              variant="flat"
-              size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
-              color={filters.dxccStatus || filters.dxccNeedsReview ? "primary" : "default"}
-              className="min-w-0"
-            >
-              <span className="hidden md:inline">
-                {filters.dxccNeedsReview
-                  ? t('filter.dxccNeedsReview')
-                  : filters.dxccStatus === 'deleted' ? t('filter.dxccDeleted') : t('filter.dxccStatus')}
-              </span>
-              <span className="md:hidden">
-                {filters.dxccNeedsReview
-                  ? t('filter.dxccNeedsReview')
-                  : filters.dxccStatus === 'deleted' ? t('filter.dxccDeleted') : t('filter.dxccStatus')}
-              </span>
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu
+          <Button
+            variant={filters.dxccStatus || filters.dxccNeedsReview ? 'secondary' : 'tertiary'}
+            size="sm"
+            className="min-w-0"
+          >
+            <span className="hidden md:inline">
+              {filters.dxccNeedsReview
+                ? t('filter.dxccNeedsReview')
+                : filters.dxccStatus === 'deleted' ? t('filter.dxccDeleted') : t('filter.dxccStatus')}
+            </span>
+            <span className="md:hidden">
+              {filters.dxccNeedsReview
+                ? t('filter.dxccNeedsReview')
+                : filters.dxccStatus === 'deleted' ? t('filter.dxccDeleted') : t('filter.dxccStatus')}
+            </span>
+            <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />
+          </Button>
+          <Dropdown.Popover>
+          <Dropdown.Menu
             aria-label={t('filter.dxccStatusFilter')}
             selectedKeys={
               filters.dxccNeedsReview
@@ -1782,8 +1820,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             }
             selectionMode="single"
             onSelectionChange={(keys) => {
-              const selected = Array.from(keys as Set<string>);
-              const value = selected[0] || undefined;
+              const value = selectedFilterKey(keys);
               setFilters((prev) => {
                 const next = { ...prev };
                 delete next.dxccStatus;
@@ -1798,89 +1835,85 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               setCurrentPage(1);
             }}
           >
-            <DropdownItem key="">{t('filter.allDxccStatus')}</DropdownItem>
-            <DropdownItem key="deleted">{t('filter.dxccDeleted')}</DropdownItem>
-            <DropdownItem key="needs-review">{t('filter.dxccNeedsReview')}</DropdownItem>
-          </DropdownMenu>
+            <Dropdown.Item key={FILTER_ALL_KEY} id={FILTER_ALL_KEY} textValue={t('filter.allDxccStatus')}><Dropdown.ItemIndicator /><Label>{t('filter.allDxccStatus')}</Label></Dropdown.Item>
+            <Dropdown.Item id="deleted" textValue={t('filter.dxccDeleted')}><Dropdown.ItemIndicator /><Label>{t('filter.dxccDeleted')}</Label></Dropdown.Item>
+            <Dropdown.Item id="needs-review" textValue={t('filter.dxccNeedsReview')}><Dropdown.ItemIndicator /><Label>{t('filter.dxccNeedsReview')}</Label></Dropdown.Item>
+          </Dropdown.Menu>
+          </Dropdown.Popover>
         </Dropdown>
 
         <Dropdown>
-          <DropdownTrigger>
-            <Button
-              variant="flat"
-              size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
-              color={filters.qslFlow ? "primary" : "default"}
-              className="min-w-0"
-            >
-              <span className="hidden md:inline">
-                {filters.qslFlow === 'two_way_confirmed'
-                  ? t('filter.qslFlowTwoWayConfirmed')
-                  : filters.qslFlow === 'not_two_way_confirmed'
-                    ? t('filter.qslFlowNotTwoWayConfirmed')
-                    : t('filter.qslFlow')}
-              </span>
-              <span className="md:hidden">
-                {filters.qslFlow === 'two_way_confirmed'
-                  ? t('filter.qslFlowTwoWayConfirmed')
-                  : filters.qslFlow === 'not_two_way_confirmed'
-                    ? t('filter.qslFlowNotTwoWayConfirmed')
-                    : t('filter.qslFlow')}
-              </span>
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu
+          <Button
+            variant={filters.qslFlow ? 'secondary' : 'tertiary'}
+            size="sm"
+            className="min-w-0"
+          >
+            <span className="hidden md:inline">
+              {filters.qslFlow === 'two_way_confirmed'
+                ? t('filter.qslFlowTwoWayConfirmed')
+                : filters.qslFlow === 'not_two_way_confirmed'
+                  ? t('filter.qslFlowNotTwoWayConfirmed')
+                  : t('filter.qslFlow')}
+            </span>
+            <span className="md:hidden">
+              {filters.qslFlow === 'two_way_confirmed'
+                ? t('filter.qslFlowTwoWayConfirmed')
+                : filters.qslFlow === 'not_two_way_confirmed'
+                  ? t('filter.qslFlowNotTwoWayConfirmed')
+                  : t('filter.qslFlow')}
+            </span>
+            <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />
+          </Button>
+          <Dropdown.Popover>
+          <Dropdown.Menu
             aria-label={t('filter.qslFlowFilter')}
             selectedKeys={filters.qslFlow ? [filters.qslFlow] : []}
             selectionMode="single"
             onSelectionChange={(keys) => {
-              const selected = Array.from(keys as Set<string>);
-              const value = selected[0] || undefined;
+              const value = selectedFilterKey(keys);
               handleFilterChange('qslFlow', value as QSOFilters['qslFlow']);
             }}
           >
-            <DropdownItem key="">{t('filter.allQslFlow')}</DropdownItem>
-            <DropdownItem key="two_way_confirmed">{t('filter.qslFlowTwoWayConfirmed')}</DropdownItem>
-            <DropdownItem key="not_two_way_confirmed">{t('filter.qslFlowNotTwoWayConfirmed')}</DropdownItem>
-          </DropdownMenu>
+            <Dropdown.Item key={FILTER_ALL_KEY} id={FILTER_ALL_KEY} textValue={t('filter.allQslFlow')}><Dropdown.ItemIndicator /><Label>{t('filter.allQslFlow')}</Label></Dropdown.Item>
+            <Dropdown.Item id="two_way_confirmed" textValue={t('filter.qslFlowTwoWayConfirmed')}><Dropdown.ItemIndicator /><Label>{t('filter.qslFlowTwoWayConfirmed')}</Label></Dropdown.Item>
+            <Dropdown.Item id="not_two_way_confirmed" textValue={t('filter.qslFlowNotTwoWayConfirmed')}><Dropdown.ItemIndicator /><Label>{t('filter.qslFlowNotTwoWayConfirmed')}</Label></Dropdown.Item>
+          </Dropdown.Menu>
+          </Dropdown.Popover>
         </Dropdown>
 
         <Dropdown>
-          <DropdownTrigger>
-            <Button
-              variant="flat"
-              size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
-              color={filters.qslStatus ? "primary" : "default"}
-              className="min-w-0 hidden md:flex"
-            >
-              {filters.qslStatus === 'confirmed' ? t('qslStatus.confirmed') : filters.qslStatus === 'uploaded' ? t('qslStatus.uploaded') : filters.qslStatus === 'none' ? t('qslStatus.notUploaded') : t('qslStatus.confirmStatus')}
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu
+          <Button
+            variant={filters.qslStatus ? 'secondary' : 'tertiary'}
+            size="sm"
+            className="min-w-0 hidden md:flex"
+          >
+            {filters.qslStatus === 'confirmed' ? t('qslStatus.confirmed') : filters.qslStatus === 'uploaded' ? t('qslStatus.uploaded') : filters.qslStatus === 'none' ? t('qslStatus.notUploaded') : t('qslStatus.confirmStatus')}
+            <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />
+          </Button>
+          <Dropdown.Popover>
+          <Dropdown.Menu
             aria-label={t('filter.confirmFilter')}
             selectedKeys={filters.qslStatus ? [filters.qslStatus] : []}
             selectionMode="single"
             onSelectionChange={(keys) => {
-              const selected = Array.from(keys as Set<string>);
-              const value = selected[0] || undefined;
+              const value = selectedFilterKey(keys);
               handleFilterChange('qslStatus', value as QSOFilters['qslStatus']);
             }}
           >
-            <DropdownItem key="">{t('qslStatus.allStatus')}</DropdownItem>
-            <DropdownItem key="confirmed">{t('qslStatus.confirmed')}</DropdownItem>
-            <DropdownItem key="uploaded">{t('qslStatus.uploadedNotConfirmed')}</DropdownItem>
-            <DropdownItem key="none">{t('qslStatus.notUploaded')}</DropdownItem>
-          </DropdownMenu>
+            <Dropdown.Item key={FILTER_ALL_KEY} id={FILTER_ALL_KEY} textValue={t('qslStatus.allStatus')}><Dropdown.ItemIndicator /><Label>{t('qslStatus.allStatus')}</Label></Dropdown.Item>
+            <Dropdown.Item id="confirmed" textValue={t('qslStatus.confirmed')}><Dropdown.ItemIndicator /><Label>{t('qslStatus.confirmed')}</Label></Dropdown.Item>
+            <Dropdown.Item id="uploaded" textValue={t('qslStatus.uploadedNotConfirmed')}><Dropdown.ItemIndicator /><Label>{t('qslStatus.uploadedNotConfirmed')}</Label></Dropdown.Item>
+            <Dropdown.Item id="none" textValue={t('qslStatus.notUploaded')}><Dropdown.ItemIndicator /><Label>{t('qslStatus.notUploaded')}</Label></Dropdown.Item>
+          </Dropdown.Menu>
+          </Dropdown.Popover>
         </Dropdown>
 
         {Object.keys(filters).length > 0 && (
           <Button
-            variant="light"
-            color="danger"
+            variant="ghost"
             size="sm"
             onPress={clearFilters}
-            className="min-w-0 whitespace-nowrap"
+            className="text-danger min-w-0 whitespace-nowrap"
           >
             <span className="hidden md:inline">{t('action.clearFilter')}</span>
             <span className="md:hidden">{t('action.clear')}</span>
@@ -1928,20 +1961,18 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
 
           return (
             <Dropdown key={provider.id}>
-              <DropdownTrigger>
-                <Button
-                  color={(provider.color ?? 'default') as 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger'}
-                  variant="bordered"
-                  size="sm"
-                  isLoading={isBusy}
-                  startContent={!isBusy ? <FontAwesomeIcon icon={faSync} /> : undefined}
-                  className="min-w-0"
-                >
-                  <span className="hidden lg:inline">{name}{status?.resumable && !presentationIsActive(status.state) ? ` · ${t('sync.providerStatus.paused')}` : ''}</span>{presentation.badge && <span className="text-warning text-xs font-bold" aria-label={t('sync.providerStatus.details')}>!</span>}
-                  <span className="lg:hidden hidden md:inline">{t('sync.sync')}</span>
-                </Button>
-              </DropdownTrigger>
-              <DropdownMenu
+              <Button
+                variant="outline"
+                size="sm"
+                isPending={isBusy}
+                className={`min-w-0 ${SYNC_PROVIDER_COLOR_CLASS[provider.color ?? 'default'] ?? ''}`}
+              >
+                {isBusy ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faSync} />}
+                <span className="hidden lg:inline">{name}{status?.resumable && !presentationIsActive(status.state) ? ` · ${t('sync.providerStatus.paused')}` : ''}</span>{presentation.badge && <span className="text-warning text-xs font-bold" aria-label={t('sync.providerStatus.details')}>!</span>}
+                <span className="lg:hidden hidden md:inline">{t('sync.sync')}</span>
+              </Button>
+              <Dropdown.Popover>
+              <Dropdown.Menu
                 aria-label={t('sync.provider.ariaLabel', { name })}
                 onAction={(key) => {
                   if (key === 'sync-details') return;
@@ -1960,97 +1991,108 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               >
                 {isConfigured ? [
                   ...providerActions.map((action) => (
-                    <DropdownItem
+                    <Dropdown.Item
                       key={action.id}
+                      id={action.id}
+                      textValue={resolveLabel(action)}
                       isDisabled={!viewPolicy.writable}
-                      startContent={<FontAwesomeIcon icon={actionIcon(action.icon)} className={action.icon === 'download' ? 'text-accent' : action.icon === 'upload' ? 'text-violet-500' : 'text-warning'} />}
-                      description={resolveDesc(action)}
                     >
-                      {resolveLabel(action)}
-                    </DropdownItem>
+                      <FontAwesomeIcon icon={actionIcon(action.icon)} className={`mt-0.5 shrink-0 self-start ${action.icon === 'download' ? 'text-accent' : action.icon === 'upload' ? 'text-violet-500' : 'text-warning'}`} />
+                      <div className="flex flex-col">
+                        <Label>{resolveLabel(action)}</Label>
+                        {resolveDesc(action) && <Description>{resolveDesc(action)}</Description>}
+                      </div>
+                    </Dropdown.Item>
                   )),
                   ...(status && status.state !== 'idle' && provider.actions?.some(action => action.pageId) ? [
-                    <DropdownItem key="sync-details" onPress={() => {
-                      const page = provider.actions?.find(action => action.pageId)?.pageId;
-                      if (page) openSyncPage(provider, page, name, { intent: status.resumable && !presentationIsActive(status.state) ? 'resume' : 'inspect', operation: status.operation });
-                    }}>{t(status.resumable && !presentationIsActive(status.state) ? 'sync.providerStatus.resume' : 'sync.providerStatus.details')}</DropdownItem>,
+                    <Dropdown.Item
+                      key="sync-details"
+                      id="sync-details"
+                      textValue={t(status.resumable && !presentationIsActive(status.state) ? 'sync.providerStatus.resume' : 'sync.providerStatus.details')}
+                      onAction={() => {
+                        const page = provider.actions?.find(action => action.pageId)?.pageId;
+                        if (page) openSyncPage(provider, page, name, { intent: status.resumable && !presentationIsActive(status.state) ? 'resume' : 'inspect', operation: status.operation });
+                      }}
+                    >
+                      <Label>{t(status.resumable && !presentationIsActive(status.state) ? 'sync.providerStatus.resume' : 'sync.providerStatus.details')}</Label>
+                    </Dropdown.Item>,
                   ] : []),
-                  <DropdownItem
-                    key="settings"
-                    startContent={<FontAwesomeIcon icon={faCog} className="text-muted/75" />}
-                    description={t('sync.provider.settingsDesc', { name })}
-                  >
-                    {t('sync.provider.settings')}
-                  </DropdownItem>,
+                  <Dropdown.Item key="settings" id="settings" textValue={t('sync.provider.settings')}>
+                    <FontAwesomeIcon icon={faCog} className="mt-0.5 shrink-0 self-start text-muted/75" />
+                    <div className="flex flex-col">
+                      <Label>{t('sync.provider.settings')}</Label>
+                      <Description>{t('sync.provider.settingsDesc', { name })}</Description>
+                    </div>
+                  </Dropdown.Item>,
                 ] : [
-                  <DropdownItem
-                    key="settings"
-                    startContent={<FontAwesomeIcon icon={faCog} />}
-                    description={t('sync.provider.notConfigured')}
-                  >
-                    {t('sync.provider.settings')}
-                  </DropdownItem>,
+                  <Dropdown.Item key="settings" id="settings" textValue={t('sync.provider.settings')}>
+                    <FontAwesomeIcon icon={faCog} className="mt-0.5 shrink-0 self-start" />
+                    <div className="flex flex-col">
+                      <Label>{t('sync.provider.settings')}</Label>
+                      <Description>{t('sync.provider.notConfigured')}</Description>
+                    </div>
+                  </Dropdown.Item>,
                 ]}
-              </DropdownMenu>
+              </Dropdown.Menu>
+              </Dropdown.Popover>
             </Dropdown>
           );
         })}
 
 
         <Dropdown>
-          <DropdownTrigger>
-            <Button
-              color="primary"
-              variant="bordered"
-              size="sm"
-              isLoading={isExporting}
-              isDisabled={actualTotalRecords === 0}
-              className="min-w-0"
-              startContent={<FontAwesomeIcon icon={faDownload} className="md:hidden" />}
-            >
-              <span className="hidden md:inline">{t('export.button')}</span>
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu
+          <Button
+            variant="outline"
+            size="sm"
+            isPending={isExporting}
+            isDisabled={actualTotalRecords === 0}
+            className="min-w-0"
+          >
+            {isExporting && <Spinner size="sm" color="current" />}
+            {!isExporting && <FontAwesomeIcon icon={faDownload} className="md:hidden" />}
+            <span className="hidden md:inline">{t('export.button')}</span>
+          </Button>
+          <Dropdown.Popover>
+          <Dropdown.Menu
             aria-label={t('export.ariaLabel')}
             onAction={(key) => handleExport(key as 'adif' | 'csv')}
           >
-            <DropdownItem key="adif">{t('export.adif')}</DropdownItem>
-            <DropdownItem key="csv">{t('export.csv')}</DropdownItem>
-          </DropdownMenu>
+            <Dropdown.Item id="adif" textValue={t('export.adif')}><Label>{t('export.adif')}</Label></Dropdown.Item>
+            <Dropdown.Item id="csv" textValue={t('export.csv')}><Label>{t('export.csv')}</Label></Dropdown.Item>
+          </Dropdown.Menu>
+          </Dropdown.Popover>
         </Dropdown>
 
         <Button
-          color="secondary"
-          variant="bordered"
+          variant="outline"
           size="sm"
-          isLoading={isImporting}
+          isPending={isImporting}
           isDisabled={!viewPolicy.writable}
           onPress={triggerImportPicker}
           className="min-w-0"
-          startContent={!isImporting ? <FontAwesomeIcon icon={faUpload} className="md:hidden" /> : undefined}
         >
+          {isImporting && <Spinner size="sm" color="current" />}
+          {!isImporting && <FontAwesomeIcon icon={faUpload} className="md:hidden" />}
           <span className="hidden md:inline">{t('import.button')}</span>
         </Button>
 
         <Button
-          color="primary"
-          variant="flat"
+          variant="secondary"
           size="sm"
           isDisabled={!viewPolicy.writable}
-          startContent={<FontAwesomeIcon icon={faPlus} />}
           onPress={() => {
             setAddFormData(createDefaultAddQSOFormData());
             setIsAddModalOpen(true);
           }}
           className="min-w-0"
         >
+          <FontAwesomeIcon icon={faPlus} />
           <span className="hidden md:inline">{t('addQso.button')}</span>
         </Button>
 
-        <Tooltip content={t('review.title')}>
+        <Tooltip>
           <Button
-            variant="flat"
+            variant="tertiary"
             size="sm"
             isIconOnly
             aria-label={t('review.title')}
@@ -2059,45 +2101,49 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
           >
             <FontAwesomeIcon icon={faListCheck} />
           </Button>
+          <Tooltip.Content>{t('review.title')}</Tooltip.Content>
         </Tooltip>
 
         {viewPolicy.canOpenRecovery && (
           <Button
-            color={backupStatus?.unsaved?.length ? 'danger' : 'warning'}
-            variant="flat"
+            variant={backupStatus?.unsaved?.length ? 'danger-soft' : 'tertiary'}
             size="sm"
             onPress={() => setIsRecoveryOpen(true)}
-            className="min-w-0"
+            className={`min-w-0 ${backupStatus?.unsaved?.length ? '' : 'bg-warning-soft text-warning-soft-foreground'}`}
           >
             {t('recovery.open')}
           </Button>
         )}
 
         {isAdmin && hasDesktopCapability('openAppDirectory') && (
-          <Tooltip content={t('action.openDataDir')}>
+          <Tooltip>
             <Button
-              variant="flat"
+              variant="tertiary"
               size="sm"
               isIconOnly
+              aria-label={t('action.openDataDir')}
               onPress={handleOpenDataDir}
               className="min-w-0"
             >
               <FontAwesomeIcon icon={faFolderOpen} />
             </Button>
+            <Tooltip.Content>{t('action.openDataDir')}</Tooltip.Content>
           </Tooltip>
         )}
 
         {operatorCallsign && (
-          <Tooltip content={t('action.configSync')}>
+          <Tooltip>
             <Button
-              variant="flat"
+              variant="tertiary"
               size="sm"
               isIconOnly
+              aria-label={t('action.configSync')}
               onPress={() => openSyncConfig('wavelog')}
               className="min-w-0"
             >
               <FontAwesomeIcon icon={faCog} />
             </Button>
+            <Tooltip.Content>{t('action.configSync')}</Tooltip.Content>
           </Tooltip>
         )}
       </>
@@ -2197,56 +2243,79 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted">{t('pagination.pageSize')}</span>
           <Dropdown>
-            <DropdownTrigger>
-              <Button
-                size="sm"
-                variant="flat"
-                className="min-w-0 text-xs md:text-sm"
-                endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs" />}
-              >
-                {t('pagination.pageSizeOption', { count: itemsPerPage })}
-              </Button>
-            </DropdownTrigger>
-            <DropdownMenu
+            <Button
+              size="sm"
+              variant="tertiary"
+              className="min-w-0 text-xs md:text-sm"
+            >
+              {t('pagination.pageSizeOption', { count: itemsPerPage })}
+              <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs" />
+            </Button>
+            <Dropdown.Popover>
+            <Dropdown.Menu
               aria-label={t('pagination.pageSize')}
               selectedKeys={[String(itemsPerPage)]}
               selectionMode="single"
               onSelectionChange={(keys) => {
-                const selected = Array.from(keys as Set<string>);
-                const value = Number(selected[0]);
-                handleItemsPerPageChange(value);
+                const value = Number(selectedFilterKey(keys));
+                if (Number.isFinite(value) && value > 0) handleItemsPerPageChange(value);
               }}
             >
               {PAGE_SIZE_OPTIONS.map((option) => (
-                <DropdownItem key={String(option)}>
-                  {t('pagination.pageSizeOption', { count: option })}
-                </DropdownItem>
+                <Dropdown.Item key={String(option)} id={String(option)} textValue={t('pagination.pageSizeOption', { count: option })}>
+                  <Dropdown.ItemIndicator />
+                  <Label>{t('pagination.pageSizeOption', { count: option })}</Label>
+                </Dropdown.Item>
               ))}
-            </DropdownMenu>
+            </Dropdown.Menu>
+            </Dropdown.Popover>
           </Dropdown>
         </div>
         <div className="flex items-center gap-2">
           {totalPages > 1 && (
-            <Pagination
-              isCompact
-              showControls
-              showShadow
-              color="primary"
-              page={currentPage}
-              total={totalPages}
-              onChange={(page) => {
-                setCurrentPage(page);
-              }}
-              classNames={{
-                wrapper: "gap-0 overflow-visible h-8",
-                item: "w-8 h-8 text-xs min-w-8",
-                cursor: "shadow-xs",
-              }}
-            />
+            <Pagination size="sm" aria-label={t('pagination.label')}>
+              <Pagination.Content className="gap-0">
+                <Pagination.Item>
+                  <Pagination.Previous
+                    aria-label={t('pagination.previous')}
+                    isDisabled={currentPage <= 1}
+                    onPress={() => setCurrentPage(currentPage - 1)}
+                  >
+                    <Pagination.PreviousIcon />
+                  </Pagination.Previous>
+                </Pagination.Item>
+                {getCompactPageItems(currentPage, totalPages).map((item) => (
+                  typeof item === 'number' ? (
+                    <Pagination.Item key={item}>
+                      <Pagination.Link
+                        className="h-8 w-8 min-w-8 text-xs"
+                        isActive={item === currentPage}
+                        onPress={() => setCurrentPage(item)}
+                      >
+                        {item}
+                      </Pagination.Link>
+                    </Pagination.Item>
+                  ) : (
+                    <Pagination.Item key={item}>
+                      <Pagination.Ellipsis />
+                    </Pagination.Item>
+                  )
+                ))}
+                <Pagination.Item>
+                  <Pagination.Next
+                    aria-label={t('pagination.next')}
+                    isDisabled={currentPage >= totalPages}
+                    onPress={() => setCurrentPage(currentPage + 1)}
+                  >
+                    <Pagination.NextIcon />
+                  </Pagination.Next>
+                </Pagination.Item>
+              </Pagination.Content>
+            </Pagination>
           )}
           <Button
             size="sm"
-            variant="flat"
+            variant="tertiary"
             onPress={() => {
               setCurrentPage(1);
             }}
@@ -2258,7 +2327,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
           </Button>
           <Button
             size="sm"
-            variant="flat"
+            variant="tertiary"
             onPress={() => {
               setCurrentPage(totalPages);
             }}
@@ -2283,12 +2352,11 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
     <div className="w-full">
       {viewPolicy.showHealthBanner && health && (
         <div className="p-2 md:px-4 lg:px-6 max-w-7xl mx-auto">
-          <Alert
-            color={health.state === 'loading' ? 'primary' : health.state === 'degraded' ? 'warning' : 'danger'}
-            variant="flat"
-            title={t(`health.state.${health.state}`)}
-            description={(
-              <div className="space-y-1">
+          <Alert status={health.state === 'loading' ? 'accent' : health.state === 'degraded' ? 'warning' : 'danger'}>
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{t(`health.state.${health.state}`)}</Alert.Title>
+              <div className="space-y-1 text-sm">
                 <p>{t(`health.description.${health.state}`)}</p>
                 {health.issues.map((issue, index) => (
                   <p key={`${issue.code}-${issue.occurredAt}-${index}`} className="text-xs">
@@ -2302,51 +2370,52 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                   </p>
                 ))}
               </div>
-            )}
-            endContent={health.state !== 'loading' ? (
+            </Alert.Content>
+            {health.state !== 'loading' && (
               <Button
-                color={health.state === 'degraded' ? 'warning' : 'danger'}
-                variant="light"
-                isLoading={isRetryingHealth}
+                variant="ghost"
+                className={health.state === 'degraded' ? 'text-warning' : 'text-danger'}
+                isPending={isRetryingHealth}
                 isDisabled={viewPolicy.operationBusy}
                 onPress={() => { void retryLogbookOpen(); }}
               >
+                {isRetryingHealth && <Spinner size="sm" color="current" />}
                 {t('health.retry')}
               </Button>
-            ) : undefined}
-          />
+            )}
+          </Alert>
         </div>
       )}
       {viewPolicy.showLoadError && error && (
         <div className="p-2 md:px-4 lg:px-6 max-w-7xl mx-auto">
-          <Alert
-            color="danger"
-            title={t('error.loadFailed')}
-            description={error}
-            endContent={
-              <Button
-                color="danger"
-                variant="light"
-                onPress={() => {
-                  setError(null);
-                  refreshLogbookDataRef.current().catch(() => {});
-                }}
-              >
-                {t('error.retry')}
-              </Button>
-            }
-          />
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{t('error.loadFailed')}</Alert.Title>
+              <Alert.Description>{error}</Alert.Description>
+            </Alert.Content>
+            <Button
+              variant="ghost"
+              className="text-danger"
+              onPress={() => {
+                setError(null);
+                refreshLogbookDataRef.current().catch(() => {});
+              }}
+            >
+              {t('error.retry')}
+            </Button>
+          </Alert>
         </div>
       )}
 
       {persistentWriteFailure && (
         <div className="p-2 md:px-4 lg:px-6 max-w-7xl mx-auto">
-          <Alert
-            color="danger"
-            variant="solid"
-            title={t('recovery.writeFailure.title')}
-            description={(
-              <div className="space-y-1">
+          {/* v2 used a solid danger alert; v3 Alert has no solid variant, so a danger border keeps it prominent. */}
+          <Alert status="danger" className="border border-danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{t('recovery.writeFailure.title')}</Alert.Title>
+              <div className="space-y-1 text-sm">
                 <p>{persistentWriteFailure.message}</p>
                 <p className="text-xs opacity-85">
                   {t('recovery.writeFailure.meta', {
@@ -2355,13 +2424,13 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                   })}
                 </p>
               </div>
-            )}
-            endContent={viewPolicy.canOpenRecovery ? (
-              <Button color="danger" variant="flat" onPress={() => setIsRecoveryOpen(true)}>
+            </Alert.Content>
+            {viewPolicy.canOpenRecovery && (
+              <Button variant="danger" onPress={() => setIsRecoveryOpen(true)}>
                 {t('recovery.writeFailure.resolve')}
               </Button>
-            ) : undefined}
-          />
+            )}
+          </Alert>
         </div>
       )}
 
@@ -2373,15 +2442,16 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <p className="mt-3 text-muted">{t('recovery.unavailable.description')}</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button
-                color="danger"
-                isLoading={isRetryingHealth}
+                variant="danger"
+                isPending={isRetryingHealth}
                 isDisabled={viewPolicy.operationBusy}
                 onPress={() => { void retryLogbookOpen(); }}
               >
+                {isRetryingHealth && <Spinner size="sm" color="current" />}
                 {t('health.retry')}
               </Button>
               {viewPolicy.canOpenRecovery && (
-                <Button color="warning" variant="flat" onPress={() => setIsRecoveryOpen(true)}>
+                <Button variant="tertiary" onPress={() => setIsRecoveryOpen(true)} className="bg-warning-soft text-warning-soft-foreground">
                   {t('recovery.open')}
                 </Button>
               )}
@@ -2438,10 +2508,10 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               ? `${t('sync.providerStatus.updatedAt')}: ${new Date(status.updatedAt).toLocaleString()}`
               : `${t(`sync.providerStatus.${status.stage}`)} · ${t('sync.providerStatus.processed')}: ${status.processed}${status.total === undefined ? '' : ` / ${status.total}`}`}</p>
           </div>
-          {page && <Button size="sm" variant="light" onPress={() => openSyncPage(provider, page, provider.displayName, { operation: status.operation, intent: status.resumable && !presentationIsActive(status.state) ? 'resume' : 'inspect' })}>
+          {page && <Button size="sm" variant="ghost" onPress={() => openSyncPage(provider, page, provider.displayName, { operation: status.operation, intent: status.resumable && !presentationIsActive(status.state) ? 'resume' : 'inspect' })}>
             {t(status.resumable && !presentationIsActive(status.state) ? 'sync.providerStatus.resume' : 'sync.providerStatus.details')}
           </Button>}
-          <Button size="sm" isIconOnly variant="light" aria-label={t('common:button.close')} onPress={() => { syncPresentation.dismiss(provider.id, status); refreshPresentation(value => value + 1); }}>×</Button>
+          <Button size="sm" isIconOnly variant="ghost" aria-label={t('common:button.close')} onPress={() => { syncPresentation.dismiss(provider.id, status); refreshPresentation(value => value + 1); }}>×</Button>
         </div>;
       })}
       {Object.entries(syncMessages).map(([providerId, msg]) => {
@@ -2450,102 +2520,112 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
           ? t('sync.provider.syncSuccess', { name: providerName })
           : t('sync.provider.syncError', { name: providerName });
         return (
-          <Alert
-            key={providerId}
-            color={msg.type === 'success' ? 'success' : 'danger'}
-            variant="flat"
-            className="w-full mb-4"
-            title={title}
-            description={msg.text}
-            isClosable
-            onClose={() => setSyncMessages(prev => { const next = { ...prev }; delete next[providerId]; return next; })}
-          />
+          <Alert key={providerId} status={msg.type === 'success' ? 'success' : 'danger'} className="w-full mb-4">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{title}</Alert.Title>
+              <Alert.Description>{msg.text}</Alert.Description>
+            </Alert.Content>
+            <CloseButton
+              aria-label={t('common:button.close')}
+              onPress={() => setSyncMessages(prev => { const next = { ...prev }; delete next[providerId]; return next; })}
+            />
+          </Alert>
         );
       })}
 
 
       {exportError && (
-        <Alert
-          color="danger"
-          variant="flat"
-          className="w-full mb-4"
-          title={t('export.errorTitle')}
-          description={exportError}
-          isClosable
-          onClose={() => setExportError(null)}
-        />
+        <Alert status="danger" className="w-full mb-4">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('export.errorTitle')}</Alert.Title>
+            <Alert.Description>{exportError}</Alert.Description>
+          </Alert.Content>
+          <CloseButton aria-label={t('common:button.close')} onPress={() => setExportError(null)} />
+        </Alert>
       )}
 
       {importSuccess && (
-        <Alert
-          color="success"
-          variant="flat"
-          className="w-full mb-4"
-          title={t('import.successTitle')}
-          description={importSuccess}
-          isClosable
-          onClose={() => setImportSuccess(null)}
-        />
+        <Alert status="success" className="w-full mb-4">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('import.successTitle')}</Alert.Title>
+            <Alert.Description>{importSuccess}</Alert.Description>
+          </Alert.Content>
+          <CloseButton aria-label={t('common:button.close')} onPress={() => setImportSuccess(null)} />
+        </Alert>
       )}
 
       {importError && (
-        <Alert
-          color="danger"
-          variant="flat"
-          className="w-full mb-4"
-          title={t('import.errorTitle')}
-          description={importError}
-          isClosable
-          onClose={() => setImportError(null)}
-        />
+        <Alert status="danger" className="w-full mb-4">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('import.errorTitle')}</Alert.Title>
+            <Alert.Description>{importError}</Alert.Description>
+          </Alert.Content>
+          <CloseButton aria-label={t('common:button.close')} onPress={() => setImportError(null)} />
+        </Alert>
       )}
 
       {/* 表格 */}
-      <Table
-        aria-label={t('qso.tableAriaLabel')}
-        bottomContent={bottomContent}
-        bottomContentPlacement="outside"
-        classNames={{
-          wrapper: "overflow-visible",
-          base: "overflow-x-visible",
-          table: "min-w-full",
-        }}
-        sortDescriptor={sortDescriptor}
-        topContent={topContent}
-        topContentPlacement="outside"
-        onSortChange={(descriptor) => setSortDescriptor(descriptor as { column: string; direction: 'ascending' | 'descending' })}
-      >
-        <TableHeader columns={columns}>
-          {(column) => (
-            <TableColumn
-              key={column.key}
-              allowsSorting={column.sortable}
-              className={column.hideOnMobile ? 'hidden md:table-cell' : ''}
+      <div className="flex flex-col gap-4">
+      {topContent}
+      <div className="relative">
+      <Table>
+        <Table.ScrollContainer>
+          <Table.Content
+            aria-label={t('qso.tableAriaLabel')}
+            className="min-w-full"
+            sortDescriptor={sortDescriptor}
+            onSortChange={(descriptor) => setSortDescriptor(descriptor as { column: string; direction: 'ascending' | 'descending' })}
+          >
+            <Table.Header>
+              {columns.map((column) => (
+                <Table.Column
+                  key={column.key}
+                  id={column.key}
+                  allowsSorting={column.sortable}
+                  className={column.hideOnMobile ? 'hidden md:table-cell' : ''}
+                >
+                  {({ sortDirection }) => column.sortable ? (
+                    <Table.SortableColumnHeader sortDirection={sortDirection}>
+                      {column.label}
+                    </Table.SortableColumnHeader>
+                  ) : column.label}
+                </Table.Column>
+              ))}
+            </Table.Header>
+            {/* Static rows rather than an `items` render function: React Aria caches the rows
+                of a dynamic collection, which would keep stale cells when permissions change. */}
+            <Table.Body
+              renderEmptyState={() => (
+                <div className="flex justify-center py-6 text-sm text-muted">
+                  {loadingState === 'loading' ? <Spinner /> : t('empty')}
+                </div>
+              )}
             >
-              {column.label}
-            </TableColumn>
-          )}
-        </TableHeader>
-        <TableBody
-          items={qsos}
-          loadingContent={<Spinner />}
-          loadingState={loadingState}
-          emptyContent={t('empty')}
-        >
-          {(qso) => (
-            <TableRow key={qso.id}>
-              {(columnKey) => {
-                const column = columns.find(c => c.key === columnKey);
-                return (
-                  <TableCell className={column?.hideOnMobile ? 'hidden md:table-cell' : ''}>
-                    {renderCell(qso, columnKey)}
-                  </TableCell>
-                );
-              }}
-            </TableRow>
-          )}
-        </TableBody>
+              {qsos.map((qso) => (
+                <Table.Row key={qso.id} id={qso.id}>
+                  {columns.map((column) => (
+                    <Table.Cell key={column.key} className={column.hideOnMobile ? 'hidden md:table-cell' : ''}>
+                      {renderCell(qso, column.key)}
+                    </Table.Cell>
+                  ))}
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
       </Table>
+      {loadingState === 'loading' && qsos.length > 0 && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <Spinner />
+        </div>
+      )}
+      </div>
+      {bottomContent}
+      </div>
 
       {/* 编辑 Modal */}
       <QSOFormModal
@@ -2565,21 +2645,21 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
       />
 
       {/* 删除确认 Modal */}
-      <Modal
+      <Modal.Backdrop
         isOpen={isDeleteModalOpen}
-        onClose={() => {
+        onOpenChange={(open) => {
+          if (open) return;
           setIsDeleteModalOpen(false);
           setDeletingQSO(null);
         }}
-        size="sm"
-        placement="center"
-        scrollBehavior="inside"
       >
-        <ModalContent>
-          <ModalHeader>
-            <h3 className="text-lg font-semibold text-danger">{t('deleteQso.title')}</h3>
-          </ModalHeader>
-          <ModalBody>
+        <Modal.Container placement="center" size="sm" scroll="inside">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading className="text-lg font-semibold text-danger">{t('deleteQso.title')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body>
             {deletingQSO && (
               <div className="space-y-3">
                 <p className="text-muted">
@@ -2597,10 +2677,10 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                 </div>
               </div>
             )}
-          </ModalBody>
-          <ModalFooter>
+          </Modal.Body>
+          <Modal.Footer>
             <Button
-              variant="flat"
+              variant="tertiary"
               onPress={() => {
                 setIsDeleteModalOpen(false);
                 setDeletingQSO(null);
@@ -2609,16 +2689,18 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               {t('common:button.cancel')}
             </Button>
             <Button
-              color="danger"
+              variant="danger"
               onPress={handleDeleteConfirm}
-              isLoading={isDeleting}
+              isPending={isDeleting}
               isDisabled={!viewPolicy.writable}
             >
+              {isDeleting && <Spinner size="sm" color="current" />}
               {t('deleteQso.confirmDelete')}
             </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+          </Modal.Footer>
+        </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
       {/* 补录 QSO Modal */}
       <QSOFormModal
@@ -2637,95 +2719,155 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
       />
 
       {/* 导出范围 Modal */}
-      <Modal
+      <Modal.Backdrop
         isOpen={isExportDialogOpen}
-        onClose={handleExportDialogClose}
-        size="lg"
+        onOpenChange={(open) => { if (!open) handleExportDialogClose(); }}
         isDismissable={!isExporting}
-        placement="center"
-        scrollBehavior="inside"
       >
-        <ModalContent>
-          <ModalHeader>{t('export.modalTitle', { format: pendingExportFormatLabel })}</ModalHeader>
-          <ModalBody className="gap-4">
+        <Modal.Container placement="center" size="lg" scroll="inside">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{t('export.modalTitle', { format: pendingExportFormatLabel })}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body className="flex flex-col gap-4">
             <RadioGroup
-              label={t('export.scopeLabel')}
               value={exportRangeMode}
-              onValueChange={(value) => setExportRangeMode(value as ExportRangeMode)}
+              onChange={(value) => setExportRangeMode(value as ExportRangeMode)}
               isDisabled={isExporting}
             >
-              <Radio value="all" description={t('export.allDesc')}>
-                <span className="text-sm">{t('export.all')}</span>
+              <Label>{t('export.scopeLabel')}</Label>
+              <Radio value="all">
+                <Radio.Content className="text-sm">
+                  <Radio.Control>
+                    <Radio.Indicator />
+                  </Radio.Control>
+                  {t('export.all')}
+                </Radio.Content>
+                <Description>{t('export.allDesc')}</Description>
               </Radio>
-              <Radio value="range" description={t('export.rangeDesc')}>
-                <span className="text-sm">{t('export.range')}</span>
+              <Radio value="range">
+                <Radio.Content className="text-sm">
+                  <Radio.Control>
+                    <Radio.Indicator />
+                  </Radio.Control>
+                  {t('export.range')}
+                </Radio.Content>
+                <Description>{t('export.rangeDesc')}</Description>
               </Radio>
             </RadioGroup>
 
             {exportRangeMode === 'range' && (
               <DateRangePicker
-                label={t('export.dateRangeLabel')}
-                description={t('export.dateRangeDesc')}
                 value={exportDateRange}
                 onChange={setExportDateRange}
                 granularity="day"
                 isRequired
                 isDisabled={isExporting}
                 isInvalid={isExportRangeIncomplete}
-                errorMessage={isExportRangeIncomplete ? t('export.dateRangeRequired') : undefined}
-              />
+              >
+                <Label>{t('export.dateRangeLabel')}</Label>
+                <DateField.Group fullWidth>
+                  <DateField.Input slot="start">
+                    {(segment) => <DateField.Segment segment={segment} />}
+                  </DateField.Input>
+                  <DateRangePicker.RangeSeparator />
+                  <DateField.Input slot="end">
+                    {(segment) => <DateField.Segment segment={segment} />}
+                  </DateField.Input>
+                  <DateField.Suffix>
+                    <DateRangePicker.Trigger>
+                      <DateRangePicker.TriggerIndicator />
+                    </DateRangePicker.Trigger>
+                  </DateField.Suffix>
+                </DateField.Group>
+                {isExportRangeIncomplete
+                  ? <FieldError>{t('export.dateRangeRequired')}</FieldError>
+                  : <Description>{t('export.dateRangeDesc')}</Description>}
+                <DateRangePicker.Popover>
+                  <RangeCalendar aria-label={t('export.dateRangeLabel')}>
+                    <RangeCalendar.Header>
+                      <RangeCalendar.YearPickerTrigger>
+                        <RangeCalendar.YearPickerTriggerHeading />
+                        <RangeCalendar.YearPickerTriggerIndicator />
+                      </RangeCalendar.YearPickerTrigger>
+                      <RangeCalendar.NavButton slot="previous" />
+                      <RangeCalendar.NavButton slot="next" />
+                    </RangeCalendar.Header>
+                    <RangeCalendar.Grid>
+                      <RangeCalendar.GridHeader>
+                        {(day) => <RangeCalendar.HeaderCell>{day}</RangeCalendar.HeaderCell>}
+                      </RangeCalendar.GridHeader>
+                      <RangeCalendar.GridBody>
+                        {(date) => <RangeCalendar.Cell date={date} />}
+                      </RangeCalendar.GridBody>
+                    </RangeCalendar.Grid>
+                    <RangeCalendar.YearPickerGrid>
+                      <RangeCalendar.YearPickerGridBody>
+                        {({ year }) => <RangeCalendar.YearPickerCell year={year} />}
+                      </RangeCalendar.YearPickerGridBody>
+                    </RangeCalendar.YearPickerGrid>
+                  </RangeCalendar>
+                </DateRangePicker.Popover>
+              </DateRangePicker>
             )}
 
             <div className="rounded-2xl border border-border bg-default-soft px-4 py-3 dark:border-separator/20 dark:bg-default/10">
               <Switch
                 isSelected={exportIncludeFilters && hasActiveExportFilters}
-                onValueChange={setExportIncludeFilters}
+                onChange={setExportIncludeFilters}
                 isDisabled={isExporting || !hasActiveExportFilters}
               >
-                <span className="text-sm font-medium">{t('export.includeFilters')}</span>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+                <Switch.Content>
+                  <Label className="text-sm font-medium">{t('export.includeFilters')}</Label>
+                </Switch.Content>
               </Switch>
               <p className="mt-2 text-xs text-muted">
                 {hasActiveExportFilters ? t('export.includeFiltersDesc') : t('export.noFiltersDesc')}
               </p>
             </div>
-          </ModalBody>
-          <ModalFooter>
+          </Modal.Body>
+          <Modal.Footer>
             <Button
-              variant="flat"
+              variant="tertiary"
               onPress={handleExportDialogClose}
               isDisabled={isExporting}
             >
               {t('common:button.cancel')}
             </Button>
             <Button
-              color="primary"
+              variant="primary"
               onPress={handleExportConfirm}
-              isLoading={isExporting}
+              isPending={isExporting}
               isDisabled={!pendingExportFormat || isExportRangeIncomplete}
-              startContent={!isExporting ? <FontAwesomeIcon icon={faDownload} /> : undefined}
             >
+              {isExporting && <Spinner size="sm" color="current" />}
+              {!isExporting && <FontAwesomeIcon icon={faDownload} />}
               {t('export.confirm')}
             </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+          </Modal.Footer>
+        </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
-      <Modal
-        isOpen={isImportGuideOpen}
-        onClose={() => setIsImportGuideOpen(false)}
-        size="lg"
-        placement="center"
-        scrollBehavior="inside"
-      >
-        <ModalContent>
-          <ModalHeader>{t('import.guideTitle')}</ModalHeader>
-          <ModalBody className="gap-4">
+      <Modal.Backdrop isOpen={isImportGuideOpen} onOpenChange={setIsImportGuideOpen}>
+        <Modal.Container placement="center" size="lg" scroll="inside">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{t('import.guideTitle')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body className="flex flex-col gap-4">
             <p className="text-sm text-muted">
               {t('import.guideDesc')}
             </p>
 
-            <Alert color="primary" variant="flat">
-              <div className="space-y-2 text-sm">
+            <Alert status="accent">
+              <Alert.Indicator />
+              <Alert.Content className="space-y-2 text-sm">
                 <p className="font-medium">{t('import.supportedFormatsTitle')}</p>
                 <ul className="list-disc pl-5 space-y-1">
                   <li>
@@ -2739,7 +2881,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                     {t('import.csvDesc')}
                   </li>
                 </ul>
-              </div>
+              </Alert.Content>
             </Alert>
 
             <div className="space-y-2 text-sm text-foreground">
@@ -2750,23 +2892,24 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                 <li>{t('import.requirementMerge')}</li>
               </ul>
             </div>
-          </ModalBody>
-          <ModalFooter>
+          </Modal.Body>
+          <Modal.Footer>
             <Button
-              variant="flat"
+              variant="tertiary"
               onPress={() => setIsImportGuideOpen(false)}
             >
               {t('common:button.cancel')}
             </Button>
             <Button
-              color="secondary"
+              variant="primary"
               onPress={handleImportGuideConfirm}
             >
               {t('import.pickFile')}
             </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+          </Modal.Footer>
+        </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
 
       {/* 同步配置弹窗 */}
@@ -2783,27 +2926,31 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
       )}
 
       {/* Sync action iframe modal (for pageId-based actions) */}
-      <Modal
-        isOpen={!!actionModal}
-        onClose={closeSyncPage}
-        size={actionModal?.size ?? 'lg'}
-        scrollBehavior="inside"
-        placement="center"
-      >
-        <ModalContent className="max-h-[85vh] overflow-hidden">
-          <ModalHeader>{actionModal?.title}</ModalHeader>
-          <ModalBody className="min-h-0 overflow-y-auto p-0">
-            <div ref={actionBodyRef}>{actionModal && (
-              <PluginIframeHost
-                pluginName={actionModal.pluginName}
-                pageId={actionModal.pageId}
-                params={actionModal.params}
-                minHeight={0}
-              />
-            )}</div>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
+      <Modal.Backdrop isOpen={!!actionModal} onOpenChange={(open) => { if (!open) closeSyncPage(); }}>
+        <Modal.Container
+          placement="center"
+          scroll="inside"
+          size={actionModal?.size === 'md' ? 'md' : 'lg'}
+        >
+          <Modal.Dialog className={`max-h-[85vh] overflow-hidden ${actionModal?.size === '3xl' ? 'max-w-3xl' : ''}`}>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>{actionModal?.title}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="min-h-0 overflow-y-auto p-0">
+              {/* `plugin-request-close` bubbles from PluginIframeHost when the iframe calls `tx5dr.requestClose()`. */}
+              <div ref={setActionBodyNode}>{actionModal && (
+                <PluginIframeHost
+                  pluginName={actionModal.pluginName}
+                  pageId={actionModal.pageId}
+                  params={actionModal.params}
+                  minHeight={0}
+                />
+              )}</div>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
       </div>
       )}
 

@@ -206,15 +206,14 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
           <div className="flex items-center gap-2">
             <Button
               size="sm"
-              radius="full"
-              color="primary"
+              variant="primary"
               isDisabled={!canCall || state.kind === 'called' || state.kind === 'queued'}
               onPress={() => { void call(); }}
-              startContent={state.kind === 'sending'
+              className="rounded-full font-medium"
+            >
+              {state.kind === 'sending'
                 ? <Spinner size="sm" color="current" />
                 : <FontAwesomeIcon icon={state.kind === 'called' || state.kind === 'queued' ? faCheck : faReply} className="h-3 w-3" />}
-              className="font-medium"
-            >
               {t('globe.callAction', { callsign: station.callsign })}
             </Button>
             <button
