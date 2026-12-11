@@ -1,13 +1,7 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
 import { createLogger } from '../../../utils/logger';
 import { useTranslation } from 'react-i18next';
-import {
-  Select,
-  SelectItem,
-  Spinner,
-  Alert,
-  Button
-} from '@heroui/react';
+import { Alert, Button, Label, ListBox, Select, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
@@ -180,6 +174,9 @@ export function resolveUniqueRouteKey(devices: AudioDevice[], deviceName: string
     .map((device) => device.routeKey as string);
   return matchingRouteKeys.length === 1 ? matchingRouteKeys[0] : '';
 }
+
+/** Device lists re-enumerate while open; skipping the popover keyframes avoids a flash. */
+const NO_ANIMATION_CLASS = 'data-[entering=true]:animate-none data-[exiting=true]:animate-none';
 
 export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDeviceSettingsProps>(({ onUnsavedChanges, initialConfig, onChange, radioType }, ref) => {
   const { t } = useTranslation('settings');
@@ -521,8 +518,9 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
   const renderDeviceItems = (options: AudioDeviceSelectOption[]) => options.map((option) => {
     const deviceDetail = formatDeviceDetail(option.device);
     return (
-      <SelectItem
+      <ListBox.Item
         key={option.key}
+        id={option.key}
         textValue={option.device ? formatDeviceText(t, option.device) : `${option.deviceName} (${t('audio.deviceUnavailableShort')})`}
       >
         <div className="flex flex-col">
@@ -556,7 +554,8 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
             <span className="text-xs text-danger">{option.device.failureReason}</span>
           )}
         </div>
-      </SelectItem>
+        <ListBox.ItemIndicator />
+      </ListBox.Item>
     );
   });
 
@@ -633,15 +632,15 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         </h4>
 
         <Select
-          label={isInput ? t('audio.inputDevice') : t('audio.outputDevice')}
+          fullWidth
           placeholder={isInput ? t('audio.inputDevicePlaceholder') : t('audio.outputDevicePlaceholder')}
-          disableAnimation
-          selectedKeys={selectedName || selectedRouteKey
-            ? [selectedOption?.key ?? getSelectedAudioDeviceKey(direction, selectedName, selectedRouteKey)]
-            : []}
-          onSelectionChange={(keys) => {
-            const selected = Array.from(keys)[0] as string;
-            if (!selected) return;
+          value={selectedName || selectedRouteKey
+            ? selectedOption?.key ?? getSelectedAudioDeviceKey(direction, selectedName, selectedRouteKey)
+            : null}
+          onChange={(key) => {
+            // Choosing the selected device again must not clear the selection.
+            if (key == null || Array.isArray(key)) return;
+            const selected = String(key);
             const option = displayOptions.find((item) => item.key === selected);
             setSelectedName(option?.deviceName ?? '');
             setSelectedRouteKey(option?.routeKey ?? '');
@@ -651,7 +650,20 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
           isDisabled={saving}
           aria-label={isInput ? t('audio.selectInput') : t('audio.selectOutput')}
         >
-          {renderDeviceItems(displayOptions)}
+          <Label>{isInput ? t('audio.inputDevice') : t('audio.outputDevice')}</Label>
+          <Select.Trigger>
+            {/* The trigger shows the device's one-line text, not the multi-line option layout. */}
+            <Select.Value>
+              {({ defaultChildren, isPlaceholder, selectedText }) => isPlaceholder ? defaultChildren : selectedText}
+            </Select.Value>
+            <Select.Indicator />
+          </Select.Trigger>
+          {/* No popover animation: re-enumerating devices while open must not flash the list. */}
+          <Select.Popover className={NO_ANIMATION_CLASS}>
+            <ListBox>
+              {renderDeviceItems(displayOptions)}
+            </ListBox>
+          </Select.Popover>
         </Select>
         {selectedStatusDevice && (
           <div className="flex flex-wrap items-center gap-1.5" aria-label={t('audio.selectedDeviceStatus')}>
@@ -679,20 +691,30 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
             {sampleRateConfigurable ? (
               <>
                 <Select
-                  label={t('audio.sampleRate')}
-                  selectedKeys={[sampleRate.toString()]}
-                  onSelectionChange={(keys) => {
-                    const selected = Array.from(keys)[0] as string;
-                    setSampleRate(parseInt(selected, 10));
+                  fullWidth
+                  value={sampleRate.toString()}
+                  onChange={(key) => {
+                    if (key == null || Array.isArray(key)) return;
+                    setSampleRate(parseInt(String(key), 10));
                   }}
                   isDisabled={saving}
                   aria-label={isInput ? t('audio.selectInputSampleRate') : t('audio.selectOutputSampleRate')}
                 >
-                  {sampleOptions.values.map((value) => (
-                    <SelectItem key={value.toString()} textValue={formatHertz(value)}>
-                      {formatHertz(value)}
-                    </SelectItem>
-                  ))}
+                  <Label>{t('audio.sampleRate')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {sampleOptions.values.map((value) => (
+                        <ListBox.Item key={value.toString()} id={value.toString()} textValue={formatHertz(value)}>
+                          {formatHertz(value)}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
                 {renderOptionHint(sampleOptions.isFallback, sampleOptions.isCurrentUnsupported, false, 'sampleRate')}
               </>
@@ -703,20 +725,30 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
             {bufferSizeConfigurable ? (
               <>
                 <Select
-                  label={t('audio.bufferSize')}
-                  selectedKeys={[bufferSize.toString()]}
-                  onSelectionChange={(keys) => {
-                    const selected = Array.from(keys)[0] as string;
-                    setBufferSize(parseInt(selected, 10));
+                  fullWidth
+                  value={bufferSize.toString()}
+                  onChange={(key) => {
+                    if (key == null || Array.isArray(key)) return;
+                    setBufferSize(parseInt(String(key), 10));
                   }}
                   isDisabled={saving}
                   aria-label={isInput ? t('audio.selectInputBufferSize') : t('audio.selectOutputBufferSize')}
                 >
-                  {bufferOptions.values.map((value) => (
-                    <SelectItem key={value.toString()} textValue={formatNumber(value)}>
-                      {formatNumber(value)}
-                    </SelectItem>
-                  ))}
+                  <Label>{t('audio.bufferSize')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {bufferOptions.values.map((value) => (
+                        <ListBox.Item key={value.toString()} id={value.toString()} textValue={formatNumber(value)}>
+                          {formatNumber(value)}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
                 </Select>
                 {renderOptionHint(bufferOptions.isFallback, bufferOptions.isCurrentUnsupported, false, 'bufferSize')}
               </>
@@ -730,20 +762,30 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
               {sampleFormatConfigurable ? (
                 <>
                   <Select
-                    label={t('audio.outputSampleFormat')}
-                    selectedKeys={[outputSampleFormat]}
-                    onSelectionChange={(keys) => {
-                      const selected = Array.from(keys)[0] as AudioOutputSampleFormat | undefined;
-                      setOutputSampleFormat(resolveOutputSampleFormat({ outputSampleFormat: selected }));
+                    fullWidth
+                    value={outputSampleFormat}
+                    onChange={(key) => {
+                      if (key == null || Array.isArray(key)) return;
+                      setOutputSampleFormat(resolveOutputSampleFormat({ outputSampleFormat: key as AudioOutputSampleFormat }));
                     }}
                     isDisabled={saving}
                     aria-label={t('audio.selectOutputSampleFormat')}
                   >
-                    {sampleFormatOptions.map((value) => (
-                      <SelectItem key={value} textValue={t(`audio.outputSampleFormatOptions.${value}`)}>
-                        {t(`audio.outputSampleFormatOptions.${value}`)}
-                      </SelectItem>
-                    ))}
+                    <Label>{t('audio.outputSampleFormat')}</Label>
+                    <Select.Trigger>
+                      <Select.Value />
+                      <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover>
+                      <ListBox>
+                        {sampleFormatOptions.map((value) => (
+                          <ListBox.Item key={value} id={value} textValue={t(`audio.outputSampleFormatOptions.${value}`)}>
+                            {t(`audio.outputSampleFormatOptions.${value}`)}
+                            <ListBox.ItemIndicator />
+                          </ListBox.Item>
+                        ))}
+                      </ListBox>
+                    </Select.Popover>
                   </Select>
                   <p className="text-xs text-muted/75">{t('audio.outputSampleFormatHint')}</p>
                 </>
@@ -758,20 +800,30 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
               {channelModeConfigurable ? (
                 <>
                   <Select
-                    label={t('audio.outputChannelMode')}
-                    selectedKeys={[outputChannelMode]}
-                    onSelectionChange={(keys) => {
-                      const selected = Array.from(keys)[0] as AudioOutputChannelMode | undefined;
-                      setOutputChannelMode(resolveOutputChannelMode({ outputChannelMode: selected }));
+                    fullWidth
+                    value={outputChannelMode}
+                    onChange={(key) => {
+                      if (key == null || Array.isArray(key)) return;
+                      setOutputChannelMode(resolveOutputChannelMode({ outputChannelMode: key as AudioOutputChannelMode }));
                     }}
                     isDisabled={saving}
                     aria-label={t('audio.selectOutputChannelMode')}
                   >
-                    {channelModeOptions.map((value) => (
-                      <SelectItem key={value} textValue={t(`audio.outputChannelModeOptions.${value}`)}>
-                        {t(`audio.outputChannelModeOptions.${value}`)}
-                      </SelectItem>
-                    ))}
+                    <Label>{t('audio.outputChannelMode')}</Label>
+                    <Select.Trigger>
+                      <Select.Value />
+                      <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover>
+                      <ListBox>
+                        {channelModeOptions.map((value) => (
+                          <ListBox.Item key={value} id={value} textValue={t(`audio.outputChannelModeOptions.${value}`)}>
+                            {t(`audio.outputChannelModeOptions.${value}`)}
+                            <ListBox.ItemIndicator />
+                          </ListBox.Item>
+                        ))}
+                      </ListBox>
+                    </Select.Popover>
                   </Select>
                   <p className="text-xs text-muted/75">{t('audio.outputChannelModeHint')}</p>
                 </>
@@ -831,14 +883,22 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
   return (
     <div className="space-y-6">
       {error && (
-        <Alert color="danger" variant="flat" title={t('common.error')}>
-          {error}
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('common.error')}</Alert.Title>
+            <Alert.Description>{error}</Alert.Description>
+          </Alert.Content>
         </Alert>
       )}
 
       {successMessage && (
-        <Alert color="success" variant="flat" title={t('common.success')}>
-          {successMessage}
+        <Alert status="success">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('common.success')}</Alert.Title>
+            <Alert.Description>{successMessage}</Alert.Description>
+          </Alert.Content>
         </Alert>
       )}
 
@@ -846,14 +906,13 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold">{t('audio.deviceConfig')}</h3>
           <Button
-            variant="flat"
-            color="primary"
+            variant="secondary"
             size="sm"
             onPress={refreshDevices}
-            isLoading={refreshingDevices}
+            isPending={refreshingDevices}
             isDisabled={saving}
-            startContent={refreshingDevices ? undefined : <FontAwesomeIcon icon={faRotateRight} />}
           >
+            {refreshingDevices ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faRotateRight} />}
             {refreshingDevices ? t('audio.refreshing') : t('audio.refreshDevices')}
           </Button>
         </div>

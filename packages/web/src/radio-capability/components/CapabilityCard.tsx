@@ -23,11 +23,12 @@ function PinButton({ descriptor, items, toggle }: Pick<CapabilityCardProps, 'ite
   if (!ref) return null;
   const selected = items.some(item => pinnedKey(item) === pinnedKey(ref));
   const label = t(selected ? 'radio:capability.quick.unpin' : ref.kind === 'group' ? 'radio:capability.quick.pinGroup' : 'radio:capability.quick.pin');
-  return <Tooltip content={label}>
-    <Button isIconOnly size="sm" variant="light" color="default" className="cap-button cap-card-pin"
+  return <Tooltip>
+    <Button isIconOnly size="sm" variant="ghost" className="cap-button cap-card-pin"
       aria-label={`${label} · ${t(descriptor.labelI18nKey)}`} aria-pressed={selected} data-capability-navigation onPress={() => toggle(ref)}>
       <FontAwesomeIcon icon={faThumbtack} className={selected ? 'text-foreground' : 'rotate-45 text-muted/75'} />
     </Button>
+    <Tooltip.Content>{label}</Tooltip.Content>
   </Tooltip>;
 }
 
@@ -43,7 +44,7 @@ function CapabilityField({ descriptors, states, items, toggle, mobile }: Capabil
     : t(first.labelI18nKey);
   const global = descriptors.some(descriptor => descriptor.target?.scope === 'global');
   return <div className="cap-card-field" data-wide={wide} data-atomic={atomic}>
-    {mobile ? <Button variant="light" className="cap-card-title" aria-expanded={expanded} aria-controls={descriptionId}
+    {mobile ? <Button variant="ghost" className="cap-card-title" aria-expanded={expanded} aria-controls={descriptionId}
       aria-label={t('radio:capability.panel.describe', { name: title })} onPress={() => setExpanded(value => !value)}>
       <span>{title}{global && <small className="cap-scope-badge">{t('radio:capability.panel.targetGlobalShort')}</small>}</span>
       <FontAwesomeIcon icon={faCircleInfo} className={expanded ? 'text-accent' : 'text-muted/75'} />

@@ -1,19 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-  Input,
-  Card,
-  CardBody,
-  Divider,
-  Chip,
-  Textarea
-} from '@heroui/react';
+import { Button, Card, Chip, Input, Label, Modal, Separator, Spinner, TextArea, TextField } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faTrash, faPen, faArrowLeft, faCheck, faGripVertical } from '@fortawesome/free-solid-svg-icons';
 import { addToast } from '../../../utils/toast';
@@ -32,6 +19,11 @@ import {
   NEW_PROFILE_AUDIO_DEFAULTS,
   NEW_PROFILE_RADIO_DEFAULTS,
 } from './profileDefaults';
+
+const BODY_CLASS = 'mt-0 px-4 sm:px-6 py-4 sm:py-5';
+const FOOTER_CLASS = 'mt-0 border-t border-separator px-4 sm:px-6 py-3 sm:py-4';
+/** HeroUI v3 has no disableAnimation; skipping the keyframes also lets React Aria unmount at once. */
+const NO_ANIMATION_CLASS = 'data-[entering=true]:animate-none data-[exiting=true]:animate-none';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -402,13 +394,14 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   // 渲染列表模式
   const renderListMode = () => (
     <>
-      <ModalBody>
+      <Modal.Body className={BODY_CLASS}>
         <div className="space-y-3">
           {profiles.length === 0 ? (
             <div className="text-center py-8">
               <p className="text-muted mb-4">{t('profileModal.noProfiles')}</p>
               {canManageProfiles && (
-                <Button color="primary" onPress={handleStartCreate} startContent={<FontAwesomeIcon icon={faPlus} />}>
+                <Button variant="primary" onPress={handleStartCreate}>
+                  <FontAwesomeIcon icon={faPlus} />
                   {t('profileModal.newProfile')}
                 </Button>
               )}
@@ -420,14 +413,13 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                   const canManageThisProfile = canManageProfiles && !isRedactedProfile(profile);
                   return (
                     <Reorder.Item key={profile.id} value={profile} as="div" className="w-full" dragListener={canReorderProfiles}>
+                      {/* The card selects on click; its summary button gives keyboard access without nesting the action buttons in a button. */}
                       <Card
-                        isPressable
-                        onPress={() => setSelectedProfileId(profile.id)}
-                        shadow="none"
-                        radius="lg"
-                        classNames={{
-                          base: `border overflow-hidden w-full ${selectedProfileId === profile.id ? 'border-accent bg-accent-soft/50' : 'border-separator bg-surface'} transition-colors`
+                        onClick={(event) => {
+                          // Portaled menus and dialogs (power control) bubble through React; only clicks inside the card select it.
+                          if (event.currentTarget.contains(event.target as Node)) setSelectedProfileId(profile.id);
                         }}
+                        className={`p-0 gap-0 shadow-none cursor-pointer border overflow-hidden w-full ${selectedProfileId === profile.id ? 'border-accent bg-accent-soft/50' : 'border-separator bg-surface'} transition-colors`}
                       >
                         <div className="flex">
                           <div className={`w-1 shrink-0 ${getIndicatorColor(profile.id)}`} />
@@ -436,47 +428,56 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                               <FontAwesomeIcon icon={faGripVertical} className="text-xs" />
                             </div>
                           )}
-                          <CardBody className="p-3 flex-1 min-w-0">
+                          <Card.Content className="p-3 flex-1 min-w-0">
                             <div className="flex items-center justify-between">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                className="min-w-0 flex-1 text-left rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                                aria-pressed={selectedProfileId === profile.id}
+                              >
+                                <span className="flex items-center gap-2">
                                   <span className="font-medium text-foreground truncate">{profile.name}</span>
                                   {profile.id === activeProfileId && (
-                                    <Chip size="sm" color="success" variant="flat">{t('profileModal.current')}</Chip>
+                                    <Chip size="sm" color="success" variant="soft"><Chip.Label>{t('profileModal.current')}</Chip.Label></Chip>
                                   )}
-                                </div>
-                                <p className="text-xs text-muted truncate mt-0.5">
+                                </span>
+                                <span className="block text-xs text-muted truncate mt-0.5">
                                   {getRadioTypeLabel(profile.radio)}
-                                </p>
-                              </div>
+                                </span>
+                              </button>
                               {canManageThisProfile && (
                                 <div className="flex items-center gap-1 shrink-0">
                                   <PowerControlButton profileId={profile.id} compact onPowerOnSuccess={onClose} />
-                                  <Button
-                                    size="sm"
-                                    variant="light"
-                                    isIconOnly
-                                    onPress={() => handleStartEdit(profile)}
-                                    title={t('profileModal.edit')}
-                                  >
-                                    <FontAwesomeIcon icon={faPen} className="text-muted/75 text-xs" />
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="light"
-                                    isIconOnly
-                                    color="danger"
-                                    isDisabled={profile.id === activeProfileId}
-                                    isLoading={isDeleting === profile.id}
-                                    onPress={() => handleDelete(profile.id)}
-                                    title={profile.id === activeProfileId ? t('profileModal.cannotDeleteActive') : t('common:button.delete')}
-                                  >
-                                    <FontAwesomeIcon icon={faTrash} className="text-xs" />
-                                  </Button>
+                                  <span className="inline-flex" title={t('profileModal.edit')}>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      isIconOnly
+                                      onPress={() => handleStartEdit(profile)}
+                                      aria-label={t('profileModal.edit')}
+                                    >
+                                      <FontAwesomeIcon icon={faPen} className="text-muted/75 text-xs" />
+                                    </Button>
+                                  </span>
+                                  {/* The native title also explains the disabled state, which a tooltip on a disabled button cannot. */}
+                                  <span className="inline-flex" title={profile.id === activeProfileId ? t('profileModal.cannotDeleteActive') : t('common:button.delete')}>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      isIconOnly
+                                      className="text-danger"
+                                      isDisabled={profile.id === activeProfileId}
+                                      isPending={isDeleting === profile.id}
+                                      onPress={() => handleDelete(profile.id)}
+                                      aria-label={profile.id === activeProfileId ? t('profileModal.cannotDeleteActive') : t('common:button.delete')}
+                                    >
+                                      {isDeleting === profile.id ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faTrash} className="text-xs" />}
+                                    </Button>
+                                  </span>
                                 </div>
                               )}
                             </div>
-                          </CardBody>
+                          </Card.Content>
                         </div>
                       </Card>
                     </Reorder.Item>
@@ -487,69 +488,67 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               {canManageProfiles && (
                 <Button
                   fullWidth
-                  variant="flat"
+                  variant="tertiary"
                   onPress={handleStartCreate}
-                  startContent={<FontAwesomeIcon icon={faPlus} />}
                   className="mt-2"
                 >
+                  <FontAwesomeIcon icon={faPlus} />
                   {t('profileModal.createNew')}
                 </Button>
               )}
             </>
           )}
         </div>
-      </ModalBody>
+      </Modal.Body>
 
-      <ModalFooter>
+      <Modal.Footer className={FOOTER_CLASS}>
         <div className="flex justify-between items-center w-full">
           <div className="text-sm text-muted/75">
             {canApplySelectedProfile && selectedProfileId !== activeProfileId && t('profileModal.switchAndConnect')}
             {canApplySelectedProfile && selectedProfileId === activeProfileId && t('profileModal.reconnect')}
           </div>
           <div className="flex gap-2">
-            <Button variant="flat" onPress={onClose}>{t('common:button.close')}</Button>
+            <Button variant="tertiary" onPress={onClose}>{t('common:button.close')}</Button>
             {canManageProfiles && (
               <Button
-                color="primary"
+                variant="primary"
                 onPress={handleApply}
-                isLoading={isActivating}
+                isPending={isActivating}
                 isDisabled={!canApplySelectedProfile}
-                startContent={!isActivating ? <FontAwesomeIcon icon={faCheck} /> : undefined}
               >
+                {isActivating ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faCheck} />}
                 {selectedProfileId && selectedProfileId === activeProfileId ? t('profileModal.reconnect') : t('profileModal.apply')}
               </Button>
             )}
           </div>
         </div>
-      </ModalFooter>
+      </Modal.Footer>
     </>
   );
 
   // 渲染编辑/创建模式
   const renderEditMode = () => (
     <>
-      <ModalBody>
+      <Modal.Body className={BODY_CLASS}>
         <div className="space-y-6 pb-4">
           {/* Profile 基本信息 */}
           <div className="space-y-3">
-            <Input
-              label={t('profileModal.nameLabel')}
-              placeholder={t('profileModal.namePlaceholder')}
-              value={editName}
-              onChange={e => setEditName(e.target.value)}
-              isRequired
-            />
-            <Textarea
-              label={t('profileModal.descLabel')}
-              placeholder={t('profileModal.descPlaceholder')}
-              value={editDescription}
-              onChange={e => setEditDescription(e.target.value)}
-              minRows={1}
-              maxRows={3}
-            />
+            <TextField value={editName} onChange={setEditName} isRequired fullWidth>
+              <Label>{t('profileModal.nameLabel')}</Label>
+              <Input placeholder={t('profileModal.namePlaceholder')} />
+            </TextField>
+            <TextField value={editDescription} onChange={setEditDescription} fullWidth>
+              <Label>{t('profileModal.descLabel')}</Label>
+              {/* One to three lines, growing with the text where the browser supports field sizing. */}
+              <TextArea
+                placeholder={t('profileModal.descPlaceholder')}
+                rows={1}
+                className="resize-none [field-sizing:content] max-h-[5.5rem]"
+              />
+            </TextField>
           </div>
 
-          <Divider />
+          <Separator />
 
           {/* 电台设置 */}
           <RadioDeviceSettings
@@ -558,18 +557,18 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
             onChange={handleRadioConfigChange}
           />
 
-          <Divider />
+          <Separator />
 
           {/* 音频设置 */}
           <div>
             {isRadioAudioMode && (
-              <Card shadow="none" radius="lg" classNames={{ base: 'border border-separator bg-surface mb-3' }}>
-                <CardBody className="p-3">
+              <Card className="p-0 gap-0 shadow-none border border-separator bg-surface mb-3">
+                <Card.Content className="p-3">
                   <div className="flex items-center gap-2 text-accent">
-                    <Chip size="sm" color="primary" variant="flat">{t('profileModal.icomDefault')}</Chip>
+                    <Chip size="sm" color="accent" variant="soft"><Chip.Label>{t('profileModal.icomDefault')}</Chip.Label></Chip>
                     <span className="text-sm">{t(editRadioConfig.type === 'tci' ? 'profileModal.tciDefaultDesc' : 'profileModal.icomDefaultDesc', { device: radioAudioDeviceName })}</span>
                   </div>
-                </CardBody>
+                </Card.Content>
               </Card>
             )}
             <AudioDeviceSettings
@@ -580,67 +579,61 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
             />
           </div>
         </div>
-      </ModalBody>
+      </Modal.Body>
 
-      <ModalFooter>
+      <Modal.Footer className={FOOTER_CLASS}>
         <div className="flex justify-between items-center w-full">
-          <Button
-            variant="light"
-            onPress={handleBackToList}
-            startContent={<FontAwesomeIcon icon={faArrowLeft} />}
-          >
+          <Button variant="ghost" onPress={handleBackToList}>
+            <FontAwesomeIcon icon={faArrowLeft} />
             {t('profileModal.backToList')}
           </Button>
           <div className="flex gap-2">
-            <Button variant="flat" onPress={handleBackToList}>{t('common:button.cancel')}</Button>
+            <Button variant="tertiary" onPress={handleBackToList}>{t('common:button.cancel')}</Button>
             <Button
-              color="primary"
+              variant="primary"
               onPress={handleSave}
-              isLoading={isSaving}
+              isPending={isSaving}
               isDisabled={!editName.trim()}
             >
+              {isSaving && <Spinner size="sm" color="current" />}
               {mode === 'create' ? t('profileModal.create') : t('profileModal.save')}
             </Button>
           </div>
         </div>
-      </ModalFooter>
+      </Modal.Footer>
     </>
   );
 
   return (
-    <Modal
+    // Opaque backdrop and no enter/exit animation: this large dialog opens over WebGL content.
+    <Modal.Backdrop
       isOpen={isOpen}
-      onClose={mode === 'list' ? onClose : handleBackToList}
-      size="4xl"
-      scrollBehavior="inside"
-      placement="center"
-      backdrop="opaque"
-      disableAnimation
-      classNames={{
-        body: "px-4 sm:px-6 py-4 sm:py-5",
-        header: "border-b border-separator px-4 sm:px-6 py-3 sm:py-4",
-        footer: "border-t border-separator px-4 sm:px-6 py-3 sm:py-4",
-      }}
+      onOpenChange={(open) => { if (!open) (mode === 'list' ? onClose : handleBackToList)(); }}
+      variant="opaque"
+      className={NO_ANIMATION_CLASS}
     >
-      <ModalContent>
-        <ModalHeader>
-          <div>
-            <h2 className="text-xl font-bold">
-              {mode === 'list' ? t('profileModal.titleList') : mode === 'create' ? t('profileModal.titleCreate') : t('profileModal.titleEdit')}
-            </h2>
-            <p className="text-sm text-muted font-normal mt-1">
-              {mode === 'list'
-                ? t('profileModal.subtitleList')
-                : mode === 'create'
-                  ? t('profileModal.subtitleCreate')
-                  : t('profileModal.subtitleEdit', { name: editName })
-              }
-            </p>
-          </div>
-        </ModalHeader>
+      <Modal.Container size="lg" scroll="inside" placement="center" className={NO_ANIMATION_CLASS}>
+        <Modal.Dialog className="p-0 max-w-4xl sm:w-[min(56rem,calc(100vw-5rem))]">
+          <Modal.CloseTrigger />
+          <Modal.Header className="border-b border-separator px-4 sm:px-6 py-3 sm:py-4">
+            <div>
+              <Modal.Heading className="text-xl font-bold">
+                {mode === 'list' ? t('profileModal.titleList') : mode === 'create' ? t('profileModal.titleCreate') : t('profileModal.titleEdit')}
+              </Modal.Heading>
+              <p className="text-sm text-muted font-normal mt-1">
+                {mode === 'list'
+                  ? t('profileModal.subtitleList')
+                  : mode === 'create'
+                    ? t('profileModal.subtitleCreate')
+                    : t('profileModal.subtitleEdit', { name: editName })
+                }
+              </p>
+            </div>
+          </Modal.Header>
 
-        {mode === 'list' ? renderListMode() : renderEditMode()}
-      </ModalContent>
-    </Modal>
+          {mode === 'list' ? renderListMode() : renderEditMode()}
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }

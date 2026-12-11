@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useState, type ComponentType } from 'react';
 import { Tooltip } from '@heroui/react';
+import { TooltipRegion } from './TooltipRegion';
 import { useTranslation } from 'react-i18next';
 import { WSMessageType, type CapabilityDescriptor, type CapabilityState } from '@tx5dr/contracts';
 import { useCapabilityDescriptors, useConnection } from '../store/radioStore';
@@ -66,7 +67,8 @@ export const CapabilityControl = memo(function CapabilityControl({ descriptor, s
   const inCard = descriptionPlacement === 'card';
   const feedback = [...new Set([reason, state?.lastError, writeError,
     submission.pending ? t('radio:capability.quick.awaitingConfirmation') : null].filter(Boolean))].join(' · ');
-  const control = <span className="cap-item" data-capability-id={descriptor.id} aria-busy={submission.pending}>
+  const controlAttributes = { className: 'cap-item', 'data-capability-id': descriptor.id, 'aria-busy': submission.pending };
+  const content = <>
       <Component key={`${environment.scope}:${controlEditingKey(descriptor)}`} capabilityId={descriptor.id} descriptor={descriptor}
         state={environment.connected ? submission.displayState : undefined} interactive={interactive} scope={environment.scope} onWrite={submission.write} draftEditor={draftEditor} showSliderInput={showSliderInput}
         showInlineLabel={showInlineLabel} tooltipContent={inCard ? undefined : summary} />
@@ -75,11 +77,12 @@ export const CapabilityControl = memo(function CapabilityControl({ descriptor, s
         {(state?.availability === 'unavailable' || state?.lastError) && <span className="text-warning-soft-foreground text-[11px]" aria-label={reason ?? state.lastError}>{t('radio:capability.quick.unavailable')}</span>}
         {submission.error && !state?.lastError && <span className="text-warning-soft-foreground text-[11px]">{t('radio:capability.quick.unconfirmed')}</span>}
       </>}
-    </span>;
+    </>;
   // Numeric controls separate the slider value tooltip from capability details.
-  if (inCard || Component === NumberLevelCapability) return control;
-  return <Tooltip content={summary} delay={350} closeDelay={0} size="sm" classNames={{ content: 'max-w-[300px] text-xs' }}>
-    {control}
+  if (inCard || Component === NumberLevelCapability) return <span {...controlAttributes}>{content}</span>;
+  return <Tooltip delay={350} closeDelay={0}>
+    <TooltipRegion {...controlAttributes}>{content}</TooltipRegion>
+    <Tooltip.Content className="max-w-[300px] text-xs">{summary}</Tooltip.Content>
   </Tooltip>;
 });
 

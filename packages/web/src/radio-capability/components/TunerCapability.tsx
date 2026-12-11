@@ -135,9 +135,9 @@ export function TunerCapabilitySurface() {
       {method === 'radio-tune' && tunePowerDescriptor && tunePowerState?.supported && (
         <div className="cap-item"><CapabilityControl descriptor={tunePowerDescriptor} state={tunePowerState} /></div>
       )}
-      <Button size="sm" variant={active || releasePending ? 'solid' : 'flat'} color="danger" onPress={handleTone}
-        isDisabled={!connection.state.isConnected || busy} className="w-full font-medium"
-        startContent={<FontAwesomeIcon icon={faWaveSquare} className="text-xs" />}>
+      <Button size="sm" variant={active || releasePending ? 'danger' : 'danger-soft'} onPress={handleTone}
+        isDisabled={!connection.state.isConnected || busy} fullWidth className="font-medium">
+        <FontAwesomeIcon icon={faWaveSquare} className="text-xs" />
         {active
           ? t(text.stop, { seconds: elapsed })
           : releasePending ? t('radio:tuner.retryStop') : t(text.start)}
