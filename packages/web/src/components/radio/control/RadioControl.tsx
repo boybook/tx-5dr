@@ -165,13 +165,6 @@ interface FrequencyOption {
   mode: string;
   radioMode?: string; // 电台调制模式，如 USB, LSB
 }
-
-export const SelectorIcon = (_props: React.SVGProps<SVGSVGElement>) => {
-  return (
-    <FontAwesomeIcon icon={faChevronDown} className="text-muted/75" />
-  );
-};
-
 const MAIN_SELECT_TRIGGER_CLASS = 'h-10 min-h-10 min-w-0 rounded-lg border-0 bg-transparent font-bold text-lg shadow-none transition-all duration-200 hover:bg-default/40';
 const MAIN_SELECT_POPOVER_CLASS = 'w-auto min-w-(--trigger-width)';
 
@@ -1151,7 +1144,6 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
       setIsSettingAndroidMicGain(false);
     }
   }, [isSettingAndroidMicGain, radioDispatch, t]);
-
 
   // 加载可用模式列表
   React.useEffect(() => {

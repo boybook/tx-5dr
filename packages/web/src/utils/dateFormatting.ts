@@ -15,15 +15,6 @@ export function formatDateTime(date: string | number | Date): string {
     second: '2-digit',
   });
 }
-
-export function formatDate(date: string | number | Date): string {
-  return new Date(date).toLocaleDateString(getLocale(), {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-}
-
 export function formatTime(date: string | number | Date): string {
   return new Date(date).toLocaleTimeString(getLocale(), {
     hour: '2-digit',

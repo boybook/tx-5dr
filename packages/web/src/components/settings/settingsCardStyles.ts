@@ -9,11 +9,3 @@ export const SETTINGS_CARD_PROPS = {
 } as const;
 
 export const SETTINGS_CARD_CLASS_NAME = 'border border-separator bg-surface shadow-none';
-
-/**
- * @deprecated HeroUI v3 cards have no `classNames`; use SETTINGS_CARD_CLASS_NAME.
- * Kept so callers outside this directory still compile until they move over.
- */
-export const SETTINGS_CARD_CLASS_NAMES = {
-  base: SETTINGS_CARD_CLASS_NAME,
-} as const;

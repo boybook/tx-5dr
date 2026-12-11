@@ -949,7 +949,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
         {/* Voice frequency actions */}
         {canManageFrequencyPresets && !compact && (
           <div className="shrink-0">
-            {/* The card is default-soft, the same grey as v3's secondary/tertiary buttons: tint them like v2's flat buttons. */}
+            {/* The card is default-soft, the same grey as secondary/tertiary buttons, so these get tinted backgrounds. */}
             <div className="grid gap-2 grid-cols-2">
               <Button
                 size="sm"

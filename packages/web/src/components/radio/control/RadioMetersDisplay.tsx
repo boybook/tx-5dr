@@ -301,7 +301,7 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
     }
   }, [hasAlcPopoverInteraction, isAlcOverLimit, shouldForceAlcPopoverOpen]);
 
-  // Non-modal popover: restore v2's "press outside closes" (still subject to the
+  // Non-modal popover: close it on an outside press (still subject to the
   // force-open rule in handleAlcPopoverOpenChange).
   useOutsidePressDismiss(isAlcPopoverOpen, [alcTriggerRef, alcPopoverRef], () => handleAlcPopoverOpenChange(false));
 

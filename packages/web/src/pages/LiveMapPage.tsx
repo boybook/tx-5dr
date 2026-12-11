@@ -72,5 +72,3 @@ export const LiveMapPage: React.FC = () => {
     </div>
   );
 };
-
-export default LiveMapPage;

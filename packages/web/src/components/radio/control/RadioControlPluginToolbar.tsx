@@ -43,7 +43,7 @@ const POPOVER_MIN_HEIGHT: Record<'sm' | 'md' | 'lg', number> = {
   lg: 360,
 };
 
-/** Plugin-declared modal sizes (v2 sm / 2xl / 4xl); v3 stops at "lg", so wider ones widen the dialog. */
+/** Plugin-declared modal sizes; HeroUI stops at "lg", so the wider ones widen the dialog itself. */
 const MODAL_SIZE: Record<'sm' | 'md' | 'lg', { container: 'sm' | 'lg'; dialogClassName: string }> = {
   sm: { container: 'sm', dialogClassName: '' },
   md: { container: 'lg', dialogClassName: 'max-w-2xl' },

@@ -424,14 +424,10 @@ export const CallsignInfoPopover: React.FC<CallsignInfoPopoverProps> = ({
 
   return (
     <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
-      {/*
-        v3 triggers never scale while open, so v2's triggerScaleOnOpen={false}
-        (needed inside the virtual list) has no counterpart.
-      */}
       <Popover.Trigger
         ref={triggerRef}
         // Focusable for React Aria's Pressable, but kept out of the tab order
-        // like the v2 trigger (one per decoded row).
+        // (there is one per decoded row).
         tabIndex={-1}
         className="block min-w-0"
         onMouseEnter={handleMouseEnter}

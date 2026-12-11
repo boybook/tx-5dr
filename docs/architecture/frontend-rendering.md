@@ -27,10 +27,9 @@ so the mode and spectrum contexts do not re-render their consumers at the
 frame rate. A long-lived control must not re-render with every frame: each
 render of a HeroUI control used to leave a `FinalizationRegistry` entry behind
 until unmount. The upstream fix (`react-aria` 3.51 and later) registers each id
-once. HeroUI pins several packages to a `@react-aria/utils` release without it,
-so the root `resolutions` maps that release to a fixed one; when HeroUI changes
-its pins, update the mapping and keep `src/test/reactAriaUseId.test.tsx`, which
-renders a control through one of the pinned packages.
+once. The web package pins `react-aria` and `react-aria-components` to releases
+that include it; `src/test/reactAriaUseId.test.tsx` renders HeroUI controls and
+fails if a dependency brings back an older release.
 
 The CW decoder owns its transcript and control state. Its spectrum tuning
 projection contains only the target, width, visibility and tuning actions.
@@ -137,7 +136,7 @@ accent tokens; `theme.test.ts` there checks it.
 - `store/__tests__/radioStore.spectrumSession.test.ts`: unchanged session state
   keeps its reference.
 - `test/reactAriaUseId.test.tsx`: react-aria ids register once across
-  re-renders (fails if the dependency patch is lost).
+  re-renders (fails if an older react-aria release comes back).
 
 All paths above are relative to `packages/web/src`. Browser performance records
 must identify the workload, source revision, viewport and development/production

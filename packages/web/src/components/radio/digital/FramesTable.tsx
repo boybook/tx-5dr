@@ -27,7 +27,7 @@ import {
 
 type BadgeTone = StrategyMessagePresentationBadge['tone'];
 
-/** v3 Chip colours: v2 primary is accent; v2 secondary (purple) has no v3 token. */
+/** Chip colour for a badge tone: primary maps to accent; secondary has no own token. */
 function resolveBadgeChipColor(tone: BadgeTone): 'default' | 'accent' | 'success' | 'warning' | 'danger' {
   switch (tone) {
     case 'primary': return 'accent';

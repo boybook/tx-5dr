@@ -27,30 +27,30 @@
   --default-ring-color: var(--focus);
 }
 
-/* HeroUI v3 waits 1.5 s before showing a tooltip; v2 showed it almost at once. */
+/* HeroUI waits 1.5 s before showing a tooltip by default; the app shows them sooner. */
 :root {
   --tooltip-delay: 300ms;
 }
 
-/* A v3 tab is width: 100% of a max-content list, which lets an icon + label wrap. */
+/* A tab is width: 100% of a max-content list, which would let an icon + label wrap. */
 .tabs__tab {
   white-space: nowrap;
 }
 
-/* v2 table headers never wrapped; v3 lets them break inside a narrow column. */
+/* Table headers stay on one line instead of breaking inside a narrow column. */
 .table__column {
   white-space: nowrap;
 }
 
-/* The v3 trigger stretches its value to full height, so a fixed-height trigger shows the text at the top. */
+/* The select trigger stretches its value to full height, so a fixed-height trigger would show the text at the top. */
 .select__trigger {
   align-items: center;
 }
 
 /*
- * v2 flat button backgrounds, for buttons on a default-soft card where v3's
+ * Flat button backgrounds, for buttons on a default-soft card where the
  * secondary/tertiary grey disappears. They set the variables .button reads,
- * so v3 still handles hover and press.
+ * so HeroUI still handles hover and press.
  */
 @utility button-flat {
   --button-bg: color-mix(in oklab, var(--default-foreground) 8%, transparent);
@@ -64,7 +64,7 @@
   --button-bg-pressed: var(--accent-soft-hover);
 }
 
-/* v2 truncated a long select value on one line; v3 wraps it. */
+/* A long select value is truncated on one line instead of wrapping. */
 .select__value {
   min-width: 0;
   overflow: hidden;
@@ -72,7 +72,7 @@
   white-space: nowrap;
 }
 
-/* Hides a scroll container's scrollbar; HeroUI v2 shipped this utility. */
+/* Hides a scroll container's scrollbar. */
 @utility scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -84,8 +84,6 @@
 
 :root {
   --app-viewport-height: 100vh;
-  --bg-gray: #f5f5f5;
-  --bg-white: #ffffff;
   /* FT8 周期颜色配置 - 亮色模式 */
   --ft8-cycle-odd: #FFB96A;    /* 15/45秒周期装饰条 */
   --ft8-cycle-even: #6CCE64;   /* 00/30秒周期装饰条 */
@@ -108,8 +106,6 @@
 
 /* 暗黑模式 */
 .dark {
-  --bg-gray: #1a1a1a;
-  --bg-white: #27272a;
   /* FT8 周期颜色配置 - 暗色模式 */
   --ft8-cycle-odd: #D97706;    /* 15/45秒周期装饰条（更深的橙色） */
   --ft8-cycle-even: #059669;   /* 00/30秒周期装饰条（更深的绿色） */

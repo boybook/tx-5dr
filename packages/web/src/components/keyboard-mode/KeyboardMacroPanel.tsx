@@ -112,9 +112,9 @@ export interface KeyboardMacroPanelProps {
   layout?: 'list' | 'grid';
 }
 
-/** v2 "warning flat" (waiting to repeat): v3 has no warning button variant. */
+/** Waiting to repeat (soft warning); Button has no warning variant. */
 const WAITING_SLOT_BUTTON_CLASS = 'bg-warning-soft text-warning-soft-foreground';
-/** v2 "warning solid" (repeat on). */
+/** Repeat on (solid warning). */
 const REPEAT_ON_CLASS = 'bg-warning text-warning-foreground';
 
 /** Slot button: transmitting = danger, waiting = tertiary + warning tone, missing placeholder = secondary, else primary. */

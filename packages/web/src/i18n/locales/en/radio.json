@@ -611,7 +611,6 @@
     "namePlaceholder": "e.g. IC-705 WiFi, FT-991A Serial",
     "descLabel": "Description (optional)",
     "descPlaceholder": "Notes",
-    "icomDefault": "Default",
     "icomDefaultDesc": "ICOM WLAN mode uses radio audio by default; change if you have a special audio route",
     "backToList": "Back to List",
     "create": "Create Profile",

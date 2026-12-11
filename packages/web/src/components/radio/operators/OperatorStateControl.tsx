@@ -43,7 +43,7 @@ export function OperatorStateSelect({
       onChange={(key) => {
         if (typeof key === 'string') onSelect(key);
       }}
-      // Width policy kept from v2 (050afb8a → 9633b52d): fixed minimum on wide layouts.
+      // Fills the row when compact; keeps a fixed minimum on wide layouts.
       className={compact ? 'min-w-0 flex-1' : 'w-auto min-w-[200px]'}
       isDisabled={disabled || choices.length === 0}
       aria-label={ariaLabel}

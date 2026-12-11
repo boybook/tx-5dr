@@ -193,18 +193,6 @@ export function showErrorToast(options: ErrorToastOptions): void {
     action: toastAction,
   });
 }
-
-/**
- * 快捷方法：显示错误提示
- */
-export function showError(message: string, suggestions?: string[]): void {
-  showErrorToast({
-    userMessage: message,
-    suggestions,
-    severity: 'error'
-  });
-}
-
 // ========== 错误代码特殊处理辅助函数 ==========
 
 /**

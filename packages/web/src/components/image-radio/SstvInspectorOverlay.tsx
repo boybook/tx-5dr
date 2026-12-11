@@ -9,7 +9,7 @@ import { Modal, Popover } from '@heroui/react';
  * A modal React Aria popover cannot do that: it covers the page with an
  * underlay (the canvas never receives the pointer) and makes the rest of the
  * page inert. So the popover is non-modal and outside presses are handled
- * here, filtered through `shouldCloseOnInteractOutside` like HeroUI v2 did.
+ * here, filtered through `shouldCloseOnInteractOutside`.
  */
 export function SstvInspectorOverlay({
   placement,

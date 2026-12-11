@@ -10,7 +10,7 @@ import { toast } from '@heroui/react';
  * React root that mounts `<Toast.Provider>` (the main window and the logbook
  * page); elsewhere it is queued and never seen.
  */
-/** The v2-era color names; the server's text messages still send them. */
+/** Color names as the server's text messages send them; mapped onto HeroUI's toast variants. */
 export type ToastColor = 'default' | 'foreground' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger';
 
 export interface ToastAction {

@@ -17,13 +17,9 @@ Anything in the settings dialog that edits a persisted setting is a **draft**, a
 - A component that folds away settings keeps them mounted (hidden), so their drafts stay registered and are saved.
 - Actions are not drafts. Creating or deleting an operator, choosing a strategy plugin, pausing automation and opening a sync configuration all apply at once.
 
-## Tabs without the footer
+## Pages without the footer
 
-Some tabs apply their changes at once and hide the footer: radio profile, tokens, OpenWebRX and about (`DEFAULT_USES_MODAL_FOOTER_SAVE` in `SettingsModal`). They declare no drafts and keep their own flow. The plugin tab shows the footer only on its installed view, or while it has changes, through `onUsesModalFooterSaveChange`; which tabs show the footer is separate from the draft contract.
-
-## Migration
-
-Done. The legacy ref contract (`forwardRef` handles with `hasUnsavedChanges`/`save` and the `onUnsavedChanges` callback) and the dialog's per-tab bridge are gone; a tab that edits settings uses `useSettingsDraft` and nothing else.
+Each settings page declares in `settingsNavigation.ts` (`usesFooterSave`) whether it shows the footer. The pages that apply changes at once hide it and declare no drafts: radio profiles, the plugin pages, tokens, OpenWebRX and about. On the plugin pages each plugin card saves its own form with the card's save button, and a boolean switch applies at once. The radio profile editor, a sub-page of the radio profiles page, saves with its own button but also declares a draft, so leaving it with edits asks first and that prompt's save saves the profile.
 
 ## Tests
 

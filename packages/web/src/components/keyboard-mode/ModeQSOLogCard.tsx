@@ -602,7 +602,7 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
           onChange={(v) => updateField('comment', v)}
         >
           <Label>{t('comment')}</Label>
-          {/* 1 to 3 rows, growing with the content (v2 minRows/maxRows). */}
+          {/* 1 to 3 rows, growing with the content. */}
           <TextArea
             fullWidth
             rows={1}

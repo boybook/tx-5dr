@@ -107,5 +107,3 @@ export const SpectrumPage: React.FC = () => {
     </AuthProvider>
   );
 };
-
-export default SpectrumPage;

@@ -611,7 +611,6 @@
     "namePlaceholder": "例如：IC-705 WiFi、FT-991A 串口",
     "descLabel": "描述（可选）",
     "descPlaceholder": "备注信息",
-    "icomDefault": "默认",
     "icomDefaultDesc": "ICOM WLAN 模式默认使用电台音频，如有特殊音频路由可手动更改",
     "backToList": "返回列表",
     "create": "创建配置",

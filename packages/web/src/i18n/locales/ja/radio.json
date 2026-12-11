@@ -611,7 +611,6 @@
     "namePlaceholder": "例: IC-705 WiFi、FT-991A シリアル ポート",
     "descLabel": "説明 (オプション)",
     "descPlaceholder": "備考",
-    "icomDefault": "デフォルト",
     "icomDefaultDesc": "ICOM WLAN モードでは、デフォルトで無線音声が使用されます。特別な音声ルートがある場合は、手動で変更できます。",
     "backToList": "リストに戻る",
     "create": "プロファイルの作成",

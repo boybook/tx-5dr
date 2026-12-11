@@ -135,7 +135,7 @@ function formatDateValueForUtcExport(value: ExportDateValue): string {
   ].join('-');
 }
 
-/** Plugins name a v2-style colour for their sync button; v3 outline buttons take it as text colour. */
+/** Plugins name a colour for their sync button; outline buttons take it as text colour. */
 const SYNC_PROVIDER_COLOR_CLASS: Record<string, string> = {
   primary: 'text-accent',
   secondary: 'text-accent',
@@ -2410,7 +2410,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
 
       {persistentWriteFailure && (
         <div className="p-2 md:px-4 lg:px-6 max-w-7xl mx-auto">
-          {/* v2 used a solid danger alert; v3 Alert has no solid variant, so a danger border keeps it prominent. */}
+          {/* Alert has no solid variant; a danger border keeps this one prominent. */}
           <Alert status="danger" className="border border-danger">
             <Alert.Indicator />
             <Alert.Content>

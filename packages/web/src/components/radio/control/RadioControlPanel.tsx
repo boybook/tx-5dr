@@ -71,7 +71,7 @@ function OpenRadioControlPanel({ isOpen, onClose }: RadioControlPanelProps) {
     {section.items.map(entry => <CapabilityCard key={entry.type === 'single' ? entry.item.id : entry.groupId}
       descriptors={entry.type === 'single' ? [entry.item] : entry.items} states={states} items={preferences.items} toggle={preferences.toggle} mobile={isMobile} />)}
   </section>);
-  // v2 size: mobile "full" (no close button, visual-viewport sizing from panel.css), desktop "3xl".
+  // Mobile: full screen (no close button, visual-viewport sizing from panel.css); desktop: max-w-3xl.
   return <Modal.Backdrop isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
     <Modal.Container size={isMobile ? 'full' : 'lg'} scroll="inside" placement="center" className={isMobile ? 'cap-panel-viewport' : undefined}>
     <Modal.Dialog className={`radio-capability-controls radio-capability-panel${isMobile ? ' cap-panel-mobile' : ' max-w-3xl'}`}>

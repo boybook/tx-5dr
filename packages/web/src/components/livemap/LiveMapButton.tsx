@@ -34,5 +34,3 @@ export const LiveMapButton: React.FC = () => {
     </Tooltip>
   );
 };
-
-export default LiveMapButton;

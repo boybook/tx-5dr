@@ -77,7 +77,7 @@ function getBackendAttribution(backendId: string, backend: Record<string, unknow
   return BACKEND_ATTRIBUTIONS[backendId] ?? null;
 }
 
-/** Trigger shows the item's text value (as v2 did), not its rich list content. */
+/** Trigger shows the item's text value, not its rich list content. */
 function selectedTextOnly({ isPlaceholder, selectedText, defaultChildren }: {
   isPlaceholder: boolean;
   selectedText: string;
@@ -288,7 +288,7 @@ export function CWDecoderPanel() {
                   value={String(filterWidthHz)}
                   isDisabled={!canConfigureDecoder || savingFilterWidth !== null}
                   onChange={(key) => {
-                    // Re-selecting the current width keeps it (v2 disallowEmptySelection).
+                    // Re-selecting the current width keeps it.
                     if (key == null || Array.isArray(key)) return;
                     const width = Number(key);
                     if (Number.isFinite(width)) {

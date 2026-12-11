@@ -5,8 +5,8 @@ import { useEffect, useRef, type RefObject } from 'react';
  *
  * HeroUI v3 popovers are React Aria popovers: once `isNonModal` is set (needed so
  * a hover popover does not cover its trigger, steal focus or hide the page), React
- * Aria no longer dismisses them on outside presses. HeroUI v2 popovers did, which
- * touch users rely on, so the hover popovers in the radio views restore it here.
+ * Aria no longer dismisses them on outside presses. Touch users rely on that, so
+ * the hover popovers in the radio views add it back here.
  */
 export function useOutsidePressDismiss(
   isOpen: boolean,

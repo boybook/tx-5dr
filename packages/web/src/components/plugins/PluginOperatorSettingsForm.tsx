@@ -44,15 +44,6 @@ export function getDefaultOperatorPluginSettings(plugin: PluginStatus): Record<s
   }
   return defaults;
 }
-
-export function hasOperatorPluginSettings(plugin: PluginStatus): boolean {
-  return Object.values(plugin.settings ?? {}).some((descriptor) => descriptor.scope === 'operator' && !descriptor.hidden);
-}
-
-export function canConfigurePluginForOperator(plugin: PluginStatus, operatorId: string): boolean {
-  return plugin.type !== 'strategy' || (plugin.assignedOperatorIds?.includes(operatorId) ?? false);
-}
-
 export const PluginOperatorSettingsForm: React.FC<PluginOperatorSettingsFormProps> = ({
   plugin,
   settings,

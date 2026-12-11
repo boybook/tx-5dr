@@ -1124,7 +1124,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     setIsAutoCallPopoverExpanded(false);
   };
 
-  // The PTT popover is non-modal (hover-driven); restore v2's "press outside closes".
+  // The PTT popover is non-modal (hover-driven), so close it on an outside press here.
   useOutsidePressDismiss(isPttPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], () => {
     setIsForceStopPopoverOpen(false);
     setIsAutoCallPopoverOpen(false);

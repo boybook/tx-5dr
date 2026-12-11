@@ -121,7 +121,6 @@ export const RadioErrorHistoryModal: React.FC<RadioErrorHistoryModalProps> = ({ 
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <Modal.Container placement="center" size="lg" scroll="inside">
-        {/* v2 size="2xl" */}
         <Modal.Dialog className="max-w-2xl">
           <Modal.CloseTrigger />
           <Modal.Header className="flex flex-col gap-1">

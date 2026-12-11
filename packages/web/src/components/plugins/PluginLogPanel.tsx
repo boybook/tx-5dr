@@ -246,7 +246,7 @@ export const PluginLogPanel: React.FC = () => {
         <Select
           value={selectedTarget}
           onChange={(key) => {
-            // Single selection that can never be cleared (v2 disallowEmptySelection).
+            // Single selection that can never be cleared.
             if (key == null || Array.isArray(key)) return;
             setSelectedTarget(String(key));
           }}
