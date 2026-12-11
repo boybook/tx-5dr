@@ -3190,9 +3190,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                     onChange={handleCycleMarkersChange}
                     aria-label={t('spectrum.cycleMarkers')}
                   >
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
+                    <Switch.Content>
+                      <Switch.Control>
+                        <Switch.Thumb />
+                      </Switch.Control>
+                    </Switch.Content>
                   </Switch>
                 </div>
                 {showRadioSdrCenterViewSettings && (

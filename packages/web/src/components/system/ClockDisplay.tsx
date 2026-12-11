@@ -294,10 +294,10 @@ export const ClockDisplay: React.FC = () => {
                 onChange={handleAutoApplyChange}
                 isDisabled={isLoadingDetail || isSaving || isMeasuring || isUpdatingAutoApply || !connectionState.isConnected}
               >
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
                 <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
                   <Label className="text-xs font-medium">{t('clock.autoApplyNtp')}</Label>
                 </Switch.Content>
               </Switch>

@@ -1805,9 +1805,11 @@ export const SystemSettings = forwardRef<
                             isDisabled={isSaving || desktopHttpsBusy}
                             size="sm"
                           >
-                            <Switch.Control>
-                              <Switch.Thumb />
-                            </Switch.Control>
+                            <Switch.Content>
+                              <Switch.Control>
+                                <Switch.Thumb />
+                              </Switch.Control>
+                            </Switch.Content>
                           </Switch>
                         </div>
 
@@ -1941,10 +1943,10 @@ export const SystemSettings = forwardRef<
                             isDisabled={isSaving || desktopHttpsBusy}
                             size="sm"
                           >
-                            <Switch.Control>
-                              <Switch.Thumb />
-                            </Switch.Control>
                             <Switch.Content>
+                              <Switch.Control>
+                                <Switch.Thumb />
+                              </Switch.Control>
                               <Label className="text-sm">{t('system.desktopHttpsRedirect')}</Label>
                             </Switch.Content>
                           </Switch>
@@ -2292,9 +2294,11 @@ export const SystemSettings = forwardRef<
                 isDisabled={isSaving}
                 size="sm"
               >
-                <Switch.Control className={decodeWhileTransmitting ? 'bg-warning' : undefined}>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control className={decodeWhileTransmitting ? 'bg-warning' : undefined}>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />
@@ -2352,9 +2356,11 @@ export const SystemSettings = forwardRef<
                 isDisabled={isSaving}
                 size="sm"
               >
-                <Switch.Control className={spectrumWhileTransmitting ? 'bg-success' : undefined}>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control className={spectrumWhileTransmitting ? 'bg-success' : undefined}>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />
@@ -2705,9 +2711,11 @@ export const SystemSettings = forwardRef<
                 isDisabled={isSaving || !pskrConfig}
                 size="sm"
               >
-                <Switch.Control className={pskrConfig?.enabled ? 'bg-success' : undefined}>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control className={pskrConfig?.enabled ? 'bg-success' : undefined}>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />
@@ -2849,9 +2857,11 @@ export const SystemSettings = forwardRef<
                         isDisabled={isSaving}
                         size="sm"
                       >
-                        <Switch.Control className={pskrConfig.useTestServer ? 'bg-warning' : undefined}>
-                          <Switch.Thumb />
-                        </Switch.Control>
+                        <Switch.Content>
+                          <Switch.Control className={pskrConfig.useTestServer ? 'bg-warning' : undefined}>
+                            <Switch.Thumb />
+                          </Switch.Control>
+                        </Switch.Content>
                       </Switch>
                     </div>
                   </div>
@@ -2875,9 +2885,11 @@ export const SystemSettings = forwardRef<
                 isDisabled={isSaving || !pskrReception}
                 size="sm"
               >
-                <Switch.Control className={pskrReception?.enabled ? 'bg-success' : undefined}>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control className={pskrReception?.enabled ? 'bg-success' : undefined}>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />

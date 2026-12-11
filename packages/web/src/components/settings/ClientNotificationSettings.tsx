@@ -56,9 +56,11 @@ export function ClientNotificationSettings() {
           onChange={(enabled) => void toggleQso(enabled)}
           aria-label={t('qsoNotifications.title')}
         >
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch.Content>
         </Switch>
       </div>
       {qsoState.status === 'needs-permission' && (
@@ -97,9 +99,11 @@ export function ClientNotificationSettings() {
             onChange={value => saveResult(setReplyEnabled(value))}
             aria-label={t('clientNotifications.replyTitle')}
           >
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
           </Switch>
         </div>
       </div>

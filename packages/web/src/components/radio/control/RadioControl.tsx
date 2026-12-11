@@ -2311,9 +2311,11 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                           isDisabled={isAudioMonitorDisabledForIf}
                           aria-label={t('monitor.monitorSwitch')}
                         >
-                          <Switch.Control>
-                            <Switch.Thumb />
-                          </Switch.Control>
+                          <Switch.Content>
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                          </Switch.Content>
                         </Switch>
                       </div>
                     </div>
@@ -2806,9 +2808,11 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
               aria-label={t('monitor.toggleListen')}
               className={isTogglingListen ? 'opacity-50 pointer-events-none' : ''}
             >
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
             </Switch>
           </div>
         </div>

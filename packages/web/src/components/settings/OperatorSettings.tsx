@@ -681,9 +681,11 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                         size="sm"
                         aria-label={operator.myCallsign || operator.id}
                       >
-                        <Switch.Control>
-                          <Switch.Thumb />
-                        </Switch.Control>
+                        <Switch.Content>
+                          <Switch.Control>
+                            <Switch.Thumb />
+                          </Switch.Control>
+                        </Switch.Content>
                       </Switch>
                     )}
                   />

@@ -345,9 +345,11 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                 isDisabled={!observabilityStatus}
                 aria-label={t('helpImprove.telemetryTitle')}
               >
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />

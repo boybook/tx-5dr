@@ -1317,12 +1317,14 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
                 aria-label={t('operator.toggleTx')}
               >
-                <Switch.Control
-                  className={pttSwitchControlClassName}
-                  title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
-                >
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control
+                    className={pttSwitchControlClassName}
+                    title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
+                  >
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             </div>
             <Popover

@@ -218,10 +218,10 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
             isSelected={customDraft.haloReduce}
             onChange={(value) => updateDraft('haloReduce', value)}
           >
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
             <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
               <Label>{t('spectrum.customBaselineFlatten')}</Label>
             </Switch.Content>
           </Switch>

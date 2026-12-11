@@ -220,9 +220,11 @@ export const DisplayNotificationSettings = forwardRef<
             isDisabled={!settings.enabled}
             aria-label={highlightTypeLabels[type]}
           >
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
           </Switch>
         )}
       >
@@ -343,9 +345,11 @@ export const DisplayNotificationSettings = forwardRef<
               onChange={handleGlobalToggle}
               aria-label={t('settings:display.enableHighlight')}
             >
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
             </Switch>
           )}
         />
@@ -391,9 +395,11 @@ export const DisplayNotificationSettings = forwardRef<
               onChange={handleFrameTableGroupHeaderToggle}
               aria-label={t('settings:display.frameTable.groupHeader')}
             >
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
             </Switch>
           )}
         />

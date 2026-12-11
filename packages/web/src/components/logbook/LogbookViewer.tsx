@@ -2818,10 +2818,10 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                 onChange={setExportIncludeFilters}
                 isDisabled={isExporting || !hasActiveExportFilters}
               >
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
                 <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
                   <Label className="text-sm font-medium">{t('export.includeFilters')}</Label>
                 </Switch.Content>
               </Switch>

@@ -517,9 +517,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             size="sm"
             aria-label={t('radio.fakeFrequencyTitle')}
           >
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
           </Switch>
         </div>
       </Card.Content>
@@ -1765,9 +1767,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       isDisabled={Boolean(config.tci?.url)}
                       aria-label={t('radio.tciAutoDiscoverPorts')}
                     >
-                      <Switch.Control>
-                        <Switch.Thumb />
-                      </Switch.Control>
+                      <Switch.Content>
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch.Content>
                     </Switch>
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1807,9 +1811,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       onChange={audioEnabled => updateTciConfig({ audioEnabled })}
                       aria-label={t('radio.tciAudioEnabled')}
                     >
-                      <Switch.Control>
-                        <Switch.Thumb />
-                      </Switch.Control>
+                      <Switch.Content>
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch.Content>
                     </Switch>
                   </div>
                   <Select

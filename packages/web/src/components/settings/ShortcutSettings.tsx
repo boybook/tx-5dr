@@ -366,9 +366,11 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
                 isSelected={draftToggles.enabled}
                 onChange={(isSelected) => updateToggles({ enabled: isSelected })}
               >
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />
@@ -383,9 +385,11 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
                 isSelected={draftToggles.globalEnabled}
                 onChange={(isSelected) => updateToggles({ globalEnabled: isSelected })}
               >
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />

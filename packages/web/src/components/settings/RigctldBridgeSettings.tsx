@@ -221,9 +221,11 @@ export const RigctldBridgeSettings = forwardRef<
               onChange={(v) => setForm((f) => ({ ...f, enabled: v }))}
               aria-label={t('rigctld.enableLabel')}
             >
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
             </Switch>
           )}
         />
@@ -321,9 +323,11 @@ export const RigctldBridgeSettings = forwardRef<
               onChange={(v) => setForm((f) => ({ ...f, readOnly: v }))}
               aria-label={t('rigctld.readOnlyLabel')}
             >
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
             </Switch>
           )}
         >

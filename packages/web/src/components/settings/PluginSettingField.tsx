@@ -86,9 +86,11 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
           isSelected={!!value}
           onChange={onChange}
         >
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch.Content>
         </Switch>
       </div>
     );
@@ -276,9 +278,11 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
             isSelected={Boolean(currentValue)}
             onChange={(nextValue) => updateField(field.key, nextValue)}
           >
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
           </Switch>
         </div>
       );

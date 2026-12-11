@@ -75,9 +75,11 @@ export const SplitSettingsPopover: React.FC<{ className?: string }> = ({ classNa
         onChange={handleToggle}
         aria-label={label}
       >
-        <Switch.Control>
-          <Switch.Thumb />
-        </Switch.Control>
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
       </Switch>
     </div>
   );

@@ -139,9 +139,11 @@ export function RemoteAccessSettingsCard({
                 isDisabled={isSaving}
                 onChange={(enabled) => onChange({ ...settings, allowPublicViewing: enabled })}
               >
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
+                <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
               </Switch>
             )}
           />
