@@ -1,4 +1,8 @@
 {
   "pluginName": "QRZ.com Sync",
-  "pluginDescription": "Sync QSO records with QRZ.com Logbook"
+  "pluginDescription": "Sync QSO records with QRZ.com Logbook",
+  "intro.scene": "You keep your log on QRZ.com: sync contacts with the QRZ.com Logbook.",
+  "intro.limits": "Nothing is uploaded automatically until you turn on upload after each QSO for a callsign in the sync settings.",
+  "intro.steps": "Press \"Configure sync\" and enter your QRZ.com Logbook API key.\nUpload or download contacts.\nTurn on upload after each QSO if you want it.",
+  "intro.relations": "Sync settings are kept per callsign (logbook), separately from other operator settings."
 }

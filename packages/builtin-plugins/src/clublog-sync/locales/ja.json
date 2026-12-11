@@ -1,4 +1,8 @@
 {
   "pluginName": "Club Log 同期",
-  "pluginDescription": "QSO 記録を Club Log にアップロードします"
+  "pluginDescription": "QSO 記録を Club Log にアップロードします",
+  "intro.scene": "DXCC の進捗確認や OQRS に Club Log を使っている場合に。交信を Club Log にアップロードします。",
+  "intro.limits": "同期設定でコールサインごとに「交信後に自動アップロード」をオンにするまで、自動ではアップロードしません。アップロードのみで、記録のダウンロードはしません。",
+  "intro.steps": "「同期を設定」を押し、Club Log のアカウント情報を入力します。\n交信をアップロードします。\n必要なら「交信後に自動アップロード」をオンにします。",
+  "intro.relations": "同期設定はコールサイン（ログブック）ごとに保存され、ほかのオペレーター設定とは別です。"
 }

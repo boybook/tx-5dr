@@ -23,5 +23,10 @@
   "matchModeExact": "Exact match",
   "matchModePrefix": "Prefix match",
   "matchModeFuzzy": "Fuzzy match",
-  "matchModeRegex": "Advanced regex"
+  "matchModeRegex": "Advanced regex",
+  "intro.scene": "Keep an eye on DX, friends, rare entities or an arranged sked: as soon as a callsign on your watch list appears, it is set as the target and called in the next transmit slot.",
+  "intro.limits": "Works only while the operator is fully idle (not transmitting, no QSO in progress), so it never interrupts a contact. Stations worked in the last 365 days are skipped by default.",
+  "intro.steps": "Enable the plugin.\nPut one callsign or prefix per line in the watch list and choose how to match.\nStay idle; it starts calling on a match, and you can pause it at any time.",
+  "intro.relations": "When several auto-call plugins match in the same slot, the order shown under \"Who is called first\" decides.\nHas no effect while the operator uses a target-queue workflow such as Assisted Queue.\nWith \"Auto-call Idle Frequency\" on, it moves to a quieter audio frequency before calling.",
+  "intro.pendingHint": "Enabled, but the watch list is empty, so it will not call anyone yet."
 }

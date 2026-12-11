@@ -1,4 +1,8 @@
 {
   "pluginName": "WaveLog 日志同步",
-  "pluginDescription": "与 WaveLog 服务器同步 QSO 记录"
+  "pluginDescription": "与 WaveLog 服务器同步 QSO 记录",
+  "intro.scene": "使用自建或托管的 WaveLog：把通联与 WaveLog 服务器同步。",
+  "intro.limits": "默认不会自动上传；需要在同步设置里为每个呼号打开“通联后自动上传”。",
+  "intro.steps": "点“配置同步”，填写 WaveLog 地址、API Key 并选择电台。\n上传或下载通联。\n按需打开“通联后自动上传”。",
+  "intro.relations": "同步设置按呼号（日志本）保存，与操作员的其他设置无关。"
 }

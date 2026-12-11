@@ -713,6 +713,84 @@ quickActions: [{ id: 'reset', label: 'reset' }],
 - `ctx.config` 是已合并、只读的当前值；使用 `await ctx.updateConfig(patch)` 更新。
 - `label`、`description` 可以使用 `locales/<locale>.json` 中的翻译 key。
 
+### 7.1.1 设置页里的插件卡片
+
+设置弹窗把插件分到两个页面，每个插件显示为一张卡片：
+
+- **插件 › 自动化插件**：`type: 'strategy'` 的插件，以及任何会自己选台或操作电台的
+  插件。判断依据是 capability 带 `auto_call_*` 或 `candidate_*`，或者 permission 带
+  `radio:control`。
+- **插件 › 其他插件**：其余插件，比如日志同步、与其他软件联动。
+
+分类规则只看 Host 派生的 capability 与声明的 permission，不按插件名判断，所以社区插件
+会被自动归到正确的页面和分组。`candidate_filter` 与 `candidate_scoring` 由 Host 根据
+`onFilterCandidates` / `onScoreCandidates` hook 自动加上，插件不需要也不能自己声明。
+实现见 `packages/web/src/components/plugins/pluginSettingsPage.ts`。
+
+#### 介绍文案约定（`intro.*`）
+
+卡片上的说明来自插件自己 `locales/<locale>.json` 里的这些 key，内置插件和社区插件
+用法相同。每个 key 都是可选的，缺了对应那一行就不显示：
+
+| key | 显示位置 | 写法 |
+|---|---|---|
+| `intro.scene` | 卡片上的“适合…”一行 | 一句话，说明适合什么场景 |
+| `intro.limits` | 卡片上的“不会…”一行 | 一句话，说明它**不会**做什么，避免误解 |
+| `intro.steps` | 展开“了解用法”后的步骤 | 多步用 `\n` 分隔，每行一步 |
+| `intro.relations` | 展开后的“与其他功能的关系” | 多条用 `\n` 分隔 |
+| `intro.pendingHint` | 状态为“待设置”时的提示 | 告诉用户还差哪一步 |
+| `intro.activeSummary` | 状态为“生效中”时的实时事实 | 可插入设置值，如 `{{targets}}` |
+
+`intro.activeSummary` 中的 `{{key}}` 会替换成该插件当前的设置值（operator 值覆盖
+global 值，缺省时用默认值）。数组用 `, ` 连接，对象把各字段值用 `:` 连接，例如
+`{ host, port }` 显示为 `127.0.0.1:2237`。
+
+```json
+{
+  "intro.scene": "想在空闲时自动呼叫新 DXCC 时使用。",
+  "intro.limits": "不会打断正在进行的通联。",
+  "intro.steps": "开启插件\n选择要关注的条件\n空闲时会自动起呼",
+  "intro.relations": "多个自动呼叫插件同时命中时，按优先级决定先呼谁。",
+  "intro.pendingHint": "还没有选择要关注的条件。"
+}
+```
+
+#### 使用状态
+
+卡片和“通联机制”弹出面板对每个插件显示一个状态，按下面的顺序判断（实现见
+`pluginUsageState.ts`）：
+
+1. 通联机制插件：分配给当前操作员时为“生效中”，否则为“未开启”。
+2. 被自动禁用或未开启：“未开启”。
+3. 当前操作员暂停了这个插件的自动运行：“已暂停”。
+4. 插件会控制发射（`operator:transmit-control` + `auto_call_control`），而当前通联
+   机制只允许手动发起（`strategyFeatures.manualInitiation`）：“不生效”。
+5. 插件提供自动呼叫（`auto_call_candidate` / `auto_call_execution`），而当前通联机制
+   使用目标队列（`strategyFeatures.targetQueue`）：“不生效”，因为 Host 不会派发这类呼叫。
+6. 控制发射的插件，Host 判断它对当前操作员没有启用自动呼叫（不在
+   `autoCallEnabledOperatorIds` 中）：“待设置”。
+7. 其他插件如果有**启用开关**且开关是关的：“待设置”。
+8. 其余情况：“生效中”。
+
+**启用开关**：插件主作用域（有 operator 设置时为 operator，否则为 global）中第一个
+可编辑、非隐藏的设置，如果是默认值为 `false` 的 `boolean`，并且没有其他设置在
+`visibleWhen` / `descriptionWhen` 中引用它，就被视为“打开才会工作”的开关。不希望被
+这样理解时，把它放在第二位或把默认值设为 `true`。非管理员看不到 global 设置值，此时
+按“生效中”显示。
+
+#### 设置表单
+
+卡片展开后先显示必填部分：插件的启用开关和 `quickSettings` 引用的设置，其余设置收在
+“更多选项”中；两者都没有声明时全部直接显示。布尔开关修改后立即保存，其他字段通过卡片
+上的保存按钮一起保存。global 设置只有管理员能看到和修改。
+
+#### 自动呼叫优先级（`autocallPriority`）
+
+两个或以上提供 `auto_call_candidate` 的插件同时开启时，自动化插件页会列出“同时命中时
+先呼谁”。顺序取自各插件名为 `autocallPriority` 的 operator-scope `number` 设置，数值
+大的在前，未声明的排在最后，相同时按插件名。需要参与排序的插件请使用这个 key 并在
+`onAutoCallCandidate` 中把它作为返回的 `priority`。
+
 ### 7.2 KV 与文件
 
 ```ts

@@ -22,5 +22,10 @@
   "workedGridSkipEnabledDesc": "开启后，当前日志本已完成的 4 位网格不会重复自动起呼。",
   "removeExactMatchAfterQSO": "通联完成后自动移除该网格",
   "removeExactMatchAfterQSODesc": "开启后，守候列表中精确写出的网格在通联完成后会自动移除。",
-  "gridWatchListInvalidRegexSyntax": "第 {{line}} 行的正则无法解析，请检查括号、转义或量词写法。"
+  "gridWatchListInvalidRegexSyntax": "第 {{line}} 行的正则无法解析，请检查括号、转义或量词写法。",
+  "intro.scene": "追特定网格、远征目标或活动区域：解码到来自这些网格的台站就自动呼叫。一般只需填 4 位网格，例如 PM95。",
+  "intro.limits": "只在操作员完全空闲时工作，不会打断正在进行的通联；默认跳过当前日志本里已通联过的网格。",
+  "intro.steps": "开启插件。\n在守候网格列表里每行填一个网格。\n保持空闲即可；命中时会自动开始呼叫，随时可以暂停。",
+  "intro.relations": "与其他自动起呼插件同时命中时，按“同时命中时先呼谁”的顺序处理。\n通联机制为辅助队列这类目标队列时不生效。\n开启“自动起呼自动择频”后，开始呼叫前会先换到更空闲的音频频率。",
+  "intro.pendingHint": "已开启，但守候网格列表为空，目前不会发起呼叫。"
 }
