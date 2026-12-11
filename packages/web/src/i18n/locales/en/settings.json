@@ -957,10 +957,10 @@
       }
     },
     "otherPage": {
-      "title": "Other plugins",
-      "description": "These plugins never transmit on their own. They sync logs, link to other software and more.",
+      "title": "Sync & integration plugins",
+      "description": "Send your QSOs to logbook services, or share data with other software. These plugins never control transmitting.",
       "configureSync": "Configure sync",
-      "empty": "No other plugins.",
+      "empty": "No sync or integration plugins.",
       "groups": {
         "logSync": {
           "title": "Log sync",
@@ -972,7 +972,7 @@
         },
         "other": {
           "title": "Other",
-          "description": "Everything else."
+          "description": "Plugins that fit neither group above."
         }
       }
     },
@@ -1274,7 +1274,7 @@
       "frequency_presets": "Frequency presets",
       "data_sharing": "Data sharing",
       "plugins_automation": "Automation plugins",
-      "plugins_other": "Other plugins",
+      "plugins_other": "Sync & integrations",
       "plugins_market": "Plugin marketplace",
       "plugins_manage": "Plugin management",
       "display": "Display & alerts",
@@ -1295,7 +1295,7 @@
       "frequency_presets": "frequency preset band FT8 FT4 voice",
       "data_sharing": "PSKReporter report reception sharing logbook sync QRZ LoTW Club Log UDP",
       "plugins_automation": "automation watch auto call CQ schedule filter strategy QSO mechanism",
-      "plugins_other": "logbook sync UDP broadcast WSJT-X integration plugin",
+      "plugins_other": "sync integration logbook QRZ LoTW Club Log WaveLog UDP broadcast WSJT-X plugin",
       "plugins_market": "plugin marketplace install update uninstall community download",
       "plugins_manage": "plugin management installed directory log load failure reload manual install",
       "display": "theme color highlight notification alert sound desktop close tray",

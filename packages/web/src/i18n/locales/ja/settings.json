@@ -957,10 +957,10 @@
       }
     },
     "otherPage": {
-      "title": "その他のプラグイン",
-      "description": "これらのプラグインは自分では送信しません。ログの同期や他のソフトウェアとの連携などに使います。",
+      "title": "同期・連携プラグイン",
+      "description": "交信記録をログサービスへ同期したり、他のソフトとデータをやり取りしたりします。送信は制御しません。",
       "configureSync": "同期を設定",
-      "empty": "その他のプラグインはありません。",
+      "empty": "同期・連携プラグインはありません。",
       "groups": {
         "logSync": {
           "title": "ログ同期",
@@ -972,7 +972,7 @@
         },
         "other": {
           "title": "その他",
-          "description": "その他のプラグインです。"
+          "description": "上の二つに当てはまらないプラグインです。"
         }
       }
     },
@@ -1274,7 +1274,7 @@
       "frequency_presets": "周波数プリセット",
       "data_sharing": "データ共有",
       "plugins_automation": "自動化プラグイン",
-      "plugins_other": "その他のプラグイン",
+      "plugins_other": "同期と連携",
       "plugins_market": "プラグインマーケット",
       "plugins_manage": "プラグイン管理",
       "display": "表示と通知",
@@ -1295,7 +1295,7 @@
       "frequency_presets": "周波数 プリセット バンド FT8 FT4 音声",
       "data_sharing": "PSKReporter 報告 受信 共有 ログ 同期 QRZ LoTW Club Log UDP",
       "plugins_automation": "自動化 待ち受け 自動呼び出し CQ スケジュール フィルター ストラテジー 交信方式",
-      "plugins_other": "ログ同期 UDP ブロードキャスト WSJT-X 連携 プラグイン",
+      "plugins_other": "同期 連携 ログ同期 QRZ LoTW Club Log WaveLog UDP ブロードキャスト WSJT-X プラグイン",
       "plugins_market": "プラグイン マーケット インストール 更新 アンインストール コミュニティ ダウンロード",
       "plugins_manage": "プラグイン 管理 インストール済み ディレクトリ ログ 読み込み失敗 再読み込み 手動インストール",
       "display": "テーマ 色 ハイライト 通知 アラート サウンド デスクトップ 閉じる トレイ",

@@ -957,10 +957,10 @@
       }
     },
     "otherPage": {
-      "title": "其他插件",
-      "description": "这些插件不会自己发射，用来同步日志、联动其他软件等。",
+      "title": "同步与联动插件",
+      "description": "把通联记录同步到日志平台，或与其他软件交换数据。这些插件不会控制发射。",
       "configureSync": "配置同步",
-      "empty": "没有其他插件。",
+      "empty": "没有同步与联动插件。",
       "groups": {
         "logSync": {
           "title": "日志同步",
@@ -972,7 +972,7 @@
         },
         "other": {
           "title": "其他",
-          "description": "其余插件。"
+          "description": "不属于以上两类的插件。"
         }
       }
     },
@@ -1274,7 +1274,7 @@
       "frequency_presets": "频率预设",
       "data_sharing": "数据共享",
       "plugins_automation": "自动化插件",
-      "plugins_other": "其他插件",
+      "plugins_other": "同步与联动",
       "plugins_market": "插件市场",
       "plugins_manage": "插件管理",
       "display": "显示与提醒",
@@ -1295,7 +1295,7 @@
       "frequency_presets": "频率 预设 波段 FT8 FT4 语音",
       "data_sharing": "PSKReporter 上报 接收 共享 日志 同步 QRZ LoTW Club Log UDP",
       "plugins_automation": "自动化 守候 自动起呼 呼叫 CQ 定时 过滤 选台 策略 通联机制",
-      "plugins_other": "日志同步 UDP 广播 WSJT-X 联动 插件",
+      "plugins_other": "同步 联动 日志同步 QRZ LoTW Club Log WaveLog UDP 广播 WSJT-X 插件",
       "plugins_market": "插件 市场 安装 更新 卸载 社区 下载",
       "plugins_manage": "插件 管理 已安装 目录 日志 加载失败 重载 手动安装",
       "display": "主题 颜色 高亮 通知 提醒 声音 桌面 关闭 托盘",

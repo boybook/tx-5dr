@@ -720,7 +720,7 @@ quickActions: [{ id: 'reset', label: 'reset' }],
 - **插件 › 自动化插件**：`type: 'strategy'` 的插件，以及任何会自己选台或操作电台的
   插件。判断依据是 capability 带 `auto_call_*` 或 `candidate_*`，或者 permission 带
   `radio:control`。
-- **插件 › 其他插件**：其余插件，比如日志同步、与其他软件联动。
+- **插件 › 同步与联动**：其余插件，比如日志同步、与其他软件联动。
 
 分类规则只看 Host 派生的 capability 与声明的 permission，不按插件名判断，所以社区插件
 会被自动归到正确的页面和分组。`candidate_filter` 与 `candidate_scoring` 由 Host 根据
