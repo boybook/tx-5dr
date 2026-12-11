@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import { Button, Chip, Popover, PopoverContent, PopoverTrigger, Spinner } from '@heroui/react';
 import { addToast } from '@heroui/toast';
 import { useTranslation } from 'react-i18next';

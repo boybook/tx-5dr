@@ -89,7 +89,7 @@ export const ClockDisplay: React.FC = () => {
   const [isMeasuring, setIsMeasuring] = useState(false);
   const [isUpdatingAutoApply, setIsUpdatingAutoApply] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout>>();
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const appliedOffset = summary?.appliedOffsetMs ?? 0;
 

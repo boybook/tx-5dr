@@ -651,7 +651,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
           isDisabled={saving}
           aria-label={isInput ? t('audio.selectInput') : t('audio.selectOutput')}
         >
-          {renderDeviceItems(displayOptions) as unknown as React.ReactElement}
+          {renderDeviceItems(displayOptions)}
         </Select>
         {selectedStatusDevice && (
           <div className="flex flex-wrap items-center gap-1.5" aria-label={t('audio.selectedDeviceStatus')}>
@@ -692,7 +692,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
                     <SelectItem key={value.toString()} textValue={formatHertz(value)}>
                       {formatHertz(value)}
                     </SelectItem>
-                  )) as unknown as React.ReactElement}
+                  ))}
                 </Select>
                 {renderOptionHint(sampleOptions.isFallback, sampleOptions.isCurrentUnsupported, false, 'sampleRate')}
               </>
@@ -716,7 +716,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
                     <SelectItem key={value.toString()} textValue={formatNumber(value)}>
                       {formatNumber(value)}
                     </SelectItem>
-                  )) as unknown as React.ReactElement}
+                  ))}
                 </Select>
                 {renderOptionHint(bufferOptions.isFallback, bufferOptions.isCurrentUnsupported, false, 'bufferSize')}
               </>
@@ -743,7 +743,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
                       <SelectItem key={value} textValue={t(`audio.outputSampleFormatOptions.${value}`)}>
                         {t(`audio.outputSampleFormatOptions.${value}`)}
                       </SelectItem>
-                    )) as unknown as React.ReactElement}
+                    ))}
                   </Select>
                   <p className="text-xs text-default-400">{t('audio.outputSampleFormatHint')}</p>
                 </>
@@ -771,7 +771,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
                       <SelectItem key={value} textValue={t(`audio.outputChannelModeOptions.${value}`)}>
                         {t(`audio.outputChannelModeOptions.${value}`)}
                       </SelectItem>
-                    )) as unknown as React.ReactElement}
+                    ))}
                   </Select>
                   <p className="text-xs text-default-400">{t('audio.outputChannelModeHint')}</p>
                 </>
