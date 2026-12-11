@@ -1,4 +1,4 @@
-import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Description, Input, Label, TextArea, TextField } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
@@ -6,19 +6,11 @@ import { sanitizeGridInput, type StationInfo } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import { useRadioActions } from '../../store/radioStore';
 import { SettingsBlock, SettingsPage, SettingsSection } from './SettingsLayout';
+import { useSettingsDraft } from './settingsDraft';
 
 const logger = createLogger('StationInfoSettings');
 
-export interface StationInfoSettingsRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
-interface StationInfoSettingsProps {
-  onUnsavedChanges?: (hasChanges: boolean) => void;
-}
-
-export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInfoSettingsProps>(({ onUnsavedChanges }, ref) => {
+export const StationInfoSettings: React.FC = () => {
   const { t } = useTranslation('settings');
   const { dispatch } = useRadioActions();
   const [localInfo, setLocalInfo] = useState<StationInfo>({});
@@ -33,15 +25,6 @@ export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInf
       logger.error('Failed to load station info', err);
     });
   }, []);
-
-  const hasUnsavedChanges = useCallback(
-    () => JSON.stringify(localInfo) !== JSON.stringify(savedInfo),
-    [localInfo, savedInfo]
-  );
-
-  useEffect(() => {
-    onUnsavedChanges?.(hasUnsavedChanges());
-  }, [localInfo, savedInfo, hasUnsavedChanges, onUnsavedChanges]);
 
   const save = useCallback(async () => {
     setIsSaving(true);
@@ -59,7 +42,11 @@ export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInf
     }
   }, [localInfo, dispatch]);
 
-  useImperativeHandle(ref, () => ({ hasUnsavedChanges, save }));
+  useSettingsDraft({
+    isDirty: JSON.stringify(localInfo) !== JSON.stringify(savedInfo),
+    save,
+    discard: () => setLocalInfo(savedInfo),
+  });
 
   const updateQth = (field: 'grid' | 'location' | 'latitude' | 'longitude', value: string) => {
     if (field === 'latitude' || field === 'longitude') {
@@ -165,6 +152,4 @@ export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInf
       </SettingsSection>
     </SettingsPage>
   );
-});
-
-StationInfoSettings.displayName = 'StationInfoSettings';
+};

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Button, Chip, Modal, Table, Tabs } from '@heroui/react';
@@ -10,6 +10,7 @@ import { showErrorToast } from '../../utils/errorToast';
 import { createLogger } from '../../utils/logger';
 import { FrequencyPresetAddModal } from './FrequencyPresetAddModal';
 import { SettingsPage } from './SettingsLayout';
+import { useSettingsDraft } from './settingsDraft';
 import { formatToneSquelch } from '../../utils/toneSquelch';
 import { formatFrequencyMHz } from '../../utils/frequencyMHz';
 
@@ -18,13 +19,7 @@ const logger = createLogger('FrequencyPresetSettings');
 // Compact rows, matching the denser table the settings tab used before.
 const CELL_CLASS = 'h-10 py-1.5';
 
-export interface FrequencyPresetSettingsRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
 interface FrequencyPresetSettingsProps {
-  onUnsavedChanges?: (hasChanges: boolean) => void;
   initialModeFilter?: string;
 }
 
@@ -45,16 +40,12 @@ function notifyFrequencyPresetsUpdated(): void {
   window.dispatchEvent(new CustomEvent('frequencyPresetsUpdated'));
 }
 
-export const FrequencyPresetSettings = forwardRef<
-  FrequencyPresetSettingsRef,
-  FrequencyPresetSettingsProps
->(({ onUnsavedChanges, initialModeFilter }, ref) => {
+export const FrequencyPresetSettings: React.FC<FrequencyPresetSettingsProps> = ({ initialModeFilter }) => {
   const { t } = useTranslation();
 
   const [presets, setPresets] = useState<PresetFrequency[]>([]);
   const [originalPresets, setOriginalPresets] = useState<PresetFrequency[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [_isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
 
   // 模式筛选 tab
@@ -110,18 +101,22 @@ export const FrequencyPresetSettings = forwardRef<
     return indices;
   }, [presets, modeFilter]);
 
-  const hasUnsavedChanges = useCallback(() => {
-    return JSON.stringify(presets) !== JSON.stringify(originalPresets);
-  }, [presets, originalPresets]);
-
-  useEffect(() => {
-    onUnsavedChanges?.(hasUnsavedChanges());
-  }, [presets, originalPresets, onUnsavedChanges, hasUnsavedChanges]);
-
-  useImperativeHandle(ref, () => ({
-    hasUnsavedChanges,
-    save: handleSave,
-  }), [hasUnsavedChanges, presets]);
+  useSettingsDraft({
+    isDirty: JSON.stringify(presets) !== JSON.stringify(originalPresets),
+    save: async () => {
+      let saved = false;
+      try {
+        saved = (await api.updateFrequencyPresets(presets)).success;
+      } catch (err) {
+        logger.error('Failed to save frequency presets:', err);
+      }
+      // The settings dialog shows this message in its footer.
+      if (!saved) throw new Error(t('freqPresets.saveFailed'));
+      setOriginalPresets([...presets]);
+      notifyFrequencyPresetsUpdated();
+    },
+    discard: () => setPresets(originalPresets),
+  });
 
   // 加载数据
   useEffect(() => {
@@ -144,24 +139,6 @@ export const FrequencyPresetSettings = forwardRef<
       setError(t('freqPresets.loadFailed'));
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleSave = async () => {
-    if (!hasUnsavedChanges()) return;
-
-    setIsSaving(true);
-    try {
-      const result = await api.updateFrequencyPresets(presets);
-      if (result.success) {
-        setOriginalPresets([...presets]);
-        notifyFrequencyPresetsUpdated();
-      }
-    } catch (err) {
-      logger.error('Failed to save frequency presets:', err);
-      showErrorToast({ userMessage: t('freqPresets.saveFailed'), severity: 'error' });
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -514,6 +491,4 @@ export const FrequencyPresetSettings = forwardRef<
       </Modal.Backdrop>
     </SettingsPage>
   );
-});
-
-FrequencyPresetSettings.displayName = 'FrequencyPresetSettings';
+};

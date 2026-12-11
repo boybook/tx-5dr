@@ -1,4 +1,4 @@
-import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -45,6 +45,7 @@ import { useWSEvent } from '../../hooks/useWSEvent';
 import { RemoteAccessSettingsCard } from './RemoteAccessSettingsCard';
 import { applyRemoteAccessPreset, normalizeRemoteAccessOrigins, validateRemoteAccessDraft } from './remoteAccessDraft';
 import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
+import { useSettingsDraft } from './settingsDraft';
 import { hasDesktopCapability } from '../../utils/desktopBridge';
 import { openStationManager } from '../../utils/desktopStations';
 
@@ -338,13 +339,7 @@ function getRealtimeTransportLabel(
 
 const logger = createLogger('SystemSettings');
 
-export interface SystemSettingsRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
 interface SystemSettingsProps {
-  onUnsavedChanges?: (hasChanges: boolean) => void;
   initialRemoteAccessPreset?: RemoteAccessPreset;
 }
 
@@ -357,10 +352,7 @@ function getReportIntervalOptions(t: (key: string) => string) {
   ];
 }
 
-export const SystemSettings = forwardRef<
-  SystemSettingsRef,
-  SystemSettingsProps
->(({ onUnsavedChanges, initialRemoteAccessPreset }, ref) => {
+export const SystemSettings: React.FC<SystemSettingsProps> = ({ initialRemoteAccessPreset }) => {
   const { t } = useTranslation();
   const connection = useConnection();
   const REPORT_INTERVAL_OPTIONS = useMemo(() => getReportIntervalOptions(t), [t]);
@@ -1071,12 +1063,6 @@ export const SystemSettings = forwardRef<
     setIsSaving(true);
     setError('');
     try {
-      if (requiresImportedDesktopHttpsCertificate()) {
-        const message = t('system.desktopHttpsImportRequired');
-        setError(message);
-        throw new Error(message);
-      }
-
       if (!remoteAccessSettingsEqual(remoteAccessSettings, originalRemoteAccessSettings)) {
         if (!remoteAccessSettings || !originalRemoteAccessSettings) {
           throw new Error(t('system.remoteAccessLoadFailed'));
@@ -1260,8 +1246,6 @@ export const SystemSettings = forwardRef<
           applyDesktopHttpsSnapshot(status);
         }
       }
-
-      onUnsavedChanges?.(false);
     } catch (err) {
       logger.error('Failed to save settings:', err);
       if (err instanceof ApiError) {
@@ -1275,23 +1259,23 @@ export const SystemSettings = forwardRef<
       } else {
         setError(err instanceof Error ? err.message : t('system.saveFailed'));
       }
-      throw err;
+      // The settings dialog shows the message in its footer; prefer the user-facing one.
+      throw err instanceof ApiError ? new Error(err.userMessage) : err;
     } finally {
       setIsSaving(false);
     }
   };
 
-  // 暴露方法给父组件
-  useImperativeHandle(ref, () => ({
-    hasUnsavedChanges,
+  useSettingsDraft({
+    isDirty: hasUnsavedChanges(),
+    validate: () => {
+      if (!requiresImportedDesktopHttpsCertificate()) return null;
+      const message = t('system.desktopHttpsImportRequired');
+      setError(message);
+      return message;
+    },
     save: handleSave,
-  }));
-
-  // 监听设置变化
-  useEffect(() => {
-    const hasChanges = hasUnsavedChanges();
-    onUnsavedChanges?.(hasChanges);
-  }, [decodeWhileTransmitting, spectrumWhileTransmitting, maxSameTransmissionCount, originalDecodeValue, originalSpectrumValue, originalMaxSameTransmissionCount, pskrConfig, originalPskrConfig, pskrReception, originalPskrReception, decodeWindowState, originalDecodeWindowState, ntpServers, originalNtpServers, remoteAccessSettings, originalRemoteAccessSettings, logLevel, originalLogLevel, realtimeTransportPolicy, originalRealtimeTransportPolicy, rtcDataAudioPublicHost, originalRtcDataAudioPublicHost, rtcDataAudioPublicUdpPort, originalRtcDataAudioPublicUdpPort, closeBehavior, originalCloseBehavior, desktopHttpsEnabled, originalDesktopHttpsEnabled, desktopHttpsMode, originalDesktopHttpsMode, desktopHttpsPort, originalDesktopHttpsPort, desktopHttpsRedirectExternalHttp, originalDesktopHttpsRedirectExternalHttp, onUnsavedChanges]);
+  });
 
   const runtimeHints = realtimeRuntime?.connectivityHints ?? null;
   const rtcDataAudioRuntime = realtimeRuntime?.rtcDataAudio ?? null;
@@ -2940,15 +2924,6 @@ export const SystemSettings = forwardRef<
 
       {loggingCard}
       {cpuProfileCard}
-
-      {/* 提示信息 */}
-      {hasUnsavedChanges() && (
-        <div className="order-last text-xs text-muted">
-          {t('unsavedChanges')}
-        </div>
-      )}
     </SettingsPage>
   );
-});
-
-SystemSettings.displayName = 'SystemSettings';
+};

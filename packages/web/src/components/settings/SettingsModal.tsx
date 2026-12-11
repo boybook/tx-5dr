@@ -8,19 +8,18 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faHeart, faSave } from '@fortawesome/free-solid-svg-icons';
 import { OperatorSettings } from './OperatorSettings';
 import { SettingsDraftProvider, SettingsDraftValidationError, type SettingsDraftScope } from './settingsDraft';
-import { DisplayNotificationSettings, type DisplayNotificationSettingsRef } from './DisplayNotificationSettings';
-import { SystemSettings, type SystemSettingsRef } from './SystemSettings';
-import { HelpImproveSettings, type HelpImproveSettingsRef } from './HelpImproveSettings';
-import { RigctldBridgeSettings, type RigctldBridgeSettingsRef } from './RigctldBridgeSettings';
-import { FrequencyPresetSettings, type FrequencyPresetSettingsRef } from './FrequencyPresetSettings';
+import { DisplayNotificationSettings } from './DisplayNotificationSettings';
+import { SystemSettings } from './SystemSettings';
+import { HelpImproveSettings } from './HelpImproveSettings';
+import { RigctldBridgeSettings } from './RigctldBridgeSettings';
+import { FrequencyPresetSettings } from './FrequencyPresetSettings';
 import { TokenManagement } from '../auth/TokenManagement';
-import { StationInfoSettings, type StationInfoSettingsRef } from './StationInfoSettings';
+import { StationInfoSettings } from './StationInfoSettings';
 import { OpenWebRXSettings } from './OpenWebRXSettings';
-import { ShortcutSettings, type ShortcutSettingsRef } from './ShortcutSettings';
+import { ShortcutSettings } from './ShortcutSettings';
 import { AboutPage } from '../../pages/AboutPage';
 import { useHasMinRole, useCan } from '../../store/authStore';
 import { UserRole, type RemoteAccessPreset } from '@tx5dr/contracts';
-import type { PluginSettingsTabRef } from '../plugins/PluginSettingsTab';
 import { SurfaceProvider } from '../common/SurfaceContext';
 
 const PluginSettingsTab = React.lazy(() =>
@@ -73,30 +72,18 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
     || (initialTab === 'help_improve' && !isAdmin)
   ) ? defaultTab : (initialTab || defaultTab);
   const [activeTab, setActiveTab] = useState<SettingsTab>(effectiveInitialTab);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<'close' | 'changeTab' | null>(null);
   const [pendingTab, setPendingTab] = useState<SettingsTab | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [footerSaveOverrides, setFooterSaveOverrides] = useState<Partial<Record<SettingsTab, boolean>>>({});
-  // Drafts declared with useSettingsDraft anywhere in the active tab (see settingsDraft.tsx)
+  // Every tab declares its edits with useSettingsDraft; this scope covers the active tab (see settingsDraft.tsx).
   const draftScopeRef = useRef<SettingsDraftScope | null>(null);
-  const [draftHasChanges, setDraftHasChanges] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const tabHasChanges = hasUnsavedChanges || draftHasChanges;
   useEffect(() => {
     setSaveError('');
   }, [activeTab, isOpen]);
-
-  // 用于检查组件是否有未保存的更改
-  const displaySettingsRef = useRef<DisplayNotificationSettingsRef | null>(null);
-  const systemSettingsRef = useRef<SystemSettingsRef | null>(null);
-  const helpImproveSettingsRef = useRef<HelpImproveSettingsRef | null>(null);
-  const rigctldSettingsRef = useRef<RigctldBridgeSettingsRef | null>(null);
-  const frequencyPresetSettingsRef = useRef<FrequencyPresetSettingsRef | null>(null);
-  const stationInfoSettingsRef = useRef<StationInfoSettingsRef | null>(null);
-  const pluginSettingsRef = useRef<PluginSettingsTabRef | null>(null);
-  const shortcutSettingsRef = useRef<ShortcutSettingsRef | null>(null);
 
   // 当弹窗打开时，重置到初始标签页
   useEffect(() => {
@@ -107,7 +94,6 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
         || (initialTab === 'help_improve' && !isAdmin)
       ) ? defaultTab : (initialTab || defaultTab);
       setActiveTab(tab);
-      setHasUnsavedChanges(false);
       setFooterSaveOverrides({});
     }
   }, [isOpen, initialTab, defaultTab, isAdmin]);
@@ -142,33 +128,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
     };
   }, []);
 
-  // Tabs not yet on settings drafts report their changes through a ref
-  const checkLegacyUnsavedChanges = useCallback(() => {
-    switch (activeTab) {
-      case 'display':
-        return displaySettingsRef.current?.hasUnsavedChanges() || false;
-      case 'system':
-        return systemSettingsRef.current?.hasUnsavedChanges() || false;
-      case 'help_improve':
-        return helpImproveSettingsRef.current?.hasUnsavedChanges() || false;
-      case 'rigctld':
-        return rigctldSettingsRef.current?.hasUnsavedChanges() || false;
-      case 'frequency_presets':
-        return frequencyPresetSettingsRef.current?.hasUnsavedChanges() || false;
-      case 'station_info':
-        return stationInfoSettingsRef.current?.hasUnsavedChanges() || false;
-      case 'plugins':
-        return pluginSettingsRef.current?.hasUnsavedChanges() || false;
-      case 'shortcuts':
-        return shortcutSettingsRef.current?.hasUnsavedChanges() || false;
-      default:
-        return false;
-    }
-  }, [activeTab]);
-
-  const checkUnsavedChanges = useCallback(() => (
-    checkLegacyUnsavedChanges() || Boolean(draftScopeRef.current?.hasChanges)
-  ), [checkLegacyUnsavedChanges]);
+  const checkUnsavedChanges = useCallback(() => Boolean(draftScopeRef.current?.hasChanges), []);
 
   // 处理标签页切换
   const handleTabChange = useCallback((key: React.Key) => {
@@ -180,7 +140,6 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
       setIsConfirmDialogOpen(true);
     } else {
       setActiveTab(newTab);
-      setHasUnsavedChanges(false);
     }
   }, [checkUnsavedChanges]);
 
@@ -192,7 +151,6 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
       setIsConfirmDialogOpen(true);
     } else {
       onClose();
-      setHasUnsavedChanges(false);
     }
   }, [checkUnsavedChanges, onClose]);
 
@@ -200,54 +158,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
   const handleSave = useCallback(async () => {
     setSaveError('');
     try {
-      // 根据当前活动标签页调用对应组件的保存方法
-      switch (activeTab) {
-        case 'display':
-          if (displaySettingsRef.current) {
-            await displaySettingsRef.current.save();
-          }
-          break;
-        case 'system':
-          if (systemSettingsRef.current) {
-            await systemSettingsRef.current.save();
-          }
-          break;
-        case 'help_improve':
-          if (helpImproveSettingsRef.current) {
-            await helpImproveSettingsRef.current.save();
-          }
-          break;
-        case 'rigctld':
-          if (rigctldSettingsRef.current) {
-            await rigctldSettingsRef.current.save();
-          }
-          break;
-        case 'frequency_presets':
-          if (frequencyPresetSettingsRef.current) {
-            await frequencyPresetSettingsRef.current.save();
-          }
-          break;
-        case 'station_info':
-          if (stationInfoSettingsRef.current) {
-            await stationInfoSettingsRef.current.save();
-          }
-          break;
-        case 'plugins':
-          if (pluginSettingsRef.current) {
-            await pluginSettingsRef.current.save();
-          }
-          break;
-        case 'shortcuts':
-          if (shortcutSettingsRef.current) {
-            await shortcutSettingsRef.current.save();
-          }
-          break;
-        default:
-          break;
-      }
       await draftScopeRef.current?.saveAll();
-
-      setHasUnsavedChanges(false);
       return true;
     } catch (error) {
       // A draft that fails validation is the user's to fix, not an application error.
@@ -255,7 +166,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
       setSaveError(error instanceof Error && error.message ? error.message : t('modal.saveFailed'));
       return false;
     }
-  }, [activeTab, t]);
+  }, [t]);
 
   // 处理确认对话框的确认保存
   const handleConfirmSave = useCallback(async () => {
@@ -301,7 +212,6 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
       setActiveTab(pendingTab);
     }
     
-    setHasUnsavedChanges(false);
     setPendingAction(null);
     setPendingTab(null);
   }, [pendingAction, pendingTab, onClose]);
@@ -386,38 +296,19 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
   const renderTabContent = () => {
     switch (activeTab) {
       case 'operator':
-        return (
-          <OperatorSettings />
-        );
+        return <OperatorSettings />;
       case 'display':
-        return (
-          <DisplayNotificationSettings
-            ref={displaySettingsRef}
-            onUnsavedChanges={setHasUnsavedChanges}
-          />
-        );
+        return <DisplayNotificationSettings />;
       case 'system':
         return (
           <SystemSettings
-            ref={systemSettingsRef}
-            onUnsavedChanges={setHasUnsavedChanges}
             initialRemoteAccessPreset={initialRemoteAccessPreset}
           />
         );
       case 'help_improve':
-        return (
-          <HelpImproveSettings
-            ref={helpImproveSettingsRef}
-            onUnsavedChanges={setHasUnsavedChanges}
-          />
-        );
+        return <HelpImproveSettings />;
       case 'rigctld':
-        return (
-          <RigctldBridgeSettings
-            ref={rigctldSettingsRef}
-            onUnsavedChanges={setHasUnsavedChanges}
-          />
-        );
+        return <RigctldBridgeSettings />;
       case 'radio_profile':
         return (
           <div className="flex flex-col items-center justify-center py-12 gap-4 text-center">
@@ -443,27 +334,23 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
       case 'frequency_presets':
         return (
           <FrequencyPresetSettings
-            ref={frequencyPresetSettingsRef}
-            onUnsavedChanges={setHasUnsavedChanges}
             initialModeFilter={initialFrequencyPresetMode}
           />
         );
       case 'tokens':
         return <TokenManagement />;
       case 'station_info':
-        return <StationInfoSettings ref={stationInfoSettingsRef} onUnsavedChanges={setHasUnsavedChanges} />;
+        return <StationInfoSettings />;
       case 'openwebrx':
         return <OpenWebRXSettings />;
       case 'plugins':
         return <React.Suspense fallback={<div className="text-sm text-muted/75 p-4">Loading...</div>}>
           <PluginSettingsTab
-            ref={pluginSettingsRef}
-            onUnsavedChanges={setHasUnsavedChanges}
             onUsesModalFooterSaveChange={handlePluginFooterSaveChange}
           />
         </React.Suspense>;
       case 'shortcuts':
-        return <ShortcutSettings ref={shortcutSettingsRef} onUnsavedChanges={setHasUnsavedChanges} />;
+        return <ShortcutSettings />;
       case 'about':
         return <AboutPage embedded showUpdateCard={isAdmin} />;
       default:
@@ -589,7 +476,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                         : 'min-h-full p-3 sm:p-6 pb-8 sm:pb-10'}
                   >
                     <SurfaceProvider value="panel">
-                      <SettingsDraftProvider key={activeTab} scopeRef={draftScopeRef} onDirtyChange={setDraftHasChanges}>
+                      <SettingsDraftProvider key={activeTab} scopeRef={draftScopeRef} onDirtyChange={setHasUnsavedChanges}>
                         {renderTabContent()}
                       </SettingsDraftProvider>
                     </SurfaceProvider>
@@ -604,7 +491,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                   <div className="text-sm text-muted/75">
                     {saveError ? (
                       <span className="whitespace-pre-line text-danger">{saveError}</span>
-                    ) : tabHasChanges && (
+                    ) : hasUnsavedChanges && (
                       <span className="text-warning-soft-foreground">{t('hasUnsavedChanges')}</span>
                     )}
                   </div>
@@ -612,7 +499,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                     <Button
                       variant="outline"
                       onPress={() => void handleSave()}
-                      isDisabled={!tabHasChanges}
+                      isDisabled={!hasUnsavedChanges}
                     >
                       <FontAwesomeIcon icon={faSave} />
                       {t('modal.saveSettings')}

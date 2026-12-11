@@ -1,6 +1,6 @@
 # Settings drafts and the single save button
 
-**Status:** accepted; the operator tab and per-operator plugin settings use it, the other settings tabs still use the legacy ref contract.
+**Status:** accepted; every settings tab with the footer save button uses it.
 
 ## Context
 
@@ -17,9 +17,13 @@ Anything in the settings dialog that edits a persisted setting is a **draft**, a
 - A component that folds away settings keeps them mounted (hidden), so their drafts stay registered and are saved.
 - Actions are not drafts. Creating or deleting an operator, choosing a strategy plugin, pausing automation and opening a sync configuration all apply at once.
 
+## Tabs without the footer
+
+Some tabs apply their changes at once and hide the footer: radio profile, tokens, OpenWebRX and about (`DEFAULT_USES_MODAL_FOOTER_SAVE` in `SettingsModal`). They declare no drafts and keep their own flow. The plugin tab shows the footer only on its installed view, or while it has changes, through `onUsesModalFooterSaveChange`; which tabs show the footer is separate from the draft contract.
+
 ## Migration
 
-The other tabs (display, system, help-improve, rigctld, frequency presets, station info, the plugin list, shortcuts) still expose the legacy ref contract. The dialog checks and saves those refs first, then the draft scope. That bridge lives only in `SettingsModal`. Move a tab by replacing its handle with `useSettingsDraft` and deleting its cases from the dialog. Once no tab uses the ref contract, delete the bridge.
+Done. The legacy ref contract (`forwardRef` handles with `hasUnsavedChanges`/`save` and the `onUnsavedChanges` callback) and the dialog's per-tab bridge are gone; a tab that edits settings uses `useSettingsDraft` and nothing else.
 
 ## Tests
 

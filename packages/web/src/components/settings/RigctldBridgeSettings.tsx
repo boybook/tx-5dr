@@ -1,12 +1,4 @@
-import React, {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Chip, Input, Label, ListBox, Select, Switch, TextField } from '@heroui/react';
 import { api, ApiError } from '@tx5dr/core';
@@ -14,27 +6,11 @@ import type { RigctldBridgeConfig, RigctldStatus } from '@tx5dr/contracts';
 import { useCan } from '../../store/authStore';
 import { useConnection } from '../../store/radioStore';
 import { useWSEvent } from '../../hooks/useWSEvent';
-import { showErrorToast } from '../../utils/errorToast';
 import { createLogger } from '../../utils/logger';
 import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
+import { useSettingsDraft } from './settingsDraft';
 
 const logger = createLogger('RigctldBridgeSettings');
-
-/**
- * Imperative API exposed to `SettingsModal`. Follows the same contract as the
- * other `*SettingsRef` types in this directory so the modal's shared footer
- * ("Save settings" button + dirty indicator + close-confirmation dialog) can
- * drive the save flow uniformly.
- */
-export interface RigctldBridgeSettingsRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
-interface RigctldBridgeSettingsProps {
-  /** Fires whenever the dirty flag changes, so the modal can enable its Save button. */
-  onUnsavedChanges?: (dirty: boolean) => void;
-}
 
 interface FormState {
   enabled: boolean;
@@ -81,10 +57,7 @@ function formatDuration(
   return t('rigctld.durationHours', { count: hr });
 }
 
-export const RigctldBridgeSettings = forwardRef<
-  RigctldBridgeSettingsRef,
-  RigctldBridgeSettingsProps
->(({ onUnsavedChanges }, ref) => {
+export const RigctldBridgeSettings: React.FC = () => {
   const { t } = useTranslation('settings');
   const canEdit = useCan('execute', 'RigctldBridge');
   const connection = useConnection();
@@ -98,8 +71,7 @@ export const RigctldBridgeSettings = forwardRef<
   });
   const [loading, setLoading] = useState(true);
 
-  // Keep a live ref to the latest form so the imperative `save()` can read the
-  // current values without needing to be rebuilt on every render.
+  // The latest form, for the WebSocket handler below.
   const formRef = useRef(form);
   formRef.current = form;
 
@@ -145,55 +117,36 @@ export const RigctldBridgeSettings = forwardRef<
     },
   );
 
-  const hasUnsavedChanges = useCallback(() => {
-    const cur = status?.config;
-    if (!cur) return false;
-    return (
-      form.enabled !== cur.enabled ||
-      form.bindAddress !== cur.bindAddress ||
-      form.port !== cur.port ||
-      form.readOnly !== (cur.readOnly ?? true)
-    );
-  }, [form, status]);
-
-  const dirty = useMemo(() => hasUnsavedChanges(), [hasUnsavedChanges]);
-
-  useEffect(() => {
-    onUnsavedChanges?.(dirty);
-  }, [dirty, onUnsavedChanges]);
-
-  const save = useCallback(async () => {
-    if (!canEdit) return;
-    const f = formRef.current;
-    try {
-      const result = await api.updateRigctldConfig({
-        enabled: f.enabled,
-        bindAddress: f.bindAddress,
-        port: f.port,
-        readOnly: f.readOnly,
-      });
-      setStatus(result);
-      setForm(toForm(result.config));
-    } catch (error) {
-      const message = error instanceof ApiError ? error.message : String(error);
-      showErrorToast({
-        userMessage: t('rigctld.saveFailed', { message }),
-      });
-      logger.error('rigctld config save failed', error);
-      // Re-throw so SettingsModal's handleConfirmSave can skip the post-save
-      // transition (close / tab change) when persistence fails.
-      throw error;
-    }
-  }, [canEdit, t]);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      hasUnsavedChanges,
-      save,
-    }),
-    [hasUnsavedChanges, save],
-  );
+  const savedConfig = status?.config;
+  useSettingsDraft({
+    isDirty: savedConfig !== undefined && (
+      form.enabled !== savedConfig.enabled ||
+      form.bindAddress !== savedConfig.bindAddress ||
+      form.port !== savedConfig.port ||
+      form.readOnly !== (savedConfig.readOnly ?? true)
+    ),
+    save: async () => {
+      if (!canEdit) return;
+      try {
+        const result = await api.updateRigctldConfig({
+          enabled: form.enabled,
+          bindAddress: form.bindAddress,
+          port: form.port,
+          readOnly: form.readOnly,
+        });
+        setStatus(result);
+        setForm(toForm(result.config));
+      } catch (error) {
+        logger.error('rigctld config save failed', error);
+        const message = error instanceof ApiError ? error.message : String(error);
+        // The settings dialog shows this message in its footer.
+        throw new Error(t('rigctld.saveFailed', { message }));
+      }
+    },
+    discard: () => {
+      if (savedConfig) setForm(toForm(savedConfig));
+    },
+  });
 
   const bindWarning = form.bindAddress === '0.0.0.0';
   const clients = status?.clients ?? [];
@@ -392,6 +345,4 @@ export const RigctldBridgeSettings = forwardRef<
       )}
     </SettingsPage>
   );
-});
-
-RigctldBridgeSettings.displayName = 'RigctldBridgeSettings';
+};

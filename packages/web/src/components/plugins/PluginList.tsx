@@ -2,8 +2,6 @@ import React, {
   useState,
   useCallback,
   useEffect,
-  useImperativeHandle,
-  forwardRef,
   useMemo,
   useRef,
 } from 'react';
@@ -29,12 +27,12 @@ import { arePluginSettingValuesEqual, normalizePluginSettingsForSave } from '../
 import {
   SelectedPluginOperatorSettingsPanel,
 } from './SelectedPluginOperatorSettingsPanel';
+import { useSettingsDraft } from '../settings/settingsDraft';
 
 const logger = createLogger('PluginList');
 
 interface PluginListProps {
   onSelect?: (plugin: PluginStatus | null) => void;
-  onUnsavedChanges?: (hasChanges: boolean) => void;
   emptyMessage?: string;
   selectedPluginName?: string | null;
   selectedPluginRequestKey?: number;
@@ -42,23 +40,20 @@ interface PluginListProps {
   onSelectedPluginRequestHandled?: (requestKey: number) => void;
 }
 
-export interface PluginListRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
-export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
+/**
+ * Installed plugins: enable switches and global settings. Edits are a settings draft
+ * (see settingsDraft.tsx), saved by the settings dialog's save button.
+ */
+export const PluginList: React.FC<PluginListProps> = ({
   onSelect,
-  onUnsavedChanges,
   emptyMessage,
   selectedPluginName,
   selectedPluginRequestKey,
   isVisible = true,
   onSelectedPluginRequestHandled,
-}, ref) => {
+}) => {
   const { t } = useTranslation('settings');
   const [selectedPlugin, setSelectedPlugin] = useState<PluginStatus | null>(null);
-  const [_saving, setSaving] = useState(false);
   const pluginCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const pluginSnapshot = usePluginSnapshot();
   const plugins = pluginSnapshot.plugins;
@@ -225,12 +220,6 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
     });
   }, [enabledDrafts, globalSettingsMap, originalEnabledMap, originalGlobalSettingsMap, plugins]);
 
-  const hasUnsavedChanges = useCallback(() => dirty, [dirty]);
-
-  useEffect(() => {
-    onUnsavedChanges?.(dirty);
-  }, [dirty, onUnsavedChanges]);
-
   const save = useCallback(async () => {
     const toggleChanges = Object.entries(enabledDrafts).filter(
       ([name, enabled]) => enabled !== originalEnabledMap[name]
@@ -247,62 +236,59 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
       });
     });
 
-    if (toggleChanges.length === 0 && settingChanges.length === 0) return;
+    for (const [name, enabled] of toggleChanges) {
+      if (enabled) {
+        await api.enablePlugin(name);
+      } else {
+        await api.disablePlugin(name);
+      }
+    }
 
-    setSaving(true);
-    try {
-      for (const [name, enabled] of toggleChanges) {
-        if (enabled) {
-          await api.enablePlugin(name);
-        } else {
-          await api.disablePlugin(name);
-        }
+    for (const pluginName of settingChanges) {
+      const plugin = plugins.find((entry) => entry.name === pluginName);
+      if (!plugin) {
+        continue;
       }
 
+      const normalizedSettings = normalizePluginSettingsForSave(
+        plugin,
+        globalSettingsMap[pluginName] ?? {},
+        'global',
+      );
+      await api.updatePluginGlobalSettings(pluginName, normalizedSettings);
+      setGlobalSettingsMap((prev) => ({
+        ...prev,
+        [pluginName]: normalizedSettings,
+      }));
+    }
+
+    setOriginalEnabledMap((prev) => {
+      const next = { ...prev };
+      for (const [name, enabled] of toggleChanges) {
+        next[name] = enabled;
+      }
+      return next;
+    });
+    setOriginalGlobalSettingsMap((prev) => {
+      const next = { ...prev };
       for (const pluginName of settingChanges) {
         const plugin = plugins.find((entry) => entry.name === pluginName);
-        if (!plugin) {
-          continue;
-        }
-
-        const normalizedSettings = normalizePluginSettingsForSave(
-          plugin,
-          globalSettingsMap[pluginName] ?? {},
-          'global',
-        );
-        await api.updatePluginGlobalSettings(pluginName, normalizedSettings);
-        setGlobalSettingsMap((prev) => ({
-          ...prev,
-          [pluginName]: normalizedSettings,
-        }));
+        next[pluginName] = plugin
+          ? normalizePluginSettingsForSave(plugin, globalSettingsMap[pluginName] ?? {}, 'global')
+          : { ...(globalSettingsMap[pluginName] ?? {}) };
       }
-
-      setOriginalEnabledMap((prev) => {
-        const next = { ...prev };
-        for (const [name, enabled] of toggleChanges) {
-          next[name] = enabled;
-        }
-        return next;
-      });
-      setOriginalGlobalSettingsMap((prev) => {
-        const next = { ...prev };
-        for (const pluginName of settingChanges) {
-          const plugin = plugins.find((entry) => entry.name === pluginName);
-          next[pluginName] = plugin
-            ? normalizePluginSettingsForSave(plugin, globalSettingsMap[pluginName] ?? {}, 'global')
-            : { ...(globalSettingsMap[pluginName] ?? {}) };
-        }
-        return next;
-      });
-    } finally {
-      setSaving(false);
-    }
+      return next;
+    });
   }, [enabledDrafts, globalSettingsMap, originalEnabledMap, originalGlobalSettingsMap, plugins]);
 
-  useImperativeHandle(ref, () => ({
-    hasUnsavedChanges,
+  useSettingsDraft({
+    isDirty: dirty,
     save,
-  }), [hasUnsavedChanges, save]);
+    discard: () => {
+      setEnabledDrafts(originalEnabledMap);
+      setGlobalSettingsMap(originalGlobalSettingsMap);
+    },
+  });
 
   const handleToggle = useCallback((plugin: PluginStatus, enabled: boolean) => {
     setEnabledDrafts((prev) => ({ ...prev, [plugin.name]: enabled }));
@@ -462,9 +448,7 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
       )}
     </div>
   );
-});
-
-PluginList.displayName = 'PluginList';
+};
 
 interface PluginSectionTitleProps {
   label: string;

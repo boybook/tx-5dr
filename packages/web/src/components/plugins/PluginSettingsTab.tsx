@@ -1,4 +1,4 @@
-import React, { forwardRef, useImperativeHandle, useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSettingsDraftScope } from '../settings/settingsDraft';
 import { Button, Separator, Spinner, Tabs, Tooltip } from '@heroui/react';
@@ -12,7 +12,7 @@ import {
   faRotate,
   faShieldHalved,
 } from '@fortawesome/free-solid-svg-icons';
-import { PluginList, type PluginListRef } from './PluginList';
+import { PluginList } from './PluginList';
 import { PluginLogPanel } from './PluginLogPanel';
 import { PluginMarketplace } from './PluginMarketplace';
 import { api } from '@tx5dr/core';
@@ -31,13 +31,7 @@ const logger = createLogger('PluginSettingsTab');
  *
  * 操作员维度的插件设置在 OperatorSettings 中的对应操作员 Card 里展示。
  */
-export interface PluginSettingsTabRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
 interface PluginSettingsTabProps {
-  onUnsavedChanges?: (hasChanges: boolean) => void;
   onUsesModalFooterSaveChange?: (usesFooter: boolean) => void;
 }
 
@@ -48,13 +42,8 @@ interface InstalledPluginNavigationRequest {
   nonce: number;
 }
 
-export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettingsTabProps>(({
-  onUnsavedChanges,
-  onUsesModalFooterSaveChange,
-}, ref) => {
+export const PluginSettingsTab: React.FC<PluginSettingsTabProps> = ({ onUsesModalFooterSaveChange }) => {
   const { t } = useTranslation('settings');
-  const pluginListRef = useRef<PluginListRef | null>(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [runtimeInfo, setRuntimeInfo] = useState<PluginRuntimeInfo | null>(null);
   const [copiedKey, setCopiedKey] = useState<'pluginDir' | 'pluginDataDir' | null>(null);
@@ -79,13 +68,8 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
     };
   }, []);
 
-  const handleUnsavedChanges = useCallback((hasChanges: boolean) => {
-    setHasUnsavedChanges(hasChanges);
-    onUnsavedChanges?.(hasChanges);
-  }, [onUnsavedChanges]);
-  // Operator plugin settings are settings drafts; count them with the list's own changes.
-  const draftScope = useSettingsDraftScope();
-  const hasAnyUnsavedChanges = hasUnsavedChanges || Boolean(draftScope?.hasChanges);
+  // Plugin toggles, global and operator settings below are all settings drafts of this tab.
+  const hasAnyUnsavedChanges = Boolean(useSettingsDraftScope()?.hasChanges);
 
   useEffect(() => {
     onUsesModalFooterSaveChange?.(activeView === 'installed' || hasAnyUnsavedChanges);
@@ -211,13 +195,6 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
       prev?.nonce === requestKey ? null : prev
     ));
   }, []);
-
-  useImperativeHandle(ref, () => ({
-    hasUnsavedChanges: () => pluginListRef.current?.hasUnsavedChanges() || false,
-    save: async () => {
-      await pluginListRef.current?.save();
-    },
-  }), []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -363,8 +340,6 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
           )}
         </div>
         <PluginList
-          ref={pluginListRef}
-          onUnsavedChanges={handleUnsavedChanges}
           emptyMessage={emptyMessage}
           selectedPluginName={selectedInstalledPluginName}
           selectedPluginRequestKey={installedPluginNavigationRequest?.nonce}
@@ -383,9 +358,7 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
       </div>
     </div>
   );
-});
-
-PluginSettingsTab.displayName = 'PluginSettingsTab';
+};
 
 interface DirectoryFieldProps {
   label: string;

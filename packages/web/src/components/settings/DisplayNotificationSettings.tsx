@@ -1,4 +1,4 @@
-import React, { useState, useEffect, forwardRef, useImperativeHandle, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Chip, InputGroup, ListBox, Select, Switch, TextField, Tooltip } from '@heroui/react';
 import { useLanguage, type LanguageMode } from '../../hooks/useLanguage';
@@ -21,20 +21,9 @@ import {
   isDefaultSettings,
   isValidColor,
 } from '../../utils/displayNotificationSettings';
+import { useSettingsDraft } from './settingsDraft';
 
-export interface DisplayNotificationSettingsRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
-
-interface DisplayNotificationSettingsProps {
-  onUnsavedChanges?: (hasChanges: boolean) => void;
-}
-
-export const DisplayNotificationSettings = forwardRef<
-  DisplayNotificationSettingsRef,
-  DisplayNotificationSettingsProps
->(({ onUnsavedChanges }, ref) => {
+export const DisplayNotificationSettings: React.FC = () => {
   const { t } = useTranslation();
   const { languageMode, setLanguageMode } = useLanguage();
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
@@ -42,33 +31,15 @@ export const DisplayNotificationSettings = forwardRef<
   const orderedHighlightTypes = useMemo(() => getOrderedHighlightTypes(), []);
   const [settings, setSettings] = useState<DisplaySettings>(getDisplayNotificationSettings());
   const [originalSettings, setOriginalSettings] = useState<DisplaySettings>(settings);
-  const [_isSaving, setIsSaving] = useState(false);
 
-  // 检查是否有未保存的更改
-  const hasUnsavedChanges = () => {
-    return JSON.stringify(settings) !== JSON.stringify(originalSettings);
-  };
-
-  // 暴露方法给父组件
-  useImperativeHandle(ref, () => ({
-    hasUnsavedChanges,
+  useSettingsDraft({
+    isDirty: JSON.stringify(settings) !== JSON.stringify(originalSettings),
     save: async () => {
-      setIsSaving(true);
-      try {
-        saveDisplayNotificationSettings(settings);
-        setOriginalSettings({ ...settings });
-        onUnsavedChanges?.(false);
-      } finally {
-        setIsSaving(false);
-      }
+      saveDisplayNotificationSettings(settings);
+      setOriginalSettings({ ...settings });
     },
-  }));
-
-  // 监听设置变化
-  useEffect(() => {
-    const hasChanges = hasUnsavedChanges();
-    onUnsavedChanges?.(hasChanges);
-  }, [settings, originalSettings, onUnsavedChanges]);
+    discard: () => setSettings(originalSettings),
+  });
 
   // 更新全局开关
   const handleGlobalToggle = (enabled: boolean) => {
@@ -404,7 +375,7 @@ export const DisplayNotificationSettings = forwardRef<
         {renderFrameTableThemeRow('dark')}
       </SettingsSection>
 
-      <div className="flex items-center justify-between gap-4">
+      <div>
         <Button
           size="sm"
           variant="tertiary"
@@ -414,12 +385,7 @@ export const DisplayNotificationSettings = forwardRef<
           <FontAwesomeIcon icon={faRotateLeft} />
           {t('settings:display.resetToDefault')}
         </Button>
-        <span className="text-xs text-muted">
-          {hasUnsavedChanges() && t('settings:unsavedChanges')}
-        </span>
       </div>
     </SettingsPage>
   );
-});
-
-DisplayNotificationSettings.displayName = 'DisplayNotificationSettings'; 
+};
