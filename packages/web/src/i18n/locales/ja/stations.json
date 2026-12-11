@@ -109,6 +109,11 @@
     "open": "局のページを開く",
     "edit": "編集",
     "introduction": "{{station}} の紹介",
-    "noIntroduction": "この局の紹介はまだありません。"
+    "noIntroduction": "この局の紹介はまだありません。",
+    "resize": "局情報と地球の比率を調整",
+    "resizeHint": "ドラッグで調整、ダブルクリックで元に戻す",
+    "panes": "表示する内容",
+    "showInfo": "局情報",
+    "showGlobe": "地球"
   }
 }

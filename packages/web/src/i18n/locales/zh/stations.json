@@ -109,6 +109,11 @@
     "open": "查看电台主页",
     "edit": "编辑",
     "introduction": "{{station}} 的简介",
-    "noIntroduction": "这个电台还没有写简介。"
+    "noIntroduction": "这个电台还没有写简介。",
+    "resize": "调整电台信息与地球的比例",
+    "resizeHint": "拖动调整比例，双击恢复默认",
+    "panes": "显示内容",
+    "showInfo": "电台信息",
+    "showGlobe": "地球"
   }
 }

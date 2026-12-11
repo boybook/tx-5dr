@@ -109,6 +109,11 @@
     "open": "Open station page",
     "edit": "Edit",
     "introduction": "Introduction of {{station}}",
-    "noIntroduction": "This station has no introduction yet."
+    "noIntroduction": "This station has no introduction yet.",
+    "resize": "Resize station info and globe",
+    "resizeHint": "Drag to resize; double-click to reset",
+    "panes": "Shown panes",
+    "showInfo": "Station info",
+    "showGlobe": "Globe"
   }
 }
