@@ -41,7 +41,7 @@ export const RttyMobileQsoBar: React.FC = () => {
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-surface/80 p-1.5 shadow-xs ring-1 ring-border/60" data-testid="rtty-mobile-qso-bar">
+    <div className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-surface/80 p-1.5 shadow-xs ring-1 ring-border/60" data-testid="rtty-mobile-qso-bar">
       <TextField
         aria-label={t('rtty.qso.callsign', 'Callsign')}
         value={hisCallsign}

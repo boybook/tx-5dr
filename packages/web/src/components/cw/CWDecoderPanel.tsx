@@ -239,7 +239,7 @@ export function CWDecoderPanel() {
 
   return (
     <>
-      <div className="shrink-0 rounded-xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60">
+      <div className="shrink-0 rounded-2xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60">
         <DecoderHeader
           icon={faSatelliteDish}
           title={t('cw.decoder.title', 'CW Decoder')}

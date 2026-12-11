@@ -749,7 +749,7 @@ export function KeyboardMacroPanel({
 
   if (embedded) {
     return (
-      <div className={`${fitContent ? '' : 'h-full min-h-0 overflow-hidden'} w-full rounded-xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60`}>
+      <div className={`${fitContent ? '' : 'h-full min-h-0 overflow-hidden'} w-full rounded-2xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60`}>
         <div className={fitContent ? 'flex flex-col' : 'flex h-full min-h-0 flex-col'}>
           {panelContent}
         </div>

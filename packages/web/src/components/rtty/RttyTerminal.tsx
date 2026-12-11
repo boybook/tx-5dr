@@ -272,7 +272,7 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
     : '';
 
   return (
-    <div className={`flex min-h-0 flex-col rounded-xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60 ${className ?? ''}`}>
+    <div className={`flex min-h-0 flex-col rounded-2xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60 ${className ?? ''}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
