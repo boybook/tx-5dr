@@ -33,6 +33,7 @@ export enum RadioErrorCode {
   OPERATION_TIMEOUT = 'OPERATION_TIMEOUT',
   OPERATION_CANCELLED = 'OPERATION_CANCELLED',
   PTT_ACTIVATION_FAILED = 'PTT_ACTIVATION_FAILED',
+  PTT_RELEASE_FAILED = 'PTT_RELEASE_FAILED',
 
   // 状态错误 (5xxx)
   INVALID_STATE = 'INVALID_STATE',
@@ -296,11 +297,46 @@ export class RadioError extends Error {
       code: RadioErrorCode.PTT_ACTIVATION_FAILED,
       message: `PTT activation failed: ${reason}`,
       userMessage: 'Unable to activate transmission (PTT)',
+      userMessageKey: 'radio:error.pttActivationFailed',
       severity: RadioErrorSeverity.ERROR,
       suggestions: [
         'Check radio connection',
         'Confirm the radio is not occupied by another program',
         'Check PTT configuration',
+      ],
+      cause,
+    });
+  }
+
+  /**
+   * Transmission is held by a fault that an operator has not acknowledged yet.
+   */
+  static transmitHeld(reason: string): RadioError {
+    return new RadioError({
+      code: RadioErrorCode.INVALID_STATE,
+      message: `Transmission is held: ${reason}`,
+      userMessage: 'Transmission is locked after a transmit fault. Review and acknowledge it in the radio panel first.',
+      userMessageKey: 'radio:txFault.transmitHeld',
+      severity: RadioErrorSeverity.WARNING,
+      context: { transmitHeld: true },
+    });
+  }
+
+  /**
+   * The PTT-off command did not complete, so the software can no longer
+   * confirm that the radio has stopped transmitting.
+   */
+  static pttReleaseFailed(reason: string, cause?: unknown): RadioError {
+    return new RadioError({
+      code: RadioErrorCode.PTT_RELEASE_FAILED,
+      message: `PTT release failed: ${reason}`,
+      userMessage: 'Could not confirm that the radio stopped transmitting (PTT release failed)',
+      userMessageKey: 'radio:error.pttReleaseFailed',
+      severity: RadioErrorSeverity.CRITICAL,
+      suggestions: [
+        'radio:error.suggestion.checkRadioStillTransmitting',
+        'radio:error.suggestion.checkRfFeedback',
+        'radio:error.suggestion.reconnectUsb',
       ],
       cause,
     });

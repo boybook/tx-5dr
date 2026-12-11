@@ -19,6 +19,7 @@ import { ConfigManager } from '../config/config-manager.js';
 import { ListenerManager } from './ListenerManager.js';
 import type { TransmissionPipeline } from './TransmissionPipeline.js';
 import type { EngineLifecycle } from './EngineLifecycle.js';
+import type { TxFaultMonitor } from '../transmission/TxFaultMonitor.js';
 import type { PhysicalTxCoordinator } from '../transmission/PhysicalTxCoordinator.js';
 import { createLogger } from '../utils/logger.js';
 import { SustainedConditionLog } from '../utils/sustained-log.js';
@@ -36,6 +37,7 @@ export interface RadioBridgeDeps {
   operatorManager: RadioOperatorManager;
   getTransmissionPipeline: () => TransmissionPipeline;
   physicalTxCoordinator?: PhysicalTxCoordinator;
+  txFaultMonitor?: Pick<TxFaultMonitor, 'reportRadioConnectionLost'>;
   getEngineLifecycle: () => EngineLifecycle;
   getEngineMode: () => EngineMode;
   getCurrentModeName?: () => string;
@@ -84,6 +86,12 @@ export class RadioBridge {
   private recoveryStop: Promise<void> = Promise.resolve();
   private leaseRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
   private leaseRecoveryAttempt = 0;
+  /**
+   * One connection outage is reported to operators at most once, at its first
+   * fault (usually RECONNECTING), even if the lease is still unresolved when
+   * the outage later ends in DISCONNECTED.
+   */
+  private transmissionInterruptionReported = false;
 
   constructor(private deps: RadioBridgeDeps) {}
 
@@ -282,6 +290,7 @@ export class RadioBridge {
     logger.info('Radio connected');
     this.clearLeaseRecoveryRetry();
     this.leaseRecoveryAttempt = 0;
+    this.transmissionInterruptionReported = false;
     await this.recoveryStop;
 
     const { engineEmitter, radioManager } = this.deps;
@@ -576,14 +585,13 @@ export class RadioBridge {
     const lifecycle = this.deps.getEngineLifecycle();
 
     if (attempt === 1) {
+      // Report before saving recovery intents: a transmit fault cancels them.
+      this.deps.txFaultMonitor?.reportRadioConnectionLost();
       if (lifecycle.getIsRunning()) {
         this._wasRunningBeforeDisconnect = true;
       }
       operatorManager.stopAllOperators(true);
-      const pipeline = this.deps.getTransmissionPipeline();
-      if (pipeline.getIsPTTActive()) {
-        await pipeline.forceStopPTT();
-      }
+      await this.stopTransmissionForConnectionLoss('Radio connection lost during transmission');
       if (lifecycle.getIsRunning()) {
         lifecycle.sendRadioDisconnected('Radio disconnected, auto-reconnecting');
       }
@@ -597,6 +605,32 @@ export class RadioBridge {
       reconnectProgress: { attempt, maxAttempts, nextRetryMs: delayMs },
       radioManager,
     }));
+  }
+
+  /**
+   * Stops physical TX after an unplanned connection loss. Returns whether a
+   * transmission was in progress. A loss while keyed is reported once per
+   * outage, as soon as it is detected, because RF feedback into USB is the
+   * usual cause and repeating the transmission repeats the fault.
+   */
+  private async stopTransmissionForConnectionLoss(reason: string): Promise<boolean> {
+    const pipeline = this.deps.getTransmissionPipeline();
+    if (!pipeline.getIsPTTActive()) return false;
+
+    logger.warn('Radio connection lost during transmission, stopping PTT immediately', { reason });
+    await pipeline.forceStopPTT();
+    const pttReleaseConfirmed = !pipeline.getIsPTTActive();
+
+    if (!this.transmissionInterruptionReported) {
+      this.transmissionInterruptionReported = true;
+      this.deps.engineEmitter.emit('radioDisconnectedDuringTransmission', {
+        reason,
+        message: 'Radio connection was lost during transmission, possibly because RF feedback disrupted the USB link. Transmission has been stopped automatically.',
+        recommendation: 'Check the antenna match and feedline (common-mode current), add ferrite chokes, keep the USB cable away from the feedline or reduce TX power before transmitting again.',
+        pttReleaseConfirmed,
+      });
+    }
+    return true;
   }
 
   private async handleRadioDisconnected(reason?: string): Promise<void> {
@@ -631,6 +665,10 @@ export class RadioBridge {
       return;
     }
 
+    // No transmit-fault report here: a requested disconnect() (engine stop,
+    // profile switch) also arrives on this path, and a passive loss of an
+    // established session is reported when it enters RECONNECTING.
+
     if (lifecycle.getIsRunning() && !this._wasRunningBeforeDisconnect) {
       this._wasRunningBeforeDisconnect = true;
       logger.info('Recording running state before disconnect');
@@ -640,17 +678,8 @@ export class RadioBridge {
     // cleanup, which closes the replacement CAT session. Keep recovery intent.
     operatorManager.stopAllOperators(this.restoreStartInProgress);
 
-    const pipeline = this.deps.getTransmissionPipeline();
-    if (pipeline.getIsPTTActive()) {
-      logger.warn('Radio disconnected during transmission, stopping PTT immediately');
-      await pipeline.forceStopPTT();
+    if (await this.stopTransmissionForConnectionLoss(reason || 'Radio disconnected during transmission')) {
       lifecycle.sendRadioDisconnected(reason || 'Radio disconnected during transmission');
-
-      engineEmitter.emit('radioDisconnectedDuringTransmission', {
-        reason: reason || 'Radio disconnected during transmission',
-        message: 'Radio disconnected during transmission, possibly due to high TX power causing USB interference. Transmission and monitoring have been stopped automatically.',
-        recommendation: 'Check radio settings, reduce TX power or improve connection environment, then reconnect the radio.'
-      });
     } else if (lifecycle.getIsRunning()) {
       logger.warn('Radio disconnected, stopping engine automatically');
       lifecycle.sendRadioDisconnected(reason || 'Radio disconnected');

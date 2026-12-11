@@ -15,6 +15,7 @@ import type {
   PhysicalTxSource,
 } from './TransmissionIntent.js';
 import { createLogger } from '../utils/logger.js';
+import { RadioError } from '../utils/errors/RadioError.js';
 
 const logger = createLogger('PhysicalTxCoordinator');
 
@@ -205,6 +206,7 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
   private staleCallbackDiscardCount = 0;
   private readonly pendingOperationFences = new Set<Promise<void>>();
   private maintenanceReason: string | null = null;
+  private transmitHoldReason: string | null = null;
 
   constructor(
     private readonly deps: PhysicalTxCoordinatorDeps,
@@ -226,6 +228,20 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
 
   getSnapshot(): PhysicalTxSnapshot {
     return this.snapshot(this.activeLease);
+  }
+
+  /**
+   * Holds every new lease (all sources) until cleared. A lease that already
+   * exists is not affected; fault owners stop it through the normal paths.
+   */
+  setTransmitHold(reason: string | null): void {
+    if (this.transmitHoldReason === reason) return;
+    this.transmitHoldReason = reason;
+    logger.info(reason ? 'Transmit hold engaged' : 'Transmit hold released', reason ? { reason } : undefined);
+  }
+
+  getTransmitHoldReason(): string | null {
+    return this.transmitHoldReason;
   }
 
   getStaleCallbackDiscardCount(): number {
@@ -312,8 +328,10 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
   }
 
   async acquireLease(request: PhysicalTxLeaseRequest): Promise<string> {
+    if (this.transmitHoldReason) throw RadioError.transmitHeld(this.transmitHoldReason);
     const permission = prepareRadioTransmission(request.source);
     if (permission) await permission;
+    if (this.transmitHoldReason) throw RadioError.transmitHeld(this.transmitHoldReason);
     if (this.activeLease || this.maintenanceReason || this.pendingOperationFences.size > 0) {
       throw new PhysicalTxBusyError(
         this.activeLease
@@ -1022,6 +1040,27 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
     lease.releasePromise = undefined;
     lease.stopRequested = true;
     return this.ensureReleased(lease, reason, false);
+  }
+
+  /**
+   * Clears an `unknown` lease on the operator's word that the radio is not
+   * transmitting. Only for when no CAT session can confirm PTT-off; the
+   * caller owns that check. Pending hardware operations still fence new
+   * leases until they settle, and the next connection performs its own PTT-off.
+   */
+  acknowledgeUnknownRelease(reason: string): boolean {
+    const lease = this.activeLease;
+    if (!lease || lease.phase !== 'unknown') return false;
+    logger.warn('Unconfirmed PTT release acknowledged by operator', {
+      leaseId: lease.leaseId,
+      source: lease.source,
+      previousReason: lease.reason.split('\n')[0],
+    });
+    lease.pttConfirmed = false;
+    lease.reason = reason;
+    this.activeLease = null;
+    this.emit('phaseChanged', this.snapshot(null, reason));
+    return true;
   }
 
   handleAudioOutputIssue(error: unknown): Promise<PhysicalTxResult> | null {

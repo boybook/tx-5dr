@@ -29,6 +29,7 @@ import type {
   SquelchStatus,
   SlotInfo,
   TuneToneStatus,
+  TxFaultStatus,
   CWKeyerStatus,
   PTTStatus,
   CWKeyerConfig,
@@ -70,6 +71,7 @@ export interface RadioState {
   radioConfig: HamlibConfig;
   pttStatus: PTTStatus;
   tuneToneStatus: TuneToneStatus;
+  txFault: TxFaultStatus;
   meterData: MeterData | null;
   hasReceivedMeterData: boolean;
   squelchStatus: SquelchStatus;
@@ -169,6 +171,7 @@ export type RadioAction =
   | { type: 'radioStatusUpdate'; payload: { radioConnected: boolean; status: RadioConnectionStatus; radioInfo: RadioInfo | null; radioConfig?: HamlibConfig; radioConnectionHealth?: ConnectionHealthInfo; reconnectProgress?: ReconnectProgress | null; coreCapabilities?: CoreRadioCapabilities; coreCapabilityDiagnostics?: CoreCapabilityDiagnostics; meterCapabilities?: MeterCapabilities; tunerCapabilities?: TunerCapabilities; fakeFrequencyEffective?: boolean } }
   | { type: 'pttStatusChanged'; payload: PTTStatus }
   | { type: 'tuneToneStatusChanged'; payload: TuneToneStatus }
+  | { type: 'txFaultChanged'; payload: TxFaultStatus }
   | { type: 'meterData'; payload: MeterData }
   | { type: 'squelchStatusChanged'; payload: SquelchStatus }
   | { type: 'setProfiles'; payload: { profiles: RadioProfile[]; activeProfileId: string | null; hasConfiguredProfiles?: boolean } }

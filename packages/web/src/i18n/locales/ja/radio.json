@@ -18,8 +18,6 @@
     }
   },
   "status": {
-    "txDisconnected": "⚠️ 無線機が接続を中断します",
-    "suggestion": "💡 提案",
     "rigModel": "無線機モデル {{model}}",
     "radio": "無線機",
     "stop": "停止",
@@ -440,8 +438,12 @@
       "checkCableConnected": "CAT ケーブルの接続が確実であることを確認します。",
       "verifyBaudRate": "無線機メニューの CAT/CI-V ボーレートがこのプロファイルの設定と一致していることを確認してください",
       "verifyRadioModel": "選択した無線機モデルが接続中の無線機と一致していることを確認してください",
-      "enableCatControl": "必要な機種では、無線機メニューで CAT/CI-V 制御を有効にしてください"
-    }
+      "enableCatControl": "必要な機種では、無線機メニューで CAT/CI-V 制御を有効にしてください",
+      "checkRadioStillTransmitting": "無線機がまだ送信していないかすぐに確認し、必要なら無線機側で PTT を解除するか電源を切ってください",
+      "checkRfFeedback": "送信中の切断は多くの場合、給電線外皮のコモンモード電流による回り込みが USB に入ったものです。まず低出力で確認し、アンテナ側にコモンモードチョーク、USB ケーブルの両端にフェライトコアを入れ、USB ケーブルを給電線から離してください"
+    },
+    "pttActivationFailed": "送信（PTT）を開始できません。",
+    "pttReleaseFailed": "無線機が送信を停止したことを確認できません（PTT の解除に失敗）。無線機との接続が切れている可能性があります。"
   },
   "operator": {
     "qsoPersistence": {
@@ -1679,6 +1681,87 @@
       "reverseAuto": "自動で反転受信中。送信も反転するには REV をオンにしてください。",
       "reverseOff": "マークとスペースを入れ替え（REV）",
       "reverseAutoLabel": "REV（自動）"
+    }
+  },
+  "txFault": {
+    "title": "送信中に無線機との接続が切れました",
+    "titleUnconfirmed": "無線機の送信停止を確認できません",
+    "cause": "RF 回り込みの疑い",
+    "causeUnconfirmed": "PTT オフが確認されていません",
+    "locked": "送信ロック中",
+    "repeated": "30 分以内に {{count}} 回目。対策前に送信すると再発する可能性が高いです",
+    "diagram": {
+      "label": "パソコン、無線機、アンテナの接続状態",
+      "computer": "パソコン",
+      "radio": "無線機",
+      "antenna": "アンテナ",
+      "feedline": "給電線",
+      "rf": "RF 回り込み",
+      "linkBroken": "切断",
+      "linkReconnecting": "再接続中",
+      "linkRestored": "復旧",
+      "pttUnconfirmed": "PTT 未確認",
+      "pttReleased": "送信停止",
+      "suspectedSource": "発生源の疑い"
+    },
+    "signal": {
+      "radio-connection-lost": "CAT 切断",
+      "audio-output-lost": "オーディオ切断",
+      "ptt-release-unconfirmed": "PTT 未確認"
+    },
+    "signalDetail": {
+      "radio-connection-lost": "送信中に無線機の制御接続（CAT）が切断されました",
+      "audio-output-lost": "送信中に送信オーディオデバイスが切断されました",
+      "audio-output-lost-named": "送信中に送信オーディオデバイス「{{name}}」が切断されました",
+      "ptt-release-unconfirmed": "無線機から PTT オフの確認がありませんでした"
+    },
+    "tips": {
+      "title": "確認ポイント",
+      "power": {
+        "title": "低出力で確認",
+        "detail": "低出力では正常で、出力を上げると切れるなら回り込み"
+      },
+      "choke": {
+        "title": "給電線にチョーク",
+        "detail": "アンテナ側を優先。SWR が低くてもコモンモード電流は流れうる"
+      },
+      "ferrite": {
+        "title": "ケーブルにフェライト",
+        "detail": "USB・オーディオ線の両端に #31 材のコアで 2〜3 回巻き"
+      },
+      "bond": {
+        "title": "機器のボンディング",
+        "detail": "各機器を太く短い線で 1 か所のアースバーへ。数珠つなぎにしない"
+      }
+    },
+    "steps": {
+      "confirm": "送信停止を確認",
+      "confirmHintConnected": "無線機はオンライン。PTT オフを再送",
+      "confirmHintDisconnected": "無線機のパネルで送信表示を確認",
+      "confirmDone": "無線機は送信を停止しています",
+      "unlock": "送信ロックを解除",
+      "unlockHint": "確認後に送信を許可します",
+      "unlockBlocked": "先にステップ 1 を完了"
+    },
+    "action": {
+      "retryRelease": "PTT オフを再試行",
+      "confirmStopped": "停止を確認済み",
+      "confirmQuestion": "パネルの送信表示は消えていますか？",
+      "confirm": "確認",
+      "cancel": "キャンセル",
+      "unlock": "ロック解除",
+      "noPermission": "対処するにはオペレーター権限が必要です",
+      "released": "PTT をオフにしました",
+      "pttAcknowledged": "無線機の送信停止を記録しました",
+      "acknowledged": "送信ロックを解除しました",
+      "resolveFailed": "PTT オフをまだ確認できません",
+      "acknowledgeFailed": "送信ロックを解除できませんでした"
+    },
+    "transmitHeld": "送信はロックされています。先に無線機パネルで送信障害に対処してください",
+    "ackRequiresPttRelease": "送信ロックを解除する前に、無線機の送信停止を確認してください",
+    "notification": {
+      "title": "送信障害：無線機との接続が切断",
+      "body": "送信はロックされています。TX-5DR を開いて確認してください。"
     }
   }
 }

@@ -134,6 +134,10 @@
         "检查 PTT 配置"
       ]
     },
+    "PTT_RELEASE_FAILED": {
+      "userMessage": "無線機が送信を停止したことを確認できません（PTT の解除に失敗）",
+      "suggestions": ["無線機がまだ送信していないか確認する", "給電線のコモンモード電流を確認し、回り込みを調べる", "USB ケーブルを抜き差しする"]
+    },
     "INVALID_STATE": {
       "userMessage": "この操作は現在の状態では許可されていません",
       "suggestions": [

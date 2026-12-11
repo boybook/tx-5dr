@@ -1,3 +1,4 @@
+import { TxFaultPanel } from '../components/radio/control/TxFaultPanel';
 import React, { useEffect, useState } from 'react';
 import { Tabs } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -109,6 +110,7 @@ export function ImageRightLayout() {
           />
         </div>
       ) : null}
+      <div className="shrink-0 px-2 md:px-5"><TxFaultPanel className="mb-2" /></div>
       <div className={`image-radio-bottom-controls shrink-0 gap-2 px-2 pb-2 md:px-5 md:pb-5 ${isFax ? 'image-radio-bottom-controls--fax' : ''}`}>
         {!isFax ? <div className="image-radio-voice-ptt"><VoicePTTButton voiceCaptureController={voiceCaptureController} idleLabel={t('voice')} /></div> : null}
         <div className="min-w-0 flex-1"><RadioControl onOpenRadioSettings={() => window.dispatchEvent(new Event('openProfileModal'))} voiceCaptureController={isFax ? undefined : voiceCaptureController} /></div>

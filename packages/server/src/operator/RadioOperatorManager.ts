@@ -43,6 +43,7 @@ import type { WSJTXEncodeWorkQueue } from '../decode/WSJTXEncodeWorkQueue.js';
 import type { SlotPackManager } from '../slot/SlotPackManager.js';
 import type { CallsignContextTracker } from '../slot/CallsignContextTracker.js';
 import { MemoryLeakDetector } from '../utils/MemoryLeakDetector.js';
+import { RadioError } from '../utils/errors/RadioError.js';
 import { createLogger } from '../utils/logger.js';
 import path from 'node:path';
 import { DigitalFrameCoordinator } from '../transmission/DigitalFrameCoordinator.js';
@@ -156,6 +157,8 @@ export interface RadioOperatorManagerOptions {
   digitalFrameCoordinator?: DigitalFrameCoordinator;
   getTransmitCompensationMs?: () => number;
   intentCoordinator?: OperatorIntentCoordinator;
+  /** Non-null while a transmit fault holds every transmit path. */
+  getTransmitHoldReason?: () => string | null;
 }
 
 /**
@@ -299,6 +302,7 @@ export class RadioOperatorManager {
   }>();
   private readonly targetReservations = new TargetReservationCoordinator();
   private transmissionMaintenanceReason: string | null = null;
+  private readonly getTransmitHoldReason: () => string | null;
   private radioRecovery: {
     resumeAt: number | null;
     profileId: string | null;
@@ -324,6 +328,7 @@ export class RadioOperatorManager {
     this.digitalFrameCoordinator = options.digitalFrameCoordinator ?? new DigitalFrameCoordinator();
     this.intentCoordinator = options.intentCoordinator ?? new OperatorIntentCoordinator();
     this.getTransmitCompensationMs = options.getTransmitCompensationMs ?? (() => 0);
+    this.getTransmitHoldReason = options.getTransmitHoldReason ?? (() => null);
 
     this.qsoCompletions = new QsoCompletionService({
       write: task => this.writeCompletedQso(task),
@@ -1167,6 +1172,10 @@ export class RadioOperatorManager {
       throw new Error(`operator ${operatorId} not found`);
     }
     if (deferInitialDecision && operator.isTransmitting) return false;
+    // Unlike recovery maintenance, a transmit fault needs the operator's
+    // acknowledgement; arming now would only queue transmissions that fail.
+    const holdReason = this.getTransmitHoldReason();
+    if (holdReason) throw RadioError.transmitHeld(holdReason);
     const transmitGate = typeof this._pluginManager?.getOperatorTransmitGate === 'function'
       ? this._pluginManager.getOperatorTransmitGate(operatorId)
       : undefined;

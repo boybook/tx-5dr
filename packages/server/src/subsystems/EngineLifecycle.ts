@@ -839,19 +839,37 @@ export class EngineLifecycle {
       const result = transmitter.getSnapshot().phase === 'unknown'
         ? await transmitter.retryUnknownStop('engine stopping')
         : await transmitter.forceInterrupt('engine stopping');
-      if (transmitter.getSnapshot().phase !== 'idle') {
-        throw new Error(result?.error ?? result?.reason ?? 'Physical transmitter cleanup is unconfirmed');
-      }
-
-      // Keep the CAT session available for recovery if cleanup fails. The
-      // existing maintenance fence also rejects late operations during stop.
-      await transmitter.runIdleMaintenance({ reason: 'engine stopping' }, async () => {
+      const stopSoftwareResources = async () => {
         await this.deps.getAudioSidecar().stop('engine-stopped');
         await this.deps.resourceManager.stopAll();
-        if (this.requestedStopScope === 'full' && this.deps.radioManager.isConnected()) {
-          await this.deps.radioManager.disconnect('Engine stopped');
+      };
+
+      if (transmitter.getSnapshot().phase !== 'idle') {
+        const detail = result?.error ?? result?.reason ?? 'physical transmitter cleanup is unconfirmed';
+        if (this.deps.radioManager.isConnected()) {
+          // Keep the CAT session (and the running engine) available so the
+          // release can still be retried against a live radio.
+          throw RadioError.pttReleaseFailed(detail.replace(/^PTT release failed:\s*/i, ''));
         }
-      });
+        // Without a CAT session nothing here can unkey the radio, and holding
+        // the engine open would only leak software resources. The unresolved
+        // lease keeps every transmit path blocked until a reconnect confirms
+        // PTT-off or the operator acknowledges the radio is not transmitting.
+        logger.warn('Engine stopping with PTT release unconfirmed; radio is not connected, transmit stays blocked', {
+          leaseId: transmitter.getSnapshot().leaseId,
+          error: detail.split('\n')[0],
+        });
+        await stopSoftwareResources();
+      } else {
+        // Keep the CAT session available for recovery if cleanup fails. The
+        // existing maintenance fence also rejects late operations during stop.
+        await transmitter.runIdleMaintenance({ reason: 'engine stopping' }, async () => {
+          await stopSoftwareResources();
+          if (this.requestedStopScope === 'full' && this.deps.radioManager.isConnected()) {
+            await this.deps.radioManager.disconnect('Engine stopped');
+          }
+        });
+      }
 
       this.isRunning = false;
       this.audioStarted = false;

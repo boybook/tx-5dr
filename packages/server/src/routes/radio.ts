@@ -1306,6 +1306,22 @@ export async function radioRoutes(fastify: FastifyInstance) {
     });
   });
 
+  // Resolve a PTT release that could not be confirmed: retried against a live
+  // radio, or cleared on the operator's confirmation when no radio is connected.
+  fastify.post('/ptt/resolve-unconfirmed', { preHandler: [requireAbility('execute', 'Engine')] }, async (_req, reply) => {
+    const outcome = await engine.resolveUnconfirmedPttRelease();
+    if (outcome !== 'idle') {
+      logger.info('Unconfirmed PTT release resolved by operator request', { outcome });
+    }
+    return reply.send({ success: true, outcome });
+  });
+
+  // Acknowledge a transmit fault (suspected RF feedback) and release the transmit hold.
+  fastify.post('/tx-fault/acknowledge', { preHandler: [requireAbility('execute', 'Engine')] }, async (_req, reply) => {
+    const acknowledged = engine.acknowledgeTxFault();
+    return reply.send({ success: true, acknowledged });
+  });
+
   // 手动重连电台
   fastify.post('/manual-reconnect', { preHandler: [requireAbility('execute', 'RadioReconnect')] }, async (_req, reply) => {
     const config = configManager.getRadioConfig();

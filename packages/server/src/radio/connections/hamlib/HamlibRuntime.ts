@@ -3415,10 +3415,9 @@ export class HamlibRuntime
       // The native reason stays in the message because `cause` does not
       // cross the Hamlib host boundary.
       const nativeError = error instanceof Error ? error : new Error(String(error));
-      throw RadioError.pttActivationFailed(
-        `PTT ${enabled ? 'activation' : 'deactivation'} failed: ${nativeError.message}`,
-        nativeError
-      );
+      throw enabled
+        ? RadioError.pttActivationFailed(nativeError.message, nativeError)
+        : RadioError.pttReleaseFailed(nativeError.message, nativeError);
     }
   }
 

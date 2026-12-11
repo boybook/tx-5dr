@@ -303,6 +303,40 @@ describe('PhysicalTxCoordinator', () => {
     expect(harness.coordinator.getSnapshot().phase).toBe('unknown');
   });
 
+  it('holds every new lease while a transmit hold is set', async () => {
+    const harness = createHarness();
+    harness.coordinator.setTransmitHold('unacknowledged transmit fault');
+    await expect(harness.coordinator.acquireLease({ source: 'voice', reason: 'held' }))
+      .rejects.toMatchObject({ userMessageKey: 'radio:txFault.transmitHeld' });
+    expect(harness.setPTT).not.toHaveBeenCalled();
+
+    harness.coordinator.setTransmitHold(null);
+    await expect(harness.coordinator.acquireLease({ source: 'voice', reason: 'released' }))
+      .resolves.toEqual(expect.any(String));
+  });
+
+  it('clears an unknown release only on explicit operator acknowledgement', async () => {
+    const pttStop = deferred<void>();
+    const harness = createHarness({ pttStop: pttStop.promise });
+    expect(harness.coordinator.acknowledgeUnknownRelease('nothing to clear')).toBe(false);
+
+    await harness.coordinator.acquireLease({ source: 'manual', reason: 'fixture' });
+    pttStop.reject(new Error('PTT release failed: IO error'));
+    const result = await harness.coordinator.forceInterrupt('radio lost');
+    expect(result).toMatchObject({ success: false });
+    expect(harness.coordinator.getSnapshot().phase).toBe('unknown');
+    await expect(harness.coordinator.acquireLease({ source: 'manual', reason: 'blocked' }))
+      .rejects.toThrow('busy');
+
+    const phases: string[] = [];
+    harness.coordinator.on('phaseChanged', (snapshot) => phases.push(snapshot.phase));
+    expect(harness.coordinator.acknowledgeUnknownRelease('operator confirmed')).toBe(true);
+    expect(harness.coordinator.getSnapshot().phase).toBe('idle');
+    expect(phases).toEqual(['idle']);
+    await expect(harness.coordinator.acquireLease({ source: 'manual', reason: 'after ack' }))
+      .resolves.toEqual(expect.any(String));
+  });
+
   it('publishes active only after PTT is confirmed and audio starts', async () => {
     const harness = createHarness();
     const phases: string[] = [];

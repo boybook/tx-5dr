@@ -40,6 +40,9 @@ windows-sys = { version = "0.59", features = ["Win32_System_Power"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "2.0"
 
+[dev-dependencies]
+semver = "1"
+
 [profile.release]
 codegen-units = 1
 lto = true

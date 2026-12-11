@@ -1,3 +1,4 @@
+import { TxFaultPanel } from '../components/radio/control/TxFaultPanel';
 import React, { useState, useCallback } from 'react';
 import type { QSORecord } from '@tx5dr/contracts';
 import { Button, Popover } from '@heroui/react';
@@ -171,6 +172,7 @@ export const CWRightLayout: React.FC = () => {
 
       {/* Bottom area: Radio Control (fixed) */}
       <div className="shrink-0 p-2 pt-0 md:px-5 md:pb-5">
+        <TxFaultPanel className="mb-2" />
         <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
       </div>
     </div>

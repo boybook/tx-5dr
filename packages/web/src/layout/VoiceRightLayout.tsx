@@ -1,3 +1,4 @@
+import { TxFaultPanel } from '../components/radio/control/TxFaultPanel';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import type { QSORecord } from '@tx5dr/contracts';
 import { Button, Popover } from '@heroui/react';
@@ -279,6 +280,7 @@ export const VoiceRightLayout: React.FC = () => {
             onCollapsedChange={handleKeyerCollapsedChange}
           />
         </div>
+        <TxFaultPanel className="mb-2 md:mb-3" />
         {/* PTT Button + Radio Control */}
         {/* Mobile: stacked vertically. Desktop: side-by-side */}
         <div className="shrink-0 flex flex-col md:flex-row gap-2 md:gap-3 md:items-stretch">

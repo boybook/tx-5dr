@@ -411,10 +411,10 @@ export class IcomWlanConnection
       this.pttActivatedAt = enabled ? Date.now() : null;
       logger.debug(`PTT ${enabled ? 'TX active' : 'RX active'}`);
     } catch (error) {
-      throw RadioError.pttActivationFailed(
-        `PTT ${enabled ? 'activation' : 'deactivation'} failed`,
-        error instanceof Error ? error : new Error(String(error))
-      );
+      const cause = error instanceof Error ? error : new Error(String(error));
+      throw enabled
+        ? RadioError.pttActivationFailed(cause.message, cause)
+        : RadioError.pttReleaseFailed(cause.message, cause);
     }
   }
 

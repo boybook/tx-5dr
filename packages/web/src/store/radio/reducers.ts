@@ -150,6 +150,13 @@ export const initialRadioState: RadioState = {
     isTransmitting: false,
     operatorIds: []
   },
+  txFault: {
+    active: false,
+    detectedAt: null,
+    signals: [],
+    recentOccurrences: 0,
+    audioDeviceName: null,
+  },
   tuneToneStatus: {
     active: false,
     method: 'audio-tone',
@@ -442,6 +449,9 @@ export function radioReducer(state: RadioState, action: RadioAction): RadioState
           source: action.payload.source,
         }
       };
+
+    case 'txFaultChanged':
+      return { ...state, txFault: action.payload };
 
     case 'tuneToneStatusChanged':
       return {

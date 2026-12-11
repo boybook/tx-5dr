@@ -47,6 +47,8 @@ export interface AudioSidecarDeps {
   audioStreamManager: AudioStreamManager;
   audioVolumeController: AudioVolumeController;
   onOutputIssue?: (error: Error) => Promise<unknown> | unknown;
+  /** Any audio device that needs a restart: device loss or driver failure. */
+  onDeviceLost?: (issue: { direction: 'input' | 'output'; deviceName: string | null }) => void;
 }
 
 /**
@@ -341,6 +343,16 @@ export class AudioSidecarController {
           kind: issue.kind,
         });
         return;
+      }
+      if (issue?.disposition === 'restart-required') {
+        try {
+          this.deps.onDeviceLost?.({ direction: issue.direction, deviceName: issue.deviceName });
+        } catch (notifyError) {
+          logger.warn('failed to report audio device loss', {
+            issueId: issue.issueId,
+            error: notifyError instanceof Error ? notifyError.message : String(notifyError),
+          });
+        }
       }
       if (issue?.direction === 'output' && issue.disposition === 'restart-required') {
         void Promise.resolve(this.deps.onOutputIssue?.(error)).catch((notifyError) => {

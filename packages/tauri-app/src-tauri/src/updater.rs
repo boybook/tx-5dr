@@ -49,9 +49,12 @@ pub async fn download_update(app: &AppHandle, request: Value) -> Result<Value, S
 
     // Build an in-memory Tauri updater manifest for the single verified asset so
     // Tauri's native Minisign verifier & platform installer handle bytes & verification.
+    // The artifact is signed for the bundle version, which has no SemVer build
+    // metadata (see `bundle_version`); announcing the canonical `+g<commit>`
+    // version would fail tauri-plugin-updater's signed-version check.
     let target = current_tauri_target();
     let dynamic_manifest = json!({
-        "version": version,
+        "version": bundle_version(&version),
         "notes": payload.get("notes").cloned().unwrap_or(Value::Null),
         "pub_date": payload.get("pubDate").cloned().unwrap_or(Value::Null),
         "platforms": {
@@ -291,6 +294,16 @@ async fn serve_ephemeral_manifest(manifest: Value) -> Result<String, String> {
     Ok(format!("http://127.0.0.1:{port}/latest.json"))
 }
 
+/// Strips SemVer build metadata (`+g<commit>`) from a canonical TX-5DR version.
+///
+/// Must match `normalizeBundleSemver` in `scripts/prepare-app-release.mjs`: the
+/// bundle (and therefore the version recorded in the Minisign trusted comment)
+/// is built without build metadata, and tauri-plugin-updater compares the
+/// signed and announced versions with SemVer equality, which includes it.
+fn bundle_version(version: &str) -> &str {
+    version.split_once('+').map_or(version, |(base, _)| base)
+}
+
 fn validate_download_url(raw: &str) -> Result<(), String> {
     let parsed = url::Url::parse(raw).map_err(|_| "invalid_update_url".to_string())?;
     if parsed.scheme() == "https" {
@@ -310,7 +323,37 @@ fn validate_download_url(raw: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_download_url;
+    use super::{bundle_version, validate_download_url};
+
+    #[test]
+    fn bundle_version_strips_nightly_build_metadata() {
+        assert_eq!(
+            bundle_version("1.0.3-nightly.202612101617+g8661272"),
+            "1.0.3-nightly.202612101617"
+        );
+    }
+
+    #[test]
+    fn bundle_version_keeps_versions_without_build_metadata() {
+        assert_eq!(bundle_version("1.0.3"), "1.0.3");
+        assert_eq!(
+            bundle_version("1.0.3-nightly.202612101617"),
+            "1.0.3-nightly.202612101617"
+        );
+    }
+
+    #[test]
+    fn bundle_version_matches_signed_version_under_semver_equality() {
+        // tauri-plugin-updater rejects the download unless these compare equal.
+        let signed = semver::Version::parse("1.0.3-nightly.202612101617").unwrap();
+        let announced = semver::Version::parse(bundle_version(
+            "1.0.3-nightly.202612101617+g8661272",
+        ))
+        .unwrap();
+        assert_eq!(signed, announced);
+        let raw = semver::Version::parse("1.0.3-nightly.202612101617+g8661272").unwrap();
+        assert_ne!(signed, raw);
+    }
 
     #[test]
     fn allows_https_download_urls() {
