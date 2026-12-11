@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Button, Select, SelectItem, type Selection, Tooltip } from '@heroui/react';
+import { Button, ListBox, Select, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircle, faCircleDot } from '@fortawesome/free-solid-svg-icons';
 
@@ -30,53 +30,56 @@ export function OperatorStateSelect({
   standardSingleQso = false,
   highlighted = false,
 }: OperatorStateSelectProps) {
-  const handleSelectionChange = (keys: Selection) => {
-    const stateId = Array.from(keys)[0];
-    if (typeof stateId === 'string') onSelect(stateId);
+  const formatValue = (stateId: string) => {
+    const selected = choices.find((choice) => choice.id === stateId);
+    if (!selected) return stateId;
+    if (standardSingleQso) return selected.content || selected.label;
+    return selected.content ? `${selected.label}: ${selected.content}` : selected.label;
   };
 
   return (
     <Select
-      selectedKeys={[currentState]}
-      onSelectionChange={handleSelectionChange}
-      size="sm"
-      variant="bordered"
-      className={compact ? 'min-w-0 flex-1' : 'w-auto min-w-[200px]'}
-      classNames={{
-        trigger: compact
-          ? 'h-7 min-h-7 border-separator bg-default px-2 shadow-none'
-          : `h-auto min-h-0 rounded-md border-none bg-transparent p-1 pl-2 shadow-none data-[hover=true]:bg-surface-secondary ${
-            highlighted ? 'tx-slot-shortcut-select-glow' : ''
-          }`,
-        value: compact ? 'p-0 text-xs font-mono text-foreground' : 'p-0 text-sm font-mono text-foreground',
-        selectorIcon: 'text-muted/75 text-xs',
-        popoverContent: compact ? 'min-w-[240px]' : 'min-w-[280px]',
+      value={currentState}
+      onChange={(key) => {
+        if (typeof key === 'string') onSelect(key);
       }}
+      // Width policy kept from v2 (050afb8a → 9633b52d): fixed minimum on wide layouts.
+      className={compact ? 'min-w-0 flex-1' : 'w-auto min-w-[200px]'}
       isDisabled={disabled || choices.length === 0}
       aria-label={ariaLabel}
-      renderValue={(items) => {
-        const selected = choices.find((choice) => choice.id === String(items[0]?.key ?? currentState));
-        if (!selected) return currentState;
-        if (standardSingleQso) return selected.content || selected.label;
-        return selected.content ? `${selected.label}: ${selected.content}` : selected.label;
-      }}
     >
-      {choices.map((choice) => (
-        <SelectItem key={choice.id} textValue={`${choice.label} ${choice.content ?? ''}`}>
-          {standardSingleQso ? (
-            <span className="block truncate font-mono text-sm text-foreground">
-              {choice.content ? `${choice.label}: ${choice.content}` : choice.label}
-            </span>
-          ) : (
-            <div className="flex min-w-0 flex-col py-0.5">
-              <span className="text-xs font-medium text-foreground">{choice.label}</span>
-              {choice.content && (
-                <span className="truncate font-mono text-[11px] text-muted">{choice.content}</span>
+      <Select.Trigger
+        className={compact
+          ? 'h-7 min-h-7 border-separator bg-default px-2 py-0 shadow-none'
+          : `h-auto min-h-0 rounded-md border-none bg-transparent p-1 pl-2 shadow-none hover:bg-surface-secondary data-[hovered=true]:bg-surface-secondary ${
+            highlighted ? 'tx-slot-shortcut-select-glow' : ''
+          }`}
+      >
+        <Select.Value className={compact ? 'p-0 text-xs font-mono text-foreground sm:text-xs' : 'p-0 text-sm font-mono text-foreground'}>
+          {formatValue(currentState)}
+        </Select.Value>
+        <Select.Indicator className="text-xs text-muted/75" />
+      </Select.Trigger>
+      <Select.Popover className={compact ? 'min-w-[240px]' : 'min-w-[280px]'}>
+        <ListBox>
+          {choices.map((choice) => (
+            <ListBox.Item key={choice.id} id={choice.id} textValue={`${choice.label} ${choice.content ?? ''}`}>
+              {standardSingleQso ? (
+                <span className="block truncate font-mono text-sm text-foreground">
+                  {choice.content ? `${choice.label}: ${choice.content}` : choice.label}
+                </span>
+              ) : (
+                <div className="flex min-w-0 flex-col py-0.5">
+                  <span className="text-xs font-medium text-foreground">{choice.label}</span>
+                  {choice.content && (
+                    <span className="truncate font-mono text-[11px] text-muted">{choice.content}</span>
+                  )}
+                </div>
               )}
-            </div>
-          )}
-        </SelectItem>
-      ))}
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
     </Select>
   );
 }
@@ -123,12 +126,11 @@ export function OperatorStateList({
                 </span>
               )}
             </div>
-            <Tooltip content={selectLabel(choice)} placement="top" offset={4}>
+            <Tooltip delay={0}>
               <Button
                 isIconOnly
                 size="sm"
-                variant={selected ? 'flat' : 'light'}
-                color={selected ? 'primary' : 'default'}
+                variant={selected ? 'secondary' : 'ghost'}
                 className={compact ? 'h-6 w-6 min-w-6' : 'h-7 w-7 min-w-7'}
                 isDisabled={disabled || selected}
                 onPress={() => onSelect(choice.id)}
@@ -136,6 +138,7 @@ export function OperatorStateList({
               >
                 <FontAwesomeIcon icon={selected ? faCircleDot : faCircle} className={compact ? 'text-[9px]' : 'text-[10px]'} />
               </Button>
+              <Tooltip.Content placement="top" offset={4}>{selectLabel(choice)}</Tooltip.Content>
             </Tooltip>
           </div>
         );

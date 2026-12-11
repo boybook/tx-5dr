@@ -45,8 +45,9 @@ function CycleDot({
   const color = cycle === 0 ? 'var(--ft8-cycle-even)'
     : cycle === 1 ? 'var(--ft8-cycle-odd)' : undefined;
   return (
-    <Tooltip content={label} placement="top" offset={4}>
-      <span
+    <Tooltip delay={0}>
+      <Tooltip.Trigger<'span'>
+        render={(props) => <span {...props} />}
         role="img"
         aria-label={label}
         data-cycle={cycle ?? 'unknown'}
@@ -63,7 +64,8 @@ function CycleDot({
             className="absolute h-px w-3 rotate-45 bg-muted shadow-[0_0_0_1px_var(--background)]"
           />
         )}
-      </span>
+      </Tooltip.Trigger>
+      <Tooltip.Content placement="top" offset={4}>{label}</Tooltip.Content>
     </Tooltip>
   );
 }
@@ -226,32 +228,32 @@ function QueueRow({
           />
         ) : <>
         {onRetry && (
-          <Tooltip content={retryLabel} placement="top" offset={4}>
+          <Tooltip delay={0}>
             <Button
               isIconOnly
               size="sm"
-              variant="light"
-              color="default"
+              variant="ghost"
               className="h-5 w-5 min-w-5 text-muted/75"
               aria-label={retryLabel}
               onPress={onRetry}
             >
               <FontAwesomeIcon icon={faRotateRight} className="text-[9px]" />
             </Button>
+            <Tooltip.Content placement="top" offset={4}>{retryLabel}</Tooltip.Content>
           </Tooltip>
         )}
-        <Tooltip content={removeLabel} placement="top" offset={4}>
+        <Tooltip delay={0}>
           <Button
             isIconOnly
             size="sm"
-            variant="light"
-            color="default"
+            variant="ghost"
             className="h-5 w-5 min-w-5 text-muted/75"
             aria-label={removeLabel}
             onPress={onRemove}
           >
             <FontAwesomeIcon icon={faTrash} className="text-[9px]" />
           </Button>
+          <Tooltip.Content placement="top" offset={4}>{removeLabel}</Tooltip.Content>
         </Tooltip>
         </>}
       </span>
@@ -353,19 +355,19 @@ export function OperatorQueueTable({ operatorId, queue }: OperatorQueueTableProp
             />
           )}
         </span>
-        <Tooltip content={t('operator.queue.clear')} placement="top" offset={4}>
+        <Tooltip delay={0}>
           <Button
             isIconOnly
             isDisabled={queue.rows.length === 0}
             size="sm"
-            variant="light"
-            color="default"
+            variant="ghost"
             className="h-5 w-5 min-w-5 text-muted/75"
             aria-label={t('operator.queue.clear')}
             onPress={clear}
           >
             <FontAwesomeIcon icon={faTrash} className="text-[9px]" />
           </Button>
+          <Tooltip.Content placement="top" offset={4}>{t('operator.queue.clear')}</Tooltip.Content>
         </Tooltip>
       </div>
       <div role="list" className="overflow-y-auto overscroll-contain" style={{ height: QUEUE_BODY_HEIGHT_PX }}>

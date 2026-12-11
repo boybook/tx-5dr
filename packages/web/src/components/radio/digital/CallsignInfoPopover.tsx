@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
-import { Popover, PopoverTrigger, PopoverContent, Divider, Spinner } from '@heroui/react';
+import { Popover, Separator, Spinner } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { api, calculateGridPath, getCallsignInfo, resolveGridLocation, type GridLocation } from '@tx5dr/core';
 import { FlagDisplay } from '../../common/FlagDisplay';
@@ -7,6 +7,7 @@ import { QrzCallsignLink } from '../../common/QrzCallsignLink';
 import { useCurrentOperatorId, useOperators, useStationInfo } from '../../../store/radioStore';
 import { formatGridLocation } from './gridLocationDisplay';
 import { useGridRegions } from '../../../i18n/gridRegions';
+import { useOutsidePressDismiss } from './useOutsidePressDismiss';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -318,7 +319,7 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
       {/* SNR Chart */}
       {snrValues.length >= 2 && (
         <>
-          <Divider className="my-2" />
+          <Separator className="my-2" />
           <div className="flex items-center justify-between text-xs mb-1">
             <span className="text-muted">{t('callsignPopover.signal')}</span>
             <span className="text-muted/75">
@@ -333,7 +334,7 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
       {/* Single SNR value when < 2 data points */}
       {snrValues.length === 1 && (
         <>
-          <Divider className="my-2" />
+          <Separator className="my-2" />
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted">{t('callsignPopover.signal')}</span>
             <span className="text-muted/75">{snrValues[0]} dB</span>
@@ -416,47 +417,61 @@ export const CallsignInfoPopover: React.FC<CallsignInfoPopoverProps> = ({
     setTracking(null);
   }, [callsign]);
 
+  const triggerRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLElement | null>(null);
+  const closePopover = useCallback(() => setIsOpen(false), []);
+  useOutsidePressDismiss(isOpen, [triggerRef, contentRef], closePopover);
+
   return (
-    <Popover
-      placement="right"
-      isOpen={isOpen}
-      onOpenChange={setIsOpen}
-      showArrow
-      offset={8}
-      triggerScaleOnOpen={false}
-    >
-      <PopoverTrigger>
-        <div
-          className="min-w-0"
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-        >
-          {children}
-        </div>
-      </PopoverTrigger>
-      <PopoverContent
+    <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
+      {/*
+        v3 triggers never scale while open, so v2's triggerScaleOnOpen={false}
+        (needed inside the virtual list) has no counterpart.
+      */}
+      <Popover.Trigger
+        ref={triggerRef}
+        // Focusable for React Aria's Pressable, but kept out of the tab order
+        // like the v2 trigger (one per decoded row).
+        tabIndex={-1}
+        className="block min-w-0"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
+      >
+        {children}
+      </Popover.Trigger>
+      <Popover.Content
+        ref={contentRef}
+        placement="right"
+        offset={8}
+        // Hover-driven: no underlay over the trigger, no focus trap.
+        isNonModal
+        // Portaled content still bubbles through the React tree: keep its
+        // presses away from the frame row's click / double-click handlers.
         onMouseDown={stopPopoverPointerEvent}
         onClick={stopPopoverPointerEvent}
         onDoubleClick={stopPopoverPointerEvent}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
       >
-        <PopoverBody
-          callsign={callsign}
-          tracking={tracking ?? EMPTY_TRACKING_DATA}
-          logbookAnalysis={logbookAnalysis}
-          country={country ?? callsignInfo?.country}
-          countryZh={countryZh ?? callsignInfo?.countryZh}
-          countryEn={countryEn ?? callsignInfo?.countryEn}
-          countryCode={countryCode ?? callsignInfo?.countryCode}
-          flag={flag ?? callsignInfo?.flag}
-          directGrid={directGrid}
-          directGridLocation={directGridLocation}
-          state={state}
-          stateConfidence={stateConfidence}
-          loading={loading}
-        />
-      </PopoverContent>
+        <Popover.Arrow />
+        <Popover.Dialog aria-label={callsign}>
+          <PopoverBody
+            callsign={callsign}
+            tracking={tracking ?? EMPTY_TRACKING_DATA}
+            logbookAnalysis={logbookAnalysis}
+            country={country ?? callsignInfo?.country}
+            countryZh={countryZh ?? callsignInfo?.countryZh}
+            countryEn={countryEn ?? callsignInfo?.countryEn}
+            countryCode={countryCode ?? callsignInfo?.countryCode}
+            flag={flag ?? callsignInfo?.flag}
+            directGrid={directGrid}
+            directGridLocation={directGridLocation}
+            state={state}
+            stateConfidence={stateConfidence}
+            loading={loading}
+          />
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 };

@@ -110,9 +110,9 @@ export const RadioOperatorList: React.FC<RadioOperatorListProps> = ({ onCreateOp
               // 有操作权限，显示创建按钮
               <Button
                 onPress={onCreateOperator}
-                variant="bordered"
+                variant="outline"
                 size="md"
-                className="w-full border-2 border-dashed border-border-secondary hover:border-border-tertiary bg-transparent hover:bg-surface text-muted py-3"
+                className="h-auto w-full border-2 border-dashed border-border-secondary hover:border-border-tertiary bg-transparent hover:bg-surface text-muted py-3"
               >
                 <FontAwesomeIcon icon={faPlus} className="mr-2" />
                 {t('operator.createFirst')}
@@ -140,28 +140,30 @@ export const RadioOperatorList: React.FC<RadioOperatorListProps> = ({ onCreateOp
   return (
     <div className="space-y-4">
       {multiStreamRestriction && (
-        <Alert
-          color="warning"
-          variant="flat"
-          title={t('operator.standardFrequencyMultiStreamTitle')}
-          className="text-xs"
-        >
-          {t('operator.standardFrequencyMultiStreamDesc', {
-            mode: multiStreamRestriction.modeName,
-            frequency: formatFrequencyMHz(multiStreamRestriction.standardFrequency),
-          })}
+        <Alert status="warning" className="text-xs">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('operator.standardFrequencyMultiStreamTitle')}</Alert.Title>
+            <Alert.Description>
+              {t('operator.standardFrequencyMultiStreamDesc', {
+                mode: multiStreamRestriction.modeName,
+                frequency: formatFrequencyMHz(multiStreamRestriction.standardFrequency),
+              })}
+            </Alert.Description>
+          </Alert.Content>
         </Alert>
       )}
       {standardFrequencyWarning && (
-        <Alert
-          color="warning"
-          variant="flat"
-          title={t('operator.standardFrequencyMultiTxTitle')}
-          className="text-xs"
-        >
-          {t('operator.standardFrequencyMultiTxDesc', {
-            callsigns: standardFrequencyWarningCallsigns,
-          })}
+        <Alert status="warning" className="text-xs">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('operator.standardFrequencyMultiTxTitle')}</Alert.Title>
+            <Alert.Description>
+              {t('operator.standardFrequencyMultiTxDesc', {
+                callsigns: standardFrequencyWarningCallsigns,
+              })}
+            </Alert.Description>
+          </Alert.Content>
         </Alert>
       )}
       {operators.map((operator) => (

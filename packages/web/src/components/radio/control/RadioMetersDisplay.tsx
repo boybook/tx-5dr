@@ -3,16 +3,9 @@ import type { MeterData, MeterCapabilities } from '@tx5dr/contracts';
 import {
   Button,
   Card,
-  CardBody,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
   Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Progress,
+  ProgressBar,
   Tooltip,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -20,6 +13,7 @@ import { faBellSlash } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import { useBufferedMeterData } from '../../../hooks/useBufferedMeterData';
 import { TxVolumeGainControl } from './TxVolumeGainControl';
+import { useOutsidePressDismiss } from '../digital/useOutsidePressDismiss';
 
 const LEVEL_DBM_MIN_CARD_WIDTH = 580;
 
@@ -151,7 +145,7 @@ const Meter: React.FC<MeterProps> = ({
     if (alert) return 'danger';
     if (progressValue > 80) return 'warning';
     if (progressValue > 50) return 'success';
-    return 'primary';
+    return 'accent';
   };
 
   const isWarning = !alert && progressValue > 80;
@@ -182,18 +176,18 @@ const Meter: React.FC<MeterProps> = ({
           {(isTimeout || !readingAvailable) ? '--' : (renderDisplayValue ? renderDisplayValue() : <>{displayValue}{showUnit ? unit : ''}</>)}
         </span>
       </div>
-      <Progress
+      <ProgressBar
         value={progressValue}
         maxValue={100}
         color={getColor()}
         size="sm"
         aria-label={label}
-        classNames={{
-          base: 'max-w-full',
-          track: 'bg-default-hover dark:bg-default',
-          indicator: alert ? 'animate-pulse' : '',
-        }}
-      />
+        className="max-w-full"
+      >
+        <ProgressBar.Track className="bg-default-hover dark:bg-default">
+          <ProgressBar.Fill className={alert ? 'animate-pulse' : ''} />
+        </ProgressBar.Track>
+      </ProgressBar>
     </div>
   );
 };
@@ -287,6 +281,9 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
     }
   }, [enableAlcOverLimitPrompt, hasAlcPopoverInteraction, shouldForceAlcPopoverOpen, showAlc]);
 
+  const alcTriggerRef = React.useRef<HTMLDivElement | null>(null);
+  const alcPopoverRef = React.useRef<HTMLElement | null>(null);
+
   const handleAlcPopoverOpenChange = React.useCallback((open: boolean) => {
     if (!open) {
       if (shouldForceAlcPopoverOpen) {
@@ -303,6 +300,10 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
       setIsAlcPopoverOpen(true);
     }
   }, [hasAlcPopoverInteraction, isAlcOverLimit, shouldForceAlcPopoverOpen]);
+
+  // Non-modal popover: restore v2's "press outside closes" (still subject to the
+  // force-open rule in handleAlcPopoverOpenChange).
+  useOutsidePressDismiss(isAlcPopoverOpen, [alcTriggerRef, alcPopoverRef], () => handleAlcPopoverOpenChange(false));
 
   const handleConfirmSuppressAlcAutoPrompt = React.useCallback(() => {
     setAlcAutoPromptSuppressedForSession(true);
@@ -321,17 +322,15 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
     <>
     <Card
       ref={containerRef}
-      shadow="none"
       className={[
-        'w-full overflow-visible border transition-colors',
+        'w-full gap-0 overflow-visible border p-0 shadow-none transition-colors',
         isAlcOverLimit
           ? 'bg-danger-soft border-danger/60 dark:bg-danger/15'
           : 'bg-default-soft border-border dark:bg-default/50 dark:border-separator',
         className,
       ].filter(Boolean).join(' ')}
-      classNames={{ base: 'overflow-visible' }}
     >
-      <CardBody className="overflow-visible px-2 py-2 pt-1.5">
+      <Card.Content className="overflow-visible px-2 py-2 pt-1.5">
       <div className="flex items-center gap-2">
         {/* 第一个仪表：根据 PTT 状态动态切换 Level/Power */}
         {showLevelPower && (isPttActive ? (
@@ -409,30 +408,38 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
             <Popover
               isOpen={isAlcPopoverOpen}
               onOpenChange={handleAlcPopoverOpenChange}
-              placement="top"
-              offset={12}
             >
-              <PopoverTrigger>{alcMeter}</PopoverTrigger>
-              <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] p-0">
-                <div className="space-y-3 p-3">
+              <Popover.Trigger ref={alcTriggerRef} tabIndex={-1} className="flex min-w-0 flex-1">
+                {alcMeter}
+              </Popover.Trigger>
+              <Popover.Content
+                ref={alcPopoverRef}
+                placement="top"
+                offset={12}
+                // Opens on its own while transmitting: keep the page (PTT, other
+                // controls) usable instead of blocking it behind a modal underlay.
+                isNonModal
+                className="w-80 max-w-[calc(100vw-2rem)] p-0"
+              >
+                <Popover.Dialog aria-label={t('alcWarning.title')} className="space-y-3 p-3">
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="text-sm font-semibold text-danger">
                         {t('alcWarning.title')}
                       </div>
                       {!isAlcAutoPromptSuppressed && (
-                        <Tooltip content={t('alcWarning.suppressSessionTooltip')}>
+                        <Tooltip delay={0}>
                           <Button
                             isIconOnly
                             size="sm"
-                            variant="light"
-                            color="danger"
+                            variant="ghost"
                             className="-mr-1 -mt-1 h-6 w-6 min-w-[1.5rem] text-danger"
                             aria-label={t('alcWarning.suppressSessionLabel')}
                             onPress={() => setIsAlcSuppressConfirmOpen(true)}
                           >
                             <FontAwesomeIcon icon={faBellSlash} className="text-xs" />
                           </Button>
+                          <Tooltip.Content>{t('alcWarning.suppressSessionTooltip')}</Tooltip.Content>
                         </Tooltip>
                       )}
                     </div>
@@ -453,38 +460,40 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
                   <div className="text-[11px] text-muted/75">
                     {t('alcWarning.dismissHint')}
                   </div>
-                </div>
-              </PopoverContent>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           );
         })()}
       </div>
-      </CardBody>
+      </Card.Content>
     </Card>
-    <Modal
+    <Modal.Backdrop
       isOpen={isAlcSuppressConfirmOpen}
-      onClose={() => setIsAlcSuppressConfirmOpen(false)}
-      size="sm"
-      placement="center"
-      scrollBehavior="inside"
+      onOpenChange={(open) => { if (!open) setIsAlcSuppressConfirmOpen(false); }}
     >
-      <ModalContent>
-        <ModalHeader>{t('alcWarning.suppressConfirmTitle')}</ModalHeader>
-        <ModalBody>
-          <p className="text-sm text-foreground dark:text-muted/50">
-            {t('alcWarning.suppressConfirmDescription')}
-          </p>
-        </ModalBody>
-        <ModalFooter>
-          <Button variant="light" onPress={() => setIsAlcSuppressConfirmOpen(false)}>
-            {t('common:button.cancel')}
-          </Button>
-          <Button color="danger" onPress={handleConfirmSuppressAlcAutoPrompt}>
-            {t('common:button.confirm')}
-          </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+      <Modal.Container size="sm" placement="center" scroll="inside">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{t('alcWarning.suppressConfirmTitle')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body>
+            <p className="text-sm text-foreground dark:text-muted/50">
+              {t('alcWarning.suppressConfirmDescription')}
+            </p>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="ghost" onPress={() => setIsAlcSuppressConfirmOpen(false)}>
+              {t('common:button.cancel')}
+            </Button>
+            <Button variant="danger" onPress={handleConfirmSuppressAlcAutoPrompt}>
+              {t('common:button.confirm')}
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
     </>
   );
 };
