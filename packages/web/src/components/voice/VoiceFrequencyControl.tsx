@@ -949,12 +949,13 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
         {/* Voice frequency actions */}
         {canManageFrequencyPresets && !compact && (
           <div className="shrink-0">
+            {/* The card is default-soft, the same grey as v3's secondary/tertiary buttons: tint them like v2's flat buttons. */}
             <div className="grid gap-2 grid-cols-2">
               <Button
                 size="sm"
                 variant="secondary"
                 onPress={() => setIsAddPresetModalOpen(true)}
-                className="w-full h-auto min-h-8 whitespace-normal leading-tight"
+                className="w-full h-auto min-h-8 whitespace-normal leading-tight [--button-bg:var(--accent-soft)] [--button-bg-hover:var(--accent-soft-hover)] [--button-bg-pressed:var(--accent-soft-hover)]"
               >
                 {currentPresetForEdit ? t('frequency.editCurrentPreset') : t('frequency.addCurrentPreset')}
               </Button>
@@ -962,7 +963,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                 size="sm"
                 variant="tertiary"
                 onPress={handleOpenVoicePresetSettings}
-                className="w-full h-auto min-h-8 whitespace-normal leading-tight"
+                className="w-full h-auto min-h-8 whitespace-normal leading-tight [--button-bg:color-mix(in_oklab,var(--default-foreground)_8%,transparent)] [--button-bg-hover:color-mix(in_oklab,var(--default-foreground)_12%,transparent)] [--button-bg-pressed:color-mix(in_oklab,var(--default-foreground)_12%,transparent)]"
               >
                 {t('frequency.managePresets')}
               </Button>
