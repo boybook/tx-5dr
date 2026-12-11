@@ -43,6 +43,7 @@ import {
   type UpdateQSORequest,
   type CreateQSORequest,
   type QSORecord,
+  getGridBounds,
 } from '@tx5dr/contracts';
 import { DigitalRadioEngine } from '../DigitalRadioEngine.js';
 import { ConfigManager } from '../config/config-manager.js';
@@ -52,6 +53,7 @@ import { requireRole, requireExistingLogbookAccess } from '../auth/authPlugin.js
 import { AuthManager } from '../auth/AuthManager.js';
 import { normalizeCallsign } from '../utils/callsign.js';
 import { registerIncompleteQsoRoutes } from './incompleteQsoRoutes.js';
+import { getStationInfoForRequest } from './station.js';
 import { detectLogImportFormat, normalizeImportText } from '../log/logImportUtils.js';
 import { safeBackupErrorMessage } from '../log/backup/AdifBackupService.js';
 
@@ -1101,7 +1103,8 @@ export async function logbookRoutes(fastify: FastifyInstance) {
         orderDirection: 'desc',
       });
 
-      const stationInfo = ConfigManager.getInstance().getStationInfo();
+      // The globe's home point must not reveal a position the requester may not see.
+      const stationInfo = getStationInfoForRequest(request);
       const requestedOperator = options.operatorId
         ? digitalRadioEngine.operatorManager.getOperator(options.operatorId)
         : undefined;
@@ -1134,13 +1137,13 @@ export async function logbookRoutes(fastify: FastifyInstance) {
       }
 
       if (!home && stationInfo.qth?.grid) {
-        const coords = gridToCoordinates(stationInfo.qth.grid);
-        if (coords) {
+        const bounds = getGridBounds(stationInfo.qth.grid);
+        if (bounds) {
           home = {
             source: 'station_grid',
             grid: stationInfo.qth.grid,
-            latitude: coords.lat,
-            longitude: coords.lon,
+            latitude: bounds.centerLat,
+            longitude: bounds.centerLon,
           };
         }
       }

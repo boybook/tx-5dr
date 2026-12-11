@@ -47,11 +47,16 @@ interface SettingsSectionProps {
   title?: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * Put the content straight under the label, without the card: for a single control
+   * that draws its own border, such as a text area, which a card would only box twice.
+   */
+  bare?: boolean;
   children: React.ReactNode;
 }
 
 /** A labelled group: the label sits above one bordered card of rows. */
-export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, description, actions, children }) => (
+export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, description, actions, bare, children }) => (
   <section className="flex flex-col gap-2">
     {(title || description || actions) && (
       <div className="flex flex-col gap-2 px-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
@@ -62,9 +67,11 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, descrip
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
     )}
-    <div className="divide-y divide-separator rounded-2xl border border-separator bg-surface">
-      {children}
-    </div>
+    {bare ? children : (
+      <div className="divide-y divide-separator rounded-2xl border border-separator bg-surface">
+        {children}
+      </div>
+    )}
   </section>
 );
 
