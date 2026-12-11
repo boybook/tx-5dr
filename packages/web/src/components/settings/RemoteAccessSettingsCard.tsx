@@ -119,7 +119,8 @@ export function RemoteAccessSettingsCard({
           {network?.runtimeManagement === 'external' && (
             <Alert className="mt-3">
               <Alert.Indicator />
-              <Alert.Content>
+              {/* Centre the first 16px line on the 24px indicator. */}
+              <Alert.Content className="py-1">
                 <Alert.Description className="text-xs">
                   {t(supportsLocalOnly ? 'system.remoteAccessExternalManaged' : 'system.remoteAccessServerManaged')}
                 </Alert.Description>

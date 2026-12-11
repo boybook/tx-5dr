@@ -209,7 +209,8 @@ export const PluginIntroCard: React.FC<PluginIntroCardProps> = ({ plugin, data, 
         {explanation && (
           <Alert status={usage.state === 'pending' ? 'warning' : 'danger'} className="py-2">
             <Alert.Indicator />
-            <Alert.Content>
+            {/* The indicator is 24px tall and the alert aligns to the top: pad the 16px line to centre it. */}
+            <Alert.Content className="py-1">
               <Alert.Description className="text-xs">{explanation}</Alert.Description>
             </Alert.Content>
           </Alert>
