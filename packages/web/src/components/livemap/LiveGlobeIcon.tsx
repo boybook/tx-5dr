@@ -9,7 +9,7 @@ import { GLOBE_ICON_LAND_BASE64, GLOBE_ICON_LAND_HEIGHT, GLOBE_ICON_LAND_WIDTH }
  * turn behind the flat face.
  *
  * It always turns slowly, as the Earth does: west to east, so the land moves to
- * the right. On top of that it spins once when the page first shows it, and a
+ * the right; faster over open ocean, so the face is not blank for long. On top of that it spins once when the page first shows it, and a
  * further quarter turn while `active` (hover), undone when not. With reduced
  * motion it stays still.
  */
@@ -21,10 +21,19 @@ const HOME_LONGITUDE = 100;
 const TILT = (12 * Math.PI) / 180;
 /** Solid rim, as a share of the radius: a bold outline that holds the disc at 12 px. */
 const RIM = 0.2;
-/** The slow turn: once round in a minute. */
+/** The slow turn over land: once round in about a minute. */
 const SPIN_DEGREES_PER_SECOND = 6;
-/** While only the slow turn runs, about this many frames a second are plenty. */
-const IDLE_FRAME_MS = 50;
+/**
+ * Over open ocean the face is nearly blank, so the slow turn speeds up there, by
+ * up to this many times as fast when no land is in view (the middle of the Pacific).
+ */
+const SPIN_OCEAN_BOOST = 2.5;
+/**
+ * While only the slow turn runs, redraw once it has moved this share of a device
+ * pixel at the centre, and no more often than MIN_IDLE_MS: a few times a second.
+ */
+const IDLE_REDRAW_PIXEL = 1 / 8;
+const MIN_IDLE_MS = 40;
 const ACTIVE_TURN = 110;
 const ACTIVE_MS = 700;
 const INTRO_MS = 1600;
@@ -77,6 +86,57 @@ function isLand(cells: Uint8Array, lon: number, lat: number): boolean {
   return cells[row * W + column] === 1;
 }
 
+/**
+ * Land in view per 5 degrees of facing longitude, scaled from the emptiest view (0,
+ * the middle of the Pacific, where the rim still shows some coast) to the fullest (1).
+ */
+const FACING_BIN_DEGREES = 5;
+let landInView: Float32Array | null = null;
+function getLandInView(): Float32Array {
+  if (!landInView) {
+    const cells = getLandCells();
+    const bins = 360 / FACING_BIN_DEGREES;
+    const steps = 24;
+    const toDegrees = 180 / Math.PI;
+    const cosTilt = Math.cos(TILT);
+    const sinTilt = Math.sin(TILT);
+    const shares = new Float32Array(bins);
+    for (let bin = 0; bin < bins; bin += 1) {
+      let land = 0;
+      let all = 0;
+      for (let iy = 0; iy < steps; iy += 1) {
+        for (let ix = 0; ix < steps; ix += 1) {
+          const x = ((ix + 0.5) / steps) * 2 - 1;
+          const y = ((iy + 0.5) / steps) * 2 - 1;
+          const r2 = x * x + y * y;
+          if (r2 > 1) continue;
+          const z = Math.sqrt(1 - r2);
+          const lat = Math.asin(y * cosTilt + z * sinTilt) * toDegrees;
+          const lon = bin * FACING_BIN_DEGREES + Math.atan2(x, -y * sinTilt + z * cosTilt) * toDegrees;
+          all += 1;
+          if (isLand(cells, lon, lat)) land += 1;
+        }
+      }
+      shares[bin] = land / all;
+    }
+    const most = Math.max(...shares);
+    const least = Math.min(...shares);
+    landInView = shares.map((share) => (share - least) / (most - least || 1));
+  }
+  return landInView;
+}
+
+/** Slow-turn speed facing a longitude: faster the less land is in view. */
+export function spinSpeedAt(longitude: number): number {
+  const table = getLandInView();
+  const position = ((((longitude % 360) + 360) % 360) / FACING_BIN_DEGREES);
+  const index = Math.floor(position);
+  const t = position - index;
+  const land = table[index % table.length] * (1 - t) + table[(index + 1) % table.length] * t;
+  const empty = 1 - land;
+  return SPIN_DEGREES_PER_SECOND * (1 + SPIN_OCEAN_BOOST * empty * empty);
+}
+
 /** Any CSS colour (oklch included) as RGB, through a one-pixel canvas. */
 function resolveColor(color: string): [number, number, number] {
   const canvas = document.createElement('canvas');
@@ -92,50 +152,85 @@ function resolveColor(color: string): [number, number, number] {
 
 const SUPERSAMPLE = 3;
 
-function drawGlobe(canvas: HTMLCanvasElement, centerLongitude: number, rgb: [number, number, number]) {
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const { width, height } = canvas;
-  const image = context.createImageData(width, height);
-  const mask = getLandCells();
+/**
+ * Draws the icon at one canvas size. Turning only shifts longitude (the tilt is
+ * fixed), so each sample's row in the land mask and its column offset from the
+ * facing meridian are worked out once; a frame is then table lookups, no
+ * trigonometry and no allocation.
+ */
+interface GlobeRenderer {
+  draw(context: CanvasRenderingContext2D, centerLongitude: number, rgb: readonly [number, number, number]): void;
+}
+
+function createGlobeRenderer(width: number, height: number): GlobeRenderer {
   const radius = Math.min(width, height) / 2;
   const cosTilt = Math.cos(TILT);
   const sinTilt = Math.sin(TILT);
-  const samples = SUPERSAMPLE * SUPERSAMPLE;
   const toDegrees = 180 / Math.PI;
   const rimInner = (1 - Math.max(RIM, 2 / radius)) ** 2;
+  const samplesPerPixel = SUPERSAMPLE * SUPERSAMPLE;
 
+  const pixels: number[] = [];
+  const rimHits: number[] = [];
+  const starts: number[] = [0];
+  const rows: number[] = [];
+  const columns: number[] = [];
   for (let py = 0; py < height; py += 1) {
     for (let px = 0; px < width; px += 1) {
-      let hits = 0;
+      let rim = 0;
+      let inDisc = false;
       for (let sy = 0; sy < SUPERSAMPLE; sy += 1) {
         for (let sx = 0; sx < SUPERSAMPLE; sx += 1) {
           const x = (px + (sx + 0.5) / SUPERSAMPLE - width / 2) / radius;
           const y = -(py + (sy + 0.5) / SUPERSAMPLE - height / 2) / radius;
           const r2 = x * x + y * y;
           if (r2 > 1) continue;
+          inDisc = true;
           if (r2 >= rimInner) {
-            hits += 1;
+            rim += 1;
             continue;
           }
           const z = Math.sqrt(1 - r2);
-          // View space to Earth: undo the tilt about the x axis, then the turn.
-          const wy = y * cosTilt + z * sinTilt;
-          const wz = -y * sinTilt + z * cosTilt;
-          const lat = Math.asin(Math.max(-1, Math.min(1, wy))) * toDegrees;
-          const lon = centerLongitude + Math.atan2(x, wz) * toDegrees;
-          if (isLand(mask, lon, lat)) hits += 1;
+          // View space to Earth: undo the tilt about the x axis; the turn is added per frame.
+          const lat = Math.asin(Math.max(-1, Math.min(1, y * cosTilt + z * sinTilt))) * toDegrees;
+          const lonOffset = Math.atan2(x, -y * sinTilt + z * cosTilt) * toDegrees;
+          rows.push(Math.min(H - 1, Math.max(0, Math.floor(((90 - lat) / 180) * H))) * W);
+          columns.push((lonOffset / 360) * W);
         }
       }
-      if (hits === 0) continue;
-      const offset = (py * width + px) * 4;
-      image.data[offset] = rgb[0];
-      image.data[offset + 1] = rgb[1];
-      image.data[offset + 2] = rgb[2];
-      image.data[offset + 3] = (hits / samples) * 255;
+      if (!inDisc) continue;
+      pixels.push((py * width + px) * 4);
+      rimHits.push(rim);
+      starts.push(rows.length);
     }
   }
-  context.putImageData(image, 0, 0);
+  const pixelOffsets = Int32Array.from(pixels);
+  const rimCounts = Uint8Array.from(rimHits);
+  const sampleStarts = Int32Array.from(starts);
+  const sampleRows = Int32Array.from(rows);
+  const sampleColumns = Float32Array.from(columns);
+  const image = new ImageData(width, height);
+  const data = image.data;
+  const cells = getLandCells();
+
+  return {
+    draw(context, centerLongitude, rgb) {
+      const base = (((centerLongitude + 180) % 360) + 360) % 360 / 360 * W;
+      for (let p = 0; p < pixelOffsets.length; p += 1) {
+        let hits = rimCounts[p];
+        for (let k = sampleStarts[p]; k < sampleStarts[p + 1]; k += 1) {
+          // W is a power of two: the mask wraps east and west.
+          hits += cells[sampleRows[k] + (Math.floor(base + sampleColumns[k]) & (W - 1))];
+        }
+        const offset = pixelOffsets[p];
+        data[offset] = rgb[0];
+        data[offset + 1] = rgb[1];
+        data[offset + 2] = rgb[2];
+        data[offset + 3] = (hits * 255) / samplesPerPixel;
+      }
+      context.putImageData(image, 0, 0);
+    },
+  };
 }
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -171,60 +266,113 @@ export const LiveGlobeIcon: React.FC<LiveGlobeIconProps> = ({ size = 12, active 
   const reducedMotion = typeof window !== 'undefined'
     && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+  const rendererRef = useRef<GlobeRenderer | null>(null);
+  /** Wakes the drawing loop for an animated turn; set while the loop runs. */
+  const wakeRef = useRef<(() => void) | null>(null);
+
   const draw = (angle: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
     colorRef.current ??= resolveColor(getComputedStyle(canvas).color);
-    drawGlobe(canvas, angle, colorRef.current);
+    rendererRef.current ??= createGlobeRenderer(canvas.width, canvas.height);
+    rendererRef.current.draw(context, angle, colorRef.current);
   };
 
   /** Animate the extra turn to `to` from wherever it is now. */
   const turnTo = (to: number, duration: number, ease: (t: number) => number) => {
     if (reducedMotion) return;
     turnRef.current = { from: offsetRef.current, to, start: performance.now(), duration, ease };
+    wakeRef.current?.();
   };
 
-  // Size the canvas for the display and keep drawing: every frame while a turn
-  // animates, a few times a second for the slow turn alone. The browser stops the
-  // loop in a hidden tab. The theme can change at any time; the colour is re-read.
+  // Size the canvas for the display and keep it turning: every frame while a turn
+  // animates, otherwise on a timer only as often as the slow turn moves a fraction of
+  // a pixel. Nothing runs while the page is hidden. The colour follows the theme.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ratio = Math.min(3, window.devicePixelRatio || 1);
     canvas.width = Math.round(size * ratio);
     canvas.height = Math.round(size * ratio);
+    rendererRef.current = null;
+
+    let drift = 0;
+    let lastTick = performance.now();
+    let lastDrawnAngle = Number.NaN;
+    let frame = 0;
+    let timer = 0;
+    const angle = () => HOME_LONGITUDE - drift + offsetRef.current;
+    // Degrees the centre moves per device pixel: the face spans 180 degrees across its width.
+    const redrawDegrees = (180 / canvas.width) * IDLE_REDRAW_PIXEL;
+
     const observer = new MutationObserver(() => {
       colorRef.current = null;
-      if (reducedMotion) draw(HOME_LONGITUDE + offsetRef.current);
+      draw(angle());
     });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
 
     if (reducedMotion) {
       draw(HOME_LONGITUDE);
       return () => observer.disconnect();
     }
 
-    const origin = performance.now();
-    let lastDrawn = -Infinity;
-    let frame = 0;
-    const loop = (now: number) => {
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      frame = 0;
+      timer = 0;
+    };
+    const tick = () => {
+      frame = 0;
+      timer = 0;
+      const now = performance.now();
+      // Back from a pause, pick up where it was rather than leap.
+      const elapsed = Math.min(100, now - lastTick) / 1000;
+      lastTick = now;
+      const speed = spinSpeedAt(angle());
+      drift += speed * elapsed;
       const turn = turnRef.current;
       if (turn) {
         const t = Math.min(1, (now - turn.start) / turn.duration);
         offsetRef.current = turn.from + (turn.to - turn.from) * turn.ease(t);
         if (t >= 1) turnRef.current = null;
       }
-      if (turn || now - lastDrawn >= IDLE_FRAME_MS) {
-        lastDrawn = now;
-        const drift = ((now - origin) / 1000) * SPIN_DEGREES_PER_SECOND;
-        draw(HOME_LONGITUDE - drift + offsetRef.current);
+      const current = angle();
+      // A timer that fires a little early still counts as having moved far enough.
+      if (turn || !(Math.abs(current - lastDrawnAngle) < redrawDegrees * 0.8)) {
+        lastDrawnAngle = current;
+        draw(current);
       }
-      frame = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      if (turnRef.current) {
+        frame = requestAnimationFrame(tick);
+      } else {
+        timer = window.setTimeout(tick, Math.max(MIN_IDLE_MS, (redrawDegrees / speed) * 1000));
+      }
     };
-    frame = requestAnimationFrame(loop);
+    const wake = () => {
+      if (document.hidden) return;
+      stop();
+      lastTick = Math.max(lastTick, performance.now() - 100);
+      frame = requestAnimationFrame(tick);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        lastTick = performance.now();
+        wake();
+      }
+    };
+    wakeRef.current = wake;
+    document.addEventListener('visibilitychange', onVisibility);
+    wake();
     return () => {
+      wakeRef.current = null;
+      document.removeEventListener('visibilitychange', onVisibility);
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      stop();
     };
     // draw and the refs are stable for the life of the canvas.
   }, [size, reducedMotion]);

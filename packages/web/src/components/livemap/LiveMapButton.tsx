@@ -1,80 +1,102 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faArrowUpRightFromSquare,
-  faSatelliteDish,
-  faTowerBroadcast,
-  faUserGroup,
-  faWaveSquare,
-  type IconDefinition,
-} from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import { UserRole } from '@tx5dr/contracts';
 import { useHasMinRole } from '../../store/authStore';
+import { useOperators, useSlotPacks, useStationInfo } from '../../store/radioStore';
 import { openLiveMapWindow } from '../../utils/windowManager';
-import { GLOBE_BACKDROP_CLASS } from '../globe/globeStyles';
 import { LiveGlobeIcon } from './LiveGlobeIcon';
+import { listQsosInProgress, summarizeLatestSlot } from './liveMapSummary';
 
 /** Operators and administrators only, as the map's feed is. */
 export function useCanOpenLiveMap(): boolean {
   return useHasMinRole(UserRole.OPERATOR);
 }
 
-interface Feature {
-  icon: IconDefinition;
-  /** Icon chip colours, as on the map's own layers. */
-  tone: string;
-  label: string;
-  hint: string;
+/** Rows of QSOs listed before the rest are summed up as "+N". */
+const MAX_QSO_ROWS = 3;
+
+function formatUtcTime(ms: number): string {
+  return new Date(ms).toISOString().slice(11, 19);
 }
 
-/** What the map shows, at a glance: a title strip with the Earth turning, then four tiles. */
+const Stat: React.FC<{ value: React.ReactNode; label: React.ReactNode }> = ({ value, label }) => (
+  <div className="min-w-0 rounded-lg bg-default/60 px-2 py-1.5">
+    <div className="truncate font-mono text-sm font-semibold tabular-nums text-foreground">{value}</div>
+    <div className="truncate text-[10px] text-muted">{label}</div>
+  </div>
+);
+
+/**
+ * What the map would show now, from what this window already has: the latest
+ * slot's decodes and the QSOs under way. Reception reports live only in the
+ * map's own feed, so they are left to the map.
+ */
 const LiveMapCard: React.FC = () => {
-  const { t } = useTranslation('logbook');
-  const features: Feature[] = [
-    { icon: faTowerBroadcast, tone: 'bg-sky-500/15 text-sky-500', label: t('liveMap.card.heard'), hint: t('liveMap.card.heardHint') },
-    { icon: faSatelliteDish, tone: 'bg-emerald-500/15 text-emerald-500', label: t('liveMap.card.reception'), hint: t('liveMap.card.receptionHint') },
-    { icon: faWaveSquare, tone: 'bg-orange-500/15 text-orange-500', label: t('liveMap.card.qso'), hint: t('liveMap.card.qsoHint') },
-    { icon: faUserGroup, tone: 'bg-violet-500/15 text-violet-500', label: t('liveMap.card.lens'), hint: t('liveMap.card.lensHint') },
-  ];
+  const { t, i18n } = useTranslation('logbook');
+  const { state: slots } = useSlotPacks();
+  const { operators } = useOperators();
+  const stationInfo = useStationInfo();
+  const myGrid = stationInfo?.qth?.grid || operators[0]?.context.myGrid || null;
+  const slot = useMemo(() => summarizeLatestSlot(slots.slotPacks, myGrid), [slots.slotPacks, myGrid]);
+  const qsos = useMemo(() => listQsosInProgress(operators), [operators]);
+  const number = new Intl.NumberFormat(i18n.language);
 
   return (
-    <div className="w-72 overflow-hidden rounded-xl">
-      <div className={`relative flex items-center gap-3 px-3 py-3 ${GLOBE_BACKDROP_CLASS}`}>
-        <div className="rounded-full bg-sky-400/10 p-1">
-          <LiveGlobeIcon size={40} active className="text-sky-400" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-white">{t('liveMap.title')}</span>
-            <span className="flex items-center gap-1 rounded-full bg-emerald-400/15 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-emerald-300">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              </span>
-              {t('liveMap.card.live')}
-            </span>
-          </div>
-          <p className="mt-0.5 text-[11px] leading-snug text-white/60">{t('liveMap.card.tagline')}</p>
-        </div>
+    <div className="flex w-72 flex-col gap-2.5 p-3">
+      <div className="flex items-center gap-2">
+        <LiveGlobeIcon size={14} className="text-accent" />
+        <span className="text-sm font-semibold text-foreground">{t('liveMap.title')}</span>
+        <span className="ml-auto flex items-center gap-1 text-[11px] text-muted">
+          <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-[10px]" />
+          {t('liveMap.card.openHint')}
+        </span>
       </div>
-      <div className="grid grid-cols-2 gap-1.5 p-2">
-        {features.map(({ icon, tone, label, hint }) => (
-          <div key={label} className="flex flex-col gap-1.5 rounded-lg bg-default/60 p-2">
-            <span className={`flex h-6 w-6 items-center justify-center rounded-md ${tone}`}>
-              <FontAwesomeIcon icon={icon} className="text-[11px]" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-medium leading-tight text-foreground">{label}</div>
-              <div className="mt-0.5 text-[10px] leading-tight text-muted">{hint}</div>
-            </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-baseline justify-between text-[11px] text-muted">
+          <span>{t('liveMap.card.latestSlot')}</span>
+          {slot && <span className="font-mono tabular-nums">{formatUtcTime(slot.startMs)} UTC</span>}
+        </div>
+        {slot ? (
+          <div className="grid grid-cols-3 gap-1.5">
+            <Stat value={number.format(slot.stations)} label={t('liveMap.card.stations')} />
+            <Stat
+              value={slot.farthest ? `${number.format(slot.farthest.km)} km` : '-'}
+              label={slot.farthest ? `${t('liveMap.card.farthest')} · ${slot.farthest.callsign}` : t('liveMap.card.farthest')}
+            />
+            <Stat value={number.format(slot.newDxcc)} label={t('liveMap.card.newDxcc')} />
           </div>
-        ))}
+        ) : (
+          <div className="rounded-lg bg-default/60 px-2 py-2 text-xs text-muted">{t('liveMap.card.noDecodes')}</div>
+        )}
       </div>
-      <div className="flex items-center justify-center gap-1.5 border-t border-separator px-3 py-1.5 text-[11px] text-muted">
-        <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-[10px]" />
-        {t('liveMap.card.openHint')}
+
+      <div className="flex flex-col gap-1.5">
+        <div className="text-[11px] text-muted">{t('liveMap.card.inProgress')}</div>
+        {qsos.length > 0 ? (
+          <div className="flex flex-col gap-1">
+            {qsos.slice(0, MAX_QSO_ROWS).map((qso) => (
+              <div key={qso.operatorId} className="flex items-center gap-2 rounded-lg bg-default/60 px-2 py-1.5 font-mono text-xs">
+                <span
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${qso.transmitting ? 'bg-danger' : 'bg-muted/50'}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-muted">{qso.myCall}</span>
+                <FontAwesomeIcon icon={faArrowRight} className="shrink-0 text-[9px] text-muted/70" />
+                <span className="truncate font-semibold text-foreground">{qso.targetCall}</span>
+                {qso.step && <span className="ml-auto shrink-0 text-[10px] text-muted">{qso.step}</span>}
+              </div>
+            ))}
+            {qsos.length > MAX_QSO_ROWS && (
+              <div className="px-2 text-[11px] text-muted">+{qsos.length - MAX_QSO_ROWS}</div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-lg bg-default/60 px-2 py-2 text-xs text-muted">{t('liveMap.card.noQso')}</div>
+        )}
       </div>
     </div>
   );
@@ -87,8 +109,8 @@ interface LiveMapButtonProps {
 
 /**
  * The main window's entry to the live map, after the station tag: the map is
- * the station's view, shared by all its operators. Its Earth turns once when the
- * page opens and on hover, and a card says what the map shows.
+ * the station's view, shared by all its operators. Its Earth turns slowly, and a
+ * card on hover gives the numbers behind it.
  */
 export const LiveMapButton: React.FC<LiveMapButtonProps> = ({ joined = false }) => {
   const { t } = useTranslation('logbook');
