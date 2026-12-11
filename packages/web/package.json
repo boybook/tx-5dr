@@ -7,7 +7,9 @@
     "dev": "vite",
     "preview": "vite preview",
     "lint": "eslint src/**/*.{ts,tsx}",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "visual:capture": "node scripts/visual-baseline.mjs capture",
+    "visual:compare": "node scripts/visual-baseline.mjs compare"
   },
   "dependencies": {
     "@casl/ability": "^6.8.0",
@@ -50,6 +52,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^8.57.1",
     "jsdom": "^26.1.0",
+    "playwright-core": "^1.65.2",
     "typescript": "^5.8.3",
     "vite": "^6.4.6",
     "vitest": "^4.1.12"

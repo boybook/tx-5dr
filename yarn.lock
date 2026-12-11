@@ -5915,6 +5915,7 @@ __metadata:
     framer-motion: "npm:^12.15.0"
     i18next: "npm:^25.9.0"
     jsdom: "npm:^26.1.0"
+    playwright-core: "npm:^1.65.2"
     postcss: "npm:^8.5.3"
     qrcode.react: "npm:^4.2.0"
     react: "npm:^18.2.0"
@@ -10611,6 +10612,15 @@ __metadata:
   version: 4.0.7
   resolution: "pirates@npm:4.0.7"
   checksum: 10c0/a51f108dd811beb779d58a76864bbd49e239fa40c7984cd11596c75a121a8cc789f1c8971d8bb15f0dbf9d48b76c05bb62fcbce840f89b688c0fa64b37e8478a
+  languageName: node
+  linkType: hard
+
+"playwright-core@npm:^1.65.2":
+  version: 1.65.2
+  resolution: "playwright-core@npm:1.65.2"
+  bin:
+    playwright-core: cli.js
+  checksum: 10c0/046623f10fcc617d85c363e0d5279bac2dba6929fe168c9ef468ca9a19acded9bb9dcb3281750820446ca2c247d89bcb224e2e6fc522187079d177e0ecf94fef
   languageName: node
   linkType: hard
 

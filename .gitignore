@@ -140,3 +140,6 @@ resources/bin/*/
 
 # Per-developer Claude Code permissions
 .claude/settings.local.json
+
+# Visual baseline captures (packages/web/scripts/visual-baseline.mjs)
+packages/web/.visual/
