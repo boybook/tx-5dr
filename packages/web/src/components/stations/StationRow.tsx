@@ -1,14 +1,5 @@
 import React from 'react';
-import {
-  Button,
-  Chip,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-  Spinner,
-  Tooltip,
-} from '@heroui/react';
+import { Button, Chip, Dropdown, Label, Spinner, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faEllipsisVertical, faLock, faPen, faTrashCan } from '@fortawesome/free-solid-svg-icons';
@@ -51,87 +42,81 @@ export const StationRow: React.FC<StationRowProps> = ({
     <div className="flex flex-col gap-3 px-4 py-3.5">
       <div className="flex items-center gap-3">
         <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-medium transition-colors duration-200 ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors duration-200 ${
             isOpen ? 'bg-accent text-accent-foreground' : 'bg-default text-muted'
           }`}
         >
-          <FontAwesomeIcon icon={icon} className="text-small" />
+          <FontAwesomeIcon icon={icon} className="text-sm" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="truncate text-small font-semibold text-foreground">{title}</span>
+            <span className="truncate text-sm font-semibold text-foreground">{title}</span>
             {isOpen && (
-              <Chip size="sm" variant="dot" color="success" classNames={{ base: 'h-5 border-1', content: 'text-tiny' }}>
-                {t('badge.open')}
+              <Chip size="sm" variant="soft" color="success" className="gap-1">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
+                <Chip.Label>{t('badge.open')}</Chip.Label>
               </Chip>
             )}
             {!isOpen && isLastUsed && (
-              <Chip size="sm" variant="flat" classNames={{ base: 'h-5', content: 'text-tiny' }}>
-                {t('badge.lastUsed')}
+              <Chip size="sm" variant="soft">
+                <Chip.Label>{t('badge.lastUsed')}</Chip.Label>
               </Chip>
             )}
             {status && (
-              <Chip
-                size="sm"
-                variant="flat"
-                color={status.color}
-                startContent={status.loading ? <Spinner size="sm" color="current" classNames={{ wrapper: 'h-3 w-3' }} /> : undefined}
-                classNames={{ base: 'h-5 gap-1', content: 'text-tiny' }}
-              >
-                {status.label}
+              <Chip size="sm" variant="soft" color={status.color} className="gap-1">
+                {status.loading && <Spinner size="sm" color="current" className="size-3" />}
+                <Chip.Label>{status.label}</Chip.Label>
               </Chip>
             )}
             {pinned && (
-              <Tooltip content={t('badge.pinned')} size="sm" delay={300}>
-                <span className="text-tiny text-muted/75" aria-label={t('badge.pinned')}>
-                  <FontAwesomeIcon icon={faLock} />
-                </span>
+              <Tooltip delay={300}>
+                <Tooltip.Trigger aria-label={t('badge.pinned')}>
+                  <span className="text-xs text-muted/75">
+                    <FontAwesomeIcon icon={faLock} />
+                  </span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>{t('badge.pinned')}</Tooltip.Content>
               </Tooltip>
             )}
           </div>
-          <p className={`mt-0.5 truncate text-tiny text-muted ${monospaceSubtitle ? 'font-mono' : ''}`} title={subtitle}>
+          <p className={`mt-0.5 truncate text-xs text-muted ${monospaceSubtitle ? 'font-mono' : ''}`} title={subtitle}>
             {subtitle}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            size="sm"
-            color="primary"
-            variant={isOpen ? 'flat' : 'solid'}
-            isLoading={busy}
-            onPress={onOpen}
-          >
+          <Button size="sm" variant={isOpen ? 'secondary' : 'primary'} isPending={busy} onPress={onOpen}>
+            {busy && <Spinner size="sm" color="current" />}
             {isOpen ? t('actions.focus') : t('actions.open')}
           </Button>
           {(onEdit || onRemove) && (
-            <Dropdown placement="bottom-end">
-              <DropdownTrigger>
-                <Button isIconOnly size="sm" variant="light" aria-label={t('actions.more')}>
+            <Dropdown>
+              <Dropdown.Trigger>
+                <Button isIconOnly size="sm" variant="ghost" aria-label={t('actions.more')}>
                   <FontAwesomeIcon icon={faEllipsisVertical} className="text-muted" />
                 </Button>
-              </DropdownTrigger>
-              <DropdownMenu
-                aria-label={t('actions.more')}
-                items={[
-                  ...(onEdit ? [{ key: 'edit', label: t('actions.edit'), icon: faPen, danger: false }] : []),
-                  ...(onRemove ? [{ key: 'remove', label: t('actions.remove'), icon: faTrashCan, danger: true }] : []),
-                ]}
-                onAction={(key) => {
-                  if (key === 'edit') onEdit?.();
-                  if (key === 'remove') onRemove?.();
-                }}
-              >
-                {(item) => (
-                  <DropdownItem
-                    key={item.key}
-                    className={item.danger ? 'text-danger' : undefined}
-                    color={item.danger ? 'danger' : 'default'}
-                    startContent={<FontAwesomeIcon icon={item.icon} className={item.danger ? 'w-4' : 'w-4 text-muted'} />}
-                  >
-                    {item.label}
-                  </DropdownItem>
-                )}
-              </DropdownMenu>
+              </Dropdown.Trigger>
+              <Dropdown.Popover placement="bottom end">
+                <Dropdown.Menu
+                  aria-label={t('actions.more')}
+                  onAction={(key) => {
+                    if (key === 'edit') onEdit?.();
+                    if (key === 'remove') onRemove?.();
+                  }}
+                >
+                  {onEdit ? (
+                    <Dropdown.Item id="edit" textValue={t('actions.edit')}>
+                      <FontAwesomeIcon icon={faPen} className="w-4 text-muted" />
+                      <Label>{t('actions.edit')}</Label>
+                    </Dropdown.Item>
+                  ) : null}
+                  {onRemove ? (
+                    <Dropdown.Item id="remove" textValue={t('actions.remove')} variant="danger">
+                      <FontAwesomeIcon icon={faTrashCan} className="w-4" />
+                      <Label>{t('actions.remove')}</Label>
+                    </Dropdown.Item>
+                  ) : null}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
             </Dropdown>
           )}
         </div>

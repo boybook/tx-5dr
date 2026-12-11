@@ -3,12 +3,13 @@ import {
   Alert,
   Button,
   Checkbox,
-  Input,
+  Description,
+  FieldError,
+  InputGroup,
+  Label,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
+  Spinner,
+  TextField,
 } from '@heroui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -93,59 +94,63 @@ export const StationEditorModal: React.FC<StationEditorModalProps> = ({ isOpen, 
     : null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} placement="center" backdrop="blur" size="lg" scrollBehavior="inside">
-      <ModalContent>
-        {() => (
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => !open && onClose()} variant="blur">
+      <Modal.Container placement="center" size="lg" scroll="inside">
+        <Modal.Dialog>
           <form
             onSubmit={(event) => {
               event.preventDefault();
               void save();
             }}
           >
-            <ModalHeader className="flex flex-col gap-1">
-              {initial?.id ? t('editor.editTitle') : t('editor.addTitle')}
-            </ModalHeader>
-            <ModalBody className="gap-5">
-              <Input
-                autoFocus={!initial?.id}
-                label={t('editor.label')}
-                labelPlacement="outside"
-                placeholder={t('editor.labelPlaceholder')}
-                variant="bordered"
-                value={label}
-                maxLength={80}
-                onValueChange={setLabel}
-                startContent={<FontAwesomeIcon icon={faTag} className="text-small text-muted/75" />}
-              />
-              <div className="flex items-end gap-2">
-                <Input
+            <Modal.Header>
+              <Modal.Heading>{initial?.id ? t('editor.editTitle') : t('editor.addTitle')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-5">
+              <TextField autoFocus={!initial?.id} value={label} maxLength={80} onChange={setLabel}>
+                <Label>{t('editor.label')}</Label>
+                <InputGroup>
+                  <InputGroup.Prefix>
+                    <FontAwesomeIcon icon={faTag} className="text-sm text-muted/75" />
+                  </InputGroup.Prefix>
+                  <InputGroup.Input placeholder={t('editor.labelPlaceholder')} />
+                </InputGroup>
+              </TextField>
+              <div className="flex items-start gap-2">
+                <TextField
                   isRequired
-                  label={t('editor.url')}
-                  labelPlacement="outside"
-                  placeholder={t('editor.urlPlaceholder')}
-                  description={t('editor.urlDescription')}
-                  variant="bordered"
+                  className="min-w-0 flex-1"
                   value={url}
-                  spellCheck="false"
-                  autoCapitalize="off"
-                  autoCorrect="off"
                   isInvalid={urlInvalid}
-                  errorMessage={urlInvalid ? t('errors.invalidUrl') : undefined}
-                  onValueChange={(next) => {
+                  onChange={(next: string) => {
                     setUrl(next);
                     setProbe(null);
                     setTrust(false);
                   }}
-                  startContent={<FontAwesomeIcon icon={faLink} className="text-small text-muted/75" />}
-                  classNames={{ input: 'font-mono text-small' }}
-                />
+                >
+                  <Label>{t('editor.url')}</Label>
+                  <InputGroup>
+                    <InputGroup.Prefix>
+                      <FontAwesomeIcon icon={faLink} className="text-sm text-muted/75" />
+                    </InputGroup.Prefix>
+                    <InputGroup.Input
+                      className="font-mono text-sm"
+                      placeholder={t('editor.urlPlaceholder')}
+                      spellCheck="false"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                    />
+                  </InputGroup>
+                  {urlInvalid ? <FieldError>{t('errors.invalidUrl')}</FieldError> : <Description>{t('editor.urlDescription')}</Description>}
+                </TextField>
                 <Button
-                  variant="flat"
-                  className="mb-6 shrink-0"
-                  isLoading={probing}
+                  variant="tertiary"
+                  className="mt-6 shrink-0"
+                  isPending={probing}
                   isDisabled={!url.trim()}
                   onPress={() => void runProbe()}
                 >
+                  {probing && <Spinner size="sm" color="current" />}
                   {t('actions.test')}
                 </Button>
               </div>
@@ -153,46 +158,69 @@ export const StationEditorModal: React.FC<StationEditorModalProps> = ({ isOpen, 
               <AnimatePresence initial={false}>
                 {probe?.kind === 'ok' && (
                   <motion.div key="ok" {...reveal} className="overflow-hidden">
-                    <Alert
-                      color="success"
-                      variant="flat"
-                      title={t('probe.okTitle')}
-                      description={t('probe.okDescription', { version: probe.identity.hostVersion })}
-                    />
+                    <Alert status="success">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Title>{t('probe.okTitle')}</Alert.Title>
+                        <Alert.Description>{t('probe.okDescription', { version: probe.identity.hostVersion })}</Alert.Description>
+                      </Alert.Content>
+                    </Alert>
                   </motion.div>
                 )}
                 {probe?.kind === 'certificate-untrusted' && (
                   <motion.div key="cert" {...reveal} className="overflow-hidden">
                     <div className="flex flex-col gap-4">
-                      <Alert color="warning" variant="flat" title={t('cert.untrustedTitle')} description={t('cert.untrustedBody')} />
+                      <Alert status="warning">
+                        <Alert.Indicator />
+                        <Alert.Content>
+                          <Alert.Title>{t('cert.untrustedTitle')}</Alert.Title>
+                          <Alert.Description>{t('cert.untrustedBody')}</Alert.Description>
+                        </Alert.Content>
+                      </Alert>
                       <CertificateDetails fingerprint256={probe.certificate.fingerprint256} certificate={probe.certificate} />
-                      <Checkbox size="sm" color="warning" isSelected={trust} onValueChange={setTrust}>
-                        <span className="text-small">{t('editor.trust')}</span>
+                      <Checkbox isSelected={trust} onChange={setTrust}>
+                        <Checkbox.Content>
+                          <Checkbox.Control>
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                          <span className="text-sm">{t('editor.trust')}</span>
+                        </Checkbox.Content>
                       </Checkbox>
                     </div>
                   </motion.div>
                 )}
                 {probeFailure && (
                   <motion.div key="failure" {...reveal} className="overflow-hidden">
-                    <Alert color="danger" variant="flat" description={probeFailure} />
+                    <Alert status="danger">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Description>{probeFailure}</Alert.Description>
+                      </Alert.Content>
+                    </Alert>
                   </motion.div>
                 )}
                 {error && (
                   <motion.div key="error" {...reveal} className="overflow-hidden">
-                    <Alert color="danger" variant="flat" description={error} />
+                    <Alert status="danger">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Description>{error}</Alert.Description>
+                      </Alert.Content>
+                    </Alert>
                   </motion.div>
                 )}
               </AnimatePresence>
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="light" onPress={onClose}>{t('actions.cancel')}</Button>
-              <Button color="primary" type="submit" isLoading={saving} isDisabled={!url.trim()}>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="ghost" onPress={onClose}>{t('actions.cancel')}</Button>
+              <Button variant="primary" type="submit" isPending={saving} isDisabled={!url.trim()}>
+                {saving && <Spinner size="sm" color="current" />}
                 {t('actions.save')}
               </Button>
-            </ModalFooter>
+            </Modal.Footer>
           </form>
-        )}
-      </ModalContent>
-    </Modal>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 };
