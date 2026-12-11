@@ -103,11 +103,14 @@ interface SettingsListProps {
 /**
  * A group of rows inside an existing card: the title above a tinted panel. The panel's
  * edge marks the group, so the lines between its rows stay faint.
+ *
+ * The panel's tint is the colour HeroUI gives controls at rest (`--default`: an unchecked
+ * switch's track, a toggle group), so inside it that fill moves one step further.
  */
 export const SettingsList: React.FC<SettingsListProps> = ({ title, children }) => (
   <section className="flex flex-col gap-2">
     {title && <h5 className="px-1 text-sm font-semibold text-foreground">{title}</h5>}
-    <div className="divide-y divide-separator/50 rounded-xl bg-surface-secondary px-3">
+    <div className="divide-y divide-separator/50 rounded-xl bg-surface-secondary px-3 [--default:var(--surface-tertiary)]">
       <FlushRowsContext.Provider value>{children}</FlushRowsContext.Provider>
     </div>
   </section>
