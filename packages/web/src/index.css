@@ -47,6 +47,14 @@
   align-items: center;
 }
 
+/* v2 truncated a long select value on one line; v3 wraps it. */
+.select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Hides a scroll container's scrollbar; HeroUI v2 shipped this utility. */
 @utility scrollbar-hide {
   -ms-overflow-style: none;
