@@ -16,8 +16,8 @@ import React, { createContext, useContext } from 'react';
  * rows padded 16px x 12px.
  *
  * Inside a card that already has a border (an operator card, say), use
- * SettingsList instead of SettingsSection: the same rows and hairlines, no
- * second border, and rows flush with the card's padding.
+ * SettingsList instead of SettingsSection: the same rows in a tinted panel
+ * with no second border, so groups stand apart without nesting cards.
  */
 
 /** True inside a SettingsList, whose rows sit flush with the surrounding card's padding. */
@@ -100,11 +100,14 @@ interface SettingsListProps {
   children: React.ReactNode;
 }
 
-/** Rows inside an existing card: a small group label, hairlines between rows, no border of its own. */
+/**
+ * A group of rows inside an existing card: the title above a tinted panel. The panel's
+ * edge marks the group, so the lines between its rows stay faint.
+ */
 export const SettingsList: React.FC<SettingsListProps> = ({ title, children }) => (
-  <section>
-    {title && <h5 className="text-xs font-medium text-muted">{title}</h5>}
-    <div className="divide-y divide-separator">
+  <section className="flex flex-col gap-2">
+    {title && <h5 className="px-1 text-sm font-semibold text-foreground">{title}</h5>}
+    <div className="divide-y divide-separator/50 rounded-xl bg-surface-secondary px-3">
       <FlushRowsContext.Provider value>{children}</FlushRowsContext.Provider>
     </div>
   </section>
