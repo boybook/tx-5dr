@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Toast } from '@heroui/react';
+import { AppToastProvider } from '../components/common/AppToastProvider';
 import { configureApi, configureAuthToken, api } from '@tx5dr/core';
 import { getApiBaseUrl, isElectron, isMacOS } from '../utils/config';
 import { useTheme } from '../hooks/useTheme';
@@ -324,7 +324,7 @@ const LogbookPage: React.FC = () => {
 
   return (
     <>
-      <Toast.Provider placement="top" className="top-[60px]" />
+      <AppToastProvider placement="top" className="top-[60px]" />
       <AuthProvider>
         <LogbookAuthGate />
       </AuthProvider>

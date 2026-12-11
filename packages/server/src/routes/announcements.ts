@@ -6,11 +6,22 @@ import {
   UpdateAnnouncementRequestSchema,
   type AnnouncementViewer,
 } from '@tx5dr/contracts';
+import { AuthManager } from '../auth/AuthManager.js';
 import { requireAbility } from '../auth/authPlugin.js';
 import { AnnouncementNotFoundError, AnnouncementService } from '../services/AnnouncementService.js';
 
 export interface AnnouncementRoutesOptions {
   service?: AnnouncementService;
+  /**
+   * Whether someone who is not signed in may read the station (auth disabled, or
+   * public viewing allowed). Defaults to the auth settings.
+   */
+  allowsVisitors?: () => boolean;
+}
+
+function visitorsAllowedByAuthSettings(): boolean {
+  const auth = AuthManager.getInstance();
+  return !auth.isAuthEnabled() || auth.isPublicViewingAllowed();
 }
 
 /** Who is asking: a request without a valid token is a visitor who is not signed in. */
@@ -40,7 +51,8 @@ async function handle<T>(reply: FastifyReply, run: () => Promise<T>) {
 
 /**
  * Announcement routes:
- * GET    /api/announcements                 — what the requester may see now (no auth needed)
+ * GET    /api/announcements                 — what the requester may see now (no token needed
+ *                                              when public viewing is allowed)
  * GET    /api/announcements/manage          — all, drafts and expired ones too (station editors)
  * POST   /api/announcements/manage          — create a draft, or publish at once
  * PUT    /api/announcements/manage/:id      — edit; `notifyAgain` shows it again to everyone
@@ -52,9 +64,17 @@ async function handle<T>(reply: FastifyReply, run: () => Promise<T>) {
  */
 export async function announcementRoutes(fastify: FastifyInstance, options: AnnouncementRoutesOptions = {}): Promise<void> {
   const service = options.service ?? AnnouncementService.getInstance();
+  const allowsVisitors = options.allowsVisitors ?? visitorsAllowedByAuthSettings;
   const editorOnly = { preHandler: [requireAbility('update', 'StationInfo')] };
 
   fastify.get('/', async (request, reply) => {
+    // Like the profile list: with public viewing off, a visitor reads nothing.
+    if (!request.authUser && !allowsVisitors()) {
+      return reply.code(401).header('Cache-Control', 'no-store').send({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Authentication required', userMessage: 'Please login first' },
+      });
+    }
     return reply.code(200).header('Cache-Control', 'no-store').send({
       success: true,
       data: service.listFor(getAnnouncementViewer(request)),

@@ -4,6 +4,7 @@ import { Button, Disclosure, Spinner } from '@heroui/react';
 import type { PluginSettingDescriptor, PluginStatus } from '@tx5dr/contracts';
 import { PluginSettingField } from '../settings/PluginSettingField';
 import { SettingsList } from '../settings/SettingsLayout';
+import { useSettingsDraft } from '../settings/settingsDraft';
 import {
   arePluginSettingValuesEqual,
   getPluginSettingValidationIssue,
@@ -67,8 +68,8 @@ export function getEssentialSettingKeys(plugin: PluginStatus, scope: SettingScop
 
 /**
  * One scope of a plugin's settings inside its card. Switches apply at once; other fields
- * are saved together with the card's save button. Nothing here is a settings draft: the
- * plugin pages have no dialog save bar.
+ * are saved together with the card's save button. Unsaved fields are also a settings
+ * draft, so leaving the page or closing the dialog asks to save or discard them.
  */
 export const PluginCardSettingsForm: React.FC<PluginCardSettingsFormProps> = ({
   plugin,
@@ -78,7 +79,7 @@ export const PluginCardSettingsForm: React.FC<PluginCardSettingsFormProps> = ({
   title,
   showInfo = false,
 }) => {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
   const saved = useMemo(() => withDefaults(plugin, scope, savedSettings), [plugin, savedSettings, scope]);
   const [draft, setDraft] = useState<Record<string, unknown>>(saved);
   const [saving, setSaving] = useState(false);
@@ -111,9 +112,11 @@ export const PluginCardSettingsForm: React.FC<PluginCardSettingsFormProps> = ({
     .filter(([key, descriptor]) => descriptor.type !== 'info'
       && !arePluginSettingValuesEqual(descriptor, draft[key], saved[key], plugin.name, key))
     .map(([key]) => key);
-  const hasIssues = entries.some(([key, descriptor]) => Boolean(
-    getPluginSettingValidationIssue(plugin.name, key, descriptor, draft[key], draft),
-  ));
+  const issues = entries.flatMap(([key, descriptor]) => {
+    const issue = getPluginSettingValidationIssue(plugin.name, key, descriptor, draft[key], draft);
+    return issue ? [issue] : [];
+  });
+  const hasIssues = issues.length > 0;
 
   const persist = async (values: Record<string, unknown>) => {
     setSaving(true);
@@ -128,6 +131,17 @@ export const PluginCardSettingsForm: React.FC<PluginCardSettingsFormProps> = ({
       setSaving(false);
     }
   };
+
+  useSettingsDraft({
+    isDirty: dirtyKeys.length > 0,
+    validate: () => (issues[0]
+      ? i18n.t(issues[0].key, { ns: `plugin:${plugin.name}`, ...issues[0].params, defaultValue: issues[0].key })
+      : null),
+    save: async () => {
+      if (!await persist(draft)) throw new Error(t('plugins.cards.saveFailed'));
+    },
+    discard: () => setDraft(saved),
+  });
 
   const handleChange = (key: string, descriptor: PluginSettingDescriptor, value: unknown) => {
     setDraft((current) => ({ ...current, [key]: value }));

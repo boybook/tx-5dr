@@ -27,11 +27,16 @@ interface SettingsPageProps {
   title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * Stretch to the height of the content area (pages listed in the settings
+   * dialog's FILL_HEIGHT_PAGES), so a child with flex-1 can take the rest.
+   */
+  fill?: boolean;
   children: React.ReactNode;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ title, description, actions, children }) => (
-  <div className="flex flex-col gap-6">
+export const SettingsPage: React.FC<SettingsPageProps> = ({ title, description, actions, fill, children }) => (
+  <div className={`flex flex-col gap-6 ${fill ? 'flex-1' : ''}`}>
     <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
         <h3 className="text-lg font-semibold text-foreground">{title}</h3>

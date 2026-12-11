@@ -141,7 +141,10 @@ export const AnnouncementSettings: React.FC = () => {
           <span className="flex size-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
             <FontAwesomeIcon icon={faBullhorn} />
           </span>
-          <p className="max-w-sm text-sm text-muted">{t('announcements.empty')}</p>
+          <div className="flex max-w-sm flex-col gap-1">
+            <p className="text-sm font-medium text-foreground">{t('announcements.empty')}</p>
+            <p className="text-xs text-balance break-keep text-muted">{t('announcements.emptyHint')}</p>
+          </div>
           <Button size="sm" variant="tertiary" onPress={() => setEditing({ kind: 'new' })}>
             <FontAwesomeIcon icon={faPlus} className="text-xs" />
             {t('announcements.new')}

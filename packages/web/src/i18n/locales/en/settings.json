@@ -1395,7 +1395,8 @@
     "new": "New announcement",
     "edit": "Edit announcement",
     "back": "Back to announcements",
-    "empty": "No announcements yet. Post maintenance notices, changed operating hours or house rules here.",
+    "empty": "No announcements yet",
+    "emptyHint": "Post maintenance notices, changed operating hours or house rules here.",
     "loadFailed": "Could not load announcements.",
     "untitled": "(Untitled)",
     "publishedAt": "Published {{time}}",
@@ -1429,6 +1430,7 @@
     "fields": {
       "title": "Title",
       "titlePlaceholder": "e.g. Antenna maintenance from 20:00 tonight",
+      "titleRequired": "Enter a title",
       "body": "Text",
       "bodyPlaceholder": "## Announcement\n\nWhat everyone should know…",
       "delivery": "Delivery",

@@ -59,6 +59,13 @@ const PluginManagePage = React.lazy(() =>
 /** Pages that fill the content area edge to edge and scroll their own panes. */
 const FULL_BLEED_PAGES = new Set<SettingsTab>(['plugins_market']);
 
+/**
+ * Pages that stretch to the content area's height so a list inside can scroll
+ * on its own (keeping a sticky table header). When the window is too short for
+ * the page's minimum height, the content area scrolls as usual.
+ */
+const FILL_HEIGHT_PAGES = new Set<SettingsTab>(['frequency_presets']);
+
 export type { SettingsTab, SettingsTabRequest } from './settingsNavigation';
 
 /** What an `openSettingsModal` event asks for. A new object re-runs the navigation even for the same page. */
@@ -108,6 +115,7 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
   const draftScopeRef = useRef<SettingsDraftScope | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [confirmSaving, setConfirmSaving] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -138,6 +146,7 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
   const navigate = useCallback((navigation: NonNullable<typeof pendingNavigation>) => {
     const leavesPage = navigation.kind !== 'page' || navigation.tab !== activeTab;
     if (leavesPage && draftScopeRef.current?.hasChanges) {
+      setSaveError('');
       setPendingNavigation(navigation);
     } else {
       runNavigation(navigation);
@@ -170,11 +179,17 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
     }
   }, [t]);
 
+  // The prompt stays open while saving, so nothing can be edited until the save has
+  // finished; a failed save keeps it open with the reason, and the page stays put.
   const handleConfirmSave = useCallback(async () => {
     const navigation = pendingNavigation;
+    if (!navigation) return;
+    setConfirmSaving(true);
+    const saved = await handleSave();
+    setConfirmSaving(false);
+    if (!saved) return;
     setPendingNavigation(null);
-    // A failed save stays on the page, where the footer shows why.
-    if (navigation && await handleSave()) runNavigation(navigation);
+    runNavigation(navigation);
   }, [handleSave, pendingNavigation, runNavigation]);
 
   const handleConfirmDiscard = useCallback(() => {
@@ -331,8 +346,16 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
     // The page keeps its own content clear of the dialog's close button.
     <div className="flex min-h-0 flex-1 flex-col">{page}</div>
   ) : (
-    <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className={activeTab === 'about' ? 'min-h-full' : 'mx-auto min-h-full max-w-4xl p-4 pb-10 sm:p-6 sm:pr-14 sm:pb-12'}>
+    <div ref={contentRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div
+        className={
+          activeTab === 'about'
+            ? 'min-h-full'
+            // A long page leaves room after its last section; a page that fills the
+            // height ends in its own buttons, so it keeps the same padding as the top.
+            : `mx-auto w-full max-w-4xl p-4 sm:p-6 sm:pr-14 ${FILL_HEIGHT_PAGES.has(activeTab) ? 'flex flex-1 flex-col' : 'min-h-full pb-10 sm:pb-12'}`
+        }
+      >
         {page}
       </div>
     </div>
@@ -342,17 +365,12 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
 
   return (
     <>
-      {/*
-        Opens without animation: the dialog is large and sits over WebGL
-        content, where the open animation stutters.
-      */}
       <Modal.Backdrop
         isOpen={isOpen}
         onOpenChange={(open) => {
           if (!open) navigate({ kind: 'close' });
         }}
         variant="opaque"
-        className="animate-none"
         // macOS desktop app: the dialog starts below the traffic-light row, so the
         // lights sit on the backdrop instead of the dialog's top-left corner.
         style={titlebarTopInset !== null && !isMobile
@@ -365,7 +383,7 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
           size={isMobile ? 'full' : 'lg'}
           // Desktop: leave a small margin on narrow windows instead of the large default one.
           // The top margin is --settings-top-inset (see the backdrop) when set.
-          className={isMobile ? 'animate-none' : 'animate-none p-3 pt-(--settings-top-inset,0.75rem) sm:w-auto sm:p-3 sm:pt-(--settings-top-inset,0.75rem)'}
+          className={isMobile ? undefined : 'p-3 pt-(--settings-top-inset,0.75rem) sm:w-auto sm:p-3 sm:pt-(--settings-top-inset,0.75rem)'}
         >
           <Modal.Dialog
             className={
@@ -444,11 +462,12 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
           if (!open) setPendingNavigation(null);
         }}
         variant="opaque"
-        className="animate-none"
+        isDismissable={!confirmSaving}
+        isKeyboardDismissDisabled={confirmSaving}
       >
-        <Modal.Container placement="center" size="sm" scroll="inside" className="animate-none">
+        <Modal.Container placement="center" size="sm" scroll="inside">
           <Modal.Dialog>
-            <Modal.CloseTrigger />
+            {!confirmSaving && <Modal.CloseTrigger />}
             <Modal.Header>
               <Modal.Heading className="text-lg font-semibold">{t('confirmDialog.title')}</Modal.Heading>
             </Modal.Header>
@@ -456,15 +475,17 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
               <p className="text-muted">
                 {t('nav.confirmMessage', { page: t(`nav.pages.${activeTab}`) })}
               </p>
+              {saveError && <p className="mt-2 whitespace-pre-line text-sm text-danger">{saveError}</p>}
             </Modal.Body>
             <Modal.Footer>
-              <Button variant="tertiary" onPress={() => setPendingNavigation(null)}>
+              <Button variant="tertiary" isDisabled={confirmSaving} onPress={() => setPendingNavigation(null)}>
                 {t('common:button.cancel')}
               </Button>
-              <Button variant="danger-soft" onPress={handleConfirmDiscard}>
+              <Button variant="danger-soft" isDisabled={confirmSaving} onPress={handleConfirmDiscard}>
                 {t('confirmDialog.discard')}
               </Button>
-              <Button variant="primary" onPress={() => void handleConfirmSave()}>
+              <Button variant="primary" isPending={confirmSaving} onPress={() => void handleConfirmSave()}>
+                {confirmSaving && <Spinner size="sm" color="current" />}
                 {t('common:button.save')}
               </Button>
             </Modal.Footer>

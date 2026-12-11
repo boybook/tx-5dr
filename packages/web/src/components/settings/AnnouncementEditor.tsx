@@ -19,6 +19,7 @@ import { AnnouncementModal } from '../announcements/AnnouncementModal';
 import { useAnnouncements } from '../announcements/AnnouncementsProvider';
 import { formatAnnouncementTime } from '../announcements/announcementText';
 import { SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
+import { useSettingsDraft } from './settingsDraft';
 
 const logger = createLogger('AnnouncementEditor');
 
@@ -105,6 +106,26 @@ export const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({ announce
     expiresAt: draft.expiresAt ?? null,
   });
 
+  /** Sends one action to the server and reports the result; throws on failure. */
+  const perform = async (action: Exclude<Action, 'delete'>) => {
+    let result: Announcement;
+    if (!announcement) {
+      result = (await api.createAnnouncement({ ...input(), publish: action === 'publish' })).data;
+    } else if (action === 'withdraw') {
+      result = (await api.withdrawAnnouncement(announcement.id)).data;
+    } else if (action === 'publish') {
+      // Save the text first, then publish it as a new revision.
+      if (isDirty) await api.updateAnnouncement(announcement.id, input());
+      result = (await api.publishAnnouncement(announcement.id)).data;
+    } else {
+      result = (await api.updateAnnouncement(announcement.id, { ...input(), notifyAgain: action === 'notifyAgain' })).data;
+    }
+    setDraft(toDraft(result));
+    // The author has read what they just published; it does not pop up for them.
+    if (result.status === 'published') markSeen([result]);
+    onSaved(result);
+  };
+
   const run = async (action: Action) => {
     setPending(action);
     setError(null);
@@ -114,22 +135,7 @@ export const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({ announce
         onDeleted(announcement!.id);
         return;
       }
-      let result: Announcement;
-      if (!announcement) {
-        result = (await api.createAnnouncement({ ...input(), publish: action === 'publish' })).data;
-      } else if (action === 'withdraw') {
-        result = (await api.withdrawAnnouncement(announcement.id)).data;
-      } else if (action === 'publish') {
-        // Save the text first, then publish it as a new revision.
-        if (isDirty) await api.updateAnnouncement(announcement.id, input());
-        result = (await api.publishAnnouncement(announcement.id)).data;
-      } else {
-        result = (await api.updateAnnouncement(announcement.id, { ...input(), notifyAgain: action === 'notifyAgain' })).data;
-      }
-      setDraft(toDraft(result));
-      // The author has read what they just published; it does not pop up for them.
-      if (result.status === 'published') markSeen([result]);
-      onSaved(result);
+      await perform(action);
     } catch (caught) {
       logger.error(`Announcement ${action} failed`, caught);
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -137,6 +143,17 @@ export const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({ announce
       setPending(null);
     }
   };
+
+  // Closing the dialog or leaving the page with edits asks first; its "Save" keeps the
+  // edit without publishing (a new one becomes a draft, a published one changes quietly).
+  useSettingsDraft({
+    isDirty,
+    validate: () => (titleMissing
+      ? t('announcements.fields.titleRequired')
+      : tooLong ? t('stationInfo.descriptionEditor.tooLong', { max: ANNOUNCEMENT_BODY_MAX_LENGTH.toLocaleString() }) : null),
+    save: () => perform('save'),
+    discard: () => setDraft(saved),
+  });
 
   const busy = pending !== null;
   const previewAnnouncement: Announcement = {

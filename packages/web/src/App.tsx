@@ -7,7 +7,7 @@ import { ImageRadioProvider } from './hooks/useImageRadio';
 import { SplitLayout } from './components/common/SplitLayout';
 import { MainRightPluginPane } from './components/plugins/MainRightPluginPane';
 import { useVisiblePluginPanelsForSlot } from './components/plugins/pluginPanelSlots';
-import { RadioProvider, useRadioModeState, useProfiles, useConnection, useCurrentOperatorId } from './store/radioStore';
+import { RadioProvider, useRadioModeState, useProfiles, useConnection, useCurrentOperatorId, usePTTState } from './store/radioStore';
 import { AuthProvider, useAuth, useHasMinRole } from './store/authStore';
 import { UserRole } from '@tx5dr/contracts';
 import { useTheme } from './hooks/useTheme';
@@ -48,6 +48,7 @@ function AppContent() {
   const { engineMode, currentMode } = useRadioModeState();
   const { profiles, profilesLoaded, hasConfiguredProfiles } = useProfiles();
   const { state: connectionState } = useConnection();
+  const { pttStatus, tuneToneStatus, voicePttLock, txFault } = usePTTState();
   const { currentOperatorId } = useCurrentOperatorId();
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const activeOperatorId = currentOperatorId || null;
@@ -77,7 +78,11 @@ function AppContent() {
   const isCWMode = engineMode === 'cw';
   const isRttyMode = engineMode === 'rtty';
   const isImageMode = engineMode === 'image';
-  const announcementsBlocked = !profilesLoaded || showSetupOverlay || (showViewerWelcome && !viewerWelcomeDismissed);
+  // An important announcement covers the screen until acknowledged, so it waits while the
+  // station transmits: the PTT and stop controls must stay in reach.
+  const isTransmitting = pttStatus.isTransmitting || tuneToneStatus.active || Boolean(voicePttLock?.locked) || txFault.active;
+  const announcementsBlocked = !profilesLoaded || showSetupOverlay || (showViewerWelcome && !viewerWelcomeDismissed)
+    || isTransmitting;
 
   return (
     <AnnouncementsProvider isPopupBlocked={announcementsBlocked}>

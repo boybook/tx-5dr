@@ -18,18 +18,26 @@ export const CONTENT_HEIGHT_MESSAGE = 'tx5dr:content-height';
 /** Sandbox flags: scripts and new windows, nothing that shares the app's origin. */
 export const CONTENT_FRAME_SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
 
-export const CONTENT_SECURITY_POLICY = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline' https:",
-  "style-src 'unsafe-inline' https:",
-  'img-src https: data: blob:',
-  'font-src https: data:',
-  'media-src https: data: blob:',
-  'connect-src https:',
-  'frame-src https:',
-  "form-action 'none'",
-  "base-uri 'none'",
-].join('; ');
+/**
+ * The frame's content policy. `allowFrames: false` blocks embedded pages: the desktop
+ * app's remote-station windows send every frame's navigation to another site to the
+ * system browser (the webview cannot tell a frame from the page), so an embed there
+ * would open the browser each time the description is shown.
+ */
+export function contentSecurityPolicy({ allowFrames = true }: { allowFrames?: boolean } = {}): string {
+  return [
+    "default-src 'none'",
+    "script-src 'unsafe-inline' https:",
+    "style-src 'unsafe-inline' https:",
+    'img-src https: data: blob:',
+    'font-src https: data:',
+    'media-src https: data: blob:',
+    'connect-src https:',
+    allowFrames ? 'frame-src https:' : "frame-src 'none'",
+    "form-action 'none'",
+    "base-uri 'none'",
+  ].join('; ');
+}
 
 export interface ContentFrameTheme {
   scheme: 'light' | 'dark';
@@ -57,7 +65,11 @@ const HEIGHT_SCRIPT = `(function () {
   addEventListener('load', send);
 })();`;
 
-export function buildContentFrameDocument(source: string, theme: ContentFrameTheme): string {
+export function buildContentFrameDocument(
+  source: string,
+  theme: ContentFrameTheme,
+  options: { allowFrames?: boolean } = {},
+): string {
   const style = `:root {
   color-scheme: ${theme.scheme};
   --tx5dr-font: ${cssValue(theme.fontFamily)};
@@ -76,7 +88,7 @@ img, video { height: auto; }`;
   // A description that is a whole document still works after this: the browser merges
   // its <html>, skips its second <head> and carries on inside the head opened here.
   return '<!doctype html><html><head><meta charset="utf-8">'
-    + `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(CONTENT_SECURITY_POLICY)}">`
+    + `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(contentSecurityPolicy(options))}">`
     + '<meta name="viewport" content="width=device-width, initial-scale=1">'
     + '<base target="_blank">'
     + `<style>${style}</style>`

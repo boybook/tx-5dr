@@ -280,12 +280,12 @@ export const FrequencyPresetSettings: React.FC<FrequencyPresetSettingsProps> = (
       realIndex: indices[filteredIdx],
     }));
 
-    // The settings content area is the scroll container: the table must not
-    // create its own (overflow-visible), so the sticky header pins to the top
-    // of the dialog content while the presets scroll under it.
+    // The table takes the rest of the page's height and scrolls inside
+    // Table.ScrollContainer, both ways: HeroUI's root grid caps the width, and
+    // the header sticks to the top of the scroll container.
     return (
-      <Table variant="secondary" className="overflow-visible">
-        <Table.ScrollContainer className="overflow-visible">
+      <Table variant="secondary" className="min-h-64 flex-1 grid-rows-[minmax(0,1fr)] contain-size">
+        <Table.ScrollContainer className="overflow-auto">
           <Table.Content aria-label={t('freqPresets.title')} className="min-w-full">
             <Table.Header columns={columns} className="sticky top-0 z-20 [&>tr]:shadow-sm">
               {(column) => (
@@ -393,6 +393,7 @@ export const FrequencyPresetSettings: React.FC<FrequencyPresetSettingsProps> = (
 
   return (
     <SettingsPage
+      fill
       title={t('freqPresets.title')}
       description={t('freqPresets.description')}
       actions={(
@@ -401,7 +402,7 @@ export const FrequencyPresetSettings: React.FC<FrequencyPresetSettingsProps> = (
         </Chip>
       )}
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-1 flex-col gap-3">
         {/* 模式筛选 Tabs */}
         <Tabs
           selectedKey={modeFilter}

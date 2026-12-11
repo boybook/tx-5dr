@@ -13,6 +13,7 @@ describe('announcement routes', () => {
   let service: AnnouncementService;
   let directory: string;
   let events: AnnouncementsChangedEvent[];
+  let visitorsAllowed: boolean;
 
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'tx5dr-announcements-'));
@@ -30,7 +31,8 @@ describe('announcement routes', () => {
       request.ability = role ? buildAbility({ role }) : emptyAbility();
       request.authUser = role ? { tokenId: 't', role, operatorIds: [], iat: 0, exp: 0 } as never : null;
     });
-    await fastify.register(announcementRoutes, { prefix: '/api/announcements', service });
+    visitorsAllowed = true;
+    await fastify.register(announcementRoutes, { prefix: '/api/announcements', service, allowsVisitors: () => visitorsAllowed });
   });
 
   afterEach(async () => {
@@ -57,6 +59,14 @@ describe('announcement routes', () => {
     expect(await visibleTitles()).toEqual(['Everyone']);
     expect((await visibleTitles(UserRole.VIEWER)).sort()).toEqual(['Everyone', 'Signed in']);
     expect((await visibleTitles(UserRole.OPERATOR)).sort()).toEqual(['Everyone', 'Operators', 'Signed in']);
+  });
+
+  it('shows visitors nothing when public viewing is off', async () => {
+    await create({ title: 'Everyone', publish: true });
+    visitorsAllowed = false;
+
+    expect((await as(undefined, 'GET', '/')).statusCode).toBe(401);
+    expect(await visibleTitles(UserRole.VIEWER)).toEqual(['Everyone']);
   });
 
   it('hides expired announcements', async () => {

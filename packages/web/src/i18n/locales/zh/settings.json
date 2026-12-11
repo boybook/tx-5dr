@@ -1395,7 +1395,8 @@
     "new": "新建公告",
     "edit": "编辑公告",
     "back": "返回公告列表",
-    "empty": "还没有公告。维护通知、开放时间调整或操作守则，都可以发布在这里。",
+    "empty": "还没有公告",
+    "emptyHint": "维护通知、开放时间调整或操作守则，都可以发布在这里。",
     "loadFailed": "无法加载公告列表。",
     "untitled": "（无标题）",
     "publishedAt": "发布于 {{time}}",
@@ -1429,6 +1430,7 @@
     "fields": {
       "title": "标题",
       "titlePlaceholder": "例如：今晚 20:00 起维护天线",
+      "titleRequired": "请填写标题",
       "body": "正文",
       "bodyPlaceholder": "## 公告内容\n\n写下需要大家知道的事……",
       "delivery": "发布方式",

@@ -5,6 +5,7 @@ import {
   CONTENT_HEIGHT_MESSAGE,
   type ContentFrameTheme,
 } from './sandboxedHtmlDocument';
+import { getDesktopStationKind } from '../../utils/desktopBridge';
 
 /** Even a description whose script keeps growing it stops here. */
 const HEIGHT_LIMIT = 20000;
@@ -58,7 +59,10 @@ export const SandboxedHtmlFrame: React.FC<SandboxedHtmlFrameProps> = ({ html, ma
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const theme = useFrameTheme(wrapperRef);
   const [contentHeight, setContentHeight] = useState(0);
-  const srcDoc = useMemo(() => (theme ? buildContentFrameDocument(html, theme) : undefined), [html, theme]);
+  const srcDoc = useMemo(
+    () => (theme ? buildContentFrameDocument(html, theme, { allowFrames: getDesktopStationKind() !== 'remote' }) : undefined),
+    [html, theme],
+  );
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {

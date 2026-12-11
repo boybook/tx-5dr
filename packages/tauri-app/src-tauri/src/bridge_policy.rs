@@ -186,10 +186,17 @@ pub enum NavigationDecision {
     Deny,
 }
 
+/// Decides a navigation in a remote-station window. The webview asks for every frame
+/// (WKWebView and WebKitGTK do not say which), so this also sees the frames inside the
+/// page: `about:srcdoc` and `about:blank` load nothing from the network and stay in
+/// place, which lets the sandboxed frame of a station description render.
 pub fn classify_station_navigation(target_url: &str, station_origin: &str) -> NavigationDecision {
     let Ok(target) = Url::parse(target_url) else {
         return NavigationDecision::Deny;
     };
+    if target.scheme() == "about" && matches!(target.path(), "srcdoc" | "blank") {
+        return NavigationDecision::Allow;
+    }
     let Ok(origin) = Url::parse(station_origin) else {
         return NavigationDecision::Deny;
     };
@@ -273,6 +280,18 @@ mod tests {
         );
         assert_eq!(
             classify_station_navigation("file:///etc/passwd", "http://127.0.0.1:18100"),
+            NavigationDecision::Deny
+        );
+        assert_eq!(
+            classify_station_navigation("about:srcdoc", "http://127.0.0.1:18100"),
+            NavigationDecision::Allow
+        );
+        assert_eq!(
+            classify_station_navigation("about:blank", "http://127.0.0.1:18100"),
+            NavigationDecision::Allow
+        );
+        assert_eq!(
+            classify_station_navigation("about:config", "http://127.0.0.1:18100"),
             NavigationDecision::Deny
         );
     }

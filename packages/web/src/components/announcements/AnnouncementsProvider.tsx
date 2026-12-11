@@ -11,6 +11,10 @@ import { isUnread, loadSeen, saveSeen, sortForReading, withSeen } from './announ
 
 const logger = createLogger('Announcements');
 
+/** setTimeout fires at once for delays past 2^31 - 1 ms (about 24.8 days). */
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const EXPIRY_RETRY_MS = 30_000;
+
 interface AnnouncementsContextValue {
   /** What this person may see now, newest first. */
   announcements: Announcement[];
@@ -50,8 +54,8 @@ function useStationKey(): string | null {
 
 interface AnnouncementsProviderProps {
   /**
-   * Another first-run dialog (welcome, sign-in, station setup) is up: unread
-   * announcements wait until it has gone.
+   * Another first-run dialog (welcome, sign-in, station setup) is up, or the
+   * station is transmitting: unread announcements wait until that is over.
    */
   isPopupBlocked: boolean;
   children: React.ReactNode;
@@ -121,6 +125,19 @@ export const AnnouncementsProvider: React.FC<AnnouncementsProviderProps> = ({ is
     setSeen(loaded);
     void refresh();
   }, [stationKey]);
+
+  // The server drops an announcement from the list once it expires, but sends no event
+  // for that: fetch again when the next one expires. If the server's clock is behind,
+  // try again a little later rather than at once.
+  useEffect(() => {
+    if (!stationKey) return;
+    const next = Math.min(...announcements.map((announcement) => announcement.expiresAt ?? Infinity));
+    if (!Number.isFinite(next)) return;
+    const untilExpiry = next - Date.now();
+    const delay = untilExpiry > 0 ? Math.min(untilExpiry + 1_000, MAX_TIMER_DELAY_MS) : EXPIRY_RETRY_MS;
+    const timer = window.setTimeout(() => void refresh(), delay);
+    return () => window.clearTimeout(timer);
+  }, [announcements, stationKey, refresh]);
 
   // Changes made while disconnected were not pushed; fetch again on reconnect.
   const wasConnected = useRef(connection.isConnected);

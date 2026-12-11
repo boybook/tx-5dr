@@ -27,6 +27,11 @@ describe('buildContentFrameDocument', () => {
     expect(document.body.textContent).toBe('hi');
   });
 
+  it('can block embedded pages, for windows that would open them in the browser', () => {
+    expect(buildContentFrameDocument('', theme)).toContain('frame-src https:');
+    expect(buildContentFrameDocument('', theme, { allowFrames: false })).toContain("frame-src 'none'");
+  });
+
   it('keeps theme values inside the style', () => {
     const page = buildContentFrameDocument('', { ...theme, fontFamily: 'a</style><script>bad()</script>' });
     expect(page).not.toContain('</style><script>bad');
