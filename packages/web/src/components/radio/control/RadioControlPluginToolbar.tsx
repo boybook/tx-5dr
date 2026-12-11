@@ -31,7 +31,7 @@ import { resolvePluginIcon, usePluginIconPacks } from '../../plugins/pluginIcons
 const GLOBAL_PLUGIN_OPERATOR_ID = '__global__';
 const RADIO_CONTROL_TOOLBAR_SLOT = 'radio-control-toolbar';
 
-const TOOLBAR_BUTTON_CLASS = 'text-default-400 min-w-unit-6 min-w-6 w-6 h-6';
+const TOOLBAR_BUTTON_CLASS = 'text-muted/75 min-w-unit-6 min-w-6 w-6 h-6';
 const TOOLBAR_ICON_CLASS = 'text-xs';
 
 const POPOVER_SIZE_CLASS: Record<'sm' | 'md' | 'lg', string> = {
@@ -70,7 +70,7 @@ const ToolbarIconTooltip: React.FC<ToolbarIconTooltipProps> = ({ label, children
     {children}
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-content1 px-2 py-1 text-[11px] text-foreground shadow-medium opacity-0 transition-opacity duration-150 group-hover/toolbar-tooltip:opacity-100"
+      className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-[11px] text-foreground shadow-medium opacity-0 transition-opacity duration-150 group-hover/toolbar-tooltip:opacity-100"
     >
       {label}
     </div>
@@ -258,7 +258,7 @@ const RadioControlToolbarButton: React.FC<{ entry: RadioControlToolbarEntry }> =
           <ModalContent>
             <ModalHeader className="flex flex-col gap-0.5">
               <span>{entry.resolvedTitle}</span>
-              <span className="text-xs font-normal text-default-400">{entry.pluginDisplayName}</span>
+              <span className="text-xs font-normal text-muted/75">{entry.pluginDisplayName}</span>
             </ModalHeader>
             <ModalBody className="p-0 overflow-hidden rounded-b-large">
               <PluginIframeHost

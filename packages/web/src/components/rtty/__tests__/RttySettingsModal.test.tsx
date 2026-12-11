@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@heroui/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../../utils/toast', () => ({ addToast: mocks.toast }));
 vi.mock('../../../store/authStore', () => ({ useCan: () => true }));
 vi.mock('../../../hooks/useRtty', () => ({
   useRtty: () => ({ config: mocks.config, txStatus: txStatus(), updateConfig: mocks.updateConfig }),

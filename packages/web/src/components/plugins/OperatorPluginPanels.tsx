@@ -35,7 +35,7 @@ export const OperatorPluginPanels: React.FC<OperatorPluginPanelsProps> = ({ oper
         return (
           <section key={pluginName} className={isImmersiveIframeOnlySection ? '' : 'space-y-2'}>
             {sectionTitle && (
-              <div className="text-xs font-medium text-default-600">
+              <div className="text-xs font-medium text-muted">
                 {sectionTitle}
               </div>
             )}

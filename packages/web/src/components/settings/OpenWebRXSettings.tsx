@@ -311,8 +311,8 @@ export function OpenWebRXSettings() {
       {/* Station list: header styled like a SettingsSection label; stations are separate list cards */}
       <section className="flex flex-col gap-2">
         <div className="flex items-end justify-between gap-4 px-1">
-          <h4 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-default-900">
-            <FontAwesomeIcon icon={faSatelliteDish} className="text-default-500" />
+          <h4 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+            <FontAwesomeIcon icon={faSatelliteDish} className="text-muted" />
             {t('openwebrx.stationList')}
           </h4>
           {!isEditing && (
@@ -334,7 +334,7 @@ export function OpenWebRXSettings() {
           {/* Empty state */}
           {stations.length === 0 && !isEditing && (
             <Card {...SETTINGS_CARD_PROPS} classNames={SETTINGS_CARD_CLASS_NAMES}>
-              <CardBody className="px-4 py-8 text-center text-sm text-default-500">
+              <CardBody className="px-4 py-8 text-center text-sm text-muted">
                 {t('openwebrx.noStations')}
               </CardBody>
             </Card>
@@ -353,7 +353,7 @@ export function OpenWebRXSettings() {
                   <CardBody className="flex flex-row items-center justify-between gap-4 px-4 py-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-default-900">{station.name}</span>
+                        <span className="truncate text-sm font-medium text-foreground">{station.name}</span>
                         <Chip size="sm" variant="flat" color="primary">SDR</Chip>
                         {isListening && (
                           <Chip size="sm" variant="dot" color="success">
@@ -361,9 +361,9 @@ export function OpenWebRXSettings() {
                           </Chip>
                         )}
                       </div>
-                      <p className="mt-0.5 truncate text-xs leading-5 text-default-500">{station.url}</p>
+                      <p className="mt-0.5 truncate text-xs leading-5 text-muted">{station.url}</p>
                       {station.description && (
-                        <p className="mt-0.5 text-xs leading-5 text-default-500">{station.description}</p>
+                        <p className="mt-0.5 text-xs leading-5 text-muted">{station.description}</p>
                       )}
                     </div>
                     <div className="flex gap-2 shrink-0">
@@ -427,7 +427,7 @@ export function OpenWebRXSettings() {
                 {/* Inline listen panel for this station */}
                 {isListening && !listenStatus?.isListening && (
                   /* Pre-listen: select profile, frequency, then start */
-                  <Card {...SETTINGS_CARD_PROPS} className="border border-divider bg-default-50/50">
+                  <Card {...SETTINGS_CARD_PROPS} className="border border-separator bg-default-soft/50">
                     <CardBody className="flex flex-col gap-3 px-4 py-3">
                       {isFetchingProfiles ? (
                         <div className="flex justify-center py-4">
@@ -500,7 +500,7 @@ export function OpenWebRXSettings() {
 
                 {/* Active listen panel */}
                 {isListening && listenStatus?.isListening && (
-                  <Card {...SETTINGS_CARD_PROPS} className="border border-success-200 bg-content1 dark:border-success-800">
+                  <Card {...SETTINGS_CARD_PROPS} className="border border-success/30 bg-surface">
                     <CardBody className="flex flex-col gap-3 px-4 py-3">
                       {/* Connection status */}
                       <div className="flex items-center gap-2">
@@ -512,10 +512,10 @@ export function OpenWebRXSettings() {
                           {listenStatus?.connected ? t('openwebrx.connected') : t('openwebrx.disconnected')}
                         </Chip>
                         {listenStatus?.serverVersion && (
-                          <span className="text-xs text-default-500">v{listenStatus.serverVersion}</span>
+                          <span className="text-xs text-muted">v{listenStatus.serverVersion}</span>
                         )}
                         {listenStatus?.smeterDb !== undefined && (
-                          <span className="ml-auto text-xs text-default-500">
+                          <span className="ml-auto text-xs text-muted">
                             S-Meter: {listenStatus.smeterDb.toFixed(1)} dBFS
                           </span>
                         )}
@@ -555,7 +555,7 @@ export function OpenWebRXSettings() {
                       </div>
 
                       {/* Stream info */}
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-default-500">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                         {listenStatus?.centerFreq && (
                           <span>
                             {t('openwebrx.centerFreq')}: {(listenStatus.centerFreq / 1000000).toFixed(3)} MHz

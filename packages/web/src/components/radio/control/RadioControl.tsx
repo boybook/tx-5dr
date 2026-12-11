@@ -1,6 +1,6 @@
 import * as React from 'react';
 import {Select, SelectItem, Switch, Button, Slider, Popover, PopoverTrigger, PopoverContent, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Input, Spinner, Alert, Tabs, Tab, Tooltip, Card, CardBody} from "@heroui/react";
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCog, faChevronDown, faVolumeUp, faHeadphones, faMicrophone, faRadio, faSlidersH, faTowerBroadcast, faPowerOff, faCircleInfo, faTriangleExclamation, faRightLeft } from '@fortawesome/free-solid-svg-icons';
 import { useConnection, useProfiles, useRadioErrors, useCapabilityState, useRadioConnectionState, useRadioModeState, usePTTState, useAudioSidecarState, useRadioActions, useAndroidOperatorAudioState, useSquelchState, useOperators } from '../../../store/radioStore';
@@ -119,7 +119,7 @@ const ToolbarIconTooltip: React.FC<{
     {children}
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-content1 px-2 py-1 text-[11px] text-foreground shadow-medium opacity-0 transition-opacity duration-150 group-hover/toolbar-tooltip:opacity-100"
+      className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-[11px] text-foreground shadow-medium opacity-0 transition-opacity duration-150 group-hover/toolbar-tooltip:opacity-100"
     >
       {label}
     </div>
@@ -168,7 +168,7 @@ interface FrequencyOption {
 
 export const SelectorIcon = (_props: React.SVGProps<SVGSVGElement>) => {
   return (
-    <FontAwesomeIcon icon={faChevronDown} className="text-default-400" />
+    <FontAwesomeIcon icon={faChevronDown} className="text-muted/75" />
   );
 };
 
@@ -349,7 +349,7 @@ const AudioSidecarIndicator: React.FC<{
             e.stopPropagation();
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="flex items-center justify-center -ml-1 h-5 w-5 rounded-full hover:bg-default-200"
+          className="flex items-center justify-center -ml-1 h-5 w-5 rounded-full hover:bg-default-hover"
         >
           {isConnecting ? (
             <Spinner size="sm" color={color} />
@@ -367,26 +367,26 @@ const AudioSidecarIndicator: React.FC<{
         onKeyDown={stopPopoverPropagation}
       >
         <div className="text-xs font-medium text-foreground">{t('audioSidecar.popoverTitle')}</div>
-        <div className="text-xs text-default-600">
+        <div className="text-xs text-muted">
           {statusLabel} · {deviceLabel}
         </div>
         {typeof sidecar.sampleRate === 'number' && (
-          <div className="text-xs text-default-500">{t('audioSidecar.sampleRateLine', { rate: sidecar.sampleRate })}</div>
+          <div className="text-xs text-muted">{t('audioSidecar.sampleRateLine', { rate: sidecar.sampleRate })}</div>
         )}
         {fallbackText && (
-          <div className="text-xs text-warning-600">{fallbackText}</div>
+          <div className="text-xs text-warning-soft-foreground">{fallbackText}</div>
         )}
         {reasonText && (
-          <div className="text-xs text-default-500 break-words">{reasonText}</div>
+          <div className="text-xs text-muted break-words">{reasonText}</div>
         )}
         {retryLine && (
-          <div className="text-xs text-default-500">{retryLine}</div>
+          <div className="text-xs text-muted">{retryLine}</div>
         )}
         {errorText && (
           <div className="text-xs text-danger break-words">{errorText}</div>
         )}
         {isDisabled && (
-          <div className="text-xs text-default-500">{t('audioSidecar.disabledHint')}</div>
+          <div className="text-xs text-muted">{t('audioSidecar.disabledHint')}</div>
         )}
         {canOperate && (isRetrying || isDisabled) && radioService && (
           <div className="pt-1">
@@ -494,13 +494,13 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
   const renderStatus = () => {
     switch (status) {
       case RadioConnectionStatus.NOT_CONFIGURED:
-        return <span className="text-sm text-default-500">{label} | {t('connection.none')}</span>;
+        return <span className="text-sm text-muted">{label} | {t('connection.none')}</span>;
 
       case RadioConnectionStatus.CONNECTING:
         return (
           <div className="flex items-center gap-2">
             <Spinner size="sm" color="primary" />
-            <span className="text-sm text-primary">{label} {t('connection.connecting')}</span>
+            <span className="text-sm text-accent">{label} {t('connection.connecting')}</span>
           </div>
         );
 
@@ -508,7 +508,7 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
         return (
           <div className="flex items-center gap-2">
             <FontAwesomeIcon icon={faRadio} className="text-success text-ms -mt-0.5" />
-            <span className="text-sm text-default-500">
+            <span className="text-sm text-muted">
               {label} {t('connection.connected')}
             </span>
             {showAudioIndicator && audioSidecar && (
@@ -571,8 +571,8 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
       default:
         return (
           <div className="flex items-center gap-2">
-            <FontAwesomeIcon icon={faRadio} className="text-default-400 text-xs" />
-            <span className="text-sm text-default-500">{label} {t('status.notConnected')}</span>
+            <FontAwesomeIcon icon={faRadio} className="text-muted/75 text-xs" />
+            <span className="text-sm text-muted">{label} {t('status.notConnected')}</span>
             {canOperate && radioConnection.radioConfig?.type && radioConnection.radioConfig.type !== 'none' && !radioConnection.isDecoding && (
               <ConnectWithWakeButton
                 onConnect={() => connection.radioService?.startDecoding()}
@@ -588,7 +588,7 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
       <div
         role="button"
         tabIndex={0}
-        className="flex items-center gap-2 rounded-md px-2 -mx-2 py-1 -my-1 transition-colors hover:bg-default-200 active:bg-default-300 cursor-pointer"
+        className="flex items-center gap-2 rounded-md px-2 -mx-2 py-1 -my-1 transition-colors hover:bg-default-hover active:bg-default-hover cursor-pointer"
         onClick={onPress}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPress?.(); } }}
       >
@@ -662,10 +662,10 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         ? t('fakeFrequency.tooltipOn')
         : t('fakeFrequency.tooltipOff');
     const buttonClass = disabledByMultiOp
-      ? 'text-default-300'
+      ? 'text-muted/50'
       : enabled
         ? 'text-success'
-        : 'text-default-400';
+        : 'text-muted/75';
     return { enabled, effective, disabledByMultiOp, tooltipLabel, buttonClass };
   }, [radioConnection.radioConfig?.fakeFrequency?.enabled, radioConnection.fakeFrequencyEffective, t]);
   const tunerEnabled = typeof tunerSwitchCapState?.value === 'boolean' ? tunerSwitchCapState.value : false;
@@ -1007,7 +1007,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   const voiceTxLatencyClassName = React.useMemo(() => {
     const latencyMs = voiceTxDiagnostics?.display.endToEndLatencyMs;
     if (latencyMs == null) {
-      return 'text-default-400';
+      return 'text-muted/75';
     }
     if (latencyMs < 150) {
       return 'text-success';
@@ -1897,7 +1897,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   return (
     <>
     <RadioQuickControls active={!isControlPanelOpen} onOpenPanel={canOpenRadioControl ? openControlPanel : undefined} />
-    <Card shadow="none" className="w-full overflow-visible border-none bg-content2 dark:bg-content1" classNames={{ base: 'overflow-visible border-none bg-content2 dark:bg-content1 shadow-none' }}>
+    <Card shadow="none" className="w-full overflow-visible border-none bg-surface-secondary dark:bg-surface" classNames={{ base: 'overflow-visible border-none bg-surface-secondary dark:bg-surface shadow-none' }}>
       <CardBody className="relative flex flex-col gap-0 overflow-visible px-4 py-2 pt-3 cursor-default select-none">
       <span ref={frequencyMeasureRef} aria-hidden="true" className={SELECT_TEXT_MEASURE_CLASS}>
         {frequencySelectLabel}
@@ -1926,7 +1926,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   isIconOnly
                   variant="light"
                   size="sm"
-                  className="text-default-400 min-w-unit-6 min-w-6 w-6 h-6"
+                  className="text-muted/75 min-w-unit-6 min-w-6 w-6 h-6"
                   aria-label={t('control.openRadioControl')}
                   onPress={openControlPanel}
                 >
@@ -1940,7 +1940,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   isIconOnly
                   variant="light"
                   size="sm"
-                  className="text-default-400 min-w-unit-6 min-w-6 w-6 h-6"
+                  className="text-muted/75 min-w-unit-6 min-w-6 w-6 h-6"
                   aria-label={t('control.radioSettings')}
                   onPress={onOpenRadioSettings}
                 >
@@ -1956,7 +1956,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       isIconOnly
                       variant="light"
                       size="sm"
-                      className="text-default-400 min-w-unit-6 min-w-6 w-6 h-6"
+                      className="text-muted/75 min-w-unit-6 min-w-6 w-6 h-6"
                       aria-label={t('control.txVolumeGain')}
                     >
                       <FontAwesomeIcon icon={faVolumeUp} className="text-xs" />
@@ -2001,7 +2001,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       isIconOnly
                       variant="light"
                       size="sm"
-                      className={`min-w-unit-6 min-w-6 w-6 h-6 ${audioMonitor.isPlaying ? 'text-success' : 'text-default-400'}`}
+                      className={`min-w-unit-6 min-w-6 w-6 h-6 ${audioMonitor.isPlaying ? 'text-success' : 'text-muted/75'}`}
                       aria-label={t('monitor.audioMonitor')}
                       isDisabled={isAudioMonitorDisabledForIf}
                     >
@@ -2010,15 +2010,15 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   </PopoverTrigger>
                   <PopoverContent className="w-auto min-w-52 max-w-[calc(100vw-2rem)] px-3 py-3">
                     <div className="w-max max-w-[min(20rem,calc(100vw-4rem))] space-y-3">
-                      <div className="font-medium text-sm text-default-700">
+                      <div className="font-medium text-sm text-foreground">
                         {t('monitor.audioMonitor')}
                       </div>
 
                       {/* 监听音量滑块 */}
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="text-default-500">{t('monitor.monitorVolume')}</span>
-                          <span className="font-mono text-default-400">
+                          <span className="text-muted">{t('monitor.monitorVolume')}</span>
+                          <span className="font-mono text-muted/75">
                             {formatDbDisplay(gainToDb(monitorVolume))}
                           </span>
                         </div>
@@ -2036,14 +2036,14 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
 
                       {/* 状态指示器 */}
                       {audioMonitor.isPlaying && (
-                        <div className="space-y-2 pt-2 border-t border-divider text-xs">
+                        <div className="space-y-2 pt-2 border-t border-separator text-xs">
                           {audioMonitor.stats && (
                             <>
                               <div className="grid grid-cols-[auto_auto] gap-x-5 gap-y-1">
-                                <span className="text-default-500">{t('monitor.latency')}</span>
+                                <span className="text-muted">{t('monitor.latency')}</span>
                                 <span
                                   className={`font-mono text-right whitespace-nowrap ${
-                                    audioMonitor.stats.endToEndLatencyMs == null ? 'text-default-400' :
+                                    audioMonitor.stats.endToEndLatencyMs == null ? 'text-muted/75' :
                                     audioMonitor.stats.endToEndLatencyMs < 150 ? 'text-success' :
                                     audioMonitor.stats.endToEndLatencyMs <= 300 ? 'text-warning' :
                                     'text-danger'
@@ -2059,29 +2059,29 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                     : `${audioMonitor.stats.endToEndLatencyMs.toFixed(0)}ms`}
                                 </span>
 
-                                <span className="text-default-500">{t('monitor.buffer')}</span>
-                                <span className="font-mono text-default-400 text-right whitespace-nowrap">
+                                <span className="text-muted">{t('monitor.buffer')}</span>
+                                <span className="font-mono text-muted/75 text-right whitespace-nowrap">
                                   {audioMonitor.stats.playbackQueueMs.toFixed(0)}
                                   /
                                   {audioMonitor.stats.receiver?.targetBufferMs?.toFixed(0) ?? '-'}ms
                                 </span>
 
-                                <span className="text-default-500">{t('monitor.audioPath')}</span>
-                                <span className="font-mono text-default-400 text-right whitespace-nowrap">
+                                <span className="text-muted">{t('monitor.audioPath')}</span>
+                                <span className="font-mono text-muted/75 text-right whitespace-nowrap">
                                   {audioMonitor.stats.receiver?.codec === 'opus' ? 'Opus' : 'PCM'}
                                   {' · '}
                                   {getMonitorTransportLabel(audioMonitor.transportKind)}
                                 </span>
 
-                                <span className="text-default-500">{t('monitor.bitrate')}</span>
-                                <span className="font-mono text-default-400 text-right whitespace-nowrap">
+                                <span className="text-muted">{t('monitor.bitrate')}</span>
+                                <span className="font-mono text-muted/75 text-right whitespace-nowrap">
                                   {formatBitrateMetric(audioMonitor.stats.receiver?.bitrateKbps)}
                                 </span>
                               </div>
 
-                              <div className="grid grid-cols-[auto_auto] gap-x-5 gap-y-1 border-t border-divider pt-1 text-[11px]">
-                                <span className="text-default-500">{t('monitor.playbackBackend')}</span>
-                                <span className="inline-flex items-center justify-end gap-1 font-mono text-default-400 text-right whitespace-nowrap">
+                              <div className="grid grid-cols-[auto_auto] gap-x-5 gap-y-1 border-t border-separator pt-1 text-[11px]">
+                                <span className="text-muted">{t('monitor.playbackBackend')}</span>
+                                <span className="inline-flex items-center justify-end gap-1 font-mono text-muted/75 text-right whitespace-nowrap">
                                   {getMonitorPlaybackBackendLabel(audioMonitor.stats.playbackBackendType)}
                                   {audioMonitor.stats.playbackBackendType === 'script-processor' && (
                                     <Tooltip
@@ -2100,17 +2100,17 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                   )}
                                 </span>
 
-                                <span className="text-default-500">{t('monitor.underruns')}</span>
+                                <span className="text-muted">{t('monitor.underruns')}</span>
                                 <span
-                                  className={`font-mono text-right whitespace-nowrap ${(audioMonitor.stats.receiver?.underrunCount ?? 0) > 0 ? 'text-warning' : 'text-default-400'}`}
+                                  className={`font-mono text-right whitespace-nowrap ${(audioMonitor.stats.receiver?.underrunCount ?? 0) > 0 ? 'text-warning' : 'text-muted/75'}`}
                                   title={t('monitor.underrunsHelp')}
                                 >
                                   {formatIntegerMetric(audioMonitor.stats.receiver?.underrunCount)}
                                 </span>
 
-                                <span className="text-default-500">{t('monitor.jitter')}</span>
+                                <span className="text-muted">{t('monitor.jitter')}</span>
                                 <span
-                                  className="font-mono text-default-400 text-right whitespace-nowrap"
+                                  className="font-mono text-muted/75 text-right whitespace-nowrap"
                                   title={t('monitor.jitterHelp')}
                                 >
                                   {formatLatencyMetric(audioMonitor.stats.receiver?.jitterP95Ms)}
@@ -2118,17 +2118,17 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                   {formatLatencyMetric(audioMonitor.stats.receiver?.jitterEwmaMs)}
                                 </span>
 
-                                <span className="text-default-500">{t('monitor.enqueue')}</span>
+                                <span className="text-muted">{t('monitor.enqueue')}</span>
                                 <span
-                                  className="font-mono text-default-400 text-right whitespace-nowrap"
+                                  className="font-mono text-muted/75 text-right whitespace-nowrap"
                                   title={t('monitor.enqueueHelp')}
                                 >
                                   {formatLatencyMetric(audioMonitor.stats.mainToWorkletMs)}
                                 </span>
                               </div>
 
-                              <div className="space-y-1 pt-1 border-t border-divider">
-                                <div className="inline-flex items-center gap-1 text-default-500">
+                              <div className="space-y-1 pt-1 border-t border-separator">
+                                <div className="inline-flex items-center gap-1 text-muted">
                                   {t('monitor.codecPreference')}
                                   <Tooltip
                                     size="sm"
@@ -2137,7 +2137,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                     classNames={{ content: 'max-w-56 whitespace-normal text-xs leading-snug' }}
                                   >
                                     <span
-                                      className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-default-400"
+                                      className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-muted/75"
                                       aria-label={t('monitor.codecPreferenceHelp')}
                                     >
                                       <FontAwesomeIcon icon={faCircleInfo} className="text-[11px]" />
@@ -2170,8 +2170,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                 )}
                               </div>
 
-                              <div className="space-y-1 pt-1 border-t border-divider">
-                                <div className="flex items-center justify-between gap-2 text-default-500">
+                              <div className="space-y-1 pt-1 border-t border-separator">
+                                <div className="flex items-center justify-between gap-2 text-muted">
                                   <span className="inline-flex items-center gap-1">
                                     {t('monitor.bufferPolicy')}
                                     <Tooltip
@@ -2181,7 +2181,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                       classNames={{ content: 'max-w-52 whitespace-normal text-xs leading-snug' }}
                                     >
                                       <span
-                                        className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-default-400"
+                                        className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-muted/75"
                                         aria-label={t('monitor.bufferPolicyHelp')}
                                       >
                                         <FontAwesomeIcon icon={faCircleInfo} className="text-[11px]" />
@@ -2217,10 +2217,10 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                     isDisabled={isMonitorBufferControlDisabled}
                                     label={t('monitor.customBufferTarget')}
                                     labelPlacement="outside-left"
-                                    endContent={<span className="text-[11px] text-default-400">ms</span>}
+                                    endContent={<span className="text-[11px] text-muted/75">ms</span>}
                                     classNames={{
                                       base: 'pt-1',
-                                      label: 'text-[11px] text-default-500',
+                                      label: 'text-[11px] text-muted',
                                       input: 'text-right font-mono text-xs',
                                     }}
                                   />
@@ -2228,8 +2228,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                               </div>
 
                               {radioMode.engineMode === 'voice' && (
-                                <div className="space-y-1 pt-1 border-t border-divider">
-                                  <div className="inline-flex items-center gap-1 text-default-500">
+                                <div className="space-y-1 pt-1 border-t border-separator">
+                                  <div className="inline-flex items-center gap-1 text-muted">
                                     {t('monitor.softwareSquelch')}
                                     <Tooltip
                                       size="sm"
@@ -2238,7 +2238,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                       classNames={{ content: 'max-w-56 whitespace-normal text-xs leading-snug' }}
                                     >
                                       <span
-                                        className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-default-400"
+                                        className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-muted/75"
                                         aria-label={t('monitor.softwareSquelchHelp')}
                                       >
                                         <FontAwesomeIcon icon={faCircleInfo} className="text-[11px]" />
@@ -2289,8 +2289,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between gap-6 pt-2 border-t border-divider text-xs">
-                        <span className="text-default-500">{t('monitor.monitorSwitch')}</span>
+                      <div className="flex items-center justify-between gap-6 pt-2 border-t border-separator text-xs">
+                        <span className="text-muted">{t('monitor.monitorSwitch')}</span>
                         <Switch
                           size="sm"
                           isSelected={audioMonitor.isPlaying}
@@ -2320,7 +2320,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                           ? 'text-danger'
                           : currentVoiceTransport
                           ? 'text-success'
-                          : 'text-default-400'
+                          : 'text-muted/75'
                       }`}
                       aria-label={t('voiceTx.audioUplink')}
                     >
@@ -2329,12 +2329,12 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   </PopoverTrigger>
                   <PopoverContent className="w-auto min-w-0 max-w-[calc(100vw-2rem)] px-3 py-3">
                     <div className="w-max max-w-[min(16rem,calc(100vw-4rem))] space-y-3 text-xs">
-                      <div className="font-medium text-sm text-default-700">
+                      <div className="font-medium text-sm text-foreground">
                         {t('voiceTx.audioUplink')}
                       </div>
 
-                      <div className="space-y-1.5 border-b border-divider pb-2">
-                        <div className="font-medium text-default-700">{t('voiceTx.microphone')}</div>
+                      <div className="space-y-1.5 border-b border-separator pb-2">
+                        <div className="font-medium text-foreground">{t('voiceTx.microphone')}</div>
                         <Select
                           size="sm"
                           selectedKeys={voiceInputDeviceId ? [voiceInputDeviceId] : ['default']}
@@ -2369,41 +2369,41 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       </div>
 
                       <div className="grid grid-cols-[auto_auto] gap-x-5 gap-y-1">
-                        <span className="text-default-500">{t('voiceTx.status')}</span>
-                        <span className="font-mono text-default-400 text-right whitespace-nowrap">
+                        <span className="text-muted">{t('voiceTx.status')}</span>
+                        <span className="font-mono text-muted/75 text-right whitespace-nowrap">
                           {voiceTxStatusLabel}
                         </span>
 
-                        <span className="text-default-500">{t('voiceTx.audioPath')}</span>
-                        <span className="font-mono text-default-400 text-right whitespace-nowrap">
+                        <span className="text-muted">{t('voiceTx.audioPath')}</span>
+                        <span className="font-mono text-muted/75 text-right whitespace-nowrap">
                           {voiceTxAudioPathSummary}
                         </span>
 
-                        <span className="text-default-500">{t('voiceTx.bitrate')}</span>
-                        <span className="font-mono text-default-400 text-right whitespace-nowrap">
+                        <span className="text-muted">{t('voiceTx.bitrate')}</span>
+                        <span className="font-mono text-muted/75 text-right whitespace-nowrap">
                           {formatBitrateMetric(voiceTxBitrateKbps)}
                         </span>
 
-                        <span className="text-default-500">{t('voiceTx.endToEndLatency')}</span>
+                        <span className="text-muted">{t('voiceTx.endToEndLatency')}</span>
                         <span className={`font-mono text-right whitespace-nowrap ${voiceTxLatencyClassName}`}>
                           {voiceTxDiagnostics?.display.endToEndLatencyMs != null
                             ? formatLatencyMetric(voiceTxDiagnostics.display.endToEndLatencyMs)
                             : t('voiceTx.endToEndLatencyUnavailable')}
                         </span>
 
-                        <span className="text-default-500">{t('voiceTx.stability')}</span>
+                        <span className="text-muted">{t('voiceTx.stability')}</span>
                         <span className={`font-mono text-right whitespace-nowrap ${
                           isVoiceTxCustomBufferMode && voiceTxDiagnostics?.display.underrunIncreasingTrend
                             ? 'text-danger'
-                            : 'text-default-400'
+                            : 'text-muted/75'
                         }`}>
                           {voiceTxStabilityLabel}
                         </span>
                       </div>
 
-                      <div className="space-y-1.5 border-t border-divider pt-2">
+                      <div className="space-y-1.5 border-t border-separator pt-2">
                         <div className="flex justify-between items-center gap-4">
-                          <span className="inline-flex items-center gap-1 text-default-500">
+                          <span className="inline-flex items-center gap-1 text-muted">
                             {t('voiceTx.bufferPolicy')}
                             <Tooltip
                               size="sm"
@@ -2412,14 +2412,14 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                               classNames={{ content: 'max-w-52 whitespace-normal text-xs leading-snug' }}
                             >
                               <span
-                                className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-default-400"
+                                className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-muted/75"
                                 aria-label={t('voiceTx.bufferPolicyHelp')}
                               >
                                 <FontAwesomeIcon icon={faCircleInfo} className="text-[11px]" />
                               </span>
                             </Tooltip>
                           </span>
-                          <span className="font-mono text-default-400 text-right whitespace-nowrap">
+                          <span className="font-mono text-muted/75 text-right whitespace-nowrap">
                             {voiceTxBufferPolicySummary}
                           </span>
                         </div>
@@ -2451,10 +2451,10 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                             isDisabled={isVoiceTxBufferControlDisabled}
                             label={t('voiceTx.customBufferTarget')}
                             labelPlacement="outside-left"
-                            endContent={<span className="text-[11px] text-default-400">ms</span>}
+                            endContent={<span className="text-[11px] text-muted/75">ms</span>}
                             classNames={{
                               base: 'pt-1',
-                              label: 'text-[11px] text-default-500',
+                              label: 'text-[11px] text-muted',
                               input: 'text-right font-mono text-xs',
                             }}
                           />
@@ -2471,8 +2471,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                         )}
                       </div>
 
-                      <div className="space-y-1.5 border-t border-divider pt-2">
-                        <div className="inline-flex items-center gap-1 text-default-500">
+                      <div className="space-y-1.5 border-t border-separator pt-2">
+                        <div className="inline-flex items-center gap-1 text-muted">
                           {t('monitor.codecPreference')}
                           <Tooltip
                             size="sm"
@@ -2481,7 +2481,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                             classNames={{ content: 'max-w-56 whitespace-normal text-xs leading-snug' }}
                           >
                             <span
-                              className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-default-400"
+                              className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center text-muted/75"
                               aria-label={t('monitor.codecPreferenceHelp')}
                             >
                               <FontAwesomeIcon icon={faCircleInfo} className="text-[11px]" />
@@ -2513,7 +2513,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       </div>
 
                       {(voiceTxDiagnostics?.serverOutput.writeFailures ?? 0) > 0 && (
-                        <div className="flex justify-between items-center gap-3 text-[11px] text-warning-500">
+                        <div className="flex justify-between items-center gap-3 text-[11px] text-warning">
                             <span>{t('voiceTx.writeFailures')}</span>
                             <span className="font-mono">
                               {formatIntegerMetric(voiceTxDiagnostics?.serverOutput.writeFailures ?? 0)}
@@ -2522,10 +2522,10 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       )}
 
                       {isAndroidNativeVoiceTransport && androidOperatorAudio && (
-                        <div className="space-y-1.5 border-t border-divider pt-2">
+                        <div className="space-y-1.5 border-t border-separator pt-2">
                           <div className="flex items-center justify-between gap-4 text-xs">
-                            <span className="text-default-500">{t('voiceTx.androidMicGain')}</span>
-                            <span className="font-mono text-default-400">
+                            <span className="text-muted">{t('voiceTx.androidMicGain')}</span>
+                            <span className="font-mono text-muted/75">
                               {formatDbDisplay(androidMicGainDraftDb)}
                             </span>
                           </div>
@@ -2540,7 +2540,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                             isDisabled={isSettingAndroidMicGain}
                             aria-label={t('voiceTx.androidMicGain')}
                           />
-                          <div className="text-[11px] leading-snug text-default-400">
+                          <div className="text-[11px] leading-snug text-muted/75">
                             {t('voiceTx.androidMicGainHint')}
                           </div>
                         </div>
@@ -2589,7 +2589,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                           ? 'text-warning animate-pulse'
                           : tunerEnabled
                           ? 'text-success'
-                          : 'text-default-400'
+                          : 'text-muted/75'
                       }`}
                       aria-label={t('tuner.control')}
                     >
@@ -2687,7 +2687,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
               aria-label={t('control.selectFrequency')}
               classNames={{
                 base: "min-w-0",
-                trigger: "font-bold text-lg border-0 bg-transparent hover:border-1 hover:border-default-300 transition-all duration-200 shadow-none",
+                trigger: "font-bold text-lg border-0 bg-transparent hover:border-1 hover:border-border-secondary transition-all duration-200 shadow-none",
                 value: "font-bold text-lg",
                 innerWrapper: "shadow-none",
                 mainWrapper: "shadow-none"
@@ -2704,7 +2704,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   {frequency.label}
                 </SelectItem>
               )),
-              <SelectItem key={CUSTOM_FREQUENCY_ACTION_KEY} textValue={t('frequency.customOption')} className="text-primary">
+              <SelectItem key={CUSTOM_FREQUENCY_ACTION_KEY} textValue={t('frequency.customOption')} className="text-accent">
                 {t('frequency.customOption')}
               </SelectItem>]}
             </Select>
@@ -2742,7 +2742,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
               aria-label={t('control.selectMode')}
               classNames={{
                 base: "min-w-0",
-                trigger: "font-bold text-lg border-0 bg-transparent hover:border-1 hover:border-default-300 transition-all duration-200 shadow-none",
+                trigger: "font-bold text-lg border-0 bg-transparent hover:border-1 hover:border-border-secondary transition-all duration-200 shadow-none",
                 value: "font-bold text-lg",
                 innerWrapper: "shadow-none",
                 mainWrapper: "shadow-none"
@@ -2776,7 +2776,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         {/* 右侧开关 */}
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-default-600 hidden sm:inline">
+            <span className="text-sm text-muted hidden sm:inline">
               {t('monitor.listen')}
             </span>
             <Switch 
@@ -2803,7 +2803,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         <ModalContent>
           <ModalHeader>{t('openwebrx.clientConfirm.title')}</ModalHeader>
           <ModalBody>
-            <p className="text-sm text-default-600">
+            <p className="text-sm text-muted">
               {t('openwebrx.clientConfirm.message', { count: sdrConfirmPending?.count ?? 0 })}
             </p>
           </ModalBody>

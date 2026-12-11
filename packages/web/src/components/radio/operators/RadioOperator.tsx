@@ -6,7 +6,7 @@ import { useConnection, useCurrentOperatorId, useOperators, useRadioModeState, u
 import type { OperatorRuntimeSlot, OperatorStatus, PluginStatus, WSSetOperatorContextMessage } from '@tx5dr/contracts';
 import { CycleUtils } from '@tx5dr/core';
 import { openLogbookWindow, openPluginPageWindow } from '../../../utils/windowManager';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../../utils/logger';
 import { operatorColorCss, useOperatorColors } from '../../../utils/operatorColors';
@@ -869,13 +869,13 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         aria-label={t('operator.resetToCQ')}
         isDisabled={!connection.state.isConnected}
       >
-        <FontAwesomeIcon icon={faRotateLeft} className="text-default-400" />
+        <FontAwesomeIcon icon={faRotateLeft} className="text-muted/75" />
       </Button>
     </Tooltip>
   );
   const singleStreamDetailPanel = singleStateStream?.currentState
       && singleStateStream.qsoLifecycleEpoch !== undefined ? (
-    <div className="overflow-hidden rounded-lg bg-content2 text-xs">
+    <div className="overflow-hidden rounded-lg bg-surface-secondary text-xs">
       <OperatorStateList
         choices={streamStateChoices(singleStateStream)}
         currentState={singleStateStream.currentState}
@@ -915,7 +915,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         singleStateStream.attentions ?? [],
         singleStateStream.actions ?? [],
       ).length > 0 && (
-        <div className="border-t border-divider px-2 py-1.5">
+        <div className="border-t border-separator px-2 py-1.5">
           <OperatorStrategyActions
             actions={resolveStandaloneActions(
               singleStateStream.attentions ?? [],
@@ -1156,7 +1156,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
 
   return (
     <div 
-      className="radio-operator-card relative border border-default-200 dark:border-default-200/60 rounded-large overflow-hidden transition-all duration-300 ease-in-out cursor-default select-none"
+      className="radio-operator-card relative border border-border dark:border-border/60 rounded-large overflow-hidden transition-all duration-300 ease-in-out cursor-default select-none"
       style={{
         transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
         boxShadow: `0 0 0 2px ${operators.length > 1 && currentOperatorId === operatorStatus.id ? 'rgba(255, 166, 0, 0.5)' : 'transparent'}, var(--radio-operator-shadow)`
@@ -1249,7 +1249,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           
           {/* 右侧 - 操作员页面入口和发射开关 */}
           {operatorStatus.qsoPersistence && operatorStatus.qsoPersistence.state !== 'idle' && (
-            <div role="status" className="max-w-64 text-xs text-warning-700 dark:text-warning-400">
+            <div role="status" className="max-w-64 text-xs text-warning-soft-foreground dark:text-warning">
               {t(`operator.qsoPersistence.${operatorStatus.qsoPersistence.state}`, {
                 count: operatorStatus.qsoPersistence.pendingCount,
               })}
@@ -1270,7 +1270,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 operatorId={operatorStatus.id}
               />
             </div>
-            <span className="text-sm text-default-600">{t('control.ptt')}</span>
+            <span className="text-sm text-muted">{t('control.ptt')}</span>
             <Popover
               isOpen={isPttPopoverOpen}
               onOpenChange={handlePttPopoverOpenChange}
@@ -1329,8 +1329,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 ) : (
                   <div className="w-[260px] p-2">
                     <div className={isAutoCallControlPaused
-                      ? 'relative rounded-lg border border-warning-200/70 bg-warning-50/70 px-3 py-2 pr-11 text-warning-800 dark:border-[#f7b34d]/70 dark:bg-[#241b10] dark:text-[#ffe4b5]'
-                      : 'relative rounded-lg border border-danger-200/60 bg-danger-50/70 px-3 py-2 pr-11 text-danger-700 dark:border-[#ff6f9f]/70 dark:bg-[#21151b] dark:text-[#ffd6e2]'
+                      ? 'relative rounded-lg border border-warning/70 bg-warning-soft/70 px-3 py-2 pr-11 text-warning-soft-foreground dark:border-[#f7b34d]/70 dark:bg-[#241b10] dark:text-[#ffe4b5]'
+                      : 'relative rounded-lg border border-danger/60 bg-danger-soft/70 px-3 py-2 pr-11 text-danger-soft-foreground dark:border-[#ff6f9f]/70 dark:bg-[#21151b] dark:text-[#ffd6e2]'
                     }>
                       <Tooltip content={autoCallPauseActionLabel} placement="left" offset={6}>
                         <Button
@@ -1361,8 +1361,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                           : t('operator.autoCallEnabledTitle', 'Auto-call is enabled')}
                       </div>
                       <div className={isAutoCallControlPaused
-                        ? 'mt-1 whitespace-nowrap text-[11px] leading-4 text-warning-800/80 dark:!text-[#ffe4b5]'
-                        : 'mt-1 whitespace-nowrap text-[11px] leading-4 text-danger-700/80 dark:!text-[#ffd6e2]'
+                        ? 'mt-1 whitespace-nowrap text-[11px] leading-4 text-warning-soft-foreground/80 dark:!text-[#ffe4b5]'
+                        : 'mt-1 whitespace-nowrap text-[11px] leading-4 text-danger-soft-foreground/80 dark:!text-[#ffd6e2]'
                       }>
                         {isAutoCallControlPaused
                           ? t('operator.autoCallPausedDesc', {
@@ -1378,16 +1378,16 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {(isAutoCallControlPaused ? pausedAutoCallPluginNames : activeAutoCallPluginNames).map((name) => (
                             <span key={name} className={isAutoCallControlPaused
-                              ? 'rounded-full bg-warning-500/10 px-2 py-0.5 text-[10px] font-medium text-warning-800 dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
-                              : 'rounded-full bg-danger-500/10 px-2 py-0.5 text-[10px] font-medium text-danger-700 dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
+                              ? 'rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning-soft-foreground dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
+                              : 'rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-medium text-danger-soft-foreground dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
                             }>
                               {name}
                             </span>
                           ))}
                           {(isAutoCallControlPaused ? pausedAutoCallExtraCount : activeAutoCallExtraCount) > 0 && (
                             <span className={isAutoCallControlPaused
-                              ? 'rounded-full bg-warning-500/10 px-2 py-0.5 text-[10px] font-medium text-warning-800 dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
-                              : 'rounded-full bg-danger-500/10 px-2 py-0.5 text-[10px] font-medium text-danger-700 dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
+                              ? 'rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning-soft-foreground dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
+                              : 'rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-medium text-danger-soft-foreground dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
                             }>
                               +{isAutoCallControlPaused ? pausedAutoCallExtraCount : activeAutoCallExtraCount}
                             </span>
@@ -1425,7 +1425,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
       
       {/* 分割线 - 随下半部分一起显示/隐藏 */}
       <div
-        className={`border-default-200 dark:border-default-200/60 transition-opacity duration-[250ms] ${
+        className={`border-border dark:border-border/60 transition-opacity duration-[250ms] ${
           isSelected ? 'border-t opacity-100' : 'border-t-0 opacity-0'
         }`}
         style={{
@@ -1447,13 +1447,13 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         {/* 第一行 - 发射周期和发射槽位选择 */}
         <div className="flex min-w-0 gap-2 -my-1">
           <div className="flex shrink-0 items-center gap-0">
-            <span className="hidden text-default-500 text-sm sm:inline">
+            <span className="hidden text-muted text-sm sm:inline">
               <span>{t('operator.txCycle')}:</span>
             </span>
             <Button
               size="sm"
               variant="light"
-              className="h-auto p-1 min-w-0 bg-transparent hover:bg-content2 px-2 rounded-md"
+              className="h-auto p-1 min-w-0 bg-transparent hover:bg-surface-secondary px-2 rounded-md"
               isDisabled={!connection.state.isConnected}
               aria-label={t('operator.toggleTxCycle')}
               onPress={() => {
@@ -1519,7 +1519,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                         style={{ backgroundColor: dotColor }}
                       ></div>
                       <span className="text-sm font-mono text-foreground">{displayText}</span>
-                      <FontAwesomeIcon icon={faRepeat} className="ml-1 text-default-400 text-xs" />
+                      <FontAwesomeIcon icon={faRepeat} className="ml-1 text-muted/75 text-xs" />
                     </>
                   );
                 })()}
@@ -1532,7 +1532,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               className="flex min-w-0 flex-1 items-center gap-2 px-2 text-sm"
               aria-label={t('operator.transmitStreams')}
             >
-              <span className="shrink-0 text-default-500">
+              <span className="shrink-0 text-muted">
                 {t('operator.transmitStreamsCount', { count: streamPresentations.length })}
               </span>
               <OperatorTransmissionStack
@@ -1584,8 +1584,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           <Input
             startContent={
               <div className="hidden sm:flex items-center">
-                <span className="text-sm text-default-500 whitespace-nowrap">{t('operator.target')}</span>
-                <div className="w-px h-4 bg-divider mx-2"></div>
+                <span className="text-sm text-muted whitespace-nowrap">{t('operator.target')}</span>
+                <div className="w-px h-4 bg-separator mx-2"></div>
               </div>
             }
             value={localContext.targetCall}
@@ -1603,8 +1603,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           <Input
             startContent={
               <div className="hidden sm:flex items-center">
-                <span className="text-sm text-default-500 whitespace-nowrap">{t('operator.report')}</span>
-                <div className="w-px h-4 bg-divider mx-2"></div>
+                <span className="text-sm text-muted whitespace-nowrap">{t('operator.report')}</span>
+                <div className="w-px h-4 bg-separator mx-2"></div>
               </div>
             }
             value={reportSentRaw}
@@ -1640,8 +1640,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           <Input
             startContent={
               <div className="hidden sm:flex items-center">
-                <span className="text-sm text-default-500 whitespace-nowrap">{t('control.frequency')}</span>
-                <div className="w-px h-4 bg-divider mx-2"></div>
+                <span className="text-sm text-muted whitespace-nowrap">{t('control.frequency')}</span>
+                <div className="w-px h-4 bg-separator mx-2"></div>
               </div>
             }
             endContent={
@@ -1651,7 +1651,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                   variant="light"
                   isIconOnly
                   radius="sm"
-                  className="min-w-0 h-6 w-6 text-default-400 hover:text-foreground"
+                  className="min-w-0 h-6 w-6 text-muted/75 hover:text-foreground"
                   onPress={pickIdleFrequency}
                   isDisabled={!connection.state.isConnected}
                   aria-label={t('operator.autoFrequency')}
@@ -1695,7 +1695,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
             size="sm"
             variant="light"
             onPress={() => setIsSlotContentExpanded(!isSlotContentExpanded)}
-            className="text-default-400 text-sm min-w-0 px-1 sm:px-3 transition-all duration-200 hover:bg-content2"
+            className="text-muted/75 text-sm min-w-0 px-1 sm:px-3 transition-all duration-200 hover:bg-surface-secondary"
             style={{
               transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
             }}
@@ -1718,7 +1718,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         </div>
 
         {standaloneRuntimeActions.length > 0 && (
-          <div className="rounded-md bg-default-100 px-2 py-1.5">
+          <div className="rounded-md bg-default px-2 py-1.5">
             <OperatorStrategyActions
               actions={standaloneRuntimeActions}
               resolveLabel={strategyLabel}
@@ -1760,14 +1760,14 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
             <div
               role="list"
               aria-label={t('operator.transmitStreams')}
-              className="overflow-hidden rounded-lg bg-content2 text-xs"
+              className="overflow-hidden rounded-lg bg-surface-secondary text-xs"
             >
-              <div className="flex h-6 items-center justify-between bg-default-200/70 px-3 text-[10px] font-medium text-default-500">
+              <div className="flex h-6 items-center justify-between bg-default-hover/70 px-3 text-[10px] font-medium text-muted">
                 <span>{t('operator.transmitStreams')}</span>
                 <span>{t('operator.transmitStreamsCount', { count: streamPresentations.length })}</span>
               </div>
               {streamPresentations.length === 0 ? (
-                <div className="flex h-16 items-center justify-center px-3 text-center text-default-400">
+                <div className="flex h-16 items-center justify-center px-3 text-center text-muted/75">
                   {t('operator.noTransmitStreams')}
                 </div>
               ) : streamPresentations.map((stream, streamIndex) => {
@@ -1786,23 +1786,23 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                   <div
                     key={stream.streamId}
                     role="listitem"
-                    className="border-b border-divider last:border-b-0"
+                    className="border-b border-separator last:border-b-0"
                   >
                     <div className="px-3 py-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="shrink-0 font-medium text-default-600"
+                          className="shrink-0 font-medium text-muted"
                           title={stream.streamId}
                         >
                           {t('operator.transmitStreamLabel', { index: streamIndex + 1 })}
                         </span>
                         {currentStateLabel && (
-                          <span className="min-w-0 truncate text-default-500" title={currentStateLabel}>
+                          <span className="min-w-0 truncate text-muted" title={currentStateLabel}>
                             {currentStateLabel}
                           </span>
                         )}
                         {metadata.length > 0 && (
-                          <span className="ml-auto min-w-0 truncate text-right text-[10px] text-default-400" title={metadata.join(' · ')}>
+                          <span className="ml-auto min-w-0 truncate text-right text-[10px] text-muted/75" title={metadata.join(' · ')}>
                             {metadata.join(' · ')}
                           </span>
                         )}
@@ -1816,7 +1816,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                               isIconOnly
                               size="sm"
                               variant="light"
-                              className="h-6 w-6 min-w-6 text-default-400"
+                              className="h-6 w-6 min-w-6 text-muted/75"
                               onPress={() => setExpandedStreamId(isStreamExpanded ? null : stream.streamId)}
                               aria-label={isStreamExpanded ? t('operator.collapseStreamStates') : t('operator.expandStreamStates')}
                             >
@@ -1830,14 +1830,14 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                       </div>
                       <div
                         className={`mt-1 truncate font-mono text-sm ${
-                          stream.text ? 'text-foreground' : 'text-default-400'
+                          stream.text ? 'text-foreground' : 'text-muted/75'
                         }`}
                         title={stream.text || t('operator.noCurrentTransmission')}
                       >
                         {stream.text || t('operator.noCurrentTransmission')}
                       </div>
                       {stream.completion && (
-                        <div className="mt-1 text-[10px] text-default-500">
+                        <div className="mt-1 text-[10px] text-muted">
                           {stream.completion.label ? strategyLabel(stream.completion.label) : stream.completion.state}
                         </div>
                       )}
@@ -1892,7 +1892,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                       )}
                     </div>
                     {isStreamExpanded && stream.currentState && stream.qsoLifecycleEpoch !== undefined && (
-                      <div className="border-t border-divider bg-default-100/70">
+                      <div className="border-t border-separator bg-default/70">
                         <OperatorStateList
                           compact
                           choices={stateChoices}
@@ -1912,7 +1912,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               })}
             </div>
           ) : singleStreamDetailPanel ? singleStreamDetailPanel : operatorStatus.slots ? (
-            <div className="overflow-hidden rounded-lg bg-content2 text-xs">
+            <div className="overflow-hidden rounded-lg bg-surface-secondary text-xs">
               <OperatorStateList
                 choices={legacyStateChoices}
                 currentState={operatorStatus.currentSlot ?? 'TX6'}

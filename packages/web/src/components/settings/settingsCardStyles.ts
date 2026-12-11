@@ -10,5 +10,5 @@ export const SETTINGS_CARD_PROPS = {
 } as const;
 
 export const SETTINGS_CARD_CLASS_NAMES = {
-  base: 'border border-divider bg-content1',
+  base: 'border border-separator bg-surface',
 } as const;

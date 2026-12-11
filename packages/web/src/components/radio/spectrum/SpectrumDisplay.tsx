@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Accordion, AccordionItem, Button, Input, Popover, PopoverContent, PopoverTrigger, Slider, Switch, Tab, Tabs, Tooltip } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { ArrowsPointingOutIcon, ChevronDownIcon, ChevronUpIcon, Cog6ToothIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { useTranslation } from 'react-i18next';
 import type { AudioInputSignalType, EngineMode, SpectrumCustomSettings, SpectrumFrame, SpectrumKind, SpectrumLevelDescriptor, SpectrumLevelDomain, SpectrumPreset, SpectrumSessionFrequencyOverlay, SpectrumSessionViewMode, SpectrumViewport, SystemStatus, TciSpectrumSettings } from '@tx5dr/contracts';
@@ -950,12 +950,12 @@ const CollapsedSpectrumBar: React.FC<CollapsedSpectrumBarProps> = ({
 
   return (
     <div
-      className={`relative overflow-hidden bg-default-50 dark:bg-default-100/50 ${className}`}
+      className={`relative overflow-hidden bg-default-soft dark:bg-default/50 ${className}`}
       style={{ height }}
     >
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.08)_1px,transparent_1px),linear-gradient(180deg,rgba(0,0,0,0.06)_1px,transparent_1px)] bg-[length:12.5%_100%,100%_50%] opacity-80 dark:bg-[linear-gradient(90deg,rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(180deg,rgba(255,255,255,0.05)_1px,transparent_1px)]" />
-      <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-primary-500/45 to-transparent dark:via-primary-400/35" />
-      <div className="absolute left-2 top-1/2 z-10 -translate-y-1/2 select-none text-[11px] font-medium text-default-400/60 dark:text-default-500/60">{t('spectrum.collapsed')}</div>
+      <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-accent/45 to-transparent dark:via-accent/35" />
+      <div className="absolute left-2 top-1/2 z-10 -translate-y-1/2 select-none text-[11px] font-medium text-muted/60">{t('spectrum.collapsed')}</div>
       {!isVoiceMode && (
         <WebGLWaterfall
           controller={controller}
@@ -981,7 +981,7 @@ const CollapsedSpectrumBar: React.FC<CollapsedSpectrumBarProps> = ({
         size="sm"
         variant="light"
         onPress={onRestore}
-        className="absolute right-1 top-1/2 z-20 h-6 min-w-6 w-6 -translate-y-1/2 px-0 text-default-500 hover:bg-black/25 hover:text-default-900 dark:text-default-300 dark:hover:bg-white/15 dark:hover:text-default-50"
+        className="absolute right-1 top-1/2 z-20 h-6 min-w-6 w-6 -translate-y-1/2 px-0 text-muted hover:bg-black/25 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
         aria-label={t('spectrum.restore')}
       >
         <ChevronUpIcon className="h-3.5 w-3.5" />
@@ -2694,11 +2694,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               variant="light"
               className={`min-w-9 w-9 h-5 px-0 text-[10px] font-semibold ${
                 digitalWindowControl?.active
-                  ? 'bg-primary-500/25 text-white'
+                  ? 'bg-accent/25 text-white'
                   : digitalWindowControl?.pending
                     ? 'bg-white/10 text-white/70'
                     : 'text-white/90'
-              } disabled:text-default-500`}
+              } disabled:text-muted`}
               onPress={() => handleInvokeSpectrumControl('digital-window-toggle', 'toggle')}
               isDisabled={!digitalWindowControl?.enabled}
             >
@@ -2723,9 +2723,9 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               variant="light"
               className={`min-w-10 w-10 h-5 px-0 text-[10px] font-semibold ${
                 openWebRXDetailControl?.active
-                  ? 'bg-primary-500/25 text-white'
+                  ? 'bg-accent/25 text-white'
                   : 'text-white/90'
-              } disabled:text-default-500`}
+              } disabled:text-muted`}
               onPress={() => handleInvokeSpectrumControl('openwebrx-detail-toggle', 'toggle')}
               isDisabled={!openWebRXDetailControl?.enabled}
             >
@@ -2741,7 +2741,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               isIconOnly
               size="sm"
               variant="light"
-              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-default-500"
+              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('out') : handleInvokeSpectrumControl('zoom-step', 'out')}
               isDisabled={isWideRadioSdr ? !canTciViewportZoomOut : !spectrumZoomOutControl?.enabled}
               title={t('spectrum.zoomOut')}
@@ -2752,7 +2752,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               isIconOnly
               size="sm"
               variant="light"
-              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-default-500"
+              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('in') : handleInvokeSpectrumControl('zoom-step', 'in')}
               isDisabled={isWideRadioSdr ? !canTciViewportZoomIn : !spectrumZoomInControl?.enabled}
               title={t('spectrum.zoomIn')}
@@ -2767,7 +2767,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               isIconOnly
               size="sm"
               variant="light"
-              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-default-500"
+              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => handleStepOpenWebRXZoom('out')}
               isDisabled={!viewportZoomOutControl?.enabled || !canOpenWebRXZoomOut}
               title={t('spectrum.zoomOut')}
@@ -2778,7 +2778,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               isIconOnly
               size="sm"
               variant="light"
-              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-default-500"
+              className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
               onPress={() => handleStepOpenWebRXZoom('in')}
               isDisabled={!viewportZoomInControl?.enabled || !canOpenWebRXZoomIn}
               title={t('spectrum.zoomIn')}
@@ -2823,7 +2823,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
       size="sm"
       variant="light"
       onPress={handleCollapseSpectrum}
-      className={`absolute top-1 ${rightClassName} z-30 h-6 min-w-6 w-6 px-0 text-default-600 hover:bg-black/30 hover:text-default-900 dark:text-default-300 dark:hover:bg-white/15 dark:hover:text-default-50`}
+      className={`absolute top-1 ${rightClassName} z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background`}
       aria-label="Collapse spectrum"
     >
       <ChevronDownIcon className="h-3.5 w-3.5" />
@@ -2872,8 +2872,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
           isDisabled={inputSignalTogglePending}
           className={`absolute top-1 ${rightClassName} z-30 h-6 min-w-7 px-1.5 text-[11px] font-semibold tracking-wide ${
             isIfInputSignal
-              ? 'bg-primary/25 text-primary-700 hover:bg-primary/35 dark:text-primary-300'
-              : 'text-default-600 hover:bg-black/30 hover:text-default-900 dark:text-default-300 dark:hover:bg-white/15 dark:hover:text-default-50'
+              ? 'bg-accent/25 text-accent-soft-foreground hover:bg-accent/35 dark:text-accent'
+              : 'text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background'
           }`}
           aria-label={isIfInputSignal ? t('spectrum.inputSignalIfTooltip') : t('spectrum.inputSignalAfTooltip')}
         >
@@ -2933,7 +2933,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             : t('spectrum.waiting');
     return (
       <div className={`relative flex items-center justify-center ${className}`} style={{ height }}>
-        <div className="text-default-400">{waitingText}</div>
+        <div className="text-muted/75">{waitingText}</div>
         {shouldShowSourceTabs && selectedKind && (
           <div className="absolute top-1 left-1 z-20" style={topLeftOverlayStyle}>
             <Tabs
@@ -2970,7 +2970,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             size="sm"
             variant="light"
             onPress={handlePopOut}
-            className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-default-600 hover:bg-black/30 hover:text-default-900 dark:text-default-300 dark:hover:bg-white/15 dark:hover:text-default-50"
+            className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
             aria-label={t('spectrum.popOut')}
           >
             <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
@@ -3105,7 +3105,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
           size="sm"
           variant="light"
           onPress={handlePopOut}
-          className="absolute top-1 right-[3.75rem] z-30 h-6 min-w-6 w-6 px-0 text-default-600 hover:bg-black/30 hover:text-default-900 dark:text-default-300 dark:hover:bg-white/15 dark:hover:text-default-50"
+          className="absolute top-1 right-[3.75rem] z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
           aria-label={t('spectrum.popOut')}
         >
           <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
@@ -3118,7 +3118,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             isIconOnly
             size="sm"
             variant="light"
-            className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-default-600 hover:bg-black/30 hover:text-default-900 dark:text-default-300 dark:hover:bg-white/15 dark:hover:text-default-50"
+            className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
             aria-label="Spectrum settings"
           >
             <Cog6ToothIcon className="h-3.5 w-3.5" />
@@ -3126,7 +3126,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         </PopoverTrigger>
         <PopoverContent className="w-[min(24rem,calc(100vw-1rem))] max-h-[calc(100dvh-3rem)] overflow-hidden p-0">
           <div className="flex max-h-[calc(100dvh-3rem)] w-full flex-col">
-            <div className="z-10 shrink-0 bg-content1 px-4 py-3 text-sm font-semibold">
+            <div className="z-10 shrink-0 bg-surface px-4 py-3 text-sm font-semibold">
               {t('spectrum.rangeSettings')}
             </div>
 
@@ -3141,11 +3141,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                     base: 'border-b-0 py-0',
                     heading: 'border-b-0',
                     trigger: 'min-h-0 px-1 py-2',
-                    title: 'text-xs font-medium text-default-600',
+                    title: 'text-xs font-medium text-muted',
                     content: 'px-1 pb-3 pt-1',
                   }}
                 >
-                  <AccordionItem key="view" title={<span className="text-xs font-medium text-default-600">{t('spectrum.viewSettings')}</span>}>
+                  <AccordionItem key="view" title={<span className="text-xs font-medium text-muted">{t('spectrum.viewSettings')}</span>}>
                   <div className="grid grid-cols-8 gap-1.5">
                     {SPECTRUM_THEME_IDS.map((themeId) => {
                       const theme = getSpectrumTheme(themeId);
@@ -3160,7 +3160,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                             size="sm"
                             className={`relative h-7 min-w-0 overflow-hidden rounded-md p-0 ${
                               selected
-                                ? 'ring-2 ring-primary-400 ring-offset-1 ring-offset-content1'
+                                ? 'ring-2 ring-accent/50 ring-offset-1 ring-offset-surface'
                                 : 'ring-1 ring-black/10 dark:ring-white/15'
                             }`}
                             style={{
@@ -3173,14 +3173,14 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                     })}
                   </div>
                   </AccordionItem>
-                <AccordionItem key="interaction" title={<span className="text-xs font-medium text-default-600">{t('spectrum.interactionSettings')}</span>}>
+                <AccordionItem key="interaction" title={<span className="text-xs font-medium text-muted">{t('spectrum.interactionSettings')}</span>}>
                 <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-default-100/50 px-2 py-2 dark:bg-default-50/10">
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-default-700">
+                    <div className="text-xs font-medium text-foreground">
                       {t('spectrum.cycleMarkers')}
                     </div>
-                  <div className="text-[11px] leading-tight text-default-400">
+                  <div className="text-[11px] leading-tight text-muted/75">
                       {t('spectrum.cycleMarkersDescription')}
                     </div>
                   </div>
@@ -3192,12 +3192,12 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                   />
                 </div>
                 {showRadioSdrCenterViewSettings && (
-                  <div className="space-y-2 rounded-lg bg-default-100/50 px-2 py-2 dark:bg-default-50/10">
+                  <div className="space-y-2 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
                     <div>
-                      <div className="text-xs font-medium text-default-700">
+                      <div className="text-xs font-medium text-foreground">
                         {t('spectrum.radioSdrCenterView')}
                       </div>
-                      <div className="text-[11px] leading-tight text-default-400">
+                      <div className="text-[11px] leading-tight text-muted/75">
                         {t('spectrum.radioSdrCenterViewDescription')}
                       </div>
                     </div>
@@ -3221,7 +3221,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                 )}
                 </div>
                 </AccordionItem>
-                <AccordionItem key="display" title={<span className="text-xs font-medium text-default-600">{t('spectrum.displaySettings')}</span>}>
+                <AccordionItem key="display" title={<span className="text-xs font-medium text-muted">{t('spectrum.displaySettings')}</span>}>
                 <div className="space-y-4">
                 {isAudioSpectrumSelected && canConfigureSpectrum && spectrumRenderConfig && (
                   <SpectrumAnalysisSettings
@@ -3407,7 +3407,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
                     }));
                   }}
                 />
-                <div className="text-xs text-default-400">
+                <div className="text-xs text-muted/75">
                   {isRadioSdrSelected
                     ? t('spectrum.radioSdrSource')
                     : isOpenWebRXSdrSelected
@@ -3422,7 +3422,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               </div>
             </div>
             {isAudioSpectrumSelected && customSpectrumEditing && canConfigureSpectrum && (
-              <div className="flex shrink-0 justify-end gap-2 bg-content1 px-4 py-3">
+              <div className="flex shrink-0 justify-end gap-2 bg-surface px-4 py-3">
                 <Button size="sm" variant="light" onPress={handleCustomSpectrumCancel} isDisabled={spectrumPresetPending}>
                   {t('spectrum.cancel')}
                 </Button>

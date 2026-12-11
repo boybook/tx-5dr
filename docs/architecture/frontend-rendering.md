@@ -101,12 +101,21 @@ when its element is offscreen or the document is hidden, and resumes when both
 are visible. Pausing drawing does not stop data synchronization or discard
 camera state.
 
-## Theme colors
+## Styles and theme colors
 
-The HeroUI theme colors live in `packages/web/heroui-v2-themes.cjs`, which
-`tailwind.config.js` passes to the HeroUI plugin. The plugin theme that the
-Host injects into plugin pages (`packages/plugin-api/src/ui/theme.ts`) takes
-its primary colors from the same file; `theme.test.ts` there checks it.
+The web app uses HeroUI v3. `src/index.css` imports Tailwind, then
+`@heroui/styles`, then `src/styles/tokens.css`. The tokens file holds the
+brand colors (`--tx-*`) and maps them onto the HeroUI theme variables; HeroUI
+derives hover, soft and field colors from those. App code uses the semantic
+color names (`surface`, `muted`, `separator`, `accent`, `accent-soft`, the
+status colors and their `-soft` forms), not numbered shades.
+
+The `dark:` variant follows the `.dark` class that `hooks/useTheme.ts` writes,
+not the system setting, because the app has its own light/dark/system choice.
+
+The plugin theme that the Host injects into plugin pages
+(`packages/plugin-api/src/ui/theme.ts`) takes its primary colors from the
+accent tokens; `theme.test.ts` there checks it.
 
 ## Guard checks
 

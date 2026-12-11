@@ -28,7 +28,7 @@ const SpectrumContent: React.FC = () => {
   if (!connectionState.isReady) {
     return (
       <div className="app-viewport-height w-full overflow-hidden bg-background flex items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-default-300/30 border-t-primary" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border-secondary/30 border-t-accent" />
       </div>
     );
   }

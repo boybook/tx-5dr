@@ -529,12 +529,12 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
           <span className="flex items-center gap-2">
             {option.device ? formatDeviceText(t, option.device) : option.deviceName}
             {option.device && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default-100 text-default-600 dark:bg-default-800 dark:text-default-300">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default text-muted dark:bg-foreground dark:text-muted/50">
                 {t(`audio.deviceCategory.${getAudioDeviceCategory(option.device)}`)}
               </span>
             )}
             {option.isMissing && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-warning-100 text-warning-700 dark:bg-warning-900 dark:text-warning-300">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-warning-soft text-warning-soft-foreground dark:text-warning">
                 {t('audio.deviceUnavailableShort')}
               </span>
             )}
@@ -544,16 +544,16 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
               </span>
             ))}
           </span>
-          <span className="text-xs text-default-400">
+          <span className="text-xs text-muted/75">
             {option.device
               ? `${formatChannelText(t, option.device.channels)}, ${formatHertz(option.device.sampleRate)}`
               : t('audio.deviceMissingPreservedShort')}
           </span>
           {deviceDetail && (
-            <span className="text-xs text-default-400">{deviceDetail}</span>
+            <span className="text-xs text-muted/75">{deviceDetail}</span>
           )}
           {option.device?.failureReason && (
-            <span className="text-xs text-danger-500">{option.device.failureReason}</span>
+            <span className="text-xs text-danger">{option.device.failureReason}</span>
           )}
         </div>
       </SelectItem>
@@ -621,14 +621,14 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         : null);
     const resolutionTone = getResolutionTone(currentResolution);
     const resolutionClassName = resolutionTone === 'warning'
-      ? 'text-warning-600'
+      ? 'text-warning-soft-foreground'
       : resolutionTone === 'virtual'
-        ? 'text-primary-500'
-        : 'text-default-400';
+        ? 'text-accent'
+        : 'text-muted/75';
 
     return (
-      <div className="space-y-3 rounded-xl border border-divider bg-content1 p-4">
-        <h4 className="text-sm font-semibold text-default-700">
+      <div className="space-y-3 rounded-xl border border-separator bg-surface p-4">
+        <h4 className="text-sm font-semibold text-foreground">
           {isInput ? t('audio.inputSectionTitle') : t('audio.outputSectionTitle')}
         </h4>
 
@@ -655,7 +655,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         </Select>
         {selectedStatusDevice && (
           <div className="flex flex-wrap items-center gap-1.5" aria-label={t('audio.selectedDeviceStatus')}>
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default-100 text-default-600 dark:bg-default-800 dark:text-default-300">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-default text-muted dark:bg-foreground dark:text-muted/50">
               {t(`audio.deviceCategory.${getAudioDeviceCategory(selectedStatusDevice)}`)}
             </span>
             {getAudioDeviceStatusBadges(selectedStatusDevice).map((badge) => (
@@ -671,7 +671,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
           </p>
         )}
         {routeFailureReason && currentResolution?.status !== 'missing' && (
-          <p className="text-xs text-danger-500">{routeFailureReason}</p>
+          <p className="text-xs text-danger">{routeFailureReason}</p>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -745,7 +745,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
                       </SelectItem>
                     ))}
                   </Select>
-                  <p className="text-xs text-default-400">{t('audio.outputSampleFormatHint')}</p>
+                  <p className="text-xs text-muted/75">{t('audio.outputSampleFormatHint')}</p>
                 </>
               ) : renderFixedControl(
                 t('audio.outputSampleFormat'),
@@ -773,7 +773,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
                       </SelectItem>
                     ))}
                   </Select>
-                  <p className="text-xs text-default-400">{t('audio.outputChannelModeHint')}</p>
+                  <p className="text-xs text-muted/75">{t('audio.outputChannelModeHint')}</p>
                 </>
               ) : renderFixedControl(
                 t('audio.outputChannelMode'),
@@ -794,23 +794,23 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
     kind: 'sampleRate' | 'bufferSize',
   ) => {
     if (isVirtual) {
-      return <p className="text-xs text-primary-500">{t('audio.virtualAudioFixed')}</p>;
+      return <p className="text-xs text-accent">{t('audio.virtualAudioFixed')}</p>;
     }
     if (isCurrentUnsupported) {
-      return <p className="text-xs text-warning-500">{t(kind === 'sampleRate' ? 'audio.sampleRateUnsupported' : 'audio.bufferSizeUnsupported')}</p>;
+      return <p className="text-xs text-warning">{t(kind === 'sampleRate' ? 'audio.sampleRateUnsupported' : 'audio.bufferSizeUnsupported')}</p>;
     }
     if (isFallback) {
-      return <p className="text-xs text-default-400">{t(kind === 'sampleRate' ? 'audio.sampleRateFallback' : 'audio.bufferSizeFallback')}</p>;
+      return <p className="text-xs text-muted/75">{t(kind === 'sampleRate' ? 'audio.sampleRateFallback' : 'audio.bufferSizeFallback')}</p>;
     }
-    return <p className="text-xs text-default-400">{t(kind === 'sampleRate' ? 'audio.sampleRateFromDevice' : 'audio.bufferSizeFromBackend')}</p>;
+    return <p className="text-xs text-muted/75">{t(kind === 'sampleRate' ? 'audio.sampleRateFromDevice' : 'audio.bufferSizeFromBackend')}</p>;
   };
 
   function renderFixedControl(label: string, value: string, isVirtual: boolean) {
     return (
-      <div className="rounded-xl border border-divider bg-default-50 px-3 py-2.5">
-        <div className="text-xs text-default-500">{label}</div>
-        <div className="mt-0.5 text-sm font-medium text-default-700">{value}</div>
-        <div className="mt-1 text-xs text-default-400">
+      <div className="rounded-xl border border-separator bg-default-soft px-3 py-2.5">
+        <div className="text-xs text-muted">{label}</div>
+        <div className="mt-0.5 text-sm font-medium text-foreground">{value}</div>
+        <div className="mt-1 text-xs text-muted/75">
           {isVirtual ? t('audio.virtualAudioFixed') : t('audio.deviceManagedFixed')}
         </div>
       </div>
@@ -822,7 +822,7 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <Spinner size="lg" />
-          <p className="mt-4 text-default-500">{t('audio.loading')}</p>
+          <p className="mt-4 text-muted">{t('audio.loading')}</p>
         </div>
       </div>
     );
@@ -861,9 +861,9 @@ export const AudioDeviceSettings = forwardRef<AudioDeviceSettingsRef, AudioDevic
         {renderDirectionSection('input')}
         {renderDirectionSection('output')}
 
-        <div className="mt-6 p-4 bg-default-50 rounded-lg">
-          <h4 className="text-sm font-medium text-default-700 mb-2">{t('audio.settingsNote')}</h4>
-          <ul className="text-xs text-default-600 space-y-1">
+        <div className="mt-6 p-4 bg-default-soft rounded-lg">
+          <h4 className="text-sm font-medium text-foreground mb-2">{t('audio.settingsNote')}</h4>
+          <ul className="text-xs text-muted space-y-1">
             <li>• {t('audio.noteInput')}</li>
             <li>• {t('audio.noteOutput')}</li>
             <li>• {t('audio.noteSampleRate')}</li>
@@ -897,11 +897,11 @@ export function audioSettingsEqual(
 
 function getStatusBadgeClassName(tone: 'default' | 'primary' | 'success' | 'warning' | 'danger'): string {
   const colorClass = {
-    default: 'bg-default-100 text-default-600 dark:bg-default-800 dark:text-default-300',
-    primary: 'bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300',
-    success: 'bg-success-100 text-success-700 dark:bg-success-900 dark:text-success-300',
-    warning: 'bg-warning-100 text-warning-700 dark:bg-warning-900 dark:text-warning-300',
-    danger: 'bg-danger-100 text-danger-700 dark:bg-danger-900 dark:text-danger-300',
+    default: 'bg-default text-muted dark:bg-foreground dark:text-muted/50',
+    primary: 'bg-accent-soft text-accent-soft-foreground dark:text-accent',
+    success: 'bg-success-soft text-success-soft-foreground dark:text-success',
+    warning: 'bg-warning-soft text-warning-soft-foreground dark:text-warning',
+    danger: 'bg-danger-soft text-danger-soft-foreground dark:text-danger',
   }[tone];
   return `inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium ${colorClass}`;
 }

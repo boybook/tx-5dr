@@ -26,7 +26,7 @@ function PinButton({ descriptor, items, toggle }: Pick<CapabilityCardProps, 'ite
   return <Tooltip content={label}>
     <Button isIconOnly size="sm" variant="light" color="default" className="cap-button cap-card-pin"
       aria-label={`${label} · ${t(descriptor.labelI18nKey)}`} aria-pressed={selected} data-capability-navigation onPress={() => toggle(ref)}>
-      <FontAwesomeIcon icon={faThumbtack} className={selected ? 'text-foreground' : 'rotate-45 text-default-400'} />
+      <FontAwesomeIcon icon={faThumbtack} className={selected ? 'text-foreground' : 'rotate-45 text-muted/75'} />
     </Button>
   </Tooltip>;
 }
@@ -46,7 +46,7 @@ function CapabilityField({ descriptors, states, items, toggle, mobile }: Capabil
     {mobile ? <Button variant="light" className="cap-card-title" aria-expanded={expanded} aria-controls={descriptionId}
       aria-label={t('radio:capability.panel.describe', { name: title })} onPress={() => setExpanded(value => !value)}>
       <span>{title}{global && <small className="cap-scope-badge">{t('radio:capability.panel.targetGlobalShort')}</small>}</span>
-      <FontAwesomeIcon icon={faCircleInfo} className={expanded ? 'text-primary' : 'text-default-400'} />
+      <FontAwesomeIcon icon={faCircleInfo} className={expanded ? 'text-accent' : 'text-muted/75'} />
     </Button> : <span className="cap-card-title">{title}</span>}
     <div className="cap-card-control">
       {atomic

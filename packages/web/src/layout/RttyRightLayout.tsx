@@ -84,9 +84,9 @@ export const RttyRightLayout: React.FC = () => {
                         <Button
                           variant="light"
                           size="sm"
-                          className="bg-content2 rounded-md px-3 h-6 text-xs text-default-500 leading-none"
+                          className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none"
                         >
-                          <FontAwesomeIcon icon={faUser} className="text-default-400 text-xs" />
+                          <FontAwesomeIcon icon={faUser} className="text-muted/75 text-xs" />
                           {authState.role === 'admin' ? t('role.admin') : (authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user'))}
                         </Button>
                       </PopoverTrigger>
@@ -94,7 +94,7 @@ export const RttyRightLayout: React.FC = () => {
                         <div className="text-sm font-medium">
                           {authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
                         </div>
-                        <div className="text-xs text-default-500">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
+                        <div className="text-xs text-muted">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
                         {authState.authEnabled && authState.jwt && (
                           <>
                             <Button
@@ -126,8 +126,8 @@ export const RttyRightLayout: React.FC = () => {
                       onOpenChange={setLoginPopoverOpen}
                       >
                         <PopoverTrigger>
-                          <Button variant="light" size="sm" className="bg-content2 rounded-md px-3 h-6 text-xs text-default-500 leading-none">
-                          <FontAwesomeIcon icon={faKey} className="text-default-400 text-xs" />
+                          <Button variant="light" size="sm" className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none">
+                          <FontAwesomeIcon icon={faKey} className="text-muted/75 text-xs" />
                           {t('auth.login')}
                         </Button>
                       </PopoverTrigger>

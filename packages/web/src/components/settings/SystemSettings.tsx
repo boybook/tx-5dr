@@ -10,7 +10,7 @@ import {
   Switch,
   Chip,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faCopy, faDownload, faFolderOpen, faGripVertical, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { Reorder, useDragControls } from 'framer-motion';
@@ -53,12 +53,12 @@ interface DecodeWindowState {
 type RealtimeRuntimeView = NonNullable<RealtimeSettingsResponseData['runtime']>;
 
 
-const SETTINGS_SUBTITLE_CLASS = 'text-sm font-medium text-default-900';
-const SETTINGS_SUBDESC_CLASS = 'text-xs leading-5 text-default-500';
-const SETTINGS_MUTED_CLASS = 'text-xs leading-5 text-default-400';
+const SETTINGS_SUBTITLE_CLASS = 'text-sm font-medium text-foreground';
+const SETTINGS_SUBDESC_CLASS = 'text-xs leading-5 text-muted';
+const SETTINGS_MUTED_CLASS = 'text-xs leading-5 text-muted/75';
 // Sub-panels inside a section card are tinted, never bordered (no nested cards).
-const SETTINGS_PANEL_CLASS = 'rounded-medium bg-default-50 px-3 py-3 dark:bg-default-100/5';
-const SETTINGS_METRIC_CLASS = 'rounded-medium bg-content1 px-3 py-2 text-sm';
+const SETTINGS_PANEL_CLASS = 'rounded-medium bg-default-soft px-3 py-3 dark:bg-default/5';
+const SETTINGS_METRIC_CLASS = 'rounded-medium bg-surface px-3 py-2 text-sm';
 
 interface NtpServerDraftItem {
   id: string;
@@ -146,7 +146,7 @@ function NtpServerReorderItem({
     >
       <button
         type="button"
-        className="flex h-8 w-4 shrink-0 items-center justify-center cursor-grab text-default-300 transition-colors hover:text-default-500 active:cursor-grabbing"
+        className="flex h-8 w-4 shrink-0 items-center justify-center cursor-grab text-muted/50 transition-colors hover:text-muted active:cursor-grabbing"
         onPointerDown={(event) => dragControls.start(event)}
         aria-label={t('system.ntpDragHandle')}
       >
@@ -1661,8 +1661,8 @@ export const SystemSettings = forwardRef<
     <SettingsPage title={t('system.title')} description={t('system.description')}>
       {/* 错误提示 */}
       {error && (
-        <div className="order-1 rounded-medium border border-danger-200 bg-danger-50 px-4 py-3">
-          <p className="text-sm text-danger-700">{error}</p>
+        <div className="order-1 rounded-medium border border-danger/30 bg-danger-soft px-4 py-3">
+          <p className="text-sm text-danger-soft-foreground">{error}</p>
         </div>
       )}
 
@@ -1734,10 +1734,10 @@ export const SystemSettings = forwardRef<
         <div className="order-3">
           <SettingsSection>
             <details>
-              <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-default-900">
+              <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-foreground">
                 {t('system.desktopHttpsAdvancedTitle')}
               </summary>
-              <div className="divide-y divide-divider border-t border-divider">
+              <div className="divide-y divide-separator border-t border-separator">
                 <SettingsBlock>
                   <div>
                     <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.desktopHttpsTitle')}</p>
@@ -1756,7 +1756,7 @@ export const SystemSettings = forwardRef<
                       <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.desktopHttpsScenarioDesktopTitle')}</p>
                       <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.desktopHttpsScenarioDesktopDesc')}</p>
                     </div>
-                    <div className="rounded-medium bg-primary-50/60 px-3 py-3 dark:bg-primary-500/10">
+                    <div className="rounded-medium bg-accent-soft/60 px-3 py-3 dark:bg-accent/10">
                       <p className={SETTINGS_MUTED_CLASS}>02</p>
                       <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.desktopHttpsScenarioLanTitle')}</p>
                       <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.desktopHttpsScenarioLanDesc')}</p>
@@ -1773,7 +1773,7 @@ export const SystemSettings = forwardRef<
                   <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
                     <div className="space-y-4">
                       <div className={`${SETTINGS_PANEL_CLASS} space-y-4`}>
-                        <div className="flex flex-col gap-3 border-b border-divider pb-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex flex-col gap-3 border-b border-separator pb-4 sm:flex-row sm:items-start sm:justify-between">
                           <div className="space-y-1">
                             <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.desktopHttpsEnable')}</p>
                             <p className={SETTINGS_SUBDESC_CLASS}>{t('system.desktopHttpsEnableDesc')}</p>
@@ -1820,7 +1820,7 @@ export const SystemSettings = forwardRef<
                           />
                         </div>
 
-                        <div className="space-y-3 rounded-medium bg-content1 px-3 py-3">
+                        <div className="space-y-3 rounded-medium bg-surface px-3 py-3">
                           <div>
                             <p className={SETTINGS_SUBTITLE_CLASS}>
                               {desktopHttpsMode === 'self-signed'
@@ -1889,7 +1889,7 @@ export const SystemSettings = forwardRef<
                           )}
                         </div>
 
-                        <div className="border-t border-divider pt-4">
+                        <div className="border-t border-separator pt-4">
                           <Switch
                             isSelected={desktopHttpsRedirectExternalHttp}
                             onValueChange={setDesktopHttpsRedirectExternalHttp}
@@ -1931,7 +1931,7 @@ export const SystemSettings = forwardRef<
 
                       <div className="space-y-2">
                         <p className={SETTINGS_SUBDESC_CLASS}>{t('system.desktopHttpsAccessUrl')}</p>
-                        <p className="break-all text-sm text-default-700">
+                        <p className="break-all text-sm text-foreground">
                           {desktopHttpsBrowserUrl || t('system.desktopHttpsAccessUrlPending')}
                         </p>
                         {desktopHttpsStatus && (
@@ -2010,7 +2010,7 @@ export const SystemSettings = forwardRef<
                 </div>
                 <div className="space-y-2">
                   <p className={SETTINGS_SUBDESC_CLASS}>{t('system.realtimeBrowserEntryCurrentLabel')}</p>
-                  <code className="block break-all text-xs leading-5 text-default-600">
+                  <code className="block break-all text-xs leading-5 text-muted">
                     {runtimeHints?.signalingUrl || t('system.realtimeUrlPending')}
                   </code>
                 </div>
@@ -2180,24 +2180,24 @@ export const SystemSettings = forwardRef<
 
                   <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
                     <div className={`flex items-center justify-between gap-3 ${SETTINGS_METRIC_CLASS}`}>
-                      <span className="text-default-700">{t('system.realtimePortSignaling')}</span>
+                      <span className="text-foreground">{t('system.realtimePortSignaling')}</span>
                       <code className={SETTINGS_SUBDESC_CLASS}>/api/realtime/rtc-data-audio</code>
                     </div>
                     <div className={`flex items-center justify-between gap-3 ${SETTINGS_METRIC_CLASS}`}>
-                      <span className="text-default-700">{t('system.realtimePortUdp')}</span>
+                      <span className="text-foreground">{t('system.realtimePortUdp')}</span>
                       <code className={SETTINGS_SUBDESC_CLASS}>{rtcDataAudioRuntime?.localUdpPort ?? 50110}/udp</code>
                     </div>
                     <div className={`flex items-center justify-between gap-3 ${SETTINGS_METRIC_CLASS}`}>
-                      <span className="text-default-700">{t('system.rtcDataAudioPublicEndpointLabel')}</span>
+                      <span className="text-foreground">{t('system.rtcDataAudioPublicEndpointLabel')}</span>
                       <code className={SETTINGS_SUBDESC_CLASS}>{rtcPublicEndpointLabel}</code>
                     </div>
                     <div className={`flex items-center justify-between gap-3 ${SETTINGS_METRIC_CLASS}`}>
-                      <span className="text-default-700">{t('system.realtimePortCompat')}</span>
+                      <span className="text-foreground">{t('system.realtimePortCompat')}</span>
                       <code className={SETTINGS_SUBDESC_CLASS}>{t('system.realtimeCompatEndpointValue')}</code>
                     </div>
                     <div className={`${SETTINGS_METRIC_CLASS} lg:col-span-2`}>
                       <p className={SETTINGS_SUBDESC_CLASS}>{t('system.realtimeEffectiveUrlLabel')}</p>
-                      <code className="mt-1 block break-all text-xs leading-5 text-default-600">
+                      <code className="mt-1 block break-all text-xs leading-5 text-muted">
                         {runtimeHints?.signalingUrl || t('system.realtimeUrlPending')}
                       </code>
                     </div>
@@ -2223,10 +2223,10 @@ export const SystemSettings = forwardRef<
             description={(
               <>
                 <span className="block">
-                  <strong className="font-medium text-default-700">{t('system.off')}（{t('system.recommended')}）</strong>：{t('system.decodeWhileTransmittingOffDesc')}
+                  <strong className="font-medium text-foreground">{t('system.off')}（{t('system.recommended')}）</strong>：{t('system.decodeWhileTransmittingOffDesc')}
                 </span>
                 <span className="mt-1 block">
-                  <strong className="font-medium text-default-700">{t('system.on')}（{t('system.advanced')}）</strong>：{t('system.decodeWhileTransmittingOnDesc')}
+                  <strong className="font-medium text-foreground">{t('system.on')}（{t('system.advanced')}）</strong>：{t('system.decodeWhileTransmittingOnDesc')}
                 </span>
               </>
             )}
@@ -2249,7 +2249,7 @@ export const SystemSettings = forwardRef<
           <SettingsBlock>
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-default-900">{t('system.maxSameTransmissionCount')}</p>
+                <p className="text-sm font-medium text-foreground">{t('system.maxSameTransmissionCount')}</p>
                 <p className={`mt-0.5 ${SETTINGS_SUBDESC_CLASS}`}>
                   {t('system.maxSameTransmissionCountDesc')}
                 </p>
@@ -2281,10 +2281,10 @@ export const SystemSettings = forwardRef<
             description={(
               <>
                 <span className="block">
-                  <strong className="font-medium text-default-700">{t('system.on')}（{t('system.recommended')}）</strong>：{t('system.spectrumWhileTransmittingOnDesc')}
+                  <strong className="font-medium text-foreground">{t('system.on')}（{t('system.recommended')}）</strong>：{t('system.spectrumWhileTransmittingOnDesc')}
                 </span>
                 <span className="mt-1 block">
-                  <strong className="font-medium text-default-700">{t('system.off')}</strong>：{t('system.spectrumWhileTransmittingOffDesc')}
+                  <strong className="font-medium text-foreground">{t('system.off')}</strong>：{t('system.spectrumWhileTransmittingOffDesc')}
                 </span>
               </>
             )}
@@ -2363,7 +2363,7 @@ export const SystemSettings = forwardRef<
                 const count = getWindowCount(decodeWindowState.ft8Preset, decodeWindowState.ft8CustomWindows, FT8_WINDOW_PRESETS);
                 const cpuInfo = getCpuLoadInfo(count, t);
                 return (
-                  <div className="flex items-center gap-2 text-xs text-default-500">
+                  <div className="flex items-center gap-2 text-xs text-muted">
                     <span>{t('system.decodesPerSlot', { count })}</span>
                     <Chip size="sm" color={cpuInfo.color} variant="flat">{cpuInfo.label}</Chip>
                   </div>
@@ -2404,7 +2404,7 @@ export const SystemSettings = forwardRef<
                 const count = getWindowCount(decodeWindowState.ft4Preset, decodeWindowState.ft4CustomWindows, FT4_WINDOW_PRESETS);
                 const cpuInfo = getCpuLoadInfo(count, t);
                 return (
-                  <div className="flex items-center gap-2 text-xs text-default-500">
+                  <div className="flex items-center gap-2 text-xs text-muted">
                     <span>{t('system.decodesPerSlot', { count })}</span>
                     <Chip size="sm" color={cpuInfo.color} variant="flat">{cpuInfo.label}</Chip>
                   </div>
@@ -2436,7 +2436,7 @@ export const SystemSettings = forwardRef<
                       size="sm"
                       variant="bordered"
                       className="flex-1"
-                      endContent={<span className="text-xs text-default-400">{t('system.offsetUnit')}</span>}
+                      endContent={<span className="text-xs text-muted/75">{t('system.offsetUnit')}</span>}
                     />
                     <Button
                       size="sm"
@@ -2485,7 +2485,7 @@ export const SystemSettings = forwardRef<
                   </Button>
                 </div>
                 {decodeWindowState.ft8CustomWindows.length >= 8 && (
-                  <p className="text-xs text-warning-600">{t('system.windowLimitReached', { max: 8 })}</p>
+                  <p className="text-xs text-warning-soft-foreground">{t('system.windowLimitReached', { max: 8 })}</p>
                 )}
               </div>
             </SettingsBlock>
@@ -2514,7 +2514,7 @@ export const SystemSettings = forwardRef<
                       size="sm"
                       variant="bordered"
                       className="flex-1"
-                      endContent={<span className="text-xs text-default-400">{t('system.offsetUnit')}</span>}
+                      endContent={<span className="text-xs text-muted/75">{t('system.offsetUnit')}</span>}
                     />
                     <Button
                       size="sm"
@@ -2563,7 +2563,7 @@ export const SystemSettings = forwardRef<
                   </Button>
                 </div>
                 {decodeWindowState.ft4CustomWindows.length >= 8 && (
-                  <p className="text-xs text-warning-600">{t('system.windowLimitReached', { max: 8 })}</p>
+                  <p className="text-xs text-warning-soft-foreground">{t('system.windowLimitReached', { max: 8 })}</p>
                 )}
               </div>
             </SettingsBlock>
@@ -2597,7 +2597,7 @@ export const SystemSettings = forwardRef<
             description={(
               <>
                 {t('system.pskrDesc')}{' '}
-                <a href="https://pskreporter.info" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                <a href="https://pskreporter.info" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
                   PSKReporter
                 </a>
                 {pskrConfig?.enabled && pskrStatus?.activeCallsign && (
@@ -2677,33 +2677,33 @@ export const SystemSettings = forwardRef<
                   <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                     <div className={SETTINGS_METRIC_CLASS}>
                       <p className={SETTINGS_SUBDESC_CLASS}>{t('system.todayCount')}</p>
-                      <p className="mt-1 text-sm font-semibold text-default-900">
+                      <p className="mt-1 text-sm font-semibold text-foreground">
                         {pskrConfig.stats?.todayReportCount ?? 0}
                       </p>
                     </div>
                     <div className={SETTINGS_METRIC_CLASS}>
                       <p className={SETTINGS_SUBDESC_CLASS}>{t('system.totalCount')}</p>
-                      <p className="mt-1 text-sm font-semibold text-default-900">
+                      <p className="mt-1 text-sm font-semibold text-foreground">
                         {pskrConfig.stats?.totalReportCount ?? 0}
                       </p>
                     </div>
                     <div className={SETTINGS_METRIC_CLASS}>
                       <p className={SETTINGS_SUBDESC_CLASS}>{t('system.lastReport')}</p>
-                      <p className="mt-1 text-sm font-semibold text-default-900">
+                      <p className="mt-1 text-sm font-semibold text-foreground">
                         {formatTime(pskrStatus?.lastReportTime)}
                       </p>
                     </div>
                     <div className={SETTINGS_METRIC_CLASS}>
                       <p className={SETTINGS_SUBDESC_CLASS}>{t('system.nextReport')}</p>
-                      <p className="mt-1 text-sm font-semibold text-default-900">
+                      <p className="mt-1 text-sm font-semibold text-foreground">
                         {formatNextReport(pskrStatus?.nextReportIn)}
                       </p>
                     </div>
                   </div>
 
                   {pskrStatus?.lastError && (
-                    <div className="rounded-medium border border-danger-200 bg-danger-50 px-3 py-2">
-                      <p className="text-sm text-danger-700">{pskrStatus.lastError}</p>
+                    <div className="rounded-medium border border-danger/30 bg-danger-soft px-3 py-2">
+                      <p className="text-sm text-danger-soft-foreground">{pskrStatus.lastError}</p>
                     </div>
                   )}
                 </div>
@@ -2744,7 +2744,7 @@ export const SystemSettings = forwardRef<
                       ))}
                     </Select>
 
-                    <div className="flex items-center justify-between gap-3 rounded-medium bg-content1 px-3 py-3">
+                    <div className="flex items-center justify-between gap-3 rounded-medium bg-surface px-3 py-3">
                       <div>
                         <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.testServer')}</p>
                         <p className={`mt-1 ${SETTINGS_SUBDESC_CLASS}`}>{t('system.testServerDesc')}</p>
@@ -2829,7 +2829,7 @@ export const SystemSettings = forwardRef<
 
       {/* 提示信息 */}
       {hasUnsavedChanges() && (
-        <div className="order-last text-xs text-default-500">
+        <div className="order-last text-xs text-muted">
           {t('unsavedChanges')}
         </div>
       )}

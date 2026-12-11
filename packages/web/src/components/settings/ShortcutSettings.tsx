@@ -1,7 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Chip, Switch } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faKeyboard, faRotateLeft, faTrash } from '@fortawesome/free-solid-svg-icons';
 import {
@@ -374,18 +374,18 @@ export const ShortcutSettings = forwardRef<ShortcutSettingsRef, ShortcutSettings
         <SettingsSection>
           {SHORTCUT_GROUPS.map(group => (
             <div key={group.titleKey} className="overflow-hidden first:rounded-t-large last:rounded-b-large">
-              <div className="bg-default-50 px-4 py-2 text-xs font-medium text-default-500">
+              <div className="bg-default-soft px-4 py-2 text-xs font-medium text-muted">
                 {t(group.titleKey)}
               </div>
-              <div className="divide-y divide-divider">
+              <div className="divide-y divide-separator">
                 {group.actionIds.map(actionId => {
                   const binding = draftConfig[actionId];
                   const isRecording = recordingActionId === actionId;
                   return (
                     <div key={actionId} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium text-default-900">{t(actionLabelKey(actionId))}</div>
-                        <p className="mt-0.5 text-xs leading-5 text-default-500">{t(`shortcuts.actionDescriptions.${actionId}`)}</p>
+                        <div className="text-sm font-medium text-foreground">{t(actionLabelKey(actionId))}</div>
+                        <p className="mt-0.5 text-xs leading-5 text-muted">{t(`shortcuts.actionDescriptions.${actionId}`)}</p>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         <Chip

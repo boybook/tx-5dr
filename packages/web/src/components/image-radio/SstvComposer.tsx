@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ButtonGroup, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Popover, PopoverContent, PopoverTrigger, Progress, Select, SelectItem, Switch } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowDown, faArrowUp, faFont, faGear, faImage, faImages, faLayerGroup, faPaperPlane, faSave, faSliders, faStop, faTrash, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
@@ -808,7 +808,7 @@ export function SstvComposer() {
   return (
     <>
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto pr-1" style={{ containerType: 'inline-size' }}>
-      <div className="sticky top-0 z-20 -mx-1 flex shrink-0 flex-col gap-2 border-b border-default-200/70 bg-background/95 px-1 pb-2 pt-1 backdrop-blur-sm">
+      <div className="sticky top-0 z-20 -mx-1 flex shrink-0 flex-col gap-2 border-b border-border/70 bg-background/95 px-1 pb-2 pt-1 backdrop-blur-sm">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(10rem,1.2fr)_minmax(6rem,.6fr)_minmax(10rem,1fr)]">
           <Input ref={hisCallInputRef} size="sm" label={t('to')} value={hisCall} onValueChange={(value) => setHisCall(value.toUpperCase())} />
           <Input size="sm" label="RSV" value={rsv} onValueChange={setRsv} />
@@ -818,7 +818,7 @@ export function SstvComposer() {
           <Select size="md" aria-label={t('mode')} selectedKeys={mode ? [mode.mode] : []} onSelectionChange={(keys) => setSelectedMode(String(Array.from(keys)[0]))} className="min-h-11 min-w-0 flex-1 md:min-w-[12rem]">
             {modes.map((item) => <SelectItem key={item.mode} textValue={item.name}>{item.name} · {item.width}×{item.height}</SelectItem>)}
           </Select>
-          <div className="flex min-h-11 shrink-0 items-center text-sm text-default-500">{mode ? `${mode.width}×${mode.height} · ${durationSeconds}s` : '—'}</div>
+          <div className="flex min-h-11 shrink-0 items-center text-sm text-muted">{mode ? `${mode.width}×${mode.height} · ${durationSeconds}s` : '—'}</div>
           <Popover placement="bottom-end">
             <PopoverTrigger>
               <Button isIconOnly size="md" className="min-h-11 min-w-11" variant="flat" aria-label={t('stationId')} title={t('stationId')}>
@@ -834,7 +834,7 @@ export function SstvComposer() {
                 <SelectItem key="cw">CW</SelectItem>
                 <SelectItem key="none">{t('stationIdNone')}</SelectItem>
               </Select>
-              <div className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs ${stationIdBlocked ? 'bg-warning-100 text-warning-700' : 'bg-default-100 text-default-600'}`}>
+              <div className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs ${stationIdBlocked ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-default text-muted'}`}>
                 {stationIdBlocked ? <FontAwesomeIcon icon={faTriangleExclamation} className="shrink-0" /> : null}
                 <span className="truncate">{stationIdAvailable ? stationCallsign : t('noCallsign')}</span>
               </div>
@@ -847,9 +847,9 @@ export function SstvComposer() {
         </div>
         {txStart.starting ? <Progress size="sm" value={txProgress} aria-label={t('transmitting')} /> : null}
       </div>
-      <div className="flex min-w-0 shrink-0 items-center gap-2 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 rounded-lg border border-border/70 bg-default-soft/60 p-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
-          <span className="shrink-0 px-1 text-[11px] font-medium text-default-500">{t('templateGroup')}</span>
+          <span className="shrink-0 px-1 text-[11px] font-medium text-muted">{t('templateGroup')}</span>
           {templates.map((template) => (
             <Button
               key={template.id}
@@ -877,13 +877,13 @@ export function SstvComposer() {
         </div>
       </div>
       {templateSaveOpen ? (
-        <div className="flex shrink-0 items-center gap-1.5 rounded-lg bg-default-50/40 p-1">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-lg bg-default-soft/40 p-1">
           <Input size="sm" placeholder={t('template')} value={templateName} onValueChange={setTemplateName} className="min-w-0 flex-1" />
           <Button isIconOnly size="sm" color="primary" isDisabled={!templateName.trim() || !operatorId} onPress={() => void saveTemplate()} aria-label={t('saveTemplate')} title={t('saveTemplate')}><FontAwesomeIcon icon={faSave} /></Button>
         </div>
       ) : null}
 
-      <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-default-soft/60 p-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="group" aria-label={t('assetsGroup')}>
           <ButtonGroup size="sm" variant="flat" className="shrink-0" aria-label={t('background')}>
             <Button as="label" isLoading={backgroundSaving} startContent={<FontAwesomeIcon icon={faImage} />}>
@@ -906,7 +906,7 @@ export function SstvComposer() {
           </Button>
           <Button size="sm" variant="flat" className="shrink-0" startContent={<FontAwesomeIcon icon={faFont} />} onPress={addTextLayer}>{t('addText')}</Button>
         </div>
-        <span className="h-5 w-px shrink-0 bg-default-200" aria-hidden="true" />
+        <span className="h-5 w-px shrink-0 bg-default-hover" aria-hidden="true" />
         <Popover isOpen={layersOpen} onOpenChange={(open) => {
           setLayersOpen(open);
           if (open) setInspectorOpen(false);
@@ -914,7 +914,7 @@ export function SstvComposer() {
           <PopoverTrigger>
             <Button size="sm" variant="flat" className="shrink-0" color={layersOpen ? 'primary' : 'default'} isDisabled={!layers.length && !background} startContent={<FontAwesomeIcon icon={faLayerGroup} />}>
               {t('layerGroup')}
-              <span className="text-[11px] tabular-nums text-default-500">{layers.length + (background ? 1 : 0)}</span>
+              <span className="text-[11px] tabular-nums text-muted">{layers.length + (background ? 1 : 0)}</span>
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-[min(20rem,calc(100vw-1rem))] min-w-0 p-2" aria-label={t('layerGroup')}>
@@ -965,7 +965,7 @@ export function SstvComposer() {
             aspectRatio: mode ? `${mode.width} / ${mode.height}` : '4 / 3',
           }}
         >
-          <div className="h-full w-full overflow-hidden rounded-md border border-default-200 bg-black">
+          <div className="h-full w-full overflow-hidden rounded-md border border-border bg-black">
             <canvas ref={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} className="h-full w-full touch-none object-contain" />
           </div>
           {selectedTextLayer ? (
@@ -1018,7 +1018,7 @@ export function SstvComposer() {
           ) : null}
         </div>
       </div>
-      {cropEditing ? <div className="shrink-0 text-center text-[11px] text-default-500">{t('cropHint')}</div> : null}
+      {cropEditing ? <div className="shrink-0 text-center text-[11px] text-muted">{t('cropHint')}</div> : null}
 
     </div>
 
@@ -1026,7 +1026,7 @@ export function SstvComposer() {
       <ModalContent>
         <ModalHeader>{t('deleteTemplateTitle')}</ModalHeader>
         <ModalBody>
-          <p className="text-sm text-default-600">{t('deleteTemplateConfirm', { name: deleteTemplate?.name ?? '' })}</p>
+          <p className="text-sm text-muted">{t('deleteTemplateConfirm', { name: deleteTemplate?.name ?? '' })}</p>
         </ModalBody>
         <ModalFooter>
           <Button variant="flat" isDisabled={deletingTemplate} onPress={() => setDeleteTemplateId(null)}>{t('common:button.cancel')}</Button>

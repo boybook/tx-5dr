@@ -104,7 +104,7 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
                 aria-label="Github"
                 className="hidden md:inline-flex"
               >
-                <FontAwesomeIcon icon={faGithub} className="text-default-400 text-sm" />
+                <FontAwesomeIcon icon={faGithub} className="text-muted/75 text-sm" />
               </Button>
             </div>
           )}

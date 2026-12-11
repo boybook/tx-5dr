@@ -226,12 +226,12 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
   }
 
   return (
-    <Card className="border border-default-200/70 bg-default-50/50 shadow-none">
+    <Card className="border border-border/70 bg-default-soft/50 shadow-none">
       <CardBody className="gap-2 p-2">
         {operatorsError && (
-          <div className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-700">
+          <div className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger-soft-foreground">
             <div>{t('plugins.operatorSettingsLoadFailed', 'Failed to load operator settings.')}</div>
-            <div className="mt-1 text-danger-600">{operatorsError}</div>
+            <div className="mt-1 text-danger-soft-foreground">{operatorsError}</div>
             {onRetryLoadOperators && (
               <Button size="sm" variant="flat" color="danger" className="mt-2" onPress={onRetryLoadOperators}>
                 {t('common:button.retry', 'Retry')}
@@ -240,10 +240,10 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
           </div>
         )}
         {!operatorsError && isLoadingOperators && (
-          <div className="text-xs text-default-400">{t('common:status.loading')}</div>
+          <div className="text-xs text-muted/75">{t('common:status.loading')}</div>
         )}
         {!operatorsError && !isLoadingOperators && operators.length === 0 && (
-          <div className="text-xs text-default-400">
+          <div className="text-xs text-muted/75">
             {t('plugins.noOperatorsForPluginSettings', 'No operators are available for operator settings.')}
           </div>
         )}
@@ -266,11 +266,11 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
                 <Tab key={operator.id} title={operator.myCallsign || operator.id}>
                   <div>
                     {!canConfigure ? (
-                      <div className="rounded-xl border border-default-200/70 bg-default-50/40 px-4 py-3 text-xs text-default-400">
+                      <div className="rounded-xl border border-border/70 bg-default-soft/40 px-4 py-3 text-xs text-muted/75">
                         {t('plugins.operatorStrategyNotAssigned', 'Assign this strategy plugin to the operator before editing its operator settings.')}
                       </div>
                     ) : errorMap[operator.id] ? (
-                      <div className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-700">
+                      <div className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger-soft-foreground">
                         {errorMap[operator.id]}
                         <Button
                           size="sm"
@@ -285,7 +285,7 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
                         </Button>
                       </div>
                     ) : loadingMap[operator.id] ? (
-                      <div className="text-xs text-default-400">{t('common:status.loading')}</div>
+                      <div className="text-xs text-muted/75">{t('common:status.loading')}</div>
                     ) : (
                       <PluginOperatorSettingsForm
                         plugin={plugin}
@@ -302,7 +302,7 @@ export const SelectedPluginOperatorSettingsPanel = forwardRef<SelectedPluginOper
                         description={plugin.type === 'strategy'
                           ? t('plugins.operatorStrategySettingsHint', 'Settings for the current strategy plugin.')
                           : t('plugins.operatorPluginSettingsHint', 'Operator-specific plugin settings.')}
-                        className="rounded-xl border border-default-200/70 bg-content1/60 px-3 py-2"
+                        className="rounded-xl border border-border/70 bg-surface/60 px-3 py-2"
                       />
                     )}
                   </div>

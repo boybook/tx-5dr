@@ -24,7 +24,7 @@ function getIndicatorDotColor(status: ClockStatusSummary | null): string {
     case 'alert':
       return 'bg-danger';
     default:
-      return 'bg-default-300';
+      return 'bg-default-hover';
   }
 }
 
@@ -212,8 +212,8 @@ export const ClockDisplay: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="bg-content1 dark:bg-content2 rounded-md px-2 py-1 md:px-3 cursor-default whitespace-nowrap">
-        <div className="text-xs font-mono text-default-500 whitespace-nowrap">
+      <div className="bg-surface dark:bg-surface-secondary rounded-md px-2 py-1 md:px-3 cursor-default whitespace-nowrap">
+        <div className="text-xs font-mono text-muted whitespace-nowrap">
           <span className="hidden md:inline">UTC </span>{currentTime}
         </div>
       </div>
@@ -221,8 +221,8 @@ export const ClockDisplay: React.FC = () => {
   }
 
   const clockElement = (
-    <div className="bg-content1 dark:bg-content2 rounded-md px-2 py-1 md:px-3 flex items-center gap-1 md:gap-1.5 cursor-pointer whitespace-nowrap">
-      <div className="text-xs font-mono text-default-500 whitespace-nowrap">
+    <div className="bg-surface dark:bg-surface-secondary rounded-md px-2 py-1 md:px-3 flex items-center gap-1 md:gap-1.5 cursor-pointer whitespace-nowrap">
+      <div className="text-xs font-mono text-muted whitespace-nowrap">
         <span className="hidden md:inline">UTC </span>{currentTime}
       </div>
       <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncDotColor}`} />
@@ -251,16 +251,16 @@ export const ClockDisplay: React.FC = () => {
           {feedback && (
             <div className={`text-xs px-2 py-1.5 rounded-md ${
               feedback.type === 'success'
-                ? 'bg-success-50 text-success-700 dark:bg-success-100/10 dark:text-success-400'
-                : 'bg-danger-50 text-danger-700 dark:bg-danger-100/10 dark:text-danger-400'
+                ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft/10 dark:text-success'
+                : 'bg-danger-soft text-danger-soft-foreground dark:bg-danger-soft/10 dark:text-danger'
             }`}>
               {feedback.message}
             </div>
           )}
 
-          <div className="flex flex-col gap-1 text-xs text-default-500">
+          <div className="flex flex-col gap-1 text-xs text-muted">
             {!connectionState.isConnected && (
-              <div className="text-warning-600 dark:text-warning-400">{t('clock.unavailable')}</div>
+              <div className="text-warning-soft-foreground dark:text-warning">{t('clock.unavailable')}</div>
             )}
             <div className="flex justify-between gap-2">
               <span>{t('clock.measuredOffset')}</span>
@@ -277,11 +277,11 @@ export const ClockDisplay: React.FC = () => {
               </div>
             )}
             {detail?.errorMessage && (
-              <div className="text-danger-500">{t('clock.error', { message: detail.errorMessage })}</div>
+              <div className="text-danger">{t('clock.error', { message: detail.errorMessage })}</div>
             )}
           </div>
 
-          <div className="rounded-lg border border-divider px-3 py-2">
+          <div className="rounded-lg border border-separator px-3 py-2">
             <Switch
               size="sm"
               isSelected={autoApplyEnabled}
@@ -328,7 +328,7 @@ export const ClockDisplay: React.FC = () => {
               label={t('clock.manualOffset')}
               value={manualOffset}
               onValueChange={setManualOffset}
-              endContent={<span className="text-xs text-default-400">ms</span>}
+              endContent={<span className="text-xs text-muted/75">ms</span>}
               classNames={{ input: 'text-right font-mono' }}
               isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
             />
@@ -344,7 +344,7 @@ export const ClockDisplay: React.FC = () => {
           </div>
 
           {isLoadingDetail && (
-            <div className="text-xs text-default-400">{t('clock.loading')}</div>
+            <div className="text-xs text-muted/75">{t('clock.loading')}</div>
           )}
         </div>
       </PopoverContent>

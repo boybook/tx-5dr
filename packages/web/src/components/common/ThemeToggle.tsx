@@ -31,11 +31,11 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
     
     switch (mode) {
       case 'light':
-        return <FontAwesomeIcon icon={faSun} className={`${iconSize} text-default-400`} />;
+        return <FontAwesomeIcon icon={faSun} className={`${iconSize} text-muted/75`} />;
       case 'dark':
-        return <FontAwesomeIcon icon={faMoon} className={`${iconSize} text-default-400`} />;
+        return <FontAwesomeIcon icon={faMoon} className={`${iconSize} text-muted/75`} />;
       case 'system':
-        return <FontAwesomeIcon icon={faCircleHalfStroke} className={`${iconSize} text-default-400`} />;
+        return <FontAwesomeIcon icon={faCircleHalfStroke} className={`${iconSize} text-muted/75`} />;
     }
   };
 
@@ -62,8 +62,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
           aria-label={t('theme.toggle')}
         >
           {theme === 'dark' ? 
-            <FontAwesomeIcon icon={faSun} className="text-default-400" /> : 
-            <FontAwesomeIcon icon={faMoon} className="text-default-400" />
+            <FontAwesomeIcon icon={faSun} className="text-muted/75" /> : 
+            <FontAwesomeIcon icon={faMoon} className="text-muted/75" />
           }
         </Button>
       </Tooltip>
@@ -96,21 +96,21 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
       >
         <DropdownItem
           key="light"
-          startContent={<FontAwesomeIcon icon={faSun} className="text-sm text-default-400" />}
+          startContent={<FontAwesomeIcon icon={faSun} className="text-sm text-muted/75" />}
           description={t('theme.lightDesc')}
         >
           {t('theme.light')}
         </DropdownItem>
         <DropdownItem
           key="dark"
-          startContent={<FontAwesomeIcon icon={faMoon} className="text-sm text-default-400" />}
+          startContent={<FontAwesomeIcon icon={faMoon} className="text-sm text-muted/75" />}
           description={t('theme.darkDesc')}
         >
           {t('theme.dark')}
         </DropdownItem>
         <DropdownItem
           key="system"
-          startContent={<FontAwesomeIcon icon={faCircleHalfStroke} className="text-sm text-default-400" />}
+          startContent={<FontAwesomeIcon icon={faCircleHalfStroke} className="text-sm text-muted/75" />}
           description={t('theme.systemDesc')}
         >
           {t('theme.system')}

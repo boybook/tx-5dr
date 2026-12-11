@@ -44,12 +44,12 @@ export function OperatorStateSelect({
       className={compact ? 'min-w-0 flex-1' : 'w-auto min-w-[200px]'}
       classNames={{
         trigger: compact
-          ? 'h-7 min-h-7 border-divider bg-default-100 px-2 shadow-none'
-          : `h-auto min-h-0 rounded-md border-none bg-transparent p-1 pl-2 shadow-none data-[hover=true]:bg-content2 ${
+          ? 'h-7 min-h-7 border-separator bg-default px-2 shadow-none'
+          : `h-auto min-h-0 rounded-md border-none bg-transparent p-1 pl-2 shadow-none data-[hover=true]:bg-surface-secondary ${
             highlighted ? 'tx-slot-shortcut-select-glow' : ''
           }`,
         value: compact ? 'p-0 text-xs font-mono text-foreground' : 'p-0 text-sm font-mono text-foreground',
-        selectorIcon: 'text-default-400 text-xs',
+        selectorIcon: 'text-muted/75 text-xs',
         popoverContent: compact ? 'min-w-[240px]' : 'min-w-[280px]',
       }}
       isDisabled={disabled || choices.length === 0}
@@ -71,7 +71,7 @@ export function OperatorStateSelect({
             <div className="flex min-w-0 flex-col py-0.5">
               <span className="text-xs font-medium text-foreground">{choice.label}</span>
               {choice.content && (
-                <span className="truncate font-mono text-[11px] text-default-500">{choice.content}</span>
+                <span className="truncate font-mono text-[11px] text-muted">{choice.content}</span>
               )}
             </div>
           )}
@@ -102,7 +102,7 @@ export function OperatorStateList({
 }: OperatorStateListProps) {
   if (choices.length === 0) return null;
   return (
-    <div role="list" className="divide-y divide-divider">
+    <div role="list" className="divide-y divide-separator">
       {choices.map((choice) => {
         const selected = choice.id === currentState;
         return (
@@ -110,10 +110,10 @@ export function OperatorStateList({
             key={choice.id}
             role="listitem"
             className={`flex min-w-0 items-center gap-2 ${compact ? 'min-h-8 px-2 py-1' : 'min-h-9 px-3 py-1.5'} ${
-              selected ? 'bg-primary-50/70 dark:bg-primary-500/10' : ''
+              selected ? 'bg-accent-soft/70 dark:bg-accent/10' : ''
             }`}
           >
-            <span className={`${compact ? 'w-24 text-[11px]' : 'w-28 text-xs'} shrink-0 truncate font-medium text-default-600`}>
+            <span className={`${compact ? 'w-24 text-[11px]' : 'w-28 text-xs'} shrink-0 truncate font-medium text-muted`}>
               {choice.label}
             </span>
             <div className={`min-w-0 flex-1 ${compact ? 'text-[11px]' : 'text-xs'}`}>

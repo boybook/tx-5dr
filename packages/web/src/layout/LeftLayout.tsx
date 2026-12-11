@@ -137,7 +137,7 @@ export const LeftLayout: React.FC = React.memo(() => {
                 aria-label="Github"
                 className="hidden md:inline-flex"
               >
-                <FontAwesomeIcon icon={faGithub} className="text-default-400 text-sm" />
+                <FontAwesomeIcon icon={faGithub} className="text-muted/75 text-sm" />
               </Button>
             </div>
           )}
@@ -170,8 +170,8 @@ export const LeftLayout: React.FC = React.memo(() => {
                 variant="light"
                 size="sm"
                 className="min-w-0 px-2"
-                startContent={<FontAwesomeIcon icon={faTrashCan} className="text-default-400" />}
-                endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-[10px]" />}
+                startContent={<FontAwesomeIcon icon={faTrashCan} className="text-muted/75" />}
+                endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-[10px]" />}
               />
             </DropdownTrigger>
             <DropdownMenu
@@ -186,13 +186,13 @@ export const LeftLayout: React.FC = React.memo(() => {
                 title: 'text-sm',
               }}
             >
-              <DropdownItem key="all" startContent={<FontAwesomeIcon icon={faTrashCan} className="w-4 text-center text-default-400" />}>
+              <DropdownItem key="all" startContent={<FontAwesomeIcon icon={faTrashCan} className="w-4 text-center text-muted/75" />}>
                 {t('action.clearAllData')}
               </DropdownItem>
-              <DropdownItem key="left" startContent={<FontAwesomeIcon icon={faRectangleList} className="w-4 text-center text-default-400" />}>
+              <DropdownItem key="left" startContent={<FontAwesomeIcon icon={faRectangleList} className="w-4 text-center text-muted/75" />}>
                 {t('action.clearLeftData')}
               </DropdownItem>
-              <DropdownItem key="right" startContent={<FontAwesomeIcon icon={faTableColumns} className="w-4 text-center text-default-400" />}>
+              <DropdownItem key="right" startContent={<FontAwesomeIcon icon={faTableColumns} className="w-4 text-center text-muted/75" />}>
                 {t('action.clearRightData')}
               </DropdownItem>
             </DropdownMenu>

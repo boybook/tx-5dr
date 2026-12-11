@@ -408,10 +408,10 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
         const draftValue = fieldDrafts[key] ?? value;
 
         return (
-          <div className="rounded-medium border border-divider bg-default-50 px-3 py-2">
+          <div className="rounded-medium border border-separator bg-default-soft px-3 py-2">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <span className="text-xs text-default-500">{label}</span>
+                <span className="text-xs text-muted">{label}</span>
                 {isEditing ? (
                   <div className="mt-2 flex items-start gap-2">
                     <Input
@@ -493,12 +493,12 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
           {/* 通联日志同步 */}
           {syncProviderNames.length > 0 && (
             <div
-              className="rounded-medium border border-divider bg-default-50 px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-default-100 transition-colors"
+              className="rounded-medium border border-separator bg-default-soft px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-default transition-colors"
               onClick={() => openSyncModal(operator.myCallsign)}
             >
               <div>
                 <p className="text-sm font-medium">{t('settings.logSync')}</p>
-                <p className="text-xs text-default-500 mt-0.5">{syncProviderNames.join(' / ')}</p>
+                <p className="text-xs text-muted mt-0.5">{syncProviderNames.join(' / ')}</p>
               </div>
               <Button
                 size="sm"
@@ -574,7 +574,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
           classNames={SETTINGS_CARD_CLASS_NAMES}
         >
           <CardHeader className="flex justify-between items-center gap-3 px-4 py-3">
-            <h4 className="min-w-0 truncate text-sm font-semibold text-default-900">{operator.myCallsign}</h4>
+            <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{operator.myCallsign}</h4>
 
             <div className="flex gap-2">
               <Tooltip content={t('settings.deleteOperator')}>
@@ -615,7 +615,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
             <SettingsBlock>
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div className="flex items-center gap-2">
-                  <FontAwesomeIcon icon={faUsers} className="text-primary" />
+                  <FontAwesomeIcon icon={faUsers} className="text-accent" />
                   <span className="text-sm font-medium">{t('settings.operatorList')}</span>
                   <Chip size="sm" variant="flat" color="primary">
                     {t('settings.enabledCount', { enabled: enabledCount, total: totalCount })}
@@ -646,7 +646,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
             </SettingsBlock>
             {operators.length === 0 ? (
               <SettingsBlock>
-                <div className="text-center py-8 text-default-500">
+                <div className="text-center py-8 text-muted">
                   <FontAwesomeIcon icon={faUsers} className="text-4xl mb-3 opacity-50" />
                   <p className="text-sm">{t('settings.noOperators')}</p>
                   <p className="text-xs mt-1">{t('settings.noOperatorsHint')}</p>
@@ -662,7 +662,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
                       <span className="flex flex-wrap items-center gap-2">
                         <span>{operator.myCallsign || operator.id}</span>
                         {operator.myGrid && (
-                          <span className="text-xs font-normal text-default-500">
+                          <span className="text-xs font-normal text-muted">
                             {t('settings.gridValue', { grid: operator.myGrid })}
                           </span>
                         )}
@@ -692,7 +692,7 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
           {/* 说明信息 */}
           <SettingsSection title={t('settings.hint')}>
             <SettingsBlock>
-              <ul className="text-xs leading-5 text-default-500 space-y-1">
+              <ul className="text-xs leading-5 text-muted space-y-1">
                 <li>• {t('settings.hintDisabledHide')}</li>
                 <li>• {t('settings.hintDisabledEvents')}</li>
                 <li>• {t('settings.hintLocalOnly')}</li>
@@ -715,10 +715,10 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
         <Card
           {...SETTINGS_CARD_PROPS}
           className="w-full"
-          classNames={{ base: 'border border-dashed border-primary-300 bg-content1' }}
+          classNames={{ base: 'border border-dashed border-accent/30 bg-surface' }}
         >
           <CardHeader className="flex justify-between items-center gap-3 px-4 py-3">
-            <h4 className="text-sm font-semibold text-primary">{t('settings.newOperator')}</h4>
+            <h4 className="text-sm font-semibold text-accent">{t('settings.newOperator')}</h4>
             <ButtonGroup size="sm">
               <Button
                 color="primary"
@@ -751,8 +751,8 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
     const renderOperatorListHeader = (showNewButton: boolean) => (
       <div className="flex items-end justify-between gap-4 px-1">
         <div className="min-w-0">
-          <h4 className="text-sm font-semibold text-default-900">{t('settings.operatorConfig')}</h4>
-          <p className="mt-0.5 text-xs leading-5 text-default-500">
+          <h4 className="text-sm font-semibold text-foreground">{t('settings.operatorConfig')}</h4>
+          <p className="mt-0.5 text-xs leading-5 text-muted">
             {t('settings.operatorConfigDesc')}
           </p>
         </div>
@@ -773,8 +773,8 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
     const renderLoading = () => (
       <div className="flex justify-center py-8">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-          <p className="text-xs text-default-500 mt-2">{t('common:status.loading')}</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto"></div>
+          <p className="text-xs text-muted mt-2">{t('common:status.loading')}</p>
         </div>
       </div>
     );
@@ -786,8 +786,8 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
         description={t('settings.subtitle')}
       >
         {error && (
-          <div className="rounded-large border border-danger-200 bg-danger-50 px-4 py-3">
-            <p className="text-danger-700 text-sm">{error}</p>
+          <div className="rounded-large border border-danger/30 bg-danger-soft px-4 py-3">
+            <p className="text-danger-soft-foreground text-sm">{error}</p>
           </div>
         )}
 
@@ -878,11 +878,11 @@ export const OperatorSettings = forwardRef<OperatorSettingsRef, OperatorSettings
             <ModalBody>
               {operatorToDelete && (
                 <div className="space-y-3">
-                  <p className="text-default-600">
+                  <p className="text-muted">
                     {t('settings.deleteConfirm', { callsign: operatorToDelete.myCallsign })}
                   </p>
-                  <div className="p-3 bg-warning-50 border border-warning-200 rounded-lg">
-                    <p className="text-warning-700 text-sm">
+                  <div className="p-3 bg-warning-soft border border-warning/30 rounded-lg">
+                    <p className="text-warning-soft-foreground text-sm">
                       {t('settings.deleteWarning')}
                     </p>
                   </div>

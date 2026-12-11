@@ -147,14 +147,14 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
       }}
     >
       <ModalContent>
-        <ModalHeader className="flex flex-col gap-1 border-b border-default-200">
+        <ModalHeader className="flex flex-col gap-1 border-b border-border">
           <div className="flex flex-wrap items-center gap-2">
             <span>{t('recovery.title')}</span>
             <Chip size="sm" variant="flat" color={status?.mainHealth.writable ? 'success' : 'danger'}>
               {status ? t(`health.state.${status.mainHealth.state}`) : t('recovery.loading')}
             </Chip>
           </div>
-          <span className="font-mono text-xs font-normal text-default-500">{logBookId}</span>
+          <span className="font-mono text-xs font-normal text-muted">{logBookId}</span>
         </ModalHeader>
 
         <ModalBody className="gap-4 py-4">
@@ -163,11 +163,11 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
           )}
 
           {status?.operation && (
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <div className="rounded-xl border border-accent/20 bg-accent/5 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold">{t(`recovery.operation.kind.${status.operation.kind}`)}</p>
-                  <p className="text-xs text-default-500">{t('recovery.operation.phase', { phase: status.operation.phase })}</p>
+                  <p className="text-xs text-muted">{t('recovery.operation.phase', { phase: status.operation.phase })}</p>
                 </div>
                 <Chip
                   size="sm"
@@ -192,13 +192,13 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
           {unsaved.length > 0 && (
             <section className="rounded-xl border border-danger/30 bg-danger/5 p-4">
               <h3 className="font-semibold text-danger">{t('recovery.unsaved.title', { count: unsaved.length })}</h3>
-              <p className="mt-1 text-sm text-default-600">{t('recovery.unsaved.description')}</p>
+              <p className="mt-1 text-sm text-muted">{t('recovery.unsaved.description')}</p>
               <div className="mt-3 space-y-2">
                 {unsaved.map((attempt) => (
-                  <div key={attempt.attemptId} className="flex flex-col gap-3 rounded-lg bg-content1 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div key={attempt.attemptId} className="flex flex-col gap-3 rounded-lg bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="font-mono text-sm font-semibold">{attempt.callsign}</p>
-                      <p className="text-xs text-default-500">
+                      <p className="text-xs text-muted">
                         {attempt.mode} · {formatDate(attempt.createdAt)}
                       </p>
                     </div>
@@ -230,25 +230,25 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
           )}
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-xl border border-default-200 p-4">
+            <section className="rounded-xl border border-border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-semibold">{t('recovery.current.title')}</h3>
-                  <p className="mt-1 text-xs text-default-500">{t('recovery.revision', { revision: status?.revision ?? '-' })}</p>
+                  <p className="mt-1 text-xs text-muted">{t('recovery.revision', { revision: status?.revision ?? '-' })}</p>
                 </div>
                 {status?.dirty && <Chip size="sm" color="warning" variant="flat">{t('recovery.current.dirty')}</Chip>}
               </div>
               <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div><dt className="text-default-500">{t('recovery.current.pending')}</dt><dd className="font-medium">{status?.pendingMutations ?? '-'}</dd></div>
-                <div><dt className="text-default-500">{t('recovery.current.state')}</dt><dd className="font-medium">{status ? t(`health.state.${status.mainHealth.state}`) : '-'}</dd></div>
+                <div><dt className="text-muted">{t('recovery.current.pending')}</dt><dd className="font-medium">{status?.pendingMutations ?? '-'}</dd></div>
+                <div><dt className="text-muted">{t('recovery.current.state')}</dt><dd className="font-medium">{status ? t(`health.state.${status.mainHealth.state}`) : '-'}</dd></div>
               </dl>
             </section>
 
-            <section className="rounded-xl border border-default-200 p-4">
+            <section className="rounded-xl border border-border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-semibold">{t('recovery.backup.title')}</h3>
-                  <p className="mt-1 text-xs text-default-500">{t('recovery.backup.description')}</p>
+                  <p className="mt-1 text-xs text-muted">{t('recovery.backup.description')}</p>
                 </div>
                 <Chip size="sm" color={status?.latest ? 'success' : 'default'} variant="flat">
                   {status?.latest ? t('recovery.backup.available') : t('recovery.backup.missing')}
@@ -256,10 +256,10 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
               </div>
               {status?.latest && (
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div><dt className="text-default-500">{t('recovery.backup.createdAt')}</dt><dd className="font-medium">{formatDate(status.latest.createdAt)}</dd></div>
-                  <div><dt className="text-default-500">{t('recovery.backup.size')}</dt><dd className="font-medium">{formatBytes(status.latest.size)}</dd></div>
-                  <div><dt className="text-default-500">{t('recovery.backup.records')}</dt><dd className="font-medium">{status.latest.recordCount ?? '-'}</dd></div>
-                  <div><dt className="text-default-500">{t('recovery.backup.opaque')}</dt><dd className="font-medium">{status.latest.opaqueRecordCount ?? '-'}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.createdAt')}</dt><dd className="font-medium">{formatDate(status.latest.createdAt)}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.size')}</dt><dd className="font-medium">{formatBytes(status.latest.size)}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.records')}</dt><dd className="font-medium">{status.latest.recordCount ?? '-'}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.opaque')}</dt><dd className="font-medium">{status.latest.opaqueRecordCount ?? '-'}</dd></div>
                 </dl>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
@@ -284,8 +284,8 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
 
           {capabilities?.canRestore && (
             <section className="rounded-xl border border-warning/30 bg-warning/5 p-4">
-              <h3 className="font-semibold text-warning-700 dark:text-warning">{t('recovery.restore.title')}</h3>
-              <p className="mt-1 text-sm text-default-600">{t('recovery.restore.description')}</p>
+              <h3 className="font-semibold text-warning-soft-foreground dark:text-warning">{t('recovery.restore.title')}</h3>
+              <p className="mt-1 text-sm text-muted">{t('recovery.restore.description')}</p>
 
               {!preflight ? (
                 <Button
@@ -301,12 +301,12 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
               ) : (
                 <div className="mt-4 space-y-4">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg bg-content1 p-3">
-                      <p className="text-xs font-medium text-default-500">{t('recovery.restore.currentFile')}</p>
+                    <div className="rounded-lg bg-surface p-3">
+                      <p className="text-xs font-medium text-muted">{t('recovery.restore.currentFile')}</p>
                       <p className="mt-1 text-sm">{t('recovery.restore.fileSummary', { records: preflight.main.recordCount, size: formatBytes(preflight.main.size) })}</p>
                     </div>
-                    <div className="rounded-lg bg-content1 p-3">
-                      <p className="text-xs font-medium text-default-500">{t('recovery.restore.backupFile')}</p>
+                    <div className="rounded-lg bg-surface p-3">
+                      <p className="text-xs font-medium text-muted">{t('recovery.restore.backupFile')}</p>
                       <p className="mt-1 text-sm">{t('recovery.restore.fileSummary', { records: preflight.backup.recordCount, size: formatBytes(preflight.backup.size) })}</p>
                     </div>
                   </div>
@@ -349,7 +349,7 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
           )}
         </ModalBody>
 
-        <ModalFooter className="border-t border-default-200">
+        <ModalFooter className="border-t border-border">
           <Button variant="light" isDisabled={busy} onPress={() => { void run('refresh', onRefresh); }}>
             {t('recovery.refresh')}
           </Button>

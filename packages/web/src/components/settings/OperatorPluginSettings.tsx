@@ -166,9 +166,9 @@ export const OperatorPluginSettings: React.FC<OperatorPluginSettingsProps> = ({ 
       >
         <FontAwesomeIcon
           icon={faChevronRight}
-          className={`text-default-500 text-xs transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
+          className={`text-muted text-xs transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
         />
-        <span className="text-xs font-medium text-default-500">
+        <span className="text-xs font-medium text-muted">
           {t('plugins.operatorSettings', 'Plugin Settings')}
         </span>
       </div>

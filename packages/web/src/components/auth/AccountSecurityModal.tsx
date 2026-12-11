@@ -9,7 +9,7 @@ import {
   ModalHeader,
   Spinner,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
 import type { AuthMeResponse } from '@tx5dr/contracts';
@@ -111,9 +111,9 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
             </div>
           ) : me ? (
             <>
-              <div className="rounded-lg bg-content2 px-4 py-3 text-sm text-default-600">
+              <div className="rounded-lg bg-surface-secondary px-4 py-3 text-sm text-muted">
                 <p>{t('auth:accountSecurity.boundToToken', { label: me.label })}</p>
-                <p className="mt-1 text-xs text-default-500">
+                <p className="mt-1 text-xs text-muted">
                   {isConfigured
                     ? t('auth:accountSecurity.configuredHint')
                     : t('auth:accountSecurity.notConfiguredHint')}

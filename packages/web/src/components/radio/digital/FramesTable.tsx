@@ -475,7 +475,7 @@ const MessageRow = React.memo<MessageRowProps>(({
         <div
           aria-hidden="true"
           data-queue-order={queuedOrder}
-          className={`pointer-events-none absolute -left-1 z-[1] flex w-3 items-center justify-center bg-primary pl-1 text-[7px] font-semibold leading-none tabular-nums text-primary-foreground ${
+          className={`pointer-events-none absolute -left-1 z-[1] flex w-3 items-center justify-center bg-accent pl-1 text-[7px] font-semibold leading-none tabular-nums text-accent-foreground ${
             isFirstInGroup ? '-top-1' : 'top-0'
           } ${isLastInGroup ? '-bottom-1' : 'bottom-0'}`}
         >
@@ -509,7 +509,7 @@ const MessageRow = React.memo<MessageRowProps>(({
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
           {isTarget && (
             <span
-              className="w-2 h-2 rounded-full bg-danger-500 shrink-0 -ml-3"
+              className="w-2 h-2 rounded-full bg-danger shrink-0 -ml-3"
               style={{
                 animation: 'pulse-glow 2s ease-in-out infinite',
                 boxShadow: '0 0 0 1.5px rgba(244, 63, 94, 0.1)'
@@ -590,7 +590,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     return (
       <button
         type="button"
-        className={`${className} relative w-full cursor-pointer rounded-xs text-default-400 outline-hidden transition-colors hover:text-default-600 focus-visible:bg-default-100 focus-visible:text-default-700`}
+        className={`${className} relative w-full cursor-pointer rounded-xs text-muted/75 outline-hidden transition-colors hover:text-muted focus-visible:bg-default focus-visible:text-foreground`}
         title={sortLabel}
         aria-label={sortLabel}
         aria-pressed={isActive}
@@ -801,15 +801,15 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
         {/* 固定表头 */}
         <div className="shrink-0 cursor-default select-none">
           <div className={`grid ${gridCols} gap-0 ${isNarrow ? 'px-2' : 'px-3'} py-1`}>
-            <div className={`text-left text-xs font-medium text-default-400 ${isNarrow ? '' : 'pl-1'}`}>UTC</div>
-            {renderSortableHeader('db', 'dB', 'text-right text-xs font-medium text-default-400')}
-            {!isNarrow && <div className="text-right text-xs font-medium text-default-400">DT</div>}
-            <div className="text-center text-xs font-medium text-default-400">{t('common:framesTable.freq')}</div>
-            <div className="text-left text-xs font-medium text-default-400">{t('common:framesTable.message')}</div>
+            <div className={`text-left text-xs font-medium text-muted/75 ${isNarrow ? '' : 'pl-1'}`}>UTC</div>
+            {renderSortableHeader('db', 'dB', 'text-right text-xs font-medium text-muted/75')}
+            {!isNarrow && <div className="text-right text-xs font-medium text-muted/75">DT</div>}
+            <div className="text-center text-xs font-medium text-muted/75">{t('common:framesTable.freq')}</div>
+            <div className="text-left text-xs font-medium text-muted/75">{t('common:framesTable.message')}</div>
             {renderSortableHeader(
               'distance',
               t('common:framesTable.location'),
-              `text-right text-xs font-medium text-default-400 ${isNarrow ? '' : 'pr-1'}`,
+              `text-right text-xs font-medium text-muted/75 ${isNarrow ? '' : 'pr-1'}`,
             )}
           </div>
         </div>
@@ -848,7 +848,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                   {/* 组间距（对应原始的 space-y-1 pt-1） */}
                   <div className="pt-1">
                     {shouldShowGroupHeader && (!shouldShowGroupHeaderPredicate || shouldShowGroupHeaderPredicate(group, vItem.index, sortedGroups)) && (
-                      <div className={`ml-1 truncate ${isNarrow ? 'px-2' : 'px-3'} pb-0.5 text-[10px] font-mono leading-4 tracking-[0.08em] text-default-400/80`}>
+                      <div className={`ml-1 truncate ${isNarrow ? 'px-2' : 'px-3'} pb-0.5 text-[10px] font-mono leading-4 tracking-[0.08em] text-muted/80`}>
                         {formatGroupHeaderLabel(group, t, groupHeaderBand, groupHeaderMode)}
                       </div>
                     )}

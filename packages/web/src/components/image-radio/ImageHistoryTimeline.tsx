@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, ButtonGroup, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Spinner, Tooltip } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowDown,
@@ -115,10 +115,10 @@ function HistoryEntry({
 
   return (
     <div className="image-history-row group relative pl-7">
-      <span className="absolute left-[0.31rem] top-5 z-[1] flex h-5 w-5 items-center justify-center rounded-full bg-content2 text-[9px] text-default-700 ring-2 ring-content1">
+      <span className="absolute left-[0.31rem] top-5 z-[1] flex h-5 w-5 items-center justify-center rounded-full bg-surface-secondary text-[9px] text-foreground ring-2 ring-surface">
         <FontAwesomeIcon icon={isTx ? faArrowUp : faArrowDown} />
       </span>
-      <div className="image-history-entry rounded-md bg-content2/60 p-2">
+      <div className="image-history-entry rounded-md bg-surface-secondary/60 p-2">
         <button
           type="button"
           className="image-history-thumb overflow-hidden rounded-sm bg-black"
@@ -127,29 +127,29 @@ function HistoryEntry({
         >
           {url
             ? <img src={url} alt="" className="h-full w-full object-contain" />
-            : <span className="block h-full w-full animate-pulse bg-default-100" />}
+            : <span className="block h-full w-full animate-pulse bg-default" />}
         </button>
         <div className="flex min-w-0 flex-col justify-between gap-1 py-0.5">
           <div className="flex min-w-0 items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-default-800">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <span>{t(isTx ? 'sent' : 'received')}</span>
                 {isTx ? (
-                  <span className={interrupted ? 'text-warning-500' : txOutcome === 'transmitting' ? 'text-default-500' : 'text-success-500'} title={t(interrupted ? 'txInterrupted' : txOutcome === 'transmitting' ? 'txInProgress' : 'txCompleted')}>
+                  <span className={interrupted ? 'text-warning' : txOutcome === 'transmitting' ? 'text-muted' : 'text-success'} title={t(interrupted ? 'txInterrupted' : txOutcome === 'transmitting' ? 'txInProgress' : 'txCompleted')}>
                     <FontAwesomeIcon icon={interrupted ? faTriangleExclamation : faCheck} />
                   </span>
                 ) : incompleteReception ? (
-                  <span className="text-warning-500" title={t('partialRecord')}><FontAwesomeIcon icon={faTriangleExclamation} /></span>
+                  <span className="text-warning" title={t('partialRecord')}><FontAwesomeIcon icon={faTriangleExclamation} /></span>
                 ) : null}
               </div>
-              <div className="mt-0.5 truncate font-mono text-[11px] text-default-600">{entry.artifact.codecMode}</div>
+              <div className="mt-0.5 truncate font-mono text-[11px] text-muted">{entry.artifact.codecMode}</div>
             </div>
-            <span className="shrink-0 text-[11px] text-default-500">
+            <span className="shrink-0 text-[11px] text-muted">
               {new Date(entry.record.occurredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
           <div className="flex min-w-0 items-end justify-between gap-2">
-            <span className="truncate font-mono text-[11px] text-default-500">
+            <span className="truncate font-mono text-[11px] text-muted">
               {entry.artifact.frequency === null ? t('noRfFrequency') : `${formatFrequencyMHz(entry.artifact.frequency)} MHz`}{entry.artifact.radioMode ? ` · ${entry.artifact.radioMode}` : ''}
             </span>
             <div className="flex shrink-0 gap-0.5">
@@ -161,7 +161,7 @@ function HistoryEntry({
               {canInsert ? (
                 <Tooltip content={t('insertImage')} placement="top" delay={250} closeDelay={0}>
                   <span className="inline-flex">
-                    <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-default-600" onPress={onInsert} aria-label={t('insertImage')}>
+                    <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-muted" onPress={onInsert} aria-label={t('insertImage')}>
                       <FontAwesomeIcon icon={faPlus} className="text-[11px]" />
                     </Button>
                   </span>
@@ -170,7 +170,7 @@ function HistoryEntry({
               {canResend ? (
                 <Tooltip content={t('sendImage')} placement="top" delay={250} closeDelay={0}>
                   <span className="inline-flex">
-                    <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-default-600" isLoading={resending} isDisabled={resendDisabled} onPress={onResend} aria-label={t('sendImage')}>
+                    <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-muted" isLoading={resending} isDisabled={resendDisabled} onPress={onResend} aria-label={t('sendImage')}>
                       <FontAwesomeIcon icon={faRepeat} className="text-[11px]" />
                     </Button>
                   </span>
@@ -178,7 +178,7 @@ function HistoryEntry({
               ) : null}
               <Tooltip content={t('downloadRecord')} placement="top" delay={250} closeDelay={0}>
                 <span className="inline-flex">
-                  <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-default-600" isLoading={downloading} onPress={onDownload} aria-label={t('downloadRecord')}>
+                  <Button isIconOnly size="sm" variant="light" className="h-7 min-w-7 text-muted" isLoading={downloading} onPress={onDownload} aria-label={t('downloadRecord')}>
                     <FontAwesomeIcon icon={faDownload} className="text-[11px]" />
                   </Button>
                 </span>
@@ -289,7 +289,7 @@ export function ImageHistoryTimeline() {
               {(['all', 'rx', 'tx'] as const).map((value) => (
                 <Button
                   key={value}
-                  className={`min-w-0 px-2.5 ${direction === value ? 'bg-default-200 text-foreground' : ''}`}
+                  className={`min-w-0 px-2.5 ${direction === value ? 'bg-default-hover text-foreground' : ''}`}
                   startContent={value === 'rx' ? <FontAwesomeIcon icon={faArrowDown} /> : value === 'tx' ? <FontAwesomeIcon icon={faArrowUp} /> : undefined}
                   onPress={() => setDirection(value)}
                 >
@@ -307,12 +307,12 @@ export function ImageHistoryTimeline() {
           {loading ? (
             <div className="flex h-full items-center justify-center"><Spinner size="sm" color="default" /></div>
           ) : error ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-default-500">
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-muted">
               <FontAwesomeIcon icon={faTriangleExclamation} />
               <Button size="sm" variant="flat" onPress={() => void refresh()}>{t('retry')}</Button>
             </div>
           ) : groups.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-default-400">
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-muted/75">
               <FontAwesomeIcon icon={faImages} className="text-xl" />
               <span className="text-xs">{t('noRecords')}</span>
             </div>
@@ -320,7 +320,7 @@ export function ImageHistoryTimeline() {
             <div className="space-y-4 pb-2">
               {groups.map((group) => (
                 <section key={group.dayStart}>
-                  <div className="mb-1.5 pl-7 text-[11px] font-medium text-default-500">
+                  <div className="mb-1.5 pl-7 text-[11px] font-medium text-muted">
                     {new Intl.DateTimeFormat(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' }).format(group.dayStart)}
                   </div>
                   <div className="image-history-group relative space-y-2">
@@ -359,7 +359,7 @@ export function ImageHistoryTimeline() {
       <Modal isOpen={Boolean(deleteEntry)} onClose={() => { if (!deleting) setDeleteEntry(null); }} size="sm" placement="center">
         <ModalContent>
           <ModalHeader>{t('deleteRecord')}</ModalHeader>
-          <ModalBody><p className="text-sm text-default-600">{t('deleteRecordConfirm')}</p></ModalBody>
+          <ModalBody><p className="text-sm text-muted">{t('deleteRecordConfirm')}</p></ModalBody>
           <ModalFooter>
             <Button variant="flat" isDisabled={deleting} onPress={() => setDeleteEntry(null)}>{t('common:button.cancel')}</Button>
             <Button color="danger" isLoading={deleting} onPress={() => void confirmDelete()}>{t('common:button.delete')}</Button>

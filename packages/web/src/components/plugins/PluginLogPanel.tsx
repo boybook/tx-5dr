@@ -139,21 +139,21 @@ export function formatPluginLogLine(entry: PluginLogViewEntry): string {
 function getLevelClass(level: PluginLogViewEntry['level']): string {
   switch (level) {
     case 'debug':
-      return 'text-default-500';
+      return 'text-muted';
     case 'info':
       return 'text-sky-600';
     case 'warn':
-      return 'text-warning-600';
+      return 'text-warning-soft-foreground';
     case 'error':
-      return 'text-danger-700';
+      return 'text-danger-soft-foreground';
     default:
-      return 'text-default-600';
+      return 'text-muted';
   }
 }
 
 function getLineClass(level: PluginLogViewEntry['level']): string {
   if (level === 'error') {
-    return 'rounded-md border border-danger-200 bg-danger-50/80';
+    return 'rounded-md border border-danger/30 bg-danger-soft/80';
   }
   return '';
 }
@@ -233,10 +233,10 @@ export const PluginLogPanel: React.FC = () => {
     <section className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h3 className="text-base font-semibold text-default-700">
+          <h3 className="text-base font-semibold text-foreground">
             {t('plugins.logsTitle', 'Plugin Runtime Logs')}
           </h3>
-          <p className="mt-1 text-sm text-default-400">
+          <p className="mt-1 text-sm text-muted/75">
             {t(
               'plugins.logsDescription',
               'Shows plugin loading/reload logs from the host and runtime logs emitted by plugin code.',
@@ -272,14 +272,14 @@ export const PluginLogPanel: React.FC = () => {
 
       <div
         ref={logContainerRef}
-        className="h-96 overflow-y-auto rounded-xl border border-default-200/70 bg-default-50/40"
+        className="h-96 overflow-y-auto rounded-xl border border-border/70 bg-default-soft/40"
       >
         {entries.length === 0 ? (
-          <div className="px-4 py-6 text-center text-sm text-default-400">
+          <div className="px-4 py-6 text-center text-sm text-muted/75">
             {t('plugins.logsEmpty', 'No plugin logs in this session yet.')}
           </div>
         ) : filteredEntries.length === 0 ? (
-          <div className="px-4 py-6 text-center text-sm text-default-400">
+          <div className="px-4 py-6 text-center text-sm text-muted/75">
             {t('plugins.logsFilterEmpty', 'No logs match the current plugin filter.')}
           </div>
         ) : (
@@ -300,7 +300,7 @@ export const PluginLogPanel: React.FC = () => {
                   key={`${identity}:${index}`}
                   className={`whitespace-pre-wrap break-all px-2 py-1 ${lineClass}`.trim()}
                 >
-                  <span className="text-default-500">
+                  <span className="text-muted">
                     [{new Date(entry.timestamp).toLocaleTimeString()}]
                   </span>
                   {' '}
@@ -316,11 +316,11 @@ export const PluginLogPanel: React.FC = () => {
                     [{targetLabel}]
                   </span>
                   {' '}
-                  <span className={entry.level === 'error' ? 'text-danger-700' : 'text-default-700'}>
+                  <span className={entry.level === 'error' ? 'text-danger-soft-foreground' : 'text-foreground'}>
                     {entry.message}
                   </span>
                   {detailsSuffix.length > 0 && (
-                    <span className="text-default-500">{detailsSuffix}</span>
+                    <span className="text-muted">{detailsSuffix}</span>
                   )}
                 </div>
               );

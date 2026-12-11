@@ -135,8 +135,8 @@ export function OperatorStrategyActions({
         <ModalContent>
           <ModalHeader>{pending ? resolveLabel(pending.confirmation?.title ?? pending.label) : ''}</ModalHeader>
           <ModalBody>
-            {pending?.confirmation?.description && <p className="text-sm text-default-500">{resolveLabel(pending.confirmation.description)}</p>}
-            {pending?.previewText && <div className="rounded-md bg-default-100 p-2 font-mono text-sm">{pending.previewText}</div>}
+            {pending?.confirmation?.description && <p className="text-sm text-muted">{resolveLabel(pending.confirmation.description)}</p>}
+            {pending?.previewText && <div className="rounded-md bg-default p-2 font-mono text-sm">{pending.previewText}</div>}
             {pending?.input && (
               <Input
                 autoFocus

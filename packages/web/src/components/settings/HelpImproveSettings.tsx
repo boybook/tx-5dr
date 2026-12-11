@@ -315,7 +315,7 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
         <SettingsSection
           title={(
             <span className="flex items-center gap-2">
-              <FontAwesomeIcon icon={faChartSimple} className="text-primary" />
+              <FontAwesomeIcon icon={faChartSimple} className="text-accent" />
               {t('helpImprove.telemetryTitle')}
             </span>
           )}
@@ -352,16 +352,16 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
           <SettingsBlock>
             <div className="grid gap-3 lg:grid-cols-2">
               <div>
-                <p className="text-sm font-medium text-default-900">{t('common:system.anonymousTelemetryCollectedTitle')}</p>
-                <p className="mt-0.5 text-xs leading-5 text-default-500">{t('common:system.anonymousTelemetryCollected')}</p>
+                <p className="text-sm font-medium text-foreground">{t('common:system.anonymousTelemetryCollectedTitle')}</p>
+                <p className="mt-0.5 text-xs leading-5 text-muted">{t('common:system.anonymousTelemetryCollected')}</p>
               </div>
               <div>
-                <p className="text-sm font-medium text-default-900">{t('common:system.anonymousTelemetryNeverCollectedTitle')}</p>
-                <p className="mt-0.5 text-xs leading-5 text-default-500">{t('common:system.anonymousTelemetryNeverCollected')}</p>
+                <p className="text-sm font-medium text-foreground">{t('common:system.anonymousTelemetryNeverCollectedTitle')}</p>
+                <p className="mt-0.5 text-xs leading-5 text-muted">{t('common:system.anonymousTelemetryNeverCollected')}</p>
               </div>
             </div>
             {observabilityStatus && !observabilityStatus.endpointConfigured && (
-              <p className="mt-3 text-xs leading-5 text-default-500">{t('common:system.anonymousTelemetryUnavailable')}</p>
+              <p className="mt-3 text-xs leading-5 text-muted">{t('common:system.anonymousTelemetryUnavailable')}</p>
             )}
           </SettingsBlock>
         </SettingsSection>
@@ -369,7 +369,7 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
         <SettingsSection
           title={(
             <span className="flex items-center gap-2">
-              <FontAwesomeIcon icon={faCloudArrowUp} className="text-primary" />
+              <FontAwesomeIcon icon={faCloudArrowUp} className="text-accent" />
               {t('helpImprove.uploadTitle')}
             </span>
           )}
@@ -422,7 +422,7 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                     <SelectItem key={source.id} textValue={sourceLabel(source.id)}>
                       <div className="flex flex-col">
                         <span>{sourceLabel(source.id)}</span>
-                        <span className="text-xs text-default-400">{source.fileName}</span>
+                        <span className="text-xs text-muted/75">{source.fileName}</span>
                       </div>
                     </SelectItem>
                   ))}
@@ -472,14 +472,14 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
           </SettingsBlock>
 
           <SettingsBlock>
-            <p className="text-sm font-medium text-default-900">{t('helpImprove.selectionTitle')}</p>
-            <p className="mt-0.5 text-sm text-default-700">{selectionText}</p>
-            <p className="mt-2 text-xs leading-5 text-default-500">
-              <span className="font-medium text-default-600">{t('helpImprove.coverageTitle')}: </span>
+            <p className="text-sm font-medium text-foreground">{t('helpImprove.selectionTitle')}</p>
+            <p className="mt-0.5 text-sm text-foreground">{selectionText}</p>
+            <p className="mt-2 text-xs leading-5 text-muted">
+              <span className="font-medium text-muted">{t('helpImprove.coverageTitle')}: </span>
               {coverageText}
             </p>
             {selectedRange && !rangeOverlapsAvailableLogs && (
-              <p className="mt-2 text-xs leading-5 text-warning-700 dark:text-warning-400">
+              <p className="mt-2 text-xs leading-5 text-warning-soft-foreground dark:text-warning">
                 {t('helpImprove.selectionOutsideCoverage')}
               </p>
             )}
@@ -503,7 +503,7 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                   <div className="min-w-0">
                     <p>{uploadState.message}</p>
                     {uploadState.details && (
-                      <div className="mt-3 border-t border-danger-200/60 pt-3 text-xs leading-5 dark:border-danger-800/50">
+                      <div className="mt-3 border-t border-danger/60 pt-3 text-xs leading-5 dark:border-danger/50">
                         <p className="font-semibold">{t('helpImprove.status.errorDetailsTitle')}</p>
                         <dl className="mt-1 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
                           {uploadState.details.errorId && <><dt>{t('helpImprove.status.errorId')}</dt><dd className="font-mono break-all">{uploadState.details.errorId}</dd></>}
@@ -529,9 +529,9 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
                   <Alert color="success" variant="flat" icon={<FontAwesomeIcon icon={faCheckCircle} />}>
                     <div className="flex min-w-0 flex-col gap-1">
                       <p className="font-medium">{t('helpImprove.status.success')}</p>
-                      <p className="mt-1 text-xs text-default-600">{t('helpImprove.status.receiptLabel')}</p>
+                      <p className="mt-1 text-xs text-muted">{t('helpImprove.status.receiptLabel')}</p>
                       <ReceiptIdField uploadId={uploadState.receipt.uploadId} />
-                      <p className="text-xs text-default-500">
+                      <p className="text-xs text-muted">
                         {t('helpImprove.status.receipt', {
                           lines: uploadState.receipt.lineCount,
                           until: new Date(uploadState.receipt.retainedUntil).toLocaleString(),
@@ -586,7 +586,7 @@ export const HelpImproveSettings = forwardRef<HelpImproveSettingsRef, HelpImprov
         <SettingsSection
           title={(
             <span className="flex items-center gap-2">
-              <FontAwesomeIcon icon={faClockRotateLeft} className="text-primary" />
+              <FontAwesomeIcon icon={faClockRotateLeft} className="text-accent" />
               {t('helpImprove.history.title')}
             </span>
           )}

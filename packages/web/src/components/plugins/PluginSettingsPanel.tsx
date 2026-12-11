@@ -46,7 +46,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({
 
   if (globalEntries.length === 0) {
     return (
-      <div className="text-xs text-default-400 text-center py-2">
+      <div className="text-xs text-muted/75 text-center py-2">
         {hasOperatorEntries
           ? t(
             'plugins.noGlobalSettingsWithOperatorHint',
@@ -58,9 +58,9 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({
   }
 
   return (
-    <Card shadow="none" className={embedded ? 'border border-default-200/70 bg-default-50/50' : 'border border-divider bg-content1'}>
+    <Card shadow="none" className={embedded ? 'border border-border/70 bg-default-soft/50' : 'border border-separator bg-surface'}>
       <CardHeader className="pb-0 pt-2 px-3">
-        <span className="text-xs font-medium text-default-600">
+        <span className="text-xs font-medium text-muted">
           {embedded
             ? t('plugins.globalSettings', 'Global Settings')
             : `${t('plugins.globalSettings', 'Global Settings')}: ${pluginTitle}`}
@@ -79,7 +79,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({
           />
         ))}
         {isLoading && (
-          <div className="text-xs text-default-400">
+          <div className="text-xs text-muted/75">
             {t('common:status.loading')}
           </div>
         )}

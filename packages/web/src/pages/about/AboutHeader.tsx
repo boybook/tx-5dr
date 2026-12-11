@@ -23,8 +23,8 @@ export const AboutHeader: React.FC = () => {
         />
         <div className="flex flex-col">
           <h1 className="text-2xl font-bold text-foreground">{t('appName')}</h1>
-          <p className="text-sm text-default-500">{t('tagline')}</p>
-          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-default-400">
+          <p className="text-sm text-muted">{t('tagline')}</p>
+          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted/75">
             <span>
               {t('version')}: {displayVersion}
             </span>

@@ -28,7 +28,7 @@ export const PluginCardSlotStack: React.FC<PluginCardSlotStackProps> = ({
         <Card key={entry.key}>
           {entry.resolvedTitle.trim().length > 0 && (
             <CardHeader className="pb-0 pt-2 px-3">
-              <span className="text-xs font-medium text-default-600">{entry.resolvedTitle}</span>
+              <span className="text-xs font-medium text-muted">{entry.resolvedTitle}</span>
             </CardHeader>
           )}
           <CardBody className="p-0 overflow-hidden">
@@ -50,7 +50,7 @@ export const PluginCardSlotStack: React.FC<PluginCardSlotStackProps> = ({
         </Card>
       ))}
       {entries.length === 0 && (
-        <div className="text-xs text-default-400">{t('plugins.noData', 'No data yet')}</div>
+        <div className="text-xs text-muted/75">{t('plugins.noData', 'No data yet')}</div>
       )}
     </div>
   );

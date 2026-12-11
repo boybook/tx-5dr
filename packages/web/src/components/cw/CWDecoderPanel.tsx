@@ -231,7 +231,7 @@ export function CWDecoderPanel() {
 
   return (
     <>
-      <div className="shrink-0 rounded-xl bg-content1/80 p-3 shadow-xs ring-1 ring-default-200/60">
+      <div className="shrink-0 rounded-xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60">
         <DecoderHeader
           icon={faSatelliteDish}
           title={t('cw.decoder.title', 'CW Decoder')}
@@ -254,7 +254,7 @@ export function CWDecoderPanel() {
                   isIconOnly
                   size="sm"
                   variant="light"
-                  className="ml-0.5 h-5 min-w-5 text-default-500"
+                  className="ml-0.5 h-5 min-w-5 text-muted"
                   aria-label={t('cw.decoder.settings', 'Decoder settings')}
                   isDisabled={!canConfigureDecoder}
                   onPress={openSettings}
@@ -274,9 +274,9 @@ export function CWDecoderPanel() {
                 disallowEmptySelection
                 classNames={{
                   base: 'w-[76px] shrink-0',
-                  trigger: 'h-5 min-h-5 rounded-md bg-content2 px-1.5',
-                  value: 'text-[10px] text-default-500',
-                  selectorIcon: 'h-3 w-3 text-default-400',
+                  trigger: 'h-5 min-h-5 rounded-md bg-surface-secondary px-1.5',
+                  value: 'text-[10px] text-muted',
+                  selectorIcon: 'h-3 w-3 text-muted/75',
                 }}
                 onSelectionChange={(keys) => {
                   if (keys === 'all') return;
@@ -320,7 +320,7 @@ export function CWDecoderPanel() {
         <ModalContent>
           <ModalHeader className="flex flex-col gap-1">
             <span>{t('cw.decoder.settings', 'Decoder settings')}</span>
-            <span className="text-xs font-normal text-default-500">
+            <span className="text-xs font-normal text-muted">
               {draftBackendLabel} · {normalizedDraftModelSize} · {getCWDecoderRuntimeLabel(normalizedDraftRuntimeBackend)}
             </span>
           </ModalHeader>
@@ -347,7 +347,7 @@ export function CWDecoderPanel() {
                 ))}
               </Select>
               {draftAttribution && (
-                <div className="px-1 text-xs font-normal leading-5 text-default-400">
+                <div className="px-1 text-xs font-normal leading-5 text-muted/75">
                   {t('cw.decoder.backendSourceLicenseNotice', '{{name}} is {{license}} open-source software. Original project:', {
                     name: draftAttribution.name,
                     license: draftAttribution.license,
@@ -355,7 +355,7 @@ export function CWDecoderPanel() {
                   {' '}
                   <button
                     type="button"
-                    className="text-left text-primary underline-offset-2 hover:underline"
+                    className="text-left text-accent underline-offset-2 hover:underline"
                     onClick={() => openExternal(draftAttribution.sourceUrl)}
                   >
                     {draftAttribution.sourceUrl}
@@ -400,7 +400,7 @@ export function CWDecoderPanel() {
                     <div className="flex flex-col gap-0.5">
                       <span>{t(`cw.decoder.runtimeBackends.${runtimeOption}.label`, getCWDecoderRuntimeLabel(runtimeOption))}</span>
                       {description && (
-                        <span className="text-[11px] leading-4 text-default-400">
+                        <span className="text-[11px] leading-4 text-muted/75">
                           {t(`cw.decoder.runtimeBackends.${runtimeOption}.description`, description)}
                         </span>
                       )}

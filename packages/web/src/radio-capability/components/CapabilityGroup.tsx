@@ -72,7 +72,7 @@ export const CapabilityGroupControl = memo(function CapabilityGroupControl({ des
       <Button size="sm" className="cap-button" color="primary" isDisabled={!enabled || !payload || pending} isLoading={pending} onPress={() => { void apply(); }}>{t('radio:capability.quick.apply')}</Button>
       <Button size="sm" className="cap-button" variant="light" isDisabled={pending} onPress={() => { setDraft({}); setFailed(false); }}>{t('radio:capability.panel.cancelGroup')}</Button>
     </span>}
-    {dirty && !payload && <span className="text-warning-600 text-[11px]" role="status">{t('radio:capability.quick.invalidGroup')}</span>}
+    {dirty && !payload && <span className="text-warning-soft-foreground text-[11px]" role="status">{t('radio:capability.quick.invalidGroup')}</span>}
     {failed && <span className="text-danger text-[11px]" role="alert">{t('radio:capability.panel.groupFailed')}</span>}
   </span>;
 }, (previous, next) => previous.active === next.active && previous.descriptionPlacement === next.descriptionPlacement && previous.descriptors.length === next.descriptors.length

@@ -27,7 +27,7 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
   const label = capabilityShortLabel(descriptor, t);
   const actualText = state?.value == null ? '—' : formatCapabilityNumber(Number(state.value), descriptor);
   const detailsTooltip = { content: tooltipContent, isDisabled: !tooltipContent, delay: 350, closeDelay: 0, size: 'sm' as const, classNames: { content: 'max-w-[300px] text-xs' } };
-  if (!descriptor.writable) return <Tooltip {...detailsTooltip}><span className="cap-item">{showInlineLabel && <span className="cap-label text-default-500">{label}</span>}<span className="cap-number-label">{actualText}</span></span></Tooltip>;
+  if (!descriptor.writable) return <Tooltip {...detailsTooltip}><span className="cap-item">{showInlineLabel && <span className="cap-label text-muted">{label}</span>}<span className="cap-number-label">{actualText}</span></span></Tooltip>;
   const min = limits?.min == null ? undefined : toInputNumber(limits.min, descriptor);
   const max = limits?.max == null ? undefined : toInputNumber(limits.max, descriptor);
   const inverted = descriptor.display?.mode !== 'percent' && (descriptor.display?.transform?.scale ?? 1) < 0;
@@ -38,7 +38,7 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
   const selectedOption = discrete && edit.displayValue !== null ? getDiscreteOptionDisplayText(options, descriptor, edit.displayValue, key => t(key)) : null;
   const showInput = !usesSlider || showSliderInput;
   const sliderValueText = edit.displayValue === null ? '—' : selectedOption ?? formatCapabilityNumber(edit.displayValue, descriptor);
-  const labelElement = <span className="cap-label text-default-500">{label}</span>;
+  const labelElement = <span className="cap-label text-muted">{label}</span>;
   return <Tooltip {...detailsTooltip} isDisabled={!showInput || !tooltipContent}><span className="cap-item">
     {showInlineLabel && (showInput ? labelElement : <Tooltip {...detailsTooltip}>{labelElement}</Tooltip>)}
     {showModes && <ButtonGroup size="sm" className="gap-px" aria-label={t('radio:capability.rf_power.label')}>
@@ -56,7 +56,7 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
         isOpen: sliderHovered || sliderFocused ? true : undefined }}
       onMouseEnter={() => setSliderHovered(true)} onMouseLeave={() => setSliderHovered(false)}
       onFocus={event => setSliderFocused(event.target.matches(':focus-visible'))} onBlur={() => setSliderFocused(false)}
-      classNames={{ base: 'cap-slider', track: 'cap-slider-track', thumb: 'cap-slider-thumb bg-primary after:bg-primary' }}
+      classNames={{ base: 'cap-slider', track: 'cap-slider-track', thumb: 'cap-slider-thumb bg-accent after:bg-accent' }}
       onChange={value => { const number = Array.isArray(value) ? value[0] : value; edit.slide(discrete ? options[Math.round(number)]?.value ?? range.min : number); }}
       onChangeEnd={edit.endSlide} />}
     {showInput && <>
@@ -79,9 +79,9 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
         if (event.key === 'Escape') { event.preventDefault(); edit.cancel(); }
       }} />
     </span>
-    {unit && <span className="cap-number-label text-default-500">{unit}</span>}
-    {selectedOption && <span className="cap-number-label text-default-500">{selectedOption}</span>}
+    {unit && <span className="cap-number-label text-muted">{unit}</span>}
+    {selectedOption && <span className="cap-number-label text-muted">{selectedOption}</span>}
     </>}
-    {!descriptor.readable && state?.meta?.acknowledgement === 'sent' && <span className="text-[11px] text-default-500">{t('radio:capability.panel.sent')}</span>}
+    {!descriptor.readable && state?.meta?.acknowledgement === 'sent' && <span className="text-[11px] text-muted">{t('radio:capability.panel.sent')}</span>}
   </span></Tooltip>;
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button, Tooltip } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import type { RttySignal } from '@tx5dr/contracts';
 import { useRtty, useRttyScan } from '../../hooks/useRtty';
 import { useCan } from '../../store/authStore';
@@ -29,13 +29,13 @@ function ToneLevels({ signal }: { signal: RttySignal | null }) {
       <div className="flex h-6 items-end gap-0.5" data-testid="rtty-tone-levels" aria-hidden="true">
         {bars.map(([label, db]) => (
           <div key={label} className="flex h-full flex-col items-center justify-end">
-            <div className="relative h-4 w-1.5 overflow-hidden rounded-xs bg-default-200">
+            <div className="relative h-4 w-1.5 overflow-hidden rounded-xs bg-default-hover">
               <div
-                className={`absolute inset-x-0 bottom-0 rounded-xs ${signal?.locked ? 'bg-success' : 'bg-primary'} transition-[height] duration-200`}
+                className={`absolute inset-x-0 bottom-0 rounded-xs ${signal?.locked ? 'bg-success' : 'bg-accent'} transition-[height] duration-200`}
                 style={{ height: `${db === null ? 0 : levelPercent(db)}%` }}
               />
             </div>
-            <span className="text-[8px] leading-none text-default-400">{label}</span>
+            <span className="text-[8px] leading-none text-muted/75">{label}</span>
           </div>
         ))}
       </div>

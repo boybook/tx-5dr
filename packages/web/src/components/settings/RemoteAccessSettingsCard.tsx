@@ -14,8 +14,8 @@ const PRESETS: RemoteAccessPreset[] = ['local', 'lan', 'public'];
 // Accordion headers inside a settings card follow the row type scale.
 const ACCORDION_ITEM_CLASSES = {
   trigger: 'py-0',
-  title: 'text-sm font-medium text-default-900',
-  subtitle: 'text-xs text-default-500',
+  title: 'text-sm font-medium text-foreground',
+  subtitle: 'text-xs text-muted',
   content: 'pt-3 pb-0',
 } as const;
 
@@ -99,10 +99,10 @@ export function RemoteAccessSettingsCard({
                 type="button"
                 disabled={isSaving}
                 onClick={() => selectPreset(preset)}
-                className={`rounded-medium border p-3 text-left transition ${settings.preset === preset ? 'border-primary bg-primary-50 dark:bg-primary-500/10' : 'border-divider bg-default-50 hover:border-default-400'}`}
+                className={`rounded-medium border p-3 text-left transition ${settings.preset === preset ? 'border-accent bg-accent-soft dark:bg-accent/10' : 'border-separator bg-default-soft hover:border-border-tertiary'}`}
               >
-                <p className="text-sm font-medium text-default-900">{t(`system.remoteAccessPreset.${preset}.title`)}</p>
-                <p className="mt-1 text-xs leading-5 text-default-500">{t(`system.remoteAccessPreset.${preset}.desc`)}</p>
+                <p className="text-sm font-medium text-foreground">{t(`system.remoteAccessPreset.${preset}.title`)}</p>
+                <p className="mt-1 text-xs leading-5 text-muted">{t(`system.remoteAccessPreset.${preset}.desc`)}</p>
               </button>
             ))}
           </div>
@@ -141,12 +141,12 @@ export function RemoteAccessSettingsCard({
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h5 className="text-sm font-medium text-default-900">{t('system.remoteAccessAllowedWebAddresses')}</h5>
+                  <h5 className="text-sm font-medium text-foreground">{t('system.remoteAccessAllowedWebAddresses')}</h5>
                   <Chip size="sm" color="warning" variant="flat">{t('system.remoteAccessRequired')}</Chip>
                 </div>
-                <p className="mt-0.5 text-xs leading-5 text-default-500">{t('system.remoteAccessAllowedWebAddressesDesc')}</p>
+                <p className="mt-0.5 text-xs leading-5 text-muted">{t('system.remoteAccessAllowedWebAddressesDesc')}</p>
                 {settings.allowedOrigins.length === 0 && (
-                  <p className="mt-2 text-xs font-medium text-warning-700 dark:text-warning-400">
+                  <p className="mt-2 text-xs font-medium text-warning-soft-foreground dark:text-warning">
                     {t('system.remoteAccessOriginRequired')}
                   </p>
                 )}
@@ -184,16 +184,16 @@ export function RemoteAccessSettingsCard({
 
               <Accordion variant="light" className="px-0" itemClasses={ACCORDION_ITEM_CLASSES}>
                 <AccordionItem key="public-help" title={t('system.remoteAccessMethodHelpTitle')}>
-                  <div className="space-y-3 text-xs leading-5 text-default-500">
-                    <p><strong className="font-medium text-default-900">{t('system.remoteAccessPrivateNetworkTitle')}</strong> {t('system.remoteAccessPrivateNetworkDesc')}</p>
-                    <p><strong className="font-medium text-default-900">{t('system.remoteAccessProxyTitle')}</strong> {t('system.remoteAccessProxyDesc')}</p>
-                    <p><strong className="font-medium text-danger-600">{t('system.remoteAccessDirectPublicTitle')}</strong> {t('system.remoteAccessDirectPublicDesc')}</p>
+                  <div className="space-y-3 text-xs leading-5 text-muted">
+                    <p><strong className="font-medium text-foreground">{t('system.remoteAccessPrivateNetworkTitle')}</strong> {t('system.remoteAccessPrivateNetworkDesc')}</p>
+                    <p><strong className="font-medium text-foreground">{t('system.remoteAccessProxyTitle')}</strong> {t('system.remoteAccessProxyDesc')}</p>
+                    <p><strong className="font-medium text-danger-soft-foreground">{t('system.remoteAccessDirectPublicTitle')}</strong> {t('system.remoteAccessDirectPublicDesc')}</p>
                     <p>{t('system.remoteAccessOriginTerm')}</p>
                   </div>
                 </AccordionItem>
               </Accordion>
 
-              <p className="text-xs leading-5 text-default-500">{t('system.remoteAccessSecurityOngoing')}</p>
+              <p className="text-xs leading-5 text-muted">{t('system.remoteAccessSecurityOngoing')}</p>
             </div>
           </SettingsBlock>
         )}
@@ -201,7 +201,7 @@ export function RemoteAccessSettingsCard({
         {network?.addresses?.length ? (
           <SettingsBlock>
             <div className="flex flex-wrap gap-2">
-              {network.addresses.map(address => <code key={address.ip} className="rounded-sm bg-default-100 px-2 py-1 text-xs">{address.url}</code>)}
+              {network.addresses.map(address => <code key={address.ip} className="rounded-sm bg-default px-2 py-1 text-xs">{address.url}</code>)}
             </div>
           </SettingsBlock>
         ) : null}

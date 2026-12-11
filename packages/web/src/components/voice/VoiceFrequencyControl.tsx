@@ -10,7 +10,7 @@ import {
   ListboxSection,
   Tooltip,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { api, ApiError } from '@tx5dr/core';
 import { useCapabilityDescriptor, useCapabilityState, useConnection, useOperators, useProfiles, useRadioConnectionState, useRadioModeState, useSplitState } from '../../store/radioStore';
 import { useAuth, useHasMinRole, useCan, useAbility } from '../../store/authStore';
@@ -772,7 +772,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
   }, [formatFrequencyLabel, loadVoicePresets, t]);
 
   return (
-    <Card className={`relative w-full h-full bg-default-50 dark:bg-default-100/50 border border-default-200 dark:border-default-100${compact ? ' text-sm' : ''}`} shadow="none">
+    <Card className={`relative w-full h-full bg-default-soft dark:bg-default/50 border border-border dark:border-separator${compact ? ' text-sm' : ''}`} shadow="none">
       <CardHeader className={hideTitle ? 'absolute right-1 top-1 z-20 w-auto p-1' : 'pb-1 shrink-0'}>
         <div className={hideTitle ? 'flex items-center' : 'flex w-full items-center justify-between'}>
           {!hideTitle ? <span className="text-sm font-semibold">{t('frequency.title')}</span> : null}
@@ -787,11 +787,11 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
             <SplitFrequencyLayout>
               {/* RX row */}
               <div className={SPLIT_FREQUENCY_ROW_CLASS}>
-                <span className="mr-2 text-xs font-semibold text-success-500">{t('frequency.rxLabel')}</span>
+                <span className="mr-2 text-xs font-semibold text-success">{t('frequency.rxLabel')}</span>
                 <div className="flex flex-none items-center justify-center">
                   {frequencyDigits.map((entry, i) => {
                     if (entry.isSeparator) {
-                        return <span key={`rx-sep-${i}`} className={`${compact ? 'text-2xl' : 'text-3xl'} mx-0.5 text-default-400 select-none`}>.</span>;
+                        return <span key={`rx-sep-${i}`} className={`${compact ? 'text-2xl' : 'text-3xl'} mx-0.5 text-muted/75 select-none`}>.</span>;
                     }
                     return (
                       <FrequencyDigit
@@ -809,15 +809,15 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                     );
                   })}
                 </div>
-                <span className="ml-2 flex-none self-center text-xs font-semibold text-default-400">{t('frequency.mhz')}</span>
+                <span className="ml-2 flex-none self-center text-xs font-semibold text-muted/75">{t('frequency.mhz')}</span>
               </div>
               {/* TX row */}
               <div className={SPLIT_FREQUENCY_ROW_CLASS}>
-                <span className="mr-2 text-xs font-semibold text-danger-500">{t('frequency.txLabel')}</span>
+                <span className="mr-2 text-xs font-semibold text-danger">{t('frequency.txLabel')}</span>
                 <div className="flex flex-none items-center justify-center">
                   {canEditSplitTxFrequency ? txFrequencyDigits.map((entry, i) => {
                     if (entry.isSeparator) {
-                      return <span key={`tx-sep-${i}`} className={`${compact ? 'text-2xl' : 'text-3xl'} mx-0.5 text-default-400 select-none`}>.</span>;
+                      return <span key={`tx-sep-${i}`} className={`${compact ? 'text-2xl' : 'text-3xl'} mx-0.5 text-muted/75 select-none`}>.</span>;
                     }
                     return (
                       <FrequencyDigit
@@ -834,24 +834,24 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                       />
                     );
                   }) : (
-                    <span className="font-mono text-2xl font-semibold tracking-wide text-default-400 select-none">
+                    <span className="font-mono text-2xl font-semibold tracking-wide text-muted/75 select-none">
                       {t('frequency.txPending')}
                     </span>
                   )}
                 </div>
-                <span className="ml-2 flex-none self-center text-xs font-semibold text-default-400">{t('frequency.mhz')}</span>
+                <span className="ml-2 flex-none self-center text-xs font-semibold text-muted/75">{t('frequency.mhz')}</span>
               </div>
             </SplitFrequencyLayout>
           ) : (
             /* Normal mode: single frequency row */
             <div className="flex items-center justify-center font-mono font-bold text-foreground">
               <div className="min-w-0 shrink overflow-hidden flex justify-end" aria-hidden="true">
-                <span className="mr-3 translate-y-1.5 text-xs font-semibold text-default-400 invisible">{t('frequency.mhz')}</span>
+                <span className="mr-3 translate-y-1.5 text-xs font-semibold text-muted/75 invisible">{t('frequency.mhz')}</span>
               </div>
               <div className="flex flex-none items-center justify-center">
                 {frequencyDigits.map((entry, i) => {
                   if (entry.isSeparator) {
-                    return <span key={`sep-${i}`} className={`${compact ? 'text-2xl' : 'text-3xl'} mx-0.5 text-default-400 select-none`}>.</span>;
+                    return <span key={`sep-${i}`} className={`${compact ? 'text-2xl' : 'text-3xl'} mx-0.5 text-muted/75 select-none`}>.</span>;
                   }
                   return (
                     <FrequencyDigit
@@ -869,7 +869,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                   );
                 })}
               </div>
-              <span className="ml-3 flex-none self-center translate-y-1.5 text-xs font-semibold text-default-400">{t('frequency.mhz')}</span>
+              <span className="ml-3 flex-none self-center translate-y-1.5 text-xs font-semibold text-muted/75">{t('frequency.mhz')}</span>
             </div>
           )}
         </div>
@@ -904,7 +904,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
         {/* Preset frequency list - fills remaining space */}
         <div className="flex-1 min-h-0 overflow-y-auto">
           {isLoadingPresets ? (
-            <div className="text-center text-default-400 py-4 text-sm">{t('frequency.noPresets')}</div>
+            <div className="text-center text-muted/75 py-4 text-sm">{t('frequency.noPresets')}</div>
           ) : (
               <Listbox
               aria-label={t('frequency.presets')}
@@ -928,7 +928,7 @@ export const VoiceFrequencyControl: React.FC<VoiceFrequencyControlProps> = ({ pr
                       textValue={preset.label}
                       className="text-sm"
                       endContent={
-                        <span className="text-xs text-default-400 text-right">
+                        <span className="text-xs text-muted/75 text-right">
                           {[preset.radioMode, preset.radioMode === 'FM' ? formatRepeaterDuplex(preset) : '', preset.radioMode === 'FM' ? formatToneSquelch(preset as PresetFrequency, t, { showNone: false }) : ''].filter(Boolean).join(' ')}
                         </span>
                       }

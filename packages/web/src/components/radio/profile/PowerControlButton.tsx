@@ -15,7 +15,7 @@ import {
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPowerOff, faMoon, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { localizeError } from '../../../utils/errorToast';
 import { api } from '@tx5dr/core';
 import { RadioConnectionStatus } from '@tx5dr/contracts';
@@ -180,7 +180,7 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
   );
 
   if (loadingSupport || !support) {
-    return compact ? null : <span className="text-xs text-default-400">…</span>;
+    return compact ? null : <span className="text-xs text-muted/75">…</span>;
   }
 
   if (support.reason === 'none-mode') return null;
@@ -188,7 +188,7 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
     return compact ? null : (
       <Tooltip content={unsupportedReason} placement="top">
         <Button size="sm" isIconOnly variant="light" isDisabled>
-          <FontAwesomeIcon icon={faPowerOff} className="text-default-300" />
+          <FontAwesomeIcon icon={faPowerOff} className="text-muted/50" />
         </Button>
       </Tooltip>
     );
@@ -237,7 +237,7 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
     return compact ? null : (
       <Tooltip content={unsupportedReason ?? t('power.unsupported.modelUnsupported')} placement="top">
         <Button size="sm" isIconOnly variant="light" isDisabled>
-          <FontAwesomeIcon icon={faPowerOff} className="text-default-300" />
+          <FontAwesomeIcon icon={faPowerOff} className="text-muted/50" />
         </Button>
       </Tooltip>
     );
@@ -267,7 +267,7 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
             onAction={(key) => handleSelect(String(key) as RadioPowerTarget)}
             classNames={{ base: 'max-w-[210px]' }}
             bottomContent={
-              <p className="px-2 py-1.5 text-xs text-default-500 border-t border-divider whitespace-normal leading-snug">
+              <p className="px-2 py-1.5 text-xs text-muted border-t border-separator whitespace-normal leading-snug">
                 {t('power.compatibilityNote')}
               </p>
             }
@@ -314,7 +314,7 @@ export function PowerControlButton({ profileId, compact, onPowerOnSuccess }: Pow
           </Button>
         ))}
       </div>
-      <p className="text-xs text-default-500 leading-snug">{t('power.compatibilityNote')}</p>
+      <p className="text-xs text-muted leading-snug">{t('power.compatibilityNote')}</p>
       <PowerConfirmModal
         target={pendingConfirm}
         text={confirmText}
@@ -342,7 +342,7 @@ function PowerConfirmModal({ target, text, onCancel, onConfirm, t }: PowerConfir
       <ModalContent>
         <ModalHeader>{t('power.confirmTitle')}</ModalHeader>
         <ModalBody>
-          <p className="text-sm text-default-700">{text}</p>
+          <p className="text-sm text-foreground">{text}</p>
         </ModalBody>
         <ModalFooter>
           <Button variant="light" onPress={onCancel}>

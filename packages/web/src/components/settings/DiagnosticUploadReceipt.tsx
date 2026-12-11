@@ -24,7 +24,7 @@ export const ReceiptIdField: React.FC<{ uploadId: string; size?: 'sm' | 'md' }> 
   return (
     <div className="flex min-w-0 items-center gap-2">
       <code
-        className={`min-w-0 select-all break-all rounded-sm bg-default-100 px-2 py-1 font-mono text-default-800 ${size === 'sm' ? 'text-xs' : 'text-sm'}`}
+        className={`min-w-0 select-all break-all rounded-sm bg-default px-2 py-1 font-mono text-foreground ${size === 'sm' ? 'text-xs' : 'text-sm'}`}
       >
         {uploadId}
       </code>
@@ -80,19 +80,19 @@ export const DiagnosticUploadHistoryList: React.FC<DiagnosticUploadHistoryListPr
     );
   }
   if (uploads.length === 0) {
-    return <p className="text-sm text-default-500">{t('helpImprove.history.empty')}</p>;
+    return <p className="text-sm text-muted">{t('helpImprove.history.empty')}</p>;
   }
 
   const now = Date.now();
   return (
-    <ul className="flex flex-col divide-y divide-default-200 dark:divide-default-100">
+    <ul className="flex flex-col divide-y divide-border dark:divide-separator">
       {uploads.map((entry) => {
         const expired = Date.parse(entry.retainedUntil) <= now;
         return (
           <li key={entry.uploadId} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <span className="font-medium text-default-900">{new Date(entry.acceptedAt).toLocaleString()}</span>
-              <span className="text-default-500">
+              <span className="font-medium text-foreground">{new Date(entry.acceptedAt).toLocaleString()}</span>
+              <span className="text-muted">
                 {t('helpImprove.history.summary', { source: sourceLabel(entry), lines: entry.lineCount })}
               </span>
               <Chip size="sm" variant="flat" color={expired ? 'default' : 'success'}>
@@ -102,7 +102,7 @@ export const DiagnosticUploadHistoryList: React.FC<DiagnosticUploadHistoryListPr
               </Chip>
             </div>
             {entry.feedback && (
-              <p className="line-clamp-2 whitespace-pre-line text-xs leading-5 text-default-600">{entry.feedback}</p>
+              <p className="line-clamp-2 whitespace-pre-line text-xs leading-5 text-muted">{entry.feedback}</p>
             )}
             <ReceiptIdField uploadId={entry.uploadId} size="sm" />
           </li>

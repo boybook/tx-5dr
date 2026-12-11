@@ -564,25 +564,25 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
     switch (pttState) {
       case 'requesting':
         return {
-          buttonClass: 'border-2 border-warning-400 bg-warning-500 text-white shadow-lg shadow-warning-500/50',
+          buttonClass: 'border-2 border-warning/60 bg-warning text-white shadow-lg shadow-warning/50',
           label: primaryLabel,
           subLabel: t('ptt.requesting'),
         };
       case 'transmitting':
         return {
-          buttonClass: 'border-2 border-danger-600 bg-danger-600 text-white shadow-lg shadow-danger-600/50 animate-pulse',
+          buttonClass: 'border-2 border-danger bg-danger text-white shadow-lg shadow-danger/50 animate-pulse',
           label: primaryLabel,
           subLabel: isVoiceKeyerPttLock ? undefined : t('ptt.stopHint', { shortcut: shortcutLabel }),
         };
       case 'locked-by-other':
         return {
-          buttonClass: 'border-2 border-default-300 bg-default-300 text-white dark:border-default-500 dark:bg-default-500 cursor-not-allowed',
+          buttonClass: 'border-2 border-border-secondary bg-default-hover text-white dark:border-border-tertiary dark:bg-muted cursor-not-allowed',
           label: t('ptt.lockedByOther'),
         };
       case 'idle':
       default:
         return {
-          buttonClass: 'border-0 bg-danger-50/20 text-danger-600 ring-4 ring-inset ring-danger-500/70 shadow-xs shadow-danger-500/10 hover:bg-danger-50/80 hover:ring-danger-600/80 active:bg-danger-100/80 dark:bg-danger-950/10 dark:text-danger-300 dark:ring-danger-400/70 dark:hover:bg-danger-950/25 dark:hover:ring-danger-300/80',
+          buttonClass: 'border-0 bg-danger-soft/20 text-danger-soft-foreground ring-4 ring-inset ring-danger/70 shadow-xs shadow-danger/10 hover:bg-danger-soft/80 hover:ring-danger/80 active:bg-danger-soft/80 dark:bg-danger-soft/10 dark:text-danger dark:hover:bg-danger-soft/25',
           label: primaryLabel,
           subLabel: t('ptt.shortcutHint', { shortcut: shortcutLabel }),
         };
@@ -591,7 +591,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
 
   const { buttonClass, label, subLabel } = getButtonStyle();
   const shortcutToneClass = pttState === 'idle'
-    ? 'text-danger-600/85 dark:text-danger-300/90'
+    ? 'text-danger-soft-foreground/85 dark:text-danger/90'
     : 'text-white';
   const isDisabled = !isOperator || pttState === 'locked-by-other';
   const useDisabledVisual = !isOperator || pttState === 'locked-by-other';
@@ -606,16 +606,16 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
     ? Math.max(0, Math.min(100, meterFillPercent))
     : 0;
   const meterContainerClass = voiceCaptureController.captureState === 'error'
-    ? 'bg-danger-50/45 dark:bg-danger-950/20'
+    ? 'bg-danger-soft/45 dark:bg-danger-soft/20'
     : meterIsPttActive
-      ? 'bg-content2 dark:bg-content1'
-      : 'bg-content2/85 dark:bg-content1/80 opacity-80';
+      ? 'bg-surface-secondary dark:bg-surface'
+      : 'bg-surface-secondary/85 dark:bg-surface/80 opacity-80';
   const meterFillClass = meterIsPttActive
-    ? 'bg-gradient-to-t from-danger-500 via-warning-400 to-success-300'
-    : 'bg-default-500/55 dark:bg-default-400/40';
+    ? 'bg-gradient-to-t from-danger via-warning to-success'
+    : 'bg-muted/55 dark:bg-muted/40';
   const peakMarkerClass = meterIsPttActive
     ? 'bg-white/90'
-    : 'bg-default-600/40 dark:bg-default-200/30';
+    : 'bg-muted/40 dark:bg-default-hover/30';
   const httpsRoleTitle = isAdmin
     ? t('ptt.httpsRequiredRoleTitleAdmin')
     : isOperator
@@ -772,7 +772,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
           aria-valuenow={meterPercent}
           aria-valuetext={t('ptt.inputLevelAria', { percent: meterPercent })}
         >
-          <div className="relative h-full w-full rounded-medium bg-content1/75 dark:bg-default-100/10 overflow-hidden">
+          <div className="relative h-full w-full rounded-medium bg-surface/75 dark:bg-default/10 overflow-hidden">
             <div
               className={`
                 absolute inset-x-0 bottom-0 rounded-md transition-[height,opacity] duration-75 ease-out
@@ -791,7 +791,7 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
               }}
             />
             {!meterHasInput && (
-              <div className="absolute inset-x-0 bottom-0 h-1.5 rounded-full bg-default-500/30 dark:bg-default-300/20" />
+              <div className="absolute inset-x-0 bottom-0 h-1.5 rounded-full bg-muted/30 dark:bg-default-hover/20" />
             )}
           </div>
         </div>
@@ -805,20 +805,20 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
             <>
               <ModalHeader>{t('ptt.httpsRequiredTitle')}</ModalHeader>
               <ModalBody className="space-y-3">
-                <p className="text-sm text-default-700">
+                <p className="text-sm text-foreground">
                   {t('ptt.httpsRequiredDescription', { origin: currentOrigin })}
                 </p>
-                <div className="rounded-lg border border-divider bg-default-50 px-3 py-3 text-sm text-default-700">
+                <div className="rounded-lg border border-separator bg-default-soft px-3 py-3 text-sm text-foreground">
                   <p className="font-medium">{httpsRoleTitle}</p>
-                  <p className="mt-1 text-default-600">{httpsRoleBody}</p>
+                  <p className="mt-1 text-muted">{httpsRoleBody}</p>
                 </div>
-                <div className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-3 text-sm text-warning-900">
+                <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-3 text-sm text-warning-soft-foreground">
                   <p className="font-medium">{t('ptt.httpsRequiredCurrentIdentityLabel')}</p>
                   <p className="mt-1">
                     {t('ptt.httpsRequiredCurrentIdentityValue', { role: currentRoleLabel })}
                   </p>
                 </div>
-                <p className="text-xs text-default-500">
+                <p className="text-xs text-muted">
                   {t('ptt.httpsRequiredBypassHint')}
                 </p>
               </ModalBody>

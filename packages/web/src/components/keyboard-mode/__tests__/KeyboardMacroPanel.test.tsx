@@ -15,7 +15,7 @@ import { createStorageStub } from '../../cw/__tests__/cwTestStorage';
 const mocks = vi.hoisted(() => ({ toast: vi.fn() }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@heroui/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../../utils/toast', () => ({ addToast: mocks.toast }));
 vi.mock('../../../store/radioStore', () => ({
   useOperators: () => ({ operators: [{ id: 'op1', context: { myCall: 'K1ABC' } }] }),
   useCurrentOperatorId: () => ({ currentOperatorId: 'op1', setCurrentOperatorId: vi.fn() }),

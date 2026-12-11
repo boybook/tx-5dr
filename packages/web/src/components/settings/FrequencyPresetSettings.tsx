@@ -285,7 +285,7 @@ export const FrequencyPresetSettings = forwardRef<
   if (isLoading) {
     return (
       <div className="flex justify-center items-center py-12">
-        <span className="text-sm text-default-500">{t('status.loading')}</span>
+        <span className="text-sm text-muted">{t('status.loading')}</span>
       </div>
     );
   }
@@ -326,7 +326,7 @@ export const FrequencyPresetSettings = forwardRef<
           base: 'overflow-visible',
           table: 'min-w-full',
           thead: 'sticky top-0 z-20 [&>tr:first-child]:shadow-small [&>tr:last-child]:hidden',
-          th: 'h-9 bg-default-50 py-1.5 text-default-600',
+          th: 'h-9 bg-default-soft py-1.5 text-muted',
           td: 'h-10 py-1.5',
         }}
       >
@@ -362,11 +362,11 @@ export const FrequencyPresetSettings = forwardRef<
                   case 'frequency':
                     return <TableCell className="font-mono">{formatFrequency(preset.frequency)}</TableCell>;
                   case 'repeaterDuplex':
-                    return <TableCell className="font-mono text-xs text-default-500">{formatRepeaterDuplex(preset, t)}</TableCell>;
+                    return <TableCell className="font-mono text-xs text-muted">{formatRepeaterDuplex(preset, t)}</TableCell>;
                   case 'toneSquelch':
-                    return <TableCell className="font-mono text-xs text-default-500">{preset.mode === 'VOICE' && preset.radioMode === 'FM' ? formatToneSquelch(preset, t) : t('freqPresets.toneSquelchOptions.none')}</TableCell>;
+                    return <TableCell className="font-mono text-xs text-muted">{preset.mode === 'VOICE' && preset.radioMode === 'FM' ? formatToneSquelch(preset, t) : t('freqPresets.toneSquelchOptions.none')}</TableCell>;
                   case 'description':
-                    return <TableCell className="text-default-500">{preset.description || ''}</TableCell>;
+                    return <TableCell className="text-muted">{preset.description || ''}</TableCell>;
                   case 'actions':
                     return (
                       <TableCell>
@@ -515,7 +515,7 @@ export const FrequencyPresetSettings = forwardRef<
         <ModalContent>
           <ModalHeader>{t('freqPresets.resetToDefault')}</ModalHeader>
           <ModalBody>
-            <p className="text-sm text-default-600">{t('freqPresets.resetConfirm')}</p>
+            <p className="text-sm text-muted">{t('freqPresets.resetConfirm')}</p>
           </ModalBody>
           <ModalFooter>
             <Button variant="flat" onPress={() => setIsResetConfirmOpen(false)}>

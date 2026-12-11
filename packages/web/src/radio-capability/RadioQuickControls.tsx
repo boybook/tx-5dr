@@ -18,7 +18,7 @@ export const RadioQuickControls = memo(function RadioQuickControls({ active = tr
   const { items } = useQuickControlPreferences(environment.profileId);
   const entries = useMemo(() => items.map(ref => ({ ref, descriptors: resolvePinnedDescriptors(ref, descriptors) })), [items, descriptors]);
   if (!items.length) return null;
-  return <Card shadow="none" className="radio-capability-controls w-full mb-2 overflow-visible border border-default-200 dark:border-transparent bg-content1">
+  return <Card shadow="none" className="radio-capability-controls w-full mb-2 overflow-visible border border-border dark:border-transparent bg-surface">
     <CardBody className="flex flex-row items-start gap-2 px-3 py-2 overflow-visible" role="group" aria-label={t('radio:capability.quick.title')}>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
         {entries.map(entry => entry.descriptors.length === 0 ? <Tooltip key={pinnedKey(entry.ref)} content={t('radio:capability.quick.missing')}>
@@ -27,12 +27,12 @@ export const RadioQuickControls = memo(function RadioQuickControls({ active = tr
           : <CapabilityControl key={`${environment.scope}:${pinnedKey(entry.ref)}`} descriptor={entry.descriptors[0]} state={states.get(entry.ref.id)} active={active} showSliderInput={false} />)}
       </div>
       <Tooltip content={t('radio:control.openRadioControl')}>
-        <span className="flex shrink-0 border-l border-default-200 pl-2">
+        <span className="flex shrink-0 border-l border-border pl-2">
           <Button
             isIconOnly
             size="sm"
             variant="light"
-            className="cap-button cap-panel-button text-default-500"
+            className="cap-button cap-panel-button text-muted"
             aria-label={t('radio:control.openRadioControl')}
             aria-haspopup="dialog"
             isDisabled={!onOpenPanel}

@@ -14,7 +14,7 @@ export function ClientNotificationButton() {
   const warning = (preferences.qsoEnabled && !qso.state.isEffectivelyEnabled)
     || (preferences.replyEnabled && soundStatus !== 'ready');
   const active = qso.state.isEffectivelyEnabled || (preferences.replyEnabled && soundStatus === 'ready');
-  const color = warning ? 'text-warning-600' : active ? 'text-success-600' : 'text-default-400';
+  const color = warning ? 'text-warning-soft-foreground' : active ? 'text-success-soft-foreground' : 'text-muted/75';
   const title = t('clientNotifications.title');
 
   return (

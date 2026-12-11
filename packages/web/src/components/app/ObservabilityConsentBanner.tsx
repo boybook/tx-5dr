@@ -67,24 +67,24 @@ export function ObservabilityConsentBanner({ enabled }: ObservabilityConsentBann
   return (
     <section
       aria-labelledby="observability-consent-title"
-      className="app-safe-area-pb relative z-20 shrink-0 overflow-hidden border-t border-primary-100/80 bg-primary-50 dark:border-primary-900/20 dark:bg-primary-100/10"
+      className="app-safe-area-pb relative z-20 shrink-0 overflow-hidden border-t border-accent/80 bg-accent-soft dark:border-accent/20 dark:bg-accent-soft/10"
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:gap-6">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <FontAwesomeIcon
             icon={faChartLine}
-            className="mt-1 shrink-0 text-base text-primary"
+            className="mt-1 shrink-0 text-base text-accent"
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 id="observability-consent-title" className="text-sm font-semibold text-default-900 sm:text-base">
+              <h2 id="observability-consent-title" className="text-sm font-semibold text-foreground sm:text-base">
                 {t('system.anonymousTelemetryConsentTitle')}
               </h2>
-              <p className="text-sm leading-5 text-default-700">
+              <p className="text-sm leading-5 text-foreground">
                 {t('system.anonymousTelemetryBannerSummary')}
               </p>
             </div>
-            <p className="mt-1 text-xs leading-5 text-default-500">
+            <p className="mt-1 text-xs leading-5 text-muted">
               {t('system.anonymousTelemetryBannerPrivacy')}
             </p>
             {saveFailed && (

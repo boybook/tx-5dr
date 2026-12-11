@@ -42,19 +42,19 @@ export const PluginLoadFailureList: React.FC<PluginLoadFailureListProps> = ({ fa
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-xs uppercase tracking-wider text-default-400">
+      <div className="text-xs uppercase tracking-wider text-muted/75">
         {t('plugins.loadFailuresTitle', 'Plugins that did not load')}
       </div>
       {failures.map((failure) => {
         const description = describePluginLoadFailure(failure);
         const name = failure.pluginName ?? failure.directoryName;
         return (
-          <Card key={failure.directoryName} className="w-full border border-warning-200 bg-warning-50/40" shadow="none">
+          <Card key={failure.directoryName} className="w-full border border-warning/30 bg-warning-soft/40" shadow="none">
             <CardBody className="gap-1 px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <FontAwesomeIcon icon={faTriangleExclamation} className="text-xs text-warning" />
                 <span className="text-sm font-medium">{resolvePluginName(name, name)}</span>
-                {failure.version && <span className="text-xs text-default-400">v{failure.version}</span>}
+                {failure.version && <span className="text-xs text-muted/75">v{failure.version}</span>}
                 <Chip as="span" size="sm" variant="flat" color="warning" className="h-4 text-xs">
                   {t('plugins.loadFailureChip', 'Not loaded')}
                 </Chip>
@@ -64,7 +64,7 @@ export const PluginLoadFailureList: React.FC<PluginLoadFailureListProps> = ({ fa
                   </Chip>
                 )}
               </div>
-              <div className="text-xs text-default-600">
+              <div className="text-xs text-muted">
                 {t(description.key, {
                   defaultValue: description.defaultValue,
                   required: failure.minPluginApiVersion ?? '',
@@ -79,7 +79,7 @@ export const PluginLoadFailureList: React.FC<PluginLoadFailureListProps> = ({ fa
                 )}
               </div>
               {failure.message && (
-                <div className="truncate text-[11px] text-default-400" title={failure.message}>
+                <div className="truncate text-[11px] text-muted/75" title={failure.message}>
                   {failure.message}
                 </div>
               )}

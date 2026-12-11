@@ -56,12 +56,12 @@ const ConnectSteps: React.FC<{ phase: DesktopStationConnectState['phase'] | unde
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="h-2 w-2 rounded-full bg-default-300"
+                    className="h-2 w-2 rounded-full bg-default-hover"
                   />
                 )}
               </AnimatePresence>
             </span>
-            <span className={`text-small transition-colors duration-200 ${active ? 'font-medium text-foreground' : done ? 'text-default-600' : 'text-default-400'}`}>
+            <span className={`text-small transition-colors duration-200 ${active ? 'font-medium text-foreground' : done ? 'text-muted' : 'text-muted/75'}`}>
               {t(step.labelKey)}
             </span>
           </li>
@@ -106,14 +106,14 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
   );
 
   return (
-    <Card shadow="md" className="w-full max-w-[480px] border border-default-100">
+    <Card shadow="md" className="w-full max-w-[480px] border border-separator">
       <CardHeader className="flex items-center gap-3 px-6 pb-3 pt-5">
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-large transition-colors duration-200 ${certificateIssue ? 'bg-warning/15 text-warning' : view === 'failed' ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'}`}>
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-large transition-colors duration-200 ${certificateIssue ? 'bg-warning/15 text-warning' : view === 'failed' ? 'bg-danger/10 text-danger' : 'bg-accent/10 text-accent'}`}>
           <FontAwesomeIcon icon={certificateIssue ? faShieldHalved : faTowerBroadcast} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-medium font-semibold text-foreground">{station.label}</p>
-          <p className="truncate font-mono text-tiny text-default-500">{displayHost(station.url)}</p>
+          <p className="truncate font-mono text-tiny text-muted">{displayHost(station.url)}</p>
         </div>
       </CardHeader>
       <Divider />
@@ -129,7 +129,7 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
           >
             {view === 'progress' && (
               <>
-                <p className="text-small text-default-500">{t('connect.title')}</p>
+                <p className="text-small text-muted">{t('connect.title')}</p>
                 <ConnectSteps phase={phase} />
                 {connection?.notice === 'portReassigned' && (
                   <Alert color="warning" variant="flat" description={t('connect.portReassigned')} />

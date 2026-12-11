@@ -52,7 +52,7 @@ import { hasDesktopCapability } from '../../utils/desktopBridge';
 import { showErrorToast } from '../../utils/errorToast';
 import { SyncConfigModal } from './SyncConfigModal';
 import { createSyncPresentation } from './syncPresentation';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useSyncProviderStatuses } from './useSyncProviderStatuses';
 import { PluginIframeHost } from '../plugins/PluginIframeHost';
 import { useTranslation } from 'react-i18next';
@@ -1192,7 +1192,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               )}
             </div>
             {(qso.dxccEntity || qso.dxccId) && (
-              <div className="flex flex-wrap items-center gap-1 text-xs text-default-500">
+              <div className="flex flex-wrap items-center gap-1 text-xs text-muted">
                 {qso.dxccEntity && <span>{qso.dxccEntity}</span>}
                 {qso.dxccId && <span>· DXCC {qso.dxccId}</span>}
                 {qso.dxccStatus === 'deleted' && (
@@ -1241,7 +1241,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         const isUploaded = isLotwSent || isQrzSent;
 
         if (!isConfirmed && !isUploaded) {
-          return <span className="text-default-300">-</span>;
+          return <span className="text-muted/50">-</span>;
         }
 
         // Build tooltip details
@@ -1289,7 +1289,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                 onPress={() => handleEditClick(qso)}
                 className="min-w-unit-8 w-8 h-8"
               >
-                <FontAwesomeIcon icon={faEdit} className="text-primary text-sm" />
+                <FontAwesomeIcon icon={faEdit} className="text-accent text-sm" />
               </Button>
             </Tooltip>
             <Tooltip content={t('action.delete')}>
@@ -1320,8 +1320,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
       </h1>
       {operatorCallsign && (
         <div className="flex items-center gap-2">
-          <span className="text-default-500 hidden md:inline">-</span>
-          <div className="bg-primary-50 dark:bg-primary-100/20 text-primary-600 dark:text-primary-400 px-2 md:px-3 py-1 md:py-1.5 rounded-full text-xs md:text-sm font-mono font-medium">
+          <span className="text-muted hidden md:inline">-</span>
+          <div className="bg-accent-soft dark:bg-accent-soft/20 text-accent-soft-foreground dark:text-accent px-2 md:px-3 py-1 md:py-1.5 rounded-full text-xs md:text-sm font-mono font-medium">
             {operatorCallsign}
           </div>
         </div>
@@ -1520,11 +1520,11 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
     ];
 
     return (
-      <div className="rounded-xl border border-default-200 bg-default-50/60 lg:hidden">
+      <div className="rounded-xl border border-border bg-default-soft/60 lg:hidden">
         <div className="space-y-3 px-4 py-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-default-700">{t('stats.dxccOverview')}</p>
-            <div className="inline-flex rounded-full border border-default-200 bg-white/70 p-1 dark:bg-default-100/10">
+            <p className="text-sm font-semibold text-foreground">{t('stats.dxccOverview')}</p>
+            <div className="inline-flex rounded-full border border-border bg-white/70 p-1 dark:bg-default/10">
               {viewOptions.map((option) => {
                 const active = dxccViewMode === option.key;
                 return (
@@ -1534,8 +1534,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                     onClick={() => setDxccViewMode(option.key)}
                     className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       active
-                        ? 'bg-primary/12 text-primary'
-                        : 'text-default-500'
+                        ? 'bg-accent/12 text-accent'
+                        : 'text-muted'
                     }`}
                   >
                     {option.label}
@@ -1549,11 +1549,11 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               <button
                 type="button"
                 onClick={() => applyDxccPresetFilters(undefined)}
-                className={`w-full rounded-xl border px-3 py-3 text-left transition-colors ${isWorkedFilterActive ? 'border-primary/20 bg-primary/12 text-primary' : 'border-default-200 bg-white/70 dark:bg-default-100/10'}`}
+                className={`w-full rounded-xl border px-3 py-3 text-left transition-colors ${isWorkedFilterActive ? 'border-accent/20 bg-accent/12 text-accent' : 'border-border bg-white/70 dark:bg-default/10'}`}
               >
-                <p className="text-xs text-default-500">{t('stats.dxccWorked')}</p>
-                <p className="mt-1 text-lg font-semibold text-primary">{statistics.dxcc.worked.current}</p>
-                <p className="mt-1 text-[11px] text-default-500">
+                <p className="text-xs text-muted">{t('stats.dxccWorked')}</p>
+                <p className="mt-1 text-lg font-semibold text-accent">{statistics.dxcc.worked.current}</p>
+                <p className="mt-1 text-[11px] text-muted">
                   {t('stats.dxccTotalWithDeleted', {
                     total: statistics.dxcc.worked.total,
                     deleted: statistics.dxcc.worked.deleted,
@@ -1563,11 +1563,11 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               <button
                 type="button"
                 onClick={() => applyDxccPresetFilters({ qslFlow: 'two_way_confirmed' })}
-                className={`w-full rounded-xl border px-3 py-3 text-left transition-colors ${isConfirmedFilterActive ? 'border-primary/20 bg-primary/12 text-primary' : 'border-default-200 bg-white/70 dark:bg-default-100/10'}`}
+                className={`w-full rounded-xl border px-3 py-3 text-left transition-colors ${isConfirmedFilterActive ? 'border-accent/20 bg-accent/12 text-accent' : 'border-border bg-white/70 dark:bg-default/10'}`}
               >
-                <p className="text-xs text-default-500">{t('stats.dxccConfirmed')}</p>
+                <p className="text-xs text-muted">{t('stats.dxccConfirmed')}</p>
                 <p className="mt-1 text-lg font-semibold text-success">{statistics.dxcc.confirmed.current}</p>
-                <p className="mt-1 text-[11px] text-default-500">
+                <p className="mt-1 text-[11px] text-muted">
                   {t('stats.dxccTotalWithDeleted', {
                     total: statistics.dxcc.confirmed.total,
                     deleted: statistics.dxcc.confirmed.deleted,
@@ -1585,18 +1585,18 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                     onClick={() => applyDxccPresetFilters(dxccViewMode === 'band' ? { band: bucket.key } : { mode: bucket.key })}
                     className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
                       (dxccViewMode === 'band' ? isDxccBandBucketActive(bucket.key) : isDxccModeBucketActive(bucket.key))
-                        ? 'border-primary/20 bg-primary/12 text-primary'
-                        : 'border-default-200 bg-white/70 dark:bg-default-100/10'
+                        ? 'border-accent/20 bg-accent/12 text-accent'
+                        : 'border-border bg-white/70 dark:bg-default/10'
                     }`}
                   >
-                    <span className="min-w-0 truncate text-sm font-medium text-default-700">{bucket.key}</span>
-                    <span className="shrink-0 text-[11px] text-default-500">
+                    <span className="min-w-0 truncate text-sm font-medium text-foreground">{bucket.key}</span>
+                    <span className="shrink-0 text-[11px] text-muted">
                       {t('stats.dxccBucketCompact', { worked: bucket.worked, confirmed: bucket.confirmed })}
                     </span>
                   </button>
                 ))
               ) : (
-                <div className="rounded-xl border border-default-200 bg-white/70 px-3 py-3 text-sm text-default-500 dark:bg-default-100/10">
+                <div className="rounded-xl border border-border bg-white/70 px-3 py-3 text-sm text-muted dark:bg-default/10">
                   {t('stats.dxccNoBucketData')}
                 </div>
               )}
@@ -1606,18 +1606,18 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <button
               type="button"
               onClick={() => applyDxccPresetFilters({ dxccStatus: 'deleted' })}
-              className={`rounded-xl border px-3 py-3 text-left transition-colors ${isDeletedFilterActive ? 'border-primary/20 bg-primary/12 text-primary' : 'border-default-200 bg-white/70 dark:bg-default-100/10'}`}
+              className={`rounded-xl border px-3 py-3 text-left transition-colors ${isDeletedFilterActive ? 'border-accent/20 bg-accent/12 text-accent' : 'border-border bg-white/70 dark:bg-default/10'}`}
             >
-              <p className="text-xs text-default-500">{t('stats.dxccDeleted')}</p>
+              <p className="text-xs text-muted">{t('stats.dxccDeleted')}</p>
               <p className="text-lg font-semibold text-warning">{statistics.dxcc.worked.deleted}</p>
             </button>
             <button
               type="button"
               onClick={() => applyDxccPresetFilters({ dxccNeedsReview: true })}
-              className={`rounded-xl border px-3 py-3 text-left transition-colors ${isReviewFilterActive ? 'border-primary/20 bg-primary/12 text-primary' : 'border-default-200 bg-white/70 dark:bg-default-100/10'}`}
+              className={`rounded-xl border px-3 py-3 text-left transition-colors ${isReviewFilterActive ? 'border-accent/20 bg-accent/12 text-accent' : 'border-border bg-white/70 dark:bg-default/10'}`}
             >
-              <p className="text-xs text-default-500">{t('stats.dxccReview')}</p>
-              <p className="text-lg font-semibold text-secondary">{statistics.dxcc.reviewCount}</p>
+              <p className="text-xs text-muted">{t('stats.dxccReview')}</p>
+              <p className="text-lg font-semibold text-violet-500">{statistics.dxcc.reviewCount}</p>
             </button>
           </div>
         </div>
@@ -1666,7 +1666,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             size="sm"
             className="w-36 md:w-32 transition-all duration-200"
             placeholder={t('filter.gridPlaceholder')}
-            startContent={<FontAwesomeIcon icon={faTableCells} className="text-default-400 text-xs" />}
+            startContent={<FontAwesomeIcon icon={faTableCells} className="text-muted/75 text-xs" />}
             value={filters.grid || ''}
             onClear={() => handleFilterChange('grid', undefined)}
             onValueChange={(value) => handleFilterChange('grid', normalizeGridFilterValue(value))}
@@ -1695,7 +1695,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <Button
               variant="flat"
               size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs hidden md:inline" />}
+              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
               color={filters.band ? "primary" : "default"}
               className="min-w-0"
             >
@@ -1726,7 +1726,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <Button
               variant="flat"
               size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs hidden md:inline" />}
+              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
               color={filters.mode ? "primary" : "default"}
               className="min-w-0"
             >
@@ -1757,7 +1757,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <Button
               variant="flat"
               size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs hidden md:inline" />}
+              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
               color={filters.dxccStatus || filters.dxccNeedsReview ? "primary" : "default"}
               className="min-w-0"
             >
@@ -1809,7 +1809,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <Button
               variant="flat"
               size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs hidden md:inline" />}
+              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
               color={filters.qslFlow ? "primary" : "default"}
               className="min-w-0"
             >
@@ -1850,7 +1850,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <Button
               variant="flat"
               size="sm"
-              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs hidden md:inline" />}
+              endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs hidden md:inline" />}
               color={filters.qslStatus ? "primary" : "default"}
               className="min-w-0 hidden md:flex"
             >
@@ -1963,7 +1963,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                     <DropdownItem
                       key={action.id}
                       isDisabled={!viewPolicy.writable}
-                      startContent={<FontAwesomeIcon icon={actionIcon(action.icon)} className={action.icon === 'download' ? 'text-primary' : action.icon === 'upload' ? 'text-secondary' : 'text-warning'} />}
+                      startContent={<FontAwesomeIcon icon={actionIcon(action.icon)} className={action.icon === 'download' ? 'text-accent' : action.icon === 'upload' ? 'text-violet-500' : 'text-warning'} />}
                       description={resolveDesc(action)}
                     >
                       {resolveLabel(action)}
@@ -1977,7 +1977,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
                   ] : []),
                   <DropdownItem
                     key="settings"
-                    startContent={<FontAwesomeIcon icon={faCog} className="text-default-400" />}
+                    startContent={<FontAwesomeIcon icon={faCog} className="text-muted/75" />}
                     description={t('sync.provider.settingsDesc', { name })}
                   >
                     {t('sync.provider.settings')}
@@ -2137,7 +2137,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         </div>
 
         {/* 统计信息 */}
-        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-2 text-xs md:text-small text-default-500">
+        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-2 text-xs md:text-small text-muted">
           <span>
             {hasFilters
               ? t('stats.filtered', { filtered: totalRecords, total: actualTotalRecords })
@@ -2195,14 +2195,14 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
     return (
       <div className="py-2 px-2 flex flex-col md:flex-row justify-between items-center gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-default-500">{t('pagination.pageSize')}</span>
+          <span className="text-xs text-muted">{t('pagination.pageSize')}</span>
           <Dropdown>
             <DropdownTrigger>
               <Button
                 size="sm"
                 variant="flat"
                 className="min-w-0 text-xs md:text-sm"
-                endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs" />}
+                endContent={<FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs" />}
               >
                 {t('pagination.pageSizeOption', { count: itemsPerPage })}
               </Button>
@@ -2367,10 +2367,10 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
 
       {viewPolicy.showUnavailableRecovery && (
         <div className="mx-auto max-w-3xl p-4 md:p-8">
-          <div className="rounded-3xl border border-danger/25 bg-gradient-to-br from-danger/10 via-content1 to-warning/5 p-6 shadow-lg md:p-10">
+          <div className="rounded-3xl border border-danger/25 bg-gradient-to-br from-danger/10 via-surface to-warning/5 p-6 shadow-lg md:p-10">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-danger">{t('health.state.unavailable')}</p>
             <h2 className="mt-3 text-2xl font-bold text-foreground">{t('recovery.unavailable.title')}</h2>
-            <p className="mt-3 text-default-600">{t('recovery.unavailable.description')}</p>
+            <p className="mt-3 text-muted">{t('recovery.unavailable.description')}</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button
                 color="danger"
@@ -2431,10 +2431,10 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         const unavailable = syncStatus.unavailable || !projection?.available;
         const page = provider.actions?.find(action => action.pageId)?.pageId;
         if (!syncPresentation.view(provider.id, projection, syncStatus.unavailable).showStrip || !status) return null;
-        return <div key={`status-${provider.id}`} role="status" className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-default-200 bg-content1 px-3 py-2">
+        return <div key={`status-${provider.id}`} role="status" className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2">
           <div className="min-w-0 flex-1">
             <span className="text-sm font-medium">{provider.displayName} · {t(`sync.providerStatus.${unavailable ? 'unavailable' : status.state}`)}</span>
-            <p className="text-xs text-default-500">{unavailable
+            <p className="text-xs text-muted">{unavailable
               ? `${t('sync.providerStatus.updatedAt')}: ${new Date(status.updatedAt).toLocaleString()}`
               : `${t(`sync.providerStatus.${status.stage}`)} · ${t('sync.providerStatus.processed')}: ${status.processed}${status.total === undefined ? '' : ` / ${status.total}`}`}</p>
           </div>
@@ -2582,16 +2582,16 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
           <ModalBody>
             {deletingQSO && (
               <div className="space-y-3">
-                <p className="text-default-600">
+                <p className="text-muted">
                   {t('deleteQso.confirm', { callsign: deletingQSO.callsign })}
                 </p>
-                <div className="p-3 bg-default-100 rounded-lg space-y-1">
+                <div className="p-3 bg-default rounded-lg space-y-1">
                   <p className="text-sm"><span className="font-medium">{t('deleteQso.time')}</span> {formatDateTime(deletingQSO.startTime)}</p>
                   <p className="text-sm"><span className="font-medium">{t('deleteQso.frequency')}</span> {formatFrequency(deletingQSO.frequency)}</p>
                   <p className="text-sm"><span className="font-medium">{t('deleteQso.mode')}</span> {getDisplayMode(deletingQSO)}</p>
                 </div>
-                <div className="p-3 bg-danger-50 dark:bg-danger-100/20 border border-danger-200 dark:border-danger-400/30 rounded-lg">
-                  <p className="text-danger-700 dark:text-danger-400 text-sm">
+                <div className="p-3 bg-danger-soft dark:bg-danger-soft/20 border border-danger/30 rounded-lg">
+                  <p className="text-danger-soft-foreground dark:text-danger text-sm">
                     {t('deleteQso.warning')}
                   </p>
                 </div>
@@ -2676,7 +2676,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               />
             )}
 
-            <div className="rounded-2xl border border-default-200 bg-default-50 px-4 py-3 dark:border-default-100/20 dark:bg-default-100/10">
+            <div className="rounded-2xl border border-border bg-default-soft px-4 py-3 dark:border-separator/20 dark:bg-default/10">
               <Switch
                 isSelected={exportIncludeFilters && hasActiveExportFilters}
                 onValueChange={setExportIncludeFilters}
@@ -2684,7 +2684,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               >
                 <span className="text-sm font-medium">{t('export.includeFilters')}</span>
               </Switch>
-              <p className="mt-2 text-xs text-default-500">
+              <p className="mt-2 text-xs text-muted">
                 {hasActiveExportFilters ? t('export.includeFiltersDesc') : t('export.noFiltersDesc')}
               </p>
             </div>
@@ -2720,7 +2720,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         <ModalContent>
           <ModalHeader>{t('import.guideTitle')}</ModalHeader>
           <ModalBody className="gap-4">
-            <p className="text-sm text-default-600">
+            <p className="text-sm text-muted">
               {t('import.guideDesc')}
             </p>
 
@@ -2742,8 +2742,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
               </div>
             </Alert>
 
-            <div className="space-y-2 text-sm text-default-700">
-              <p className="font-medium text-default-900">{t('import.requirementsTitle')}</p>
+            <div className="space-y-2 text-sm text-foreground">
+              <p className="font-medium text-foreground">{t('import.requirementsTitle')}</p>
               <ul className="list-disc pl-5 space-y-1">
                 <li>{t('import.requirementAdifFields')}</li>
                 <li>{t('import.requirementCsvHeaders')}</li>

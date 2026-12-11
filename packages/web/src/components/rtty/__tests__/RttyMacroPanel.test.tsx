@@ -38,7 +38,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../store/authStore', () => ({ useAuth: () => ({ state: { label: 'Me' } }), useCan: () => true }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@heroui/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../../utils/toast', () => ({ addToast: mocks.toast }));
 vi.mock('@tx5dr/core', async original => ({ ...await original<object>(), api: mocks.api }));
 vi.mock('../../../store/radioStore', () => ({
   useOperators: () => ({ operators: [{ id: 'op1', context: { myCall: 'K1ABC' } }] }),

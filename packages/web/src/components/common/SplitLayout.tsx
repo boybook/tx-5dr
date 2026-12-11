@@ -44,7 +44,7 @@ function Divider({ isDragging, onMouseDown }: { isDragging: boolean; onMouseDown
     <div
       className={[
         'w-1 cursor-col-resize shrink-0 group transition-all duration-200',
-        isDragging ? 'bg-primary-400' : 'bg-transparent hover:bg-primary-200',
+        isDragging ? 'bg-accent' : 'bg-transparent hover:bg-accent-soft-hover',
       ].join(' ')}
       onMouseDown={onMouseDown}
     >
@@ -56,9 +56,9 @@ function Divider({ isDragging, onMouseDown }: { isDragging: boolean; onMouseDown
           ].join(' ')}
         >
           <div className="flex flex-col space-y-1">
-            <div className="h-4 w-0.5 rounded-full bg-default-600"></div>
-            <div className="h-4 w-0.5 rounded-full bg-default-600"></div>
-            <div className="h-4 w-0.5 rounded-full bg-default-600"></div>
+            <div className="h-4 w-0.5 rounded-full bg-muted"></div>
+            <div className="h-4 w-0.5 rounded-full bg-muted"></div>
+            <div className="h-4 w-0.5 rounded-full bg-muted"></div>
           </div>
         </div>
       </div>
@@ -205,7 +205,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
               }`}
               aria-hidden={selectedTab !== 'left'}
             >
-              <div className="h-full overflow-auto bg-content2 dark:bg-content1">
+              <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
                 {leftContent}
               </div>
             </div>
@@ -226,14 +226,14 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
                 }`}
                 aria-hidden={selectedTab !== 'extra'}
               >
-                <div className="h-full overflow-auto bg-content1">
+                <div className="h-full overflow-auto bg-surface">
                   {extraContent}
                 </div>
               </div>
             )}
           </div>
 
-          <div className="app-safe-area-pb shrink-0 border-t border-divider bg-content2">
+          <div className="app-safe-area-pb shrink-0 border-t border-separator bg-surface-secondary">
             <Tabs
               aria-label={t('splitLayout.pageSwitch')}
               selectedKey={selectedTab}
@@ -295,7 +295,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
             className="shrink-0 overflow-hidden"
             style={{ width: `${leftWidth}%` }}
           >
-            <div className="h-full overflow-auto bg-content2 dark:bg-content1">
+            <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
               {leftContent}
             </div>
           </div>
@@ -325,7 +325,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           className="shrink-0 overflow-hidden"
           style={{ width: `${leftWidth}%` }}
         >
-          <div className="h-full overflow-auto bg-content2 dark:bg-content1">
+          <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
             {leftContent}
           </div>
         </div>
@@ -347,7 +347,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           className="shrink-0 overflow-hidden"
           style={{ width: `${extraWidth}%` }}
         >
-          <div className="h-full overflow-auto bg-content1">
+          <div className="h-full overflow-auto bg-surface">
             {extraContent}
           </div>
         </div>

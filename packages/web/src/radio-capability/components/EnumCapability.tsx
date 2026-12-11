@@ -16,7 +16,7 @@ export function EnumCapability({ descriptor, capabilityId, state, interactive, o
   };
   if (!descriptor.writable) return <span className="cap-item">{showInlineLabel && <span>{label}</span>}<span>{current ? formatCapabilityOption(current, descriptor, t) : state?.value ?? '—'}</span></span>;
   return <span className="cap-item">
-    {showInlineLabel && <span className="cap-label text-default-500">{label}</span>}
+    {showInlineLabel && <span className="cap-label text-muted">{label}</span>}
     {options.length > 0 && options.length <= 4 ? <ButtonGroup size="sm" variant="flat" className="flex-wrap gap-px" aria-label={t(descriptor.labelI18nKey)}>
       {options.map(option => <Button key={String(option.value)} className="cap-button cap-segment cap-value-toggle" color={String(option.value) === selected ? 'primary' : 'default'}
         aria-pressed={String(option.value) === selected} isDisabled={!interactive}
@@ -28,6 +28,6 @@ export function EnumCapability({ descriptor, capabilityId, state, interactive, o
       onSelectionChange={keys => { if (keys !== 'all') { const key = [...keys][0]; if (key != null) choose(String(key)); } }}>
       {options.map(option => <SelectItem key={String(option.value)}>{formatCapabilityOption(option, descriptor, t)}</SelectItem>)}
     </Select>}
-    {!descriptor.readable && state?.meta?.acknowledgement === 'sent' && <span className="text-[11px] text-default-500">{t('radio:capability.panel.sent')}</span>}
+    {!descriptor.readable && state?.meta?.acknowledgement === 'sent' && <span className="text-[11px] text-muted">{t('radio:capability.panel.sent')}</span>}
   </span>;
 }

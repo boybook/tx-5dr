@@ -109,7 +109,7 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t('title')}</h1>
-          <p className="mt-1 max-w-[460px] text-small text-default-500">{t('subtitle')}</p>
+          <p className="mt-1 max-w-[460px] text-small text-muted">{t('subtitle')}</p>
         </div>
         <Button
           color="primary"
@@ -128,7 +128,7 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
         )}
       </AnimatePresence>
 
-      <Card shadow="sm" className="border border-default-100">
+      <Card shadow="sm" className="border border-separator">
         <StationRow
           icon={faComputer}
           title={t('embeddedLabel')}
@@ -146,18 +146,18 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
       </Card>
 
       <section className="flex flex-col gap-3">
-        <h2 className="px-1 text-tiny font-semibold uppercase tracking-wide text-default-500">{t('remoteSection')}</h2>
+        <h2 className="px-1 text-tiny font-semibold uppercase tracking-wide text-muted">{t('remoteSection')}</h2>
         <AnimatePresence initial={false} mode="popLayout">
           {state.profiles.length === 0 ? (
             <motion.div key="empty" {...listItem}>
-              <Card shadow="none" className="border-2 border-dashed border-default-200 bg-transparent">
+              <Card shadow="none" className="border-2 border-dashed border-border bg-transparent">
                 <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-default-100 text-default-500">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-default text-muted">
                     <FontAwesomeIcon icon={faSatelliteDish} />
                   </span>
                   <div>
                     <p className="text-medium font-semibold text-foreground">{t('empty.title')}</p>
-                    <p className="mx-auto mt-1 max-w-[360px] text-small text-default-500">{t('empty.description')}</p>
+                    <p className="mx-auto mt-1 max-w-[360px] text-small text-muted">{t('empty.description')}</p>
                   </div>
                   <Button color="primary" variant="flat" startContent={<FontAwesomeIcon icon={faPlus} />} onPress={() => setEditing({ label: '', url: '' })}>
                     {t('actions.add')}
@@ -167,7 +167,7 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
             </motion.div>
           ) : (
             <motion.div key="list" {...listItem} layout>
-              <Card shadow="sm" className="border border-default-100">
+              <Card shadow="sm" className="border border-separator">
                 <AnimatePresence initial={false}>
                   {state.profiles.map((profile, index) => {
                     const connection = state.connections[profile.id];
@@ -215,20 +215,20 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
       {state.discovered.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="px-1">
-            <h2 className="text-tiny font-semibold uppercase tracking-wide text-default-500">{t('discovered.title')}</h2>
-            <p className="mt-0.5 text-tiny text-default-400">{t('discovered.description')}</p>
+            <h2 className="text-tiny font-semibold uppercase tracking-wide text-muted">{t('discovered.title')}</h2>
+            <p className="mt-0.5 text-tiny text-muted/75">{t('discovered.description')}</p>
           </div>
-          <Card shadow="sm" className="border border-default-100">
+          <Card shadow="sm" className="border border-separator">
             {state.discovered.map((station, index) => (
               <React.Fragment key={station.instanceId}>
                 {index > 0 && <Divider />}
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-medium bg-default-100 text-default-500">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-medium bg-default text-muted">
                     <FontAwesomeIcon icon={faTowerBroadcast} className="text-small" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-small font-semibold text-foreground">{station.label}</p>
-                    <p className="truncate font-mono text-tiny text-default-500">{displayHost(station.url)}</p>
+                    <p className="truncate font-mono text-tiny text-muted">{displayHost(station.url)}</p>
                   </div>
                   {station.profileId ? (
                     <Button size="sm" color="primary" variant="flat" onPress={() => open(station.profileId!)}>{t('actions.open')}</Button>
@@ -252,7 +252,7 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
             <>
               <ModalHeader>{t('remove.title')}</ModalHeader>
               <ModalBody>
-                <p className="text-small text-default-600">{t('remove.body', { label: removing?.label ?? '' })}</p>
+                <p className="text-small text-muted">{t('remove.body', { label: removing?.label ?? '' })}</p>
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={close}>{t('actions.cancel')}</Button>
@@ -291,7 +291,7 @@ export const StationManagerPage: React.FC = () => {
   return (
     // The document itself never scrolls (index.css); the content area below the
     // title bar does, so the drag region stays put.
-    <div className="app-viewport-height flex flex-col bg-default-50 text-foreground dark:bg-background">
+    <div className="app-viewport-height flex flex-col bg-default-soft text-foreground dark:bg-background">
       <TitlebarDragRegion />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <main

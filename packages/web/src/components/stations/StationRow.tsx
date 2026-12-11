@@ -52,7 +52,7 @@ export const StationRow: React.FC<StationRowProps> = ({
       <div className="flex items-center gap-3">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-medium transition-colors duration-200 ${
-            isOpen ? 'bg-primary text-primary-foreground' : 'bg-default-100 text-default-500'
+            isOpen ? 'bg-accent text-accent-foreground' : 'bg-default text-muted'
           }`}
         >
           <FontAwesomeIcon icon={icon} className="text-small" />
@@ -83,13 +83,13 @@ export const StationRow: React.FC<StationRowProps> = ({
             )}
             {pinned && (
               <Tooltip content={t('badge.pinned')} size="sm" delay={300}>
-                <span className="text-tiny text-default-400" aria-label={t('badge.pinned')}>
+                <span className="text-tiny text-muted/75" aria-label={t('badge.pinned')}>
                   <FontAwesomeIcon icon={faLock} />
                 </span>
               </Tooltip>
             )}
           </div>
-          <p className={`mt-0.5 truncate text-tiny text-default-500 ${monospaceSubtitle ? 'font-mono' : ''}`} title={subtitle}>
+          <p className={`mt-0.5 truncate text-tiny text-muted ${monospaceSubtitle ? 'font-mono' : ''}`} title={subtitle}>
             {subtitle}
           </p>
         </div>
@@ -107,7 +107,7 @@ export const StationRow: React.FC<StationRowProps> = ({
             <Dropdown placement="bottom-end">
               <DropdownTrigger>
                 <Button isIconOnly size="sm" variant="light" aria-label={t('actions.more')}>
-                  <FontAwesomeIcon icon={faEllipsisVertical} className="text-default-500" />
+                  <FontAwesomeIcon icon={faEllipsisVertical} className="text-muted" />
                 </Button>
               </DropdownTrigger>
               <DropdownMenu
@@ -126,7 +126,7 @@ export const StationRow: React.FC<StationRowProps> = ({
                     key={item.key}
                     className={item.danger ? 'text-danger' : undefined}
                     color={item.danger ? 'danger' : 'default'}
-                    startContent={<FontAwesomeIcon icon={item.icon} className={item.danger ? 'w-4' : 'w-4 text-default-500'} />}
+                    startContent={<FontAwesomeIcon icon={item.icon} className={item.danger ? 'w-4' : 'w-4 text-muted'} />}
                   >
                     {item.label}
                   </DropdownItem>

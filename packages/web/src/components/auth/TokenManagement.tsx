@@ -22,7 +22,7 @@ import {
   Select,
   SelectItem,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faTrash, faCopy, faCheck, faRotate, faLock, faChevronDown, faShareNodes, faEye, faEyeSlash, faPen } from '@fortawesome/free-solid-svg-icons';
 import { QRCodeSVG } from 'qrcode.react';
@@ -191,7 +191,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${token.revoked ? 'bg-danger' : 'bg-success'}`} />
-            <span className="text-sm font-medium text-default-900">{token.label}</span>
+            <span className="text-sm font-medium text-foreground">{token.label}</span>
             <Chip size="sm" variant="flat" color={ROLE_COLORS[token.role]}>
               {roleLabels[token.role]}
             </Chip>
@@ -201,12 +201,12 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
               </Chip>
             )}
             {token.operatorIds.length > 0 && (
-              <span className="text-xs text-default-500">
+              <span className="text-xs text-muted">
                 {t('auth:token.operatorCount', { count: token.operatorIds.length })}
               </span>
             )}
             {token.maxOperators !== undefined && token.role !== 'admin' && (
-              <span className="text-xs text-default-500">
+              <span className="text-xs text-muted">
                 {t('auth:token.maxOperators', { max: token.maxOperators === 0 ? t('auth:token.unlimited') : token.maxOperators })}
               </span>
             )}
@@ -262,7 +262,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
             )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-default-500">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
           <span>{t('auth:token.createdAt', { date: new Date(token.createdAt).toLocaleDateString() })}</span>
           {token.lastUsedAt && (
             <span>{t('auth:token.lastUsed', { date: new Date(token.lastUsedAt).toLocaleDateString() })}</span>
@@ -273,7 +273,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
           {token.revoked && <span className="text-danger">{t('auth:token.revoked')}</span>}
         </div>
         {token.operatorIds.length > 0 && (
-          <div className="text-xs text-default-500">
+          <div className="text-xs text-muted">
             {t('auth:token.operators')}: {token.operatorIds.map((id) => {
               const op = operators.find((o) => o.id === id);
               return op ? `${op.context.myCall}(${op.context.frequency}Hz)` : id;
@@ -306,8 +306,8 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
           )}
         </div>
         {token.token && !token.revoked && (
-          <div className="flex items-center gap-1 bg-default-100 rounded-md px-2 py-1.5">
-            <code className="flex-1 text-xs break-all text-default-600 select-all">
+          <div className="flex items-center gap-1 bg-default rounded-md px-2 py-1.5">
+            <code className="flex-1 text-xs break-all text-muted select-all">
               {tokenVisible ? token.token : '•'.repeat(Math.min(token.token.length, 32))}
             </code>
             <Button
@@ -320,7 +320,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
             >
               <FontAwesomeIcon
                 icon={tokenVisible ? faEyeSlash : faEye}
-                className="text-default-400 text-xs"
+                className="text-muted/75 text-xs"
               />
             </Button>
             <Button
@@ -333,7 +333,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
             >
               <FontAwesomeIcon
                 icon={tokenCopied ? faCheck : faCopy}
-                className={tokenCopied ? 'text-success text-xs' : 'text-default-400 text-xs'}
+                className={tokenCopied ? 'text-success text-xs' : 'text-muted/75 text-xs'}
               />
             </Button>
           </div>
@@ -811,7 +811,7 @@ export function TokenManagement() {
         return (
           <div className="space-y-2">
             {tokens.length === 0 && (
-              <p className="rounded-large border border-divider bg-content1 px-4 py-8 text-center text-sm text-default-500">{t('auth:token.noTokens')}</p>
+              <p className="rounded-large border border-separator bg-surface px-4 py-8 text-center text-sm text-muted">{t('auth:token.noTokens')}</p>
             )}
             {activeTokens.map((token) => (
               <TokenCard
@@ -828,7 +828,7 @@ export function TokenManagement() {
               <>
                 <button
                   type="button"
-                  className="flex cursor-pointer items-center gap-2 px-1 py-1 text-xs text-default-500 transition-colors hover:text-default-700"
+                  className="flex cursor-pointer items-center gap-2 px-1 py-1 text-xs text-muted transition-colors hover:text-foreground"
                   onClick={() => setShowRevoked(!showRevoked)}
                 >
                   <FontAwesomeIcon
@@ -872,8 +872,8 @@ export function TokenManagement() {
             {/* 角色 */}
             <div>
               <p className="text-sm font-medium">{t('auth:token.createModal.roleLabel')}</p>
-              <p className="text-xs text-default-400 mb-2">{t('auth:token.createModal.roleDesc')}</p>
-              <div className="border border-default-200 rounded-lg p-3">
+              <p className="text-xs text-muted/75 mb-2">{t('auth:token.createModal.roleDesc')}</p>
+              <div className="border border-border rounded-lg p-3">
                 <RadioGroup
                   size="sm"
                   value={newRole}
@@ -891,8 +891,8 @@ export function TokenManagement() {
             {newRole !== UserRole.ADMIN && operators.length > 0 && (
               <div>
                 <p className="text-sm font-medium">{t('auth:token.createModal.authorizedOperators')}</p>
-                <p className="text-xs text-default-400 mb-2">{t('auth:token.createModal.authorizedOperatorsDesc')}</p>
-                <div className="border border-default-200 rounded-lg p-3">
+                <p className="text-xs text-muted/75 mb-2">{t('auth:token.createModal.authorizedOperatorsDesc')}</p>
+                <div className="border border-border rounded-lg p-3">
                   <CheckboxGroup
                     size="sm"
                     value={newOperatorIds}
@@ -910,19 +910,19 @@ export function TokenManagement() {
 
             <div>
               <p className="text-sm font-medium">{t('auth:token.loginCredential.sectionTitle')}</p>
-              <p className="text-xs text-default-400 mb-2">{t('auth:token.loginCredential.sectionDesc')}</p>
-              <div className="border border-default-200 rounded-lg p-3 space-y-3">
-                <div className="rounded-lg bg-content2 px-3 py-2 text-xs text-default-600 space-y-1">
-                  <p className="font-medium text-default-700">
+              <p className="text-xs text-muted/75 mb-2">{t('auth:token.loginCredential.sectionDesc')}</p>
+              <div className="border border-border rounded-lg p-3 space-y-3">
+                <div className="rounded-lg bg-surface-secondary px-3 py-2 text-xs text-muted space-y-1">
+                  <p className="font-medium text-foreground">
                     {t(`auth:token.loginCredential.status.${LOGIN_CREDENTIAL_STATUS_I18N_KEYS[loginCredentialUiState.kind]}.title`, {
                       username: editingToken?.loginCredential?.username ?? loginCredentialUsername.trim(),
                     })}
                   </p>
-                  <p className="text-default-500">
+                  <p className="text-muted">
                     {t(`auth:token.loginCredential.status.${LOGIN_CREDENTIAL_STATUS_I18N_KEYS[loginCredentialUiState.kind]}.description`)}
                   </p>
                   {loginCredentialUiState.selfServiceAllowed && (
-                    <p className="text-default-500">
+                    <p className="text-muted">
                       {t('auth:token.loginCredential.selfServicePermissionHint')}
                     </p>
                   )}
@@ -975,7 +975,7 @@ export function TokenManagement() {
                     )}
 
                     {loginCredentialInitMode === 'self-service' && (
-                      <p className="text-xs text-default-500">
+                      <p className="text-xs text-muted">
                         {t('auth:token.loginCredential.selfServiceInitHint')}
                       </p>
                     )}
@@ -1077,11 +1077,11 @@ export function TokenManagement() {
             {newRole === UserRole.OPERATOR && (
               <div>
                 <p className="text-sm font-medium">{t('auth:permissions.title')}</p>
-                <p className="text-xs text-default-400 mb-2">{t('auth:permissions.description')}</p>
-                <div className="border border-default-200 rounded-lg p-3 space-y-3">
+                <p className="text-xs text-muted/75 mb-2">{t('auth:permissions.description')}</p>
+                <div className="border border-border rounded-lg p-3 space-y-3">
                   {PERMISSION_GROUPS.map((group) => (
                     <div key={group.key}>
-                      <p className="text-xs text-default-500 font-medium mb-1.5">{t(`auth:permissions.group.${group.key}`)}</p>
+                      <p className="text-xs text-muted font-medium mb-1.5">{t(`auth:permissions.group.${group.key}`)}</p>
                       <div className="flex flex-col gap-1 pl-1">
                         {group.permissions.map((perm) => (
                           <div key={perm}>
@@ -1106,7 +1106,7 @@ export function TokenManagement() {
                             {perm === Permission.RADIO_SET_FREQUENCY && selectedPermissions.includes(perm) && (
                               <div className="pl-7 pt-1 pb-1 space-y-3">
                                 <div>
-                                  <p className="text-xs text-default-400 mb-1.5">{t('auth:permissions.frequencyPresetRestriction')}</p>
+                                  <p className="text-xs text-muted/75 mb-1.5">{t('auth:permissions.frequencyPresetRestriction')}</p>
                                 {presetsLoading ? (
                                   <Spinner size="sm" />
                                 ) : frequencyPresets.length > 0 ? (
@@ -1126,7 +1126,7 @@ export function TokenManagement() {
 
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between gap-2">
-                                    <p className="text-xs text-default-400">{t('auth:permissions.frequencyRangeRestriction')}</p>
+                                    <p className="text-xs text-muted/75">{t('auth:permissions.frequencyRangeRestriction')}</p>
                                     <Button
                                       size="sm"
                                       variant="flat"
@@ -1196,7 +1196,7 @@ export function TokenManagement() {
                                     </div>
                                   ))}
                                 </div>
-                                <p className={`text-xs mt-1 ${hasInvalidFrequencyRanges ? 'text-danger' : 'text-default-300'}`}>
+                                <p className={`text-xs mt-1 ${hasInvalidFrequencyRanges ? 'text-danger' : 'text-muted/50'}`}>
                                   {hasInvalidFrequencyRanges
                                     ? t('auth:permissions.frequencyRangeInvalid')
                                     : selectedPresetFrequencies.length === 0 && frequencyRangeDrafts.length === 0
@@ -1270,8 +1270,8 @@ export function TokenManagement() {
             {/* 创建成功时显示令牌明文 */}
             {justCreatedTokenValue && (
               <>
-                <p className="text-sm text-default-600">{t('auth:token.created.warning')}</p>
-                <div className="flex items-center gap-2 bg-default-100 rounded-lg p-3">
+                <p className="text-sm text-muted">{t('auth:token.created.warning')}</p>
+                <div className="flex items-center gap-2 bg-default rounded-lg p-3">
                   <code className="flex-1 text-sm break-all">{justCreatedTokenValue}</code>
                   <Button
                     size="sm"
@@ -1283,7 +1283,7 @@ export function TokenManagement() {
                     <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
                   </Button>
                 </div>
-                <div className="text-xs text-default-400">
+                <div className="text-xs text-muted/75">
                   <p>{t('auth:token.created.labelInfo', { label: sharingToken?.label })}</p>
                   <p>{t('auth:token.created.roleInfo', { role: sharingToken?.role ? ROLE_LABELS[sharingToken.role] : '' })}</p>
                   {sharingToken?.operatorIds && sharingToken.operatorIds.length > 0 && (
@@ -1294,7 +1294,7 @@ export function TokenManagement() {
             )}
 
             {!justCreatedTokenValue && (
-              <p className="text-sm text-default-500">{t('auth:token.shareModal.desc')}</p>
+              <p className="text-sm text-muted">{t('auth:token.shareModal.desc')}</p>
             )}
 
             {/* 地址选择（多网卡时显示） */}
@@ -1320,8 +1320,8 @@ export function TokenManagement() {
                 <div className="bg-white p-4 rounded-xl shadow-xs">
                   <QRCodeSVG value={shareUrl} size={200} />
                 </div>
-                <div className="flex items-center gap-2 w-full bg-default-100 rounded-lg px-3 py-2">
-                  <code className="flex-1 text-xs break-all text-default-600">{shareUrl}</code>
+                <div className="flex items-center gap-2 w-full bg-default rounded-lg px-3 py-2">
+                  <code className="flex-1 text-xs break-all text-muted">{shareUrl}</code>
                   <Button
                     size="sm"
                     variant="light"
@@ -1332,13 +1332,13 @@ export function TokenManagement() {
                   >
                     <FontAwesomeIcon
                       icon={shareLinkCopied ? faCheck : faCopy}
-                      className={shareLinkCopied ? 'text-success text-xs' : 'text-default-400 text-xs'}
+                      className={shareLinkCopied ? 'text-success text-xs' : 'text-muted/75 text-xs'}
                     />
                   </Button>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-warning-600 text-center py-4">{t('auth:token.shareModal.noToken')}</p>
+              <p className="text-sm text-warning-soft-foreground text-center py-4">{t('auth:token.shareModal.noToken')}</p>
             )}
           </ModalBody>
           <ModalFooter>

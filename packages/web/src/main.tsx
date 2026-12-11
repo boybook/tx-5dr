@@ -2,8 +2,7 @@ import './i18n/index';
 import './radio-capability/capability-registration';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { HeroUIProvider } from '@heroui/react';
-import { ToastProvider } from '@heroui/toast';
+import { Toast } from '@heroui/react';
 import { configureApi } from '@tx5dr/core';
 import { getApiBaseUrl } from './utils/config';
 import App from './App';
@@ -14,10 +13,10 @@ configureApi(getApiBaseUrl());
 
 function ThemedApp() {
   return (
-    <HeroUIProvider>
-      <ToastProvider placement="top-center" toastOffset={60} />
+    <>
+      <Toast.Provider placement="top" className="top-[60px]" />
       <App />
-    </HeroUIProvider>
+    </>
   );
 }
 

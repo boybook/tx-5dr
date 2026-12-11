@@ -275,7 +275,7 @@ export function KeyboardMacroPanel({
     <>
       <div className={`flex items-center justify-between gap-2 ${embedded ? 'pb-3' : 'px-3 py-4'}`}>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <FontAwesomeIcon icon={icon} />
           </span>
           <span className="truncate text-sm font-semibold text-foreground">{tx('keyerTitle')}</span>
@@ -363,12 +363,12 @@ export function KeyboardMacroPanel({
         <div className={embedded && !fitContent ? 'flex flex-1 min-h-0 flex-col' : undefined}>
           {(!isGrid || panelMode === 'edit') && (
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium text-default-600">
+              <span className="text-sm font-medium text-muted">
                 {tx('presetMessages')}
               </span>
               {panelMode === 'edit' && (
                 <div className="flex items-center gap-1">
-                  <span className="mr-1 text-xs text-default-400">{panel?.slotCount ?? 0}</span>
+                  <span className="mr-1 text-xs text-muted/75">{panel?.slotCount ?? 0}</span>
                   <Tooltip content={tx('decreaseSlots')}>
                     <Button
                       isIconOnly
@@ -399,7 +399,7 @@ export function KeyboardMacroPanel({
           {panelMode === 'edit' && placeholders.renderHint()}
 
           {panelLoading ? (
-            <div className="py-4 text-center text-sm text-default-400">
+            <div className="py-4 text-center text-sm text-muted/75">
               {t('common:loading', 'Loading...')}
             </div>
           ) : (
@@ -409,7 +409,7 @@ export function KeyboardMacroPanel({
                 : `overflow-y-auto ${fitContent ? 'max-h-[min(28rem,55vh)] pr-1' : embedded ? 'flex-1 min-h-0 pr-1' : 'max-h-64'}`
             }>
               {visibleSlots.length === 0 ? (
-                <div className="py-4 text-center text-sm text-default-400">
+                <div className="py-4 text-center text-sm text-muted/75">
                   {tx('noMessages')}
                 </div>
               ) : panelMode === 'operate' && isGrid ? (
@@ -500,7 +500,7 @@ export function KeyboardMacroPanel({
                             title={`${tx('repeatToggle')} · ${intervalValue}s`}
                             onPress={() => repeat.onToggle(slot)}
                             isDisabled={rowDisabled}
-                            className={`absolute right-1 top-1 z-20 h-5 w-5 min-w-5 ${slot.repeatEnabled ? '' : 'text-white/70 hover:text-white data-[hover=true]:bg-white/20'} ${missing && !slot.repeatEnabled ? '!text-default-500' : ''}`}
+                            className={`absolute right-1 top-1 z-20 h-5 w-5 min-w-5 ${slot.repeatEnabled ? '' : 'text-white/70 hover:text-white data-[hover=true]:bg-white/20'} ${missing && !slot.repeatEnabled ? '!text-muted' : ''}`}
                           >
                             <FontAwesomeIcon icon={slot.repeatEnabled ? faRepeat : faClock} className="text-[10px]" />
                           </Button>
@@ -521,10 +521,10 @@ export function KeyboardMacroPanel({
                     const durationMs = getSlotDurationMs?.(resolvedSlot.text);
                     const shortcutPreset = shortcuts.getShortcut(slot.id);
                     const activeToneClass = waiting
-                      ? 'bg-warning-50 dark:bg-warning-950/20'
+                      ? 'bg-warning-soft dark:bg-warning-soft/20'
                       : active
-                        ? 'bg-danger-50 dark:bg-danger-950/20'
-                        : 'bg-content2';
+                        ? 'bg-danger-soft dark:bg-danger-soft/20'
+                        : 'bg-surface-secondary';
                     const rowDisabled = !slot.text || (isBusy && !active);
 
                     return (
@@ -597,7 +597,7 @@ export function KeyboardMacroPanel({
                               variant="flat"
                               value={String(intervalValue)}
                               aria-label={tx('repeatInterval')}
-                              endContent={<span className="text-[11px] text-default-400">s</span>}
+                              endContent={<span className="text-[11px] text-muted/75">s</span>}
                               className="w-16 shrink-0"
                               classNames={{ inputWrapper: 'h-8 min-h-8 px-2', input: 'text-xs font-mono' }}
                               onValueChange={(value) => repeat.onIntervalChange(slot, value)}
@@ -627,13 +627,13 @@ export function KeyboardMacroPanel({
                         onDrop={(e) => handleDrop(e, slot.id)}
                         className={`flex items-center gap-1.5 rounded-lg p-1.5 transition-all duration-200 ${isGrid ? 'flex-wrap' : ''} ${
                           isDragging
-                            ? 'opacity-40 scale-95 bg-primary-100 dark:bg-primary-900/20 ring-2 ring-primary-400'
+                            ? 'opacity-40 scale-95 bg-accent-soft dark:bg-accent-soft/20 ring-2 ring-accent/50'
                             : isDragOver
-                              ? 'bg-content3 ring-2 ring-primary-300 shadow-md -translate-y-px'
-                              : 'bg-content2'
+                              ? 'bg-surface-tertiary ring-2 ring-accent/50 shadow-md -translate-y-px'
+                              : 'bg-surface-secondary'
                         }`}
                       >
-                        <span className="flex items-center justify-center w-6 h-8 shrink-0 cursor-grab active:cursor-grabbing text-default-300 hover:text-default-500">
+                        <span className="flex items-center justify-center w-6 h-8 shrink-0 cursor-grab active:cursor-grabbing text-muted/50 hover:text-muted">
                           <FontAwesomeIcon icon={faGripVertical} className="text-xs" />
                         </span>
                         <Select
@@ -647,7 +647,7 @@ export function KeyboardMacroPanel({
                           }}
                           className="w-20 shrink-0"
                           classNames={{
-                            trigger: 'h-8 min-h-8 rounded-full px-2 bg-default-100',
+                            trigger: 'h-8 min-h-8 rounded-full px-2 bg-default',
                             value: 'font-mono text-[10px] font-semibold',
                           }}
                           isDisabled={isBusy}
@@ -693,8 +693,8 @@ export function KeyboardMacroPanel({
                             value={String(clampRepeatIntervalSec(slot.repeatIntervalSec))}
                             aria-label={tx('repeatInterval')}
                             title={tx('repeatInterval')}
-                            startContent={<FontAwesomeIcon icon={faRepeat} className="text-[10px] text-default-400" />}
-                            endContent={<span className="text-[11px] text-default-400">s</span>}
+                            startContent={<FontAwesomeIcon icon={faRepeat} className="text-[10px] text-muted/75" />}
+                            endContent={<span className="text-[11px] text-muted/75">s</span>}
                             className="w-20 shrink-0"
                             classNames={{ inputWrapper: 'h-8 min-h-8 px-2', input: 'text-xs font-mono' }}
                             onValueChange={(value) => repeat.onIntervalChange(slot, value)}
@@ -727,7 +727,7 @@ export function KeyboardMacroPanel({
 
   if (embedded) {
     return (
-      <div className={`${fitContent ? '' : 'h-full min-h-0 overflow-hidden'} w-full rounded-xl bg-content1/80 p-3 shadow-xs ring-1 ring-default-200/60`}>
+      <div className={`${fitContent ? '' : 'h-full min-h-0 overflow-hidden'} w-full rounded-xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60`}>
         <div className={fitContent ? 'flex flex-col' : 'flex h-full min-h-0 flex-col'}>
           {panelContent}
         </div>

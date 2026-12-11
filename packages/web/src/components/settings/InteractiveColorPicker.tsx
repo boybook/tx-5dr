@@ -52,23 +52,23 @@ export const InteractiveColorPicker: React.FC<InteractiveColorPickerProps> = ({
         <Button
           variant="flat"
           isDisabled={disabled}
-          className={`h-8 bg-default-100 px-3 hover:bg-default-200 ${buttonClassName}`}
+          className={`h-8 bg-default px-3 hover:bg-default-hover ${buttonClassName}`}
           startContent={
             <div
-              className="w-4 h-4 rounded-sm border border-default-300"
+              className="w-4 h-4 rounded-sm border border-border-secondary"
               style={{ backgroundColor: value }}
             />
           }
           endContent={
-            <FontAwesomeIcon icon={faPalette} className="text-default-500 text-xs" />
+            <FontAwesomeIcon icon={faPalette} className="text-muted text-xs" />
           }
         >
-          <span className="truncate text-xs text-default-700">{label ?? t('colorPicker.selectColor')}</span>
+          <span className="truncate text-xs text-foreground">{label ?? t('colorPicker.selectColor')}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="p-4">
         <div className="flex flex-col gap-3">
-          <div className="text-sm font-medium text-default-900">
+          <div className="text-sm font-medium text-foreground">
             {label ?? t('colorPicker.selectColor')}
           </div>
           <div
@@ -89,7 +89,7 @@ export const InteractiveColorPicker: React.FC<InteractiveColorPickerProps> = ({
             />
           </div>
           <div className="flex justify-between items-center">
-            <div className="text-xs text-default-500">
+            <div className="text-xs text-muted">
               {t('colorPicker.currentColor', { value })}
             </div>
             <Button

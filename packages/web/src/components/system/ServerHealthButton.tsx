@@ -29,7 +29,7 @@ const AdminServerHealthButton: React.FC = () => {
   const colorClass =
     health === 'critical' ? 'text-danger' :
     health === 'warn' ? 'text-warning' :
-    'text-default-400';
+    'text-muted/75';
 
   return (
     <>

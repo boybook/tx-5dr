@@ -101,8 +101,8 @@ export const VoiceRightTopTabs: React.FC<VoiceRightTopTabsProps> = ({
                     className={[
                       'min-w-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
                       selected
-                        ? 'bg-content2 text-foreground'
-                        : 'text-default-500 hover:bg-content2/80 hover:text-foreground',
+                        ? 'bg-surface-secondary text-foreground'
+                        : 'text-muted hover:bg-surface-secondary/80 hover:text-foreground',
                     ].join(' ')}
                   >
                     {item.label}

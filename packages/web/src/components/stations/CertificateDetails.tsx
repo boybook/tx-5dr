@@ -19,7 +19,7 @@ export const CertificateDetails: React.FC<CertificateDetailsProps> = ({ fingerpr
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <span className="text-tiny font-medium text-default-500">{t('cert.fingerprint')}</span>
+        <span className="text-tiny font-medium text-muted">{t('cert.fingerprint')}</span>
         <Snippet
           hideSymbol
           size="sm"
@@ -35,8 +35,8 @@ export const CertificateDetails: React.FC<CertificateDetailsProps> = ({ fingerpr
       </div>
       {previousFingerprint256 && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-tiny font-medium text-default-500">{t('cert.previous')}</span>
-          <p className="break-all rounded-medium bg-default-100 px-3 py-2 font-mono text-tiny leading-5 text-default-400 line-through decoration-default-300">
+          <span className="text-tiny font-medium text-muted">{t('cert.previous')}</span>
+          <p className="break-all rounded-medium bg-default px-3 py-2 font-mono text-tiny leading-5 text-muted/75 line-through decoration-muted/50">
             {previousFingerprint256}
           </p>
         </div>
@@ -45,7 +45,7 @@ export const CertificateDetails: React.FC<CertificateDetailsProps> = ({ fingerpr
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-small">
           {rows.map(([label, value]) => (
             <React.Fragment key={label}>
-              <dt className="text-default-500">{label}</dt>
+              <dt className="text-muted">{label}</dt>
               <dd className="min-w-0 break-words text-foreground">{value}</dd>
             </React.Fragment>
           ))}

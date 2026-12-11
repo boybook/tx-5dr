@@ -1,6 +1,6 @@
 import { useMemo, useState, type JSX } from 'react';
 import { Button, Chip, Popover, PopoverContent, PopoverTrigger, Spinner } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { UserRole, type BootstrapPhaseStatus, type BootstrapStatus } from '@tx5dr/contracts';
@@ -193,7 +193,7 @@ export function BootstrapStatusChip(): JSX.Element | null {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-sm font-semibold text-foreground">{t('bootstrapStatus.title', 'Background service startup')}</div>
-                <div className="mt-1 text-xs text-default-500">
+                <div className="mt-1 text-xs text-muted">
                   {t('bootstrapStatus.subtitle', 'Ready features remain available. This notice disappears after all services finish.')}
                 </div>
               </div>
@@ -204,11 +204,11 @@ export function BootstrapStatusChip(): JSX.Element | null {
 
             <div className="mt-3 space-y-2">
               {phases.map((phase) => (
-                <div key={phase.id} className="rounded-lg bg-content2/70 px-3 py-2">
+                <div key={phase.id} className="rounded-lg bg-surface-secondary/70 px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate text-xs font-medium text-foreground">{phaseLabel(phase, t)}</div>
-                      <div className="truncate text-[11px] text-default-500">
+                      <div className="truncate text-[11px] text-muted">
                         {phaseMessage(phase, t)}
                       </div>
                     </div>
@@ -217,7 +217,7 @@ export function BootstrapStatusChip(): JSX.Element | null {
                     </Chip>
                   </div>
                   {phase.durationMs !== undefined && (
-                    <div className="mt-1 text-[10px] text-default-400">
+                    <div className="mt-1 text-[10px] text-muted/75">
                       {t('bootstrapStatus.duration', 'Took {{duration}}', { duration: formatDuration(phase.durationMs) })}
                     </div>
                   )}

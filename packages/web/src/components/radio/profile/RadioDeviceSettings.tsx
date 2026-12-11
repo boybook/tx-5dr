@@ -448,11 +448,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
   };
 
   const renderDigitalModeRadioModePreference = () => (
-    <Card shadow="none" radius="lg" classNames={{ base: 'border border-divider bg-content1' }}>
+    <Card shadow="none" radius="lg" classNames={{ base: 'border border-separator bg-surface' }}>
       <CardBody className="space-y-3 p-4">
         <div>
-          <h4 className="font-semibold text-default-900">{t('radio.digitalModeRadioModeTitle')}</h4>
-          <p className="text-sm text-default-600">{t('radio.digitalModeRadioModeDesc')}</p>
+          <h4 className="font-semibold text-foreground">{t('radio.digitalModeRadioModeTitle')}</h4>
+          <p className="text-sm text-muted">{t('radio.digitalModeRadioModeDesc')}</p>
         </div>
         <Select
           label={t('radio.digitalModeRadioModeLabel')}
@@ -476,12 +476,12 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
   );
 
   const renderFakeFrequencyToggle = () => (
-    <Card shadow="none" radius="lg" classNames={{ base: 'border border-divider bg-content1' }}>
+    <Card shadow="none" radius="lg" classNames={{ base: 'border border-separator bg-surface' }}>
       <CardBody className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
-            <h4 className="font-semibold text-default-900">{t('radio.fakeFrequencyTitle')}</h4>
-            <p className="text-sm text-default-600">{t('radio.fakeFrequencyDesc')}</p>
+            <h4 className="font-semibold text-foreground">{t('radio.fakeFrequencyTitle')}</h4>
+            <p className="text-sm text-muted">{t('radio.fakeFrequencyDesc')}</p>
           </div>
           <Switch
             isSelected={!!config.fakeFrequency?.enabled}
@@ -772,7 +772,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
       return (
         <div className="space-y-3">
-          <h5 className="text-sm font-medium text-default-700">{t('radio.pttSection')}</h5>
+          <h5 className="text-sm font-medium text-foreground">{t('radio.pttSection')}</h5>
           <Select
             label={t('radio.pttMethod')}
             size="sm"
@@ -832,7 +832,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             </Autocomplete>
           )}
 
-          <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
+          <div className="text-xs text-muted/75 space-y-1 bg-default-soft p-3 rounded-lg">
             <p className="font-medium">{t('radio.pttMethodNote')}</p>
             <p>• <strong>{t('radio.pttNone')}</strong>：{t('radio.pttNoneDesc')}</p>
             {!isNoRadio && <p>• <strong>CAT</strong>：{t('radio.pttCatDesc')}</p>}
@@ -850,8 +850,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
       return (
         <div className="space-y-3">
-          <h5 className="text-sm font-medium text-default-700">{t('radio.cwKeyerSection')}</h5>
-          <p className="text-xs text-default-500">{t('radio.cwKeyerSectionDesc')}</p>
+          <h5 className="text-sm font-medium text-foreground">{t('radio.cwKeyerSection')}</h5>
+          <p className="text-xs text-muted">{t('radio.cwKeyerSectionDesc')}</p>
 
           <Autocomplete
             label={t('radio.cwKeyPort')}
@@ -932,11 +932,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       switch (config.type) {
         case 'network':
           return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
+            <Card shadow="none" radius="lg" classNames={{ base: "border border-separator bg-surface" }}>
               <CardBody className="space-y-4 p-4">
                 {renderHamlibExecutionMode()}
-                <h4 className="font-semibold text-default-900">{t('radio.networkTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.networkDesc')}</p>
+                <h4 className="font-semibold text-foreground">{t('radio.networkTitle')}</h4>
+                <p className="text-sm text-muted">{t('radio.networkDesc')}</p>
                 <Divider />
                 <div className="space-y-4">
                   <Input
@@ -990,10 +990,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                   )}
 
                 <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
+                    <h5 className="text-sm font-medium text-foreground">
                       ⏱️ {t('radio.txCompensation')}
                     </h5>
-                    <p className="text-xs text-default-500">
+                    <p className="text-xs text-muted">
                       {t('radio.txCompensationNetworkDesc')}
                     </p>
 
@@ -1008,7 +1008,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         }}
                         min="-1000"
                         max="1000"
-                        endContent={<span className="text-small text-default-400">ms</span>}
+                        endContent={<span className="text-small text-muted/75">ms</span>}
                         size="sm"
                         className="w-40"
                       />
@@ -1020,7 +1020,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="default"
                         onClick={() => updateConfig({ transmitCompensationMs: 0 })}
-                        className="cursor-pointer hover:bg-default-200"
+                        className="cursor-pointer hover:bg-default-hover"
                       >
                         0ms
                       </Chip>
@@ -1029,7 +1029,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="primary"
                         onClick={() => updateConfig({ transmitCompensationMs: 50 })}
-                        className="cursor-pointer hover:bg-primary-100"
+                        className="cursor-pointer hover:bg-accent-soft"
                       >
                         50ms（{t('radio.wired')}）
                       </Chip>
@@ -1038,7 +1038,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="primary"
                         onClick={() => updateConfig({ transmitCompensationMs: 100 })}
-                        className="cursor-pointer hover:bg-primary-100"
+                        className="cursor-pointer hover:bg-accent-soft"
                       >
                         100ms（{t('radio.recommended')}）
                       </Chip>
@@ -1047,18 +1047,18 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="primary"
                         onClick={() => updateConfig({ transmitCompensationMs: 200 })}
-                        className="cursor-pointer hover:bg-primary-100"
+                        className="cursor-pointer hover:bg-accent-soft"
                       >
                         200ms（{t('radio.wireless')}）
                       </Chip>
                     </div>
 
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
+                    <div className="text-xs text-muted/75 space-y-1 bg-default-soft p-3 rounded-lg">
                       <p className="font-medium">💡 {t('radio.usageTips')}</p>
                       <p>• {t('radio.tipWiredNetwork')}</p>
                       <p>• {t('radio.tipWirelessNetwork')}</p>
                       <p>• {t('radio.tipRemoteControl')}</p>
-                      <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
+                      <p className="text-danger-soft-foreground font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
                       <p>• {t('radio.tipAdjustByStats')}</p>
                     </div>
                   </div>
@@ -1068,11 +1068,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           );
         case 'serial':
           return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
+            <Card shadow="none" radius="lg" classNames={{ base: "border border-separator bg-surface" }}>
               <CardBody className="space-y-4 p-4">
                 {renderHamlibExecutionMode()}
                 <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-default-900">{t('radio.serialTitle')}</h4>
+                  <h4 className="font-semibold text-foreground">{t('radio.serialTitle')}</h4>
                   {usesSerialPortEndpoint && (
                     <Tooltip content={t('radio.refreshPortsTooltip')} placement="left">
                       <Button
@@ -1087,7 +1087,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                     </Tooltip>
                   )}
                 </div>
-                <p className="text-sm text-default-600">
+                <p className="text-sm text-muted">
                   {usesNetworkEndpoint
                     ? t('radio.backendEndpointModeDesc')
                     : usesDevicePathEndpoint
@@ -1138,17 +1138,17 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       >
                         <div className="flex justify-between items-center">
                           <span className="text-small">{item.mfgName} {item.modelName}</span>
-                          <span className="text-tiny text-default-400">ID: {item.rigModel}</span>
+                          <span className="text-tiny text-muted/75">ID: {item.rigModel}</span>
                         </div>
                       </AutocompleteItem>
                     )}
                   </Autocomplete>
                   {!config.serial?.rigModel ? (
-                    <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
+                    <div className="text-xs text-muted/75 bg-default-soft p-3 rounded-lg">
                       {t('radio.selectRigModelBeforeEndpoint')}
                     </div>
                   ) : isLoadingRigConfigSchema && !rigConfigSchema ? (
-                    <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
+                    <div className="text-xs text-muted/75 bg-default-soft p-3 rounded-lg">
                       {t('radio.loadingRigConfigSchema')}
                     </div>
                   ) : usesNetworkEndpoint ? (
@@ -1250,7 +1250,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         )
                       )}
                       endContent={selectedSerialPortDisplay?.details ? (
-                        <span className="pointer-events-none hidden max-w-[min(42vw,32rem)] truncate whitespace-nowrap text-small text-default-400 md:inline">
+                        <span className="pointer-events-none hidden max-w-[min(42vw,32rem)] truncate whitespace-nowrap text-small text-muted/75 md:inline">
                           ({selectedSerialPortDisplay.details})
                         </span>
                       ) : undefined}
@@ -1262,7 +1262,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                             <div className="flex flex-col gap-0.5 py-0.5">
                               <span className="text-small truncate">{display.title}</span>
                               {display.details && (
-                                <span className="text-tiny text-default-400 truncate">{display.details}</span>
+                                <span className="text-tiny text-muted/75 truncate">{display.details}</span>
                               )}
                             </div>
                           </AutocompleteItem>
@@ -1307,8 +1307,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h5 className="font-medium text-default-700">{t('radio.hamlibBackendConfigTitle')}</h5>
-                        <p className="text-xs text-default-500">{t('radio.hamlibBackendConfigDesc')}</p>
+                        <h5 className="font-medium text-foreground">{t('radio.hamlibBackendConfigTitle')}</h5>
+                        <p className="text-xs text-muted">{t('radio.hamlibBackendConfigDesc')}</p>
                       </div>
                       {isLoadingRigConfigSchema && (
                         <Chip size="sm" variant="flat" color="primary">
@@ -1318,11 +1318,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                     </div>
 
                     {!config.serial?.rigModel ? (
-                      <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
+                      <div className="text-xs text-muted/75 bg-default-soft p-3 rounded-lg">
                         {t('radio.selectRigModelFirst')}
                       </div>
                     ) : visibleRigConfigFields.length === 0 ? (
-                      <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
+                      <div className="text-xs text-muted/75 bg-default-soft p-3 rounded-lg">
                         {t('radio.noRigConfigSchema')}
                       </div>
                     ) : (
@@ -1330,8 +1330,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         {connectionRigConfigFields.length > 0 && (
                           <div className="space-y-3">
                             <div>
-                              <h6 className="text-sm font-medium text-default-700">{t('radio.connectionParamsTitle')}</h6>
-                              <p className="text-xs text-default-500">{t('radio.connectionParamsDesc')}</p>
+                              <h6 className="text-sm font-medium text-foreground">{t('radio.connectionParamsTitle')}</h6>
+                              <p className="text-xs text-muted">{t('radio.connectionParamsDesc')}</p>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               {connectionRigConfigFields.map((field) => renderHamlibConfigField(field))}
@@ -1350,8 +1350,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                                   title={(
                                     <div className="flex items-center justify-between gap-3">
                                       <div>
-                                        <h6 className="text-sm font-medium text-default-700">{t('radio.backendAdvancedTitle')}</h6>
-                                        <p className="text-xs text-default-500">{t('radio.backendAdvancedDesc')}</p>
+                                        <h6 className="text-sm font-medium text-foreground">{t('radio.backendAdvancedTitle')}</h6>
+                                        <p className="text-xs text-muted">{t('radio.backendAdvancedDesc')}</p>
                                       </div>
                                       <Chip size="sm" variant="flat">
                                         {advancedRigConfigFields.length}
@@ -1375,8 +1375,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                                   title={(
                                     <div className="flex items-center justify-between gap-3">
                                       <div>
-                                        <h6 className="text-sm font-medium text-default-700">{t('radio.multicastParamsTitle')}</h6>
-                                        <p className="text-xs text-default-500">{t('radio.multicastParamsDesc')}</p>
+                                        <h6 className="text-sm font-medium text-foreground">{t('radio.multicastParamsTitle')}</h6>
+                                        <p className="text-xs text-muted">{t('radio.multicastParamsDesc')}</p>
                                       </div>
                                       <Chip size="sm" variant="flat">
                                         {multicastRigConfigFields.length}
@@ -1404,10 +1404,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                   <Divider />
 
                   <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
+                    <h5 className="text-sm font-medium text-foreground">
                       ⏱️ {t('radio.txCompensation')}
                     </h5>
-                    <p className="text-xs text-default-500">
+                    <p className="text-xs text-muted">
                       {t('radio.txCompensationSerialDesc')}
                     </p>
 
@@ -1422,7 +1422,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         }}
                         min="-1000"
                         max="1000"
-                        endContent={<span className="text-small text-default-400">ms</span>}
+                        endContent={<span className="text-small text-muted/75">ms</span>}
                         size="sm"
                         className="w-40"
                       />
@@ -1434,7 +1434,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="default"
                         onClick={() => updateConfig({ transmitCompensationMs: 0 })}
-                        className="cursor-pointer hover:bg-default-200"
+                        className="cursor-pointer hover:bg-default-hover"
                       >
                         0ms
                       </Chip>
@@ -1443,7 +1443,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="success"
                         onClick={() => updateConfig({ transmitCompensationMs: 10 })}
-                        className="cursor-pointer hover:bg-success-100"
+                        className="cursor-pointer hover:bg-success-soft"
                       >
                         10ms（{t('radio.fast')}）
                       </Chip>
@@ -1452,7 +1452,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="success"
                         onClick={() => updateConfig({ transmitCompensationMs: 20 })}
-                        className="cursor-pointer hover:bg-success-100"
+                        className="cursor-pointer hover:bg-success-soft"
                       >
                         20ms（{t('radio.recommended')}）
                       </Chip>
@@ -1461,18 +1461,18 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="success"
                         onClick={() => updateConfig({ transmitCompensationMs: 50 })}
-                        className="cursor-pointer hover:bg-success-100"
+                        className="cursor-pointer hover:bg-success-soft"
                       >
                         50ms（{t('radio.legacy')}）
                       </Chip>
                     </div>
 
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
+                    <div className="text-xs text-muted/75 space-y-1 bg-default-soft p-3 rounded-lg">
                       <p className="font-medium">💡 {t('radio.usageTips')}</p>
                       <p>• {t('radio.tipModernSerialRadio')}</p>
                       <p>• {t('radio.tipOldSerialRadio')}</p>
                       <p>• {t('radio.tipUsbSerial')}</p>
-                      <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
+                      <p className="text-danger-soft-foreground font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
                       <p>• {t('radio.tipAdjustByStats')}</p>
                     </div>
                   </div>
@@ -1480,10 +1480,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                   <Divider />
 
                   <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
+                    <h5 className="text-sm font-medium text-foreground">
                       📈 {t('radio.spectrumSpeed')}
                     </h5>
-                    <p className="text-xs text-default-500">
+                    <p className="text-xs text-muted">
                       {t('radio.spectrumSpeedDesc')}
                     </p>
 
@@ -1516,7 +1516,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="default"
                         onClick={() => updateSpectrumConfig(undefined)}
-                        className="cursor-pointer hover:bg-default-200"
+                        className="cursor-pointer hover:bg-default-hover"
                       >
                         {t('radio.spectrumSpeedUseDefault')}
                       </Chip>
@@ -1525,7 +1525,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="success"
                         onClick={() => updateSpectrumConfig(5)}
-                        className="cursor-pointer hover:bg-success-100"
+                        className="cursor-pointer hover:bg-success-soft"
                       >
                         5
                       </Chip>
@@ -1534,7 +1534,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="primary"
                         onClick={() => updateSpectrumConfig(10)}
-                        className="cursor-pointer hover:bg-primary-100"
+                        className="cursor-pointer hover:bg-accent-soft"
                       >
                         10（{t('radio.recommended')}）
                       </Chip>
@@ -1543,13 +1543,13 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="warning"
                         onClick={() => updateSpectrumConfig(20)}
-                        className="cursor-pointer hover:bg-warning-100"
+                        className="cursor-pointer hover:bg-warning-soft"
                       >
                         20
                       </Chip>
                     </div>
 
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
+                    <div className="text-xs text-muted/75 space-y-1 bg-default-soft p-3 rounded-lg">
                       <p>{t('radio.spectrumSpeedDefaultDesc', { value: 10 })}</p>
                       <p>{t('radio.spectrumSpeedSupportDesc')}</p>
                       <p>{t('radio.spectrumSpeedHotUpdateDesc')}</p>
@@ -1561,10 +1561,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           );
         case 'tci':
           return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
+            <Card shadow="none" radius="lg" classNames={{ base: "border border-separator bg-surface" }}>
               <CardBody className="space-y-4 p-4">
-                <h4 className="font-semibold text-default-900">{t('radio.tciTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.tciDesc')}</p>
+                <h4 className="font-semibold text-foreground">{t('radio.tciTitle')}</h4>
+                <p className="text-sm text-muted">{t('radio.tciDesc')}</p>
                 <Divider />
                 <div className="space-y-4">
                   <Input
@@ -1607,10 +1607,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                     value={config.tci?.url ?? ''}
                     onChange={e => updateTciConfig({ url: e.target.value.trim() || undefined })}
                   />
-                  <div className="flex items-start justify-between gap-4 rounded-lg bg-default-50 p-3">
+                  <div className="flex items-start justify-between gap-4 rounded-lg bg-default-soft p-3">
                     <div>
-                      <p className="text-sm font-medium text-default-700">{t('radio.tciAutoDiscoverPorts')}</p>
-                      <p className="text-xs text-default-500">{t('radio.tciAutoDiscoverPortsDesc')}</p>
+                      <p className="text-sm font-medium text-foreground">{t('radio.tciAutoDiscoverPorts')}</p>
+                      <p className="text-xs text-muted">{t('radio.tciAutoDiscoverPortsDesc')}</p>
                     </div>
                     <Switch
                       size="sm"
@@ -1642,10 +1642,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       onChange={e => updateTciConfig({ vfo: Number(e.target.value) })}
                     />
                   </div>
-                  <div className="flex items-start justify-between gap-4 rounded-lg bg-default-50 p-3">
+                  <div className="flex items-start justify-between gap-4 rounded-lg bg-default-soft p-3">
                     <div>
-                      <p className="text-sm font-medium text-default-700">{t('radio.tciAudioEnabled')}</p>
-                      <p className="text-xs text-default-500">{t('radio.tciAudioEnabledDesc')}</p>
+                      <p className="text-sm font-medium text-foreground">{t('radio.tciAudioEnabled')}</p>
+                      <p className="text-xs text-muted">{t('radio.tciAudioEnabledDesc')}</p>
                     </div>
                     <Switch
                       size="sm"
@@ -1698,7 +1698,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       {testResult.message}
                     </Chip>
                   )}
-                  <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
+                  <div className="text-xs text-muted/75 space-y-1 bg-default-soft p-3 rounded-lg">
                     <p className="font-medium">💡 {t('radio.usageTips')}</p>
                     <p>• {t('radio.tipTci')}</p>
                     <p>• {t('radio.tipTciAudio')}</p>
@@ -1709,10 +1709,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           );
         case 'icom-wlan':
           return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
+            <Card shadow="none" radius="lg" classNames={{ base: "border border-separator bg-surface" }}>
               <CardBody className="space-y-4 p-4">
-                <h4 className="font-semibold text-default-900">{t('radio.icomWlanTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.icomWlanDesc')}</p>
+                <h4 className="font-semibold text-foreground">{t('radio.icomWlanTitle')}</h4>
+                <p className="text-sm text-muted">{t('radio.icomWlanDesc')}</p>
                 <Divider />
                 <div className="space-y-4">
                   <Input
@@ -1777,10 +1777,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                   <Divider />
 
                   <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
+                    <h5 className="text-sm font-medium text-foreground">
                       ⏱️ {t('radio.txCompensation')}
                     </h5>
-                    <p className="text-xs text-default-500">
+                    <p className="text-xs text-muted">
                       {t('radio.txCompensationNetworkDesc')}
                     </p>
 
@@ -1795,7 +1795,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         }}
                         min="-1000"
                         max="1000"
-                        endContent={<span className="text-small text-default-400">ms</span>}
+                        endContent={<span className="text-small text-muted/75">ms</span>}
                         size="sm"
                         className="w-40"
                       />
@@ -1807,7 +1807,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="default"
                         onClick={() => updateConfig({ transmitCompensationMs: 0 })}
-                        className="cursor-pointer hover:bg-default-200"
+                        className="cursor-pointer hover:bg-default-hover"
                       >
                         0ms
                       </Chip>
@@ -1816,7 +1816,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="primary"
                         onClick={() => updateConfig({ transmitCompensationMs: 50 })}
-                        className="cursor-pointer hover:bg-primary-100"
+                        className="cursor-pointer hover:bg-accent-soft"
                       >
                         50ms（{t('radio.wired')}）
                       </Chip>
@@ -1825,7 +1825,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="primary"
                         onClick={() => updateConfig({ transmitCompensationMs: 100 })}
-                        className="cursor-pointer hover:bg-primary-100"
+                        className="cursor-pointer hover:bg-accent-soft"
                       >
                         100ms（{t('radio.recommended')}）
                       </Chip>
@@ -1834,18 +1834,18 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                         variant="flat"
                         color="primary"
                         onClick={() => updateConfig({ transmitCompensationMs: 200 })}
-                        className="cursor-pointer hover:bg-primary-100"
+                        className="cursor-pointer hover:bg-accent-soft"
                       >
                         200ms（{t('radio.wireless')}）
                       </Chip>
                     </div>
 
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
+                    <div className="text-xs text-muted/75 space-y-1 bg-default-soft p-3 rounded-lg">
                       <p className="font-medium">💡 {t('radio.usageTips')}</p>
                       <p>• {t('radio.tipIcomWlan')}</p>
                       <p>• {t('radio.tipLocalNetwork')}</p>
                       <p>• {t('radio.tipRemoteNetwork')}</p>
-                      <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
+                      <p className="text-danger-soft-foreground font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
                       <p>• {t('radio.tipIcomAudio')}</p>
                     </div>
                   </div>
@@ -1856,10 +1856,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         case 'none':
         default:
           return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
+            <Card shadow="none" radius="lg" classNames={{ base: "border border-separator bg-surface" }}>
               <CardBody className="space-y-4 p-4">
-                <h4 className="font-semibold text-default-900">{t('radio.noneTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.noneDesc')}</p>
+                <h4 className="font-semibold text-foreground">{t('radio.noneTitle')}</h4>
+                <p className="text-sm text-muted">{t('radio.noneDesc')}</p>
 
                 <Divider />
                 {renderPttConfig()}
@@ -1870,10 +1870,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                 <Divider />
 
                 <div className="space-y-3">
-                  <h5 className="text-sm font-medium text-default-700">
+                  <h5 className="text-sm font-medium text-foreground">
                     ⏱️ {t('radio.txCompensation')}
                   </h5>
-                  <p className="text-xs text-default-500">
+                  <p className="text-xs text-muted">
                     {t('radio.txCompensationNoneDesc')}
                   </p>
 
@@ -1888,7 +1888,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                       }}
                       min="-1000"
                       max="1000"
-                      endContent={<span className="text-small text-default-400">ms</span>}
+                      endContent={<span className="text-small text-muted/75">ms</span>}
                       size="sm"
                       className="w-40"
                     />
@@ -1902,10 +1902,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                     </Button>
                   </div>
 
-                  <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
+                  <div className="text-xs text-muted/75 space-y-1 bg-default-soft p-3 rounded-lg">
                     <p className="font-medium">💡 {t('radio.usageTips')}</p>
                     <p>• {t('radio.tipNoneMode')}</p>
-                    <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
+                    <p className="text-danger-soft-foreground font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
                     <p>• {t('radio.tipAdjustByStats')}</p>
                   </div>
                 </div>
@@ -1919,8 +1919,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       <div className="space-y-6">
         {/* 页面标题和描述 */}
         <div>
-          <h3 className="text-xl font-bold text-default-900 mb-2">{t('radio.pageTitle')}</h3>
-          <p className="text-default-600">
+          <h3 className="text-xl font-bold text-foreground mb-2">{t('radio.pageTitle')}</h3>
+          <p className="text-muted">
             {t('radio.pageDescription')}
           </p>
         </div>
@@ -1955,7 +1955,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
         {/* 状态提示 */}
         <div className="flex justify-end">
-          <div className="text-sm text-default-500">
+          <div className="text-sm text-muted">
             {hasUnsavedChanges() && t('unsavedChanges')}
           </div>
         </div>

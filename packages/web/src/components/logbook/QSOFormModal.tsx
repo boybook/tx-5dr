@@ -186,48 +186,48 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
               />
             </div>
 
-            <div className="border-t border-default-200 dark:border-default-100 pt-4">
-              <p className="text-sm font-medium text-default-500 mb-3">
+            <div className="border-t border-border dark:border-separator pt-4">
+              <p className="text-sm font-medium text-muted mb-3">
                 {t('editQso.dxccSection')}
               </p>
               {formData.dxccId || formData.dxccEntity ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.dxccEntity')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.dxccEntity')}</p>
                     <p className="font-medium">{formData.dxccEntity || '-'}</p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.dxccId')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.dxccId')}</p>
                     <p className="font-medium">{formData.dxccId || '-'}</p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.dxccStatus')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.dxccStatus')}</p>
                     <p className="font-medium">{dxccStatusLabel}</p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.dxccSource')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.dxccSource')}</p>
                     <p className="font-medium">{dxccSourceLabel}</p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.dxccConfidence')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.dxccConfidence')}</p>
                     <p className="font-medium">{dxccConfidenceLabel}</p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.needsReview')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.needsReview')}</p>
                     <p className="font-medium">
                       {formData.dxccNeedsReview ? t('editQso.needsReviewYes') : t('editQso.needsReviewNo')}
                     </p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.cqZone')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.cqZone')}</p>
                     <p className="font-medium">{formData.cqZone || '-'}</p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                    <p className="text-xs text-default-500">{t('editQso.ituZone')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">{t('editQso.ituZone')}</p>
                     <p className="font-medium">{formData.ituZone || '-'}</p>
                   </div>
-                  <div className="rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5 md:col-span-2">
-                    <p className="text-xs text-default-500">{t('editQso.countryCode')}</p>
+                  <div className="rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5 md:col-span-2">
+                    <p className="text-xs text-muted">{t('editQso.countryCode')}</p>
                     <p className="font-medium">{formData.countryCode || '-'}</p>
                   </div>
                 </div>
@@ -247,14 +247,14 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
             />
 
             {/* QSL 确认状态（两种模式均显示） */}
-            <div className="border-t border-default-200 dark:border-default-100 pt-4">
-              <p className="text-sm font-medium text-default-500 mb-3">
+            <div className="border-t border-border dark:border-separator pt-4">
+              <p className="text-sm font-medium text-muted mb-3">
                 {t('editQso.confirmStatus')}
               </p>
               <div className="grid grid-cols-2 gap-4">
                 {/* LoTW */}
-                <div className="flex items-center justify-between rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                  <span className="text-sm font-medium text-default-600">LoTW</span>
+                <div className="flex items-center justify-between rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                  <span className="text-sm font-medium text-muted">LoTW</span>
                   <div className="flex items-center gap-4">
                     <Checkbox
                       size="sm"
@@ -281,8 +281,8 @@ const QSOFormModal: React.FC<QSOFormModalProps> = ({
                   </div>
                 </div>
                 {/* QRZ */}
-                <div className="flex items-center justify-between rounded-lg bg-default-50 dark:bg-default-100/5 px-3.5 py-2.5">
-                  <span className="text-sm font-medium text-default-600">QRZ</span>
+                <div className="flex items-center justify-between rounded-lg bg-default-soft dark:bg-default/5 px-3.5 py-2.5">
+                  <span className="text-sm font-medium text-muted">QRZ</span>
                   <div className="flex items-center gap-4">
                     <Checkbox
                       size="sm"

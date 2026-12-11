@@ -26,18 +26,18 @@ export function PluginAutoDisableDetails({ plugin }: { plugin: PluginStatus }) {
         <div className="space-y-3 text-sm">
           <div>
             <h3 className="font-semibold text-danger">{t('plugins.disableDetailsTitle')}</h3>
-            <p className="mt-1 text-xs text-default-500">{plugin.name} · v{plugin.version}</p>
+            <p className="mt-1 text-xs text-muted">{plugin.name} · v{plugin.version}</p>
           </div>
           {info && (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
-              <dt className="text-default-500">{t('plugins.disableReason')}</dt>
+              <dt className="text-muted">{t('plugins.disableReason')}</dt>
               <dd>{t(`plugins.disableReasons.${info.reason}`)}</dd>
-              <dt className="text-default-500">{t('plugins.disableTime')}</dt>
+              <dt className="text-muted">{t('plugins.disableTime')}</dt>
               <dd><time dateTime={new Date(info.timestamp).toISOString()}>{new Date(info.timestamp).toLocaleString()}</time></dd>
-              <dt className="text-default-500">{t('plugins.disableOperation')}</dt>
+              <dt className="text-muted">{t('plugins.disableOperation')}</dt>
               <dd className="break-all font-mono">{info.operation}</dd>
               {info.operatorId && <>
-                <dt className="text-default-500">{t('plugins.disableOperator')}</dt>
+                <dt className="text-muted">{t('plugins.disableOperator')}</dt>
                 <dd className="break-all">{info.operatorId}</dd>
               </>}
             </dl>
@@ -47,8 +47,8 @@ export function PluginAutoDisableDetails({ plugin }: { plugin: PluginStatus }) {
             {info && info.errors.length > 0 ? (
               <ol className="max-h-60 space-y-2 overflow-y-auto overscroll-contain">
                 {[...info.errors].reverse().map((error, index) => (
-                  <li key={`${error.timestamp}:${index}`} className="rounded-lg bg-default-100 p-2 text-xs">
-                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-default-500">
+                  <li key={`${error.timestamp}:${index}`} className="rounded-lg bg-default p-2 text-xs">
+                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
                       <span>{t('plugins.disableErrorNumber', { number: info.errors.length - index })}</span>
                       <time dateTime={new Date(error.timestamp).toISOString()}>{new Date(error.timestamp).toLocaleString()}</time>
                       {index === 0 && (
@@ -60,12 +60,12 @@ export function PluginAutoDisableDetails({ plugin }: { plugin: PluginStatus }) {
                 ))}
               </ol>
             ) : (
-              <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-default-100 p-2 text-xs select-text">
+              <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-default p-2 text-xs select-text">
                 {info?.message || plugin.lastError || t('plugins.disableDetailsUnavailable')}
               </p>
             )}
           </div>
-          <p className="border-t border-default-200 pt-3 text-xs leading-relaxed text-default-500">
+          <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted">
             {t('plugins.disableRecoveryHint')}
           </p>
         </div>

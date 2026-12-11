@@ -93,7 +93,7 @@ function useStationVersion(enabled: boolean): { version: string | null; loading:
 
 const InfoRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex items-baseline justify-between gap-3 text-tiny">
-    <span className="shrink-0 text-default-500">{label}</span>
+    <span className="shrink-0 text-muted">{label}</span>
     <span className="min-w-0 truncate text-right text-foreground">{children}</span>
   </div>
 );
@@ -179,25 +179,25 @@ export const StationInfoPopover: React.FC = () => {
           role="button"
           tabIndex={0}
           aria-label={inDesktopShell ? `${kindLabel}: ${tagTitle}` : tagTitle ?? tagDetail ?? undefined}
-          className="flex max-w-[16rem] items-center gap-1.5 rounded-md bg-default-100 px-2 py-1 text-xs
+          className="flex max-w-[16rem] items-center gap-1.5 rounded-md bg-default px-2 py-1 text-xs
                      cursor-pointer select-none transition-[background-color,transform] duration-150
-                     hover:bg-default-200 active:scale-[0.97] outline-hidden
+                     hover:bg-default-hover active:scale-[0.97] outline-hidden
                      data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-focus focus-visible:ring-2 focus-visible:ring-focus"
           onKeyDown={e => e.key === 'Enter' && setIsOpen(o => !o)}
         >
-          <FontAwesomeIcon icon={kindIcon} className={`text-xs ${isRemote ? 'text-secondary' : 'text-primary'}`} />
+          <FontAwesomeIcon icon={kindIcon} className={`text-xs ${isRemote ? 'text-violet-500' : 'text-accent'}`} />
           {tagTitle && (
             <span className={`truncate text-foreground ${callsign ? 'font-bold' : 'font-medium'}`}>{tagTitle}</span>
           )}
           {tagDetail && (
-            <span className="shrink-0 text-default-400 font-mono">{tagDetail}</span>
+            <span className="shrink-0 text-muted/75 font-mono">{tagDetail}</span>
           )}
         </div>
       </PopoverTrigger>
       <PopoverContent>
         <div className="p-3 w-72 max-h-[28rem] overflow-y-auto">
           <div className="flex items-center gap-2 mb-2">
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-medium ${isRemote ? 'bg-secondary/10 text-secondary' : 'bg-primary/10 text-primary'}`}>
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-medium ${isRemote ? 'bg-violet-500/10 text-violet-500' : 'bg-accent/10 text-accent'}`}>
               <FontAwesomeIcon icon={kindIcon} className="text-sm" />
             </span>
             <div className="min-w-0 flex-1">
@@ -206,10 +206,10 @@ export const StationInfoPopover: React.FC = () => {
                   <span className={`text-foreground text-sm mr-1 ${callsign ? 'font-bold' : 'font-semibold'}`}>{tagTitle}</span>
                 )}
                 {callsign && name && (
-                  <span className="text-default-600 text-xs">{name}</span>
+                  <span className="text-muted text-xs">{name}</span>
                 )}
               </div>
-              {inDesktopShell && <p className="truncate text-tiny text-default-500">{kindLabel}</p>}
+              {inDesktopShell && <p className="truncate text-tiny text-muted">{kindLabel}</p>}
             </div>
             {isAdmin && (
               <Button
@@ -217,7 +217,7 @@ export const StationInfoPopover: React.FC = () => {
                 size="sm"
                 variant="light"
                 onPress={handleEdit}
-                className="text-default-400 hover:text-primary shrink-0"
+                className="text-muted/75 hover:text-accent shrink-0"
               >
                 <FontAwesomeIcon icon={faPencil} className="text-xs" />
               </Button>
@@ -225,7 +225,7 @@ export const StationInfoPopover: React.FC = () => {
           </div>
 
           {(qth?.location || qth?.grid) && (
-            <div className="flex items-center gap-1.5 text-xs text-default-500 mb-2">
+            <div className="flex items-center gap-1.5 text-xs text-muted mb-2">
               <FontAwesomeIcon icon={faLocationDot} className="text-xs shrink-0" />
               <span>
                 {qth?.location}
@@ -235,7 +235,7 @@ export const StationInfoPopover: React.FC = () => {
                     href={`https://www.qrz.com/gridmapper?grid=${qth.grid}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary hover:underline"
+                    className="text-accent hover:underline"
                   >
                     {qth.grid}
                   </a>
@@ -317,7 +317,7 @@ export const StationInfoPopover: React.FC = () => {
           )}
 
           {description && (
-            <div className="prose prose-sm dark:prose-invert max-w-none text-xs text-default-600 leading-relaxed
+            <div className="prose prose-sm dark:prose-invert max-w-none text-xs text-muted leading-relaxed
                             [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>h1]:text-sm [&>h2]:text-sm [&>h3]:text-xs">
               <ReactMarkdown>{description}</ReactMarkdown>
             </div>

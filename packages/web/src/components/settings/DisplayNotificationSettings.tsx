@@ -156,7 +156,7 @@ export const DisplayNotificationSettings = forwardRef<
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <div
-            className="h-8 w-8 shrink-0 rounded-medium border border-divider"
+            className="h-8 w-8 shrink-0 rounded-medium border border-separator"
             style={{ backgroundColor: currentColor }}
           />
           <Input
@@ -165,7 +165,7 @@ export const DisplayNotificationSettings = forwardRef<
             onChange={(e) => onColorChange(e.target.value)}
             className="flex-1"
             placeholder="#000000"
-            startContent={<FontAwesomeIcon icon={faPalette} className="text-default-400" />}
+            startContent={<FontAwesomeIcon icon={faPalette} className="text-muted/75" />}
           />
           <InteractiveColorPicker
             value={currentColor}
@@ -175,14 +175,14 @@ export const DisplayNotificationSettings = forwardRef<
 
         {showPresets && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-default-500">{t('settings:display.presetColors')}</span>
+            <span className="text-xs text-muted">{t('settings:display.presetColors')}</span>
             {PRESET_COLORS.map((color) => (
               <Tooltip key={color} content={color}>
                 <button
                   type="button"
                   aria-label={color}
                   className={`h-5 w-5 rounded-sm border-2 transition-transform hover:scale-110 ${
-                    currentColor === color ? 'border-default-500' : 'border-transparent'
+                    currentColor === color ? 'border-border-tertiary' : 'border-transparent'
                   }`}
                   style={{ backgroundColor: color }}
                   onClick={() => onColorChange(color)}
@@ -265,7 +265,7 @@ export const DisplayNotificationSettings = forwardRef<
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {(['even', 'odd'] as const).map((cycle) => (
             <div key={cycle} className="flex flex-col gap-1.5">
-              <span className="text-xs text-default-500">
+              <span className="text-xs text-muted">
                 {cycle === 'even' ? t('settings:display.frameTable.evenCycle') : t('settings:display.frameTable.oddCycle')}
               </span>
               {renderColorPickerControls(
@@ -389,7 +389,7 @@ export const DisplayNotificationSettings = forwardRef<
         >
           {t('settings:display.resetToDefault')}
         </Button>
-        <span className="text-xs text-default-500">
+        <span className="text-xs text-muted">
           {hasUnsavedChanges() && t('settings:unsavedChanges')}
         </span>
       </div>

@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Popover, PopoverContent, PopoverTrigger, Select, SelectItem, Slider, Switch } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faFloppyDisk, faRotateLeft, faSatelliteDish, faSliders } from '@fortawesome/free-solid-svg-icons';
 import { UserRole, type ImageFaxCalibration, type ImagePaperBoundary, type ImageReceiveProfile } from '@tx5dr/contracts';
@@ -145,7 +145,7 @@ function FaxCalibrationPopover({
     setClockPpm(calibration.manualClockPpm);
   }, [calibration]);
   const latest = calibration.autoPoints.at(-1);
-  const indicator = latest?.status === 'locked' || latest?.status === 'tracking' ? 'bg-success' : latest ? 'bg-warning' : 'bg-default-500';
+  const indicator = latest?.status === 'locked' || latest?.status === 'tracking' ? 'bg-success' : latest ? 'bg-warning' : 'bg-muted';
   return (
     <Popover placement="bottom-start">
       <PopoverTrigger>
@@ -322,7 +322,7 @@ export function ImageReceiveCanvas() {
     <div className="relative h-full min-h-0 overflow-hidden bg-black">
       {!session ? (
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center">
-          <div className="flex h-28 w-28 items-center justify-center rounded-full border border-default-700 text-default-500">
+          <div className="flex h-28 w-28 items-center justify-center rounded-full border border-border-tertiary text-muted">
             <FontAwesomeIcon icon={faSatelliteDish} className={status?.rxState === 'searching' ? 'text-3xl motion-safe:animate-pulse' : 'text-3xl'} />
           </div>
         </div>

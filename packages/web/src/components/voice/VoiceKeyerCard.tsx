@@ -11,7 +11,7 @@ import {
   Tab,
   Tabs,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faChevronRight,
@@ -60,7 +60,7 @@ function ShortcutChevronIcon({ open }: { open: boolean }): React.ReactElement {
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className={`h-3 w-3 text-default-500 transition-transform ${open ? 'rotate-180' : ''}`}
+      className={`h-3 w-3 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -725,10 +725,10 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
         <div className="flex min-w-0 items-center gap-2">
           <FontAwesomeIcon
             icon={faChevronRight}
-            className={`text-default-400 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
+            className={`text-muted/75 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
           />
           <span className="text-sm font-semibold whitespace-nowrap">{t('keyer.title')}</span>
-          <span className={`truncate text-xs font-mono ${status.active ? 'text-danger' : 'text-default-500'}`}>
+          <span className={`truncate text-xs font-mono ${status.active ? 'text-danger' : 'text-muted'}`}>
             {statusText}
           </span>
         </div>
@@ -830,12 +830,12 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
         <div className={bodyOverflowClass}>
           <CardBody className="overflow-visible pt-0">
             {!canOperate && (
-              <div className="rounded-md bg-warning-50 px-2 py-1.5 text-xs text-warning dark:bg-warning-50/10">
+              <div className="rounded-md bg-warning-soft px-2 py-1.5 text-xs text-warning dark:bg-warning-soft/10">
                 {hasCallsign ? t('keyer.operatorRequired') : t('keyer.noOperator')}
               </div>
             )}
             {loading && (
-              <div className="flex items-center gap-2 py-2 text-xs text-default-500">
+              <div className="flex items-center gap-2 py-2 text-xs text-muted">
                 <Spinner size="sm" />
                 {t('keyer.loading')}
               </div>
@@ -860,10 +860,10 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                     const shortcutPreset = slotShortcuts[slot.id] ?? VOICE_KEYER_SHORTCUT_NONE;
                     const waiting = active && status.mode === 'repeat-waiting';
                     const activeToneClass = waiting
-                      ? 'bg-warning-50 dark:bg-warning-950/20'
+                      ? 'bg-warning-soft dark:bg-warning-soft/20'
                       : active
-                        ? 'bg-danger-50 dark:bg-danger-950/20'
-                        : 'bg-content2';
+                        ? 'bg-danger-soft dark:bg-danger-soft/20'
+                        : 'bg-surface-secondary';
                     if (panelMode === 'operate') {
                       const transmitting = active && status.mode === 'playing';
                       const remainingSeconds = waiting ? getRemainingSeconds(status.nextRunAt, intervalValue) : null;
@@ -929,7 +929,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                               variant="flat"
                               value={String(intervalValue)}
                               aria-label={t('keyer.repeatInterval')}
-                              endContent={<span className="text-[11px] text-default-400">s</span>}
+                              endContent={<span className="text-[11px] text-muted/75">s</span>}
                               classNames={{ inputWrapper: 'h-7 min-h-7 px-2', input: 'text-xs font-mono' }}
                               onValueChange={(value) => {
                                 const repeatIntervalSec = Math.max(1, Math.min(300, Math.round(Number(value) || 1)));
@@ -958,7 +958,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                             <button
                               type="button"
                               aria-label={t('keyer.shortcutSelectAria', { slot: slot.index })}
-                              className="flex h-6 min-w-10 items-center gap-0.5 rounded-md bg-default-100 px-1.5 font-mono text-xs font-semibold text-default-700 outline-hidden transition-colors hover:bg-default-200 disabled:opacity-50 dark:bg-default-100/10 dark:text-default-300 dark:hover:bg-default-100/20"
+                              className="flex h-6 min-w-10 items-center gap-0.5 rounded-md bg-default px-1.5 font-mono text-xs font-semibold text-foreground outline-hidden transition-colors hover:bg-default-hover disabled:opacity-50 dark:bg-default/10 dark:text-muted/50 dark:hover:bg-default/20"
                               disabled={!canOperate}
                               onClick={() => {
                                 setShortcutMenuSlotId(current => current === slot.id ? null : slot.id);
@@ -968,7 +968,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                               <ShortcutChevronIcon open={shortcutMenuSlotId === slot.id} />
                             </button>
                             {shortcutMenuSlotId === slot.id && (
-                              <div className="absolute bottom-full left-0 z-50 mb-1 min-w-16 rounded-md border border-divider bg-content1 p-1 shadow-lg">
+                              <div className="absolute bottom-full left-0 z-50 mb-1 min-w-16 rounded-md border border-separator bg-surface p-1 shadow-lg">
                                 {VOICE_KEYER_SHORTCUT_PRESETS.map((preset) => {
                                   const selected = preset === shortcutPreset;
 
@@ -978,8 +978,8 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                                       type="button"
                                       className={`flex h-6 w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-xs font-medium transition-colors ${
                                         selected
-                                          ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'
-                                          : 'text-default-700 hover:bg-default-100 dark:text-default-300 dark:hover:bg-default-100/10'
+                                          ? 'bg-accent-soft text-accent-soft-foreground dark:bg-accent/20 dark:text-accent'
+                                          : 'text-foreground hover:bg-default dark:text-muted/50 dark:hover:bg-default/10'
                                       }`}
                                       onClick={() => updateSlotShortcut(slot, preset)}
                                     >
@@ -991,10 +991,10 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                               </div>
                             )}
                           </div>
-                          <span className="text-[11px] text-default-500">{formatDuration(slot.durationMs)}</span>
+                          <span className="text-[11px] text-muted">{formatDuration(slot.durationMs)}</span>
                         </div>
                         <div className="mt-1 flex items-center gap-1">
-                          <FontAwesomeIcon icon={faPen} className="text-[10px] text-default-400" />
+                          <FontAwesomeIcon icon={faPen} className="text-[10px] text-muted/75" />
                           <Input
                             size="sm"
                             variant="flat"
@@ -1045,10 +1045,10 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
                           </Button>
                         </div>
                         {recording && (
-                          <div className="mt-1 flex h-6 items-center gap-1 rounded-md bg-danger-50 px-1.5 text-danger dark:bg-danger-950/20">
+                          <div className="mt-1 flex h-6 items-center gap-1 rounded-md bg-danger-soft px-1.5 text-danger dark:bg-danger-soft/20">
                             <span className="shrink-0 text-[10px] font-semibold uppercase">{t('keyer.recordingActive')}</span>
                             <div
-                              className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-danger-100 dark:bg-danger-900/50"
+                              className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-danger-soft dark:bg-danger-soft/50"
                               aria-label={t('keyer.recordingLevel')}
                               role="meter"
                               aria-valuemin={0}

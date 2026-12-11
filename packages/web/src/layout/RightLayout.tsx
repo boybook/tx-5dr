@@ -289,12 +289,12 @@ export const RightLayout: React.FC = () => {
                     variant="light"
                     size="sm"
                     title={t('automation.title')}
-                    className={`${isAutoMode ? 'bg-success-50 select-auto-mode' : 'bg-content2 select-manual-mode'} rounded-md px-3 h-6 text-xs font-mono text-default-600 leading-none`}
+                    className={`${isAutoMode ? 'bg-success-soft select-auto-mode' : 'bg-surface-secondary select-manual-mode'} rounded-md px-3 h-6 text-xs font-mono text-muted leading-none`}
                   >
                     <div className="flex items-center gap-1">
-                      <div className="w-2 h-2 bg-success-500 rounded-full shrink-0"></div>
+                      <div className="w-2 h-2 bg-success rounded-full shrink-0"></div>
                       <span className="truncate">{t('automation.title')}</span>
-                      <FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-xs -mr-1" />
+                      <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-xs -mr-1" />
                     </div>
                   </Button>
                 </PopoverTrigger>
@@ -314,9 +314,9 @@ export const RightLayout: React.FC = () => {
                     <Button
                       variant="light"
                       size="sm"
-                      className="bg-content2 rounded-md px-3 h-6 text-xs text-default-500 leading-none"
+                      className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none"
                     >
-                      <FontAwesomeIcon icon={faUser} className="text-default-400 text-xs" />
+                      <FontAwesomeIcon icon={faUser} className="text-muted/75 text-xs" />
                       {authState.role === 'admin' ? t('role.admin') : (authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user'))}
                     </Button>
                   </PopoverTrigger>
@@ -324,7 +324,7 @@ export const RightLayout: React.FC = () => {
                     <div className="text-sm font-medium">
                       {authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
                     </div>
-                    <div className="text-xs text-default-500">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
+                    <div className="text-xs text-muted">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
                     {authState.authEnabled && authState.jwt && (
                       <>
                         <Button
@@ -357,8 +357,8 @@ export const RightLayout: React.FC = () => {
                   onOpenChange={setLoginPopoverOpen}
                   >
                     <PopoverTrigger>
-                      <Button variant="light" size="sm" className="bg-content2 rounded-md px-3 h-6 text-xs text-default-500 leading-none">
-                      <FontAwesomeIcon icon={faKey} className="text-default-400 text-xs" />
+                      <Button variant="light" size="sm" className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none">
+                      <FontAwesomeIcon icon={faKey} className="text-muted/75 text-xs" />
                       {t('auth.login')}
                     </Button>
                   </PopoverTrigger>

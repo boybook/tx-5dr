@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 // Guards the react-aria useId fix (react-aria 3.51 and later). Before it, the hook
 // registered a FinalizationRegistry cell on every render, so a mounted control
-// re-rendering with live data leaked memory until it unmounted. HeroUI pins some
-// packages to a @react-aria/utils without the fix; the root `resolutions` maps
-// them to a fixed version. Select goes through one of those pinned packages.
+// re-rendering with live data leaked memory until it unmounted. A dependency that
+// pins an older @react-aria/utils would bring the leak back.
 import { cleanup, render } from '@testing-library/react';
-import { Input, Select, SelectItem } from '@heroui/react';
+import { Input, ListBox, Select, TextField } from '@heroui/react';
 import type { ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -35,14 +34,26 @@ function expectStableRegistrations(element: (value: number) => ReactElement) {
 }
 
 it('registers each react-aria id once across re-renders', () => {
-  expectStableRegistrations(value => <Input aria-label="field" value={String(value)} onValueChange={() => {}} />);
+  expectStableRegistrations(value => (
+    <TextField aria-label="field" value={String(value)} onChange={() => {}}>
+      <Input />
+    </TextField>
+  ));
 });
 
-it('registers each id once in controls built on HeroUI-pinned react-aria packages', () => {
+it('registers each id once in a select', () => {
   expectStableRegistrations(value => (
-    <Select aria-label="select" selectedKeys={[String(value % 2)]}>
-      <SelectItem key="0">a</SelectItem>
-      <SelectItem key="1">b</SelectItem>
+    <Select aria-label="select" value={String(value % 2)}>
+      <Select.Trigger>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          <ListBox.Item id="0" textValue="a">a</ListBox.Item>
+          <ListBox.Item id="1" textValue="b">b</ListBox.Item>
+        </ListBox>
+      </Select.Popover>
     </Select>
   ));
 });

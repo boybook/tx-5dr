@@ -417,10 +417,10 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
       case 'radio_profile':
         return (
           <div className="flex flex-col items-center justify-center py-12 gap-4 text-center">
-            <p className="text-lg text-default-600">
+            <p className="text-lg text-muted">
               {t('modal.radioProfileDesc1')}
             </p>
-            <p className="text-sm text-default-400">
+            <p className="text-sm text-muted/75">
               {t('modal.radioProfileDesc2')}
             </p>
             <Button
@@ -451,7 +451,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
       case 'openwebrx':
         return <OpenWebRXSettings />;
       case 'plugins':
-        return <React.Suspense fallback={<div className="text-sm text-default-400 p-4">Loading...</div>}>
+        return <React.Suspense fallback={<div className="text-sm text-muted/75 p-4">Loading...</div>}>
           <PluginSettingsTab
             ref={pluginSettingsRef}
             onUnsavedChanges={setHasUnsavedChanges}
@@ -485,14 +485,14 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
             ? undefined
             : 'sm:mx-3 sm:my-3 w-[calc(100vw-1.5rem)] max-w-5xl h-[min(800px,calc(100dvh-1.5rem))] max-h-[calc(100dvh-1.5rem)]',
           body: `flex flex-col p-0 min-h-0 overflow-hidden ${isMobile || usesModalFooterSave ? 'rounded-none' : 'rounded-b-large'}`,
-          header: "border-b border-divider px-3 sm:px-6 py-3 sm:py-4",
-          footer: "border-t border-divider px-3 sm:px-6 py-3 sm:py-4",
+          header: "border-b border-separator px-3 sm:px-6 py-3 sm:py-4",
+          footer: "border-t border-separator px-3 sm:px-6 py-3 sm:py-4",
         }}
       >
         <ModalContent>
           <ModalHeader className="flex flex-col gap-1">
             <h2 className="text-xl font-bold">{t('modal.title')}</h2>
-            <p className="text-sm text-default-500 font-normal">
+            <p className="text-sm text-muted font-normal">
               {t('modal.subtitle')}
             </p>
           </ModalHeader>
@@ -511,8 +511,8 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
               <div
                 className={
                   isMobile
-                    ? 'min-w-0 w-full px-3 py-2 border-b border-divider'
-                    : 'py-5 pl-5 pr-0 min-h-0 overflow-y-auto overflow-x-hidden shrink-0 bg-content1 scrollbar-hide self-stretch'
+                    ? 'min-w-0 w-full px-3 py-2 border-b border-separator'
+                    : 'py-5 pl-5 pr-0 min-h-0 overflow-y-auto overflow-x-hidden shrink-0 bg-surface scrollbar-hide self-stretch'
                 }
                 onWheel={isMobile ? (e) => {
                   const tabList = e.currentTarget.querySelector('[role="tablist"]');
@@ -529,7 +529,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                   className={isMobile ? 'w-full' : 'h-full min-h-0'}
                   classNames={{
                     tab: isMobile ? 'h-10 w-auto min-w-max flex-none px-3' : 'w-full h-10 sm:px-4',
-                    tabContent: `group-data-[selected=true]:text-primary-600 text-default-500 ${isMobile ? 'text-xl' : ''}`,
+                    tabContent: `group-data-[selected=true]:text-accent-soft-foreground text-muted ${isMobile ? 'text-xl' : ''}`,
                     tabList: isMobile ? 'w-full overflow-x-auto flex-nowrap scrollbar-hide' : 'max-h-full overflow-y-auto overflow-x-hidden flex-col scrollbar-hide',
                   }}
                 >
@@ -633,9 +633,9 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
           {usesModalFooterSave && (
             <ModalFooter>
               <div className="flex justify-between items-center w-full">
-                <div className="text-sm text-default-400">
+                <div className="text-sm text-muted/75">
                   {hasUnsavedChanges && (
-                    <span className="text-warning-600">{t('hasUnsavedChanges')}</span>
+                    <span className="text-warning-soft-foreground">{t('hasUnsavedChanges')}</span>
                   )}
                 </div>
                 <div className="flex gap-3">
@@ -643,7 +643,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
                     variant="flat"
                     onPress={() => void handleSave()}
                     isDisabled={!hasUnsavedChanges}
-                    className="bg-content1 border border-divider hover:bg-content2"
+                    className="bg-surface border border-separator hover:bg-surface-secondary"
                   >
                     <FontAwesomeIcon icon={faSave} className="mr-2" />
                     {t('modal.saveSettings')}
@@ -670,7 +670,7 @@ export function SettingsModal({ isOpen, onClose, initialTab, initialFrequencyPre
             <h3 className="text-lg font-semibold">{t('confirmDialog.title')}</h3>
           </ModalHeader>
           <ModalBody>
-            <p className="text-default-600">
+            <p className="text-muted">
               {t('confirmDialog.message')}
             </p>
           </ModalBody>

@@ -136,8 +136,8 @@ function AutomationSettingsPanelSkeleton({
 } = {}): React.JSX.Element {
   return (
     <div className={`${className} max-w-full min-w-0 space-y-1.5 ${paddingClassName}`}>
-      <div className="h-2 w-16 animate-pulse rounded-full bg-default-200/80" />
-      <div className="h-8 w-full animate-pulse rounded-md bg-default-100/90" />
+      <div className="h-2 w-16 animate-pulse rounded-full bg-default-hover/80" />
+      <div className="h-8 w-full animate-pulse rounded-md bg-default/90" />
     </div>
   );
 }
@@ -462,7 +462,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
 
   if (!showStrategySelector && activeGroups.length === 0) {
     return (
-      <div className="py-2 text-xs text-default-400">
+      <div className="py-2 text-xs text-muted/75">
         {t('automation.empty', 'No quick automation actions are available for this operator.')}
       </div>
     );
@@ -471,14 +471,14 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
   return (
     <div className={`${className} max-w-full min-w-0 space-y-2.5 ${paddingClassName}`}>
       {error && (
-        <div className="rounded-md border border-danger-200 bg-danger-50 px-2.5 py-2 text-[11px] leading-5 text-danger-700">
+        <div className="rounded-md border border-danger/30 bg-danger-soft px-2.5 py-2 text-[11px] leading-5 text-danger-soft-foreground">
           {error}
         </div>
       )}
 
       {showStrategySelector && (
         <section className="space-y-1.5">
-          <div className="px-1 text-[10px] uppercase tracking-[0.12em] text-default-400">
+          <div className="px-1 text-[10px] uppercase tracking-[0.12em] text-muted/75">
             {t('plugins.automationStrategy', 'QSO Workflow')}
           </div>
           <PluginStrategySelector
@@ -499,7 +499,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
         return (
         <section key={plugin.name} className="space-y-1.5">
           <div className="flex items-center justify-between gap-2 px-1">
-            <div className="min-w-0 truncate text-[10px] uppercase tracking-[0.12em] text-default-400">
+            <div className="min-w-0 truncate text-[10px] uppercase tracking-[0.12em] text-muted/75">
               {resolvePluginName(plugin.name, plugin.name)}
             </div>
             {canPausePlugin && (
@@ -523,7 +523,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
           </div>
 
           {isPluginPaused && (
-            <div className="rounded-md border border-warning-200/70 bg-warning-50/70 px-2.5 py-1.5 text-[11px] leading-4 text-warning-700 dark:border-warning-400/40 dark:bg-warning-500/10 dark:text-warning-200">
+            <div className="rounded-md border border-warning/70 bg-warning-soft/70 px-2.5 py-1.5 text-[11px] leading-4 text-warning-soft-foreground dark:border-warning/40 dark:bg-warning/10 dark:text-warning">
               {t('automation.pluginPausedHint', 'Automation is paused for this operator.')}
             </div>
           )}
@@ -572,7 +572,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   currentSettings,
                 );
                 const description = descriptionKey ? resolvePluginLabel(descriptionKey, plugin.name) : '';
-                const renderQuickLabel = (className = 'flex-1 text-[11px] text-default-500') => (
+                const renderQuickLabel = (className = 'flex-1 text-[11px] text-muted') => (
                   <PluginSettingLabelWithHelp
                     label={label}
                     description={description}
@@ -590,8 +590,8 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                       key={fieldId}
                       size="sm"
                       variant="light"
-                      className={`h-8 w-full min-w-0 justify-between rounded-md border border-default-200/70 px-2.5 ${
-                        isEnabled ? 'bg-primary-50 text-primary-700' : 'bg-content1 text-default-700'
+                      className={`h-8 w-full min-w-0 justify-between rounded-md border border-border/70 px-2.5 ${
+                        isEnabled ? 'bg-accent-soft text-accent-soft-foreground' : 'bg-surface text-foreground'
                       }`}
                       isDisabled={savingSettingKey === fieldId}
                       isLoading={visibleSavingSettingKey === fieldId}
@@ -605,7 +605,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                       <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                         <FontAwesomeIcon
                           icon={faCheck}
-                          className={isEnabled ? 'text-primary-600' : 'opacity-0'}
+                          className={isEnabled ? 'text-accent-soft-foreground' : 'opacity-0'}
                         />
                       </span>
                     </Button>
@@ -618,7 +618,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                      className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
                     >
                       <div className="mb-1">{renderQuickLabel()}</div>
                       <Select
@@ -659,7 +659,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                     return (
                       <div
                         key={fieldId}
-                        className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                        className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
                       >
                         <div className="mb-1 flex items-center justify-between gap-2">
                           {renderQuickLabel()}
@@ -712,7 +712,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                      className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         {renderQuickLabel()}
@@ -787,7 +787,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                      className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         {renderQuickLabel()}
@@ -833,7 +833,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                 return (
                   <div
                     key={fieldId}
-                    className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                    className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
                   >
                     <div className="mb-1 flex items-center justify-between gap-2">
                       {renderQuickLabel()}

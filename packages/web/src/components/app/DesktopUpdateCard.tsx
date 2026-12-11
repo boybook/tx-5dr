@@ -12,12 +12,12 @@ const logger = createLogger('DesktopUpdateCard');
 const DESKTOP_UPDATE_COMMITS_URL = 'https://github.com/boybook/tx-5dr/commits/main';
 
 const CARD_BODY_CLASS = 'px-6 py-5 space-y-4';
-const CARD_TITLE_CLASS = 'text-base font-semibold text-default-900';
-const CARD_DESC_CLASS = 'text-sm leading-6 text-default-600';
-const SUBTITLE_CLASS = 'text-sm font-medium text-default-900';
-const SUBDESC_CLASS = 'text-xs leading-5 text-default-500';
-const MUTED_CLASS = 'text-xs leading-5 text-default-400';
-const SOFT_PANEL_CLASS = 'rounded-medium bg-default-50 px-3 py-3 dark:bg-default-100/5';
+const CARD_TITLE_CLASS = 'text-base font-semibold text-foreground';
+const CARD_DESC_CLASS = 'text-sm leading-6 text-muted';
+const SUBTITLE_CLASS = 'text-sm font-medium text-foreground';
+const SUBDESC_CLASS = 'text-xs leading-5 text-muted';
+const MUTED_CLASS = 'text-xs leading-5 text-muted/75';
+const SOFT_PANEL_CLASS = 'rounded-medium bg-default-soft px-3 py-3 dark:bg-default/5';
 
 interface DesktopUpdateState extends Omit<SystemUpdateStatus, 'currentDigest' | 'latestDigest'> {
   checking?: boolean;
@@ -300,7 +300,7 @@ export function DesktopUpdateCard() {
               value={desktopUpdateStatus?.targetChannel ?? desktopUpdateStatus?.channel ?? 'nightly'}
               disabled={!desktopUpdateStatus?.channelEditable || desktopUpdatePhase === 'installing' || desktopUpdateBusyAction === 'channel'}
               onChange={event => void handleChannelChange(event.target.value as 'release' | 'nightly')}
-              className="rounded-medium bg-default-100 px-3 py-2 text-foreground">
+              className="rounded-medium bg-default px-3 py-2 text-foreground">
               <option value="release">{t('system.updateStableRecommended')}</option>
               <option value="nightly">{t('system.desktopUpdateChannelNightly')}</option>
             </select>
@@ -308,7 +308,7 @@ export function DesktopUpdateCard() {
           <p className={SUBDESC_CLASS}>{t('system.updateChannelHelp')}</p>
           {desktopUpdateStatus?.targetChannel === 'nightly' && <p className={SUBDESC_CLASS}>{t('system.updateNightlyWarning')}</p>}
           {desktopUpdateStatus?.availability === 'empty' && <p role="status" className={SUBDESC_CLASS}>{t('system.updateChannelEmpty')}</p>}
-          {desktopUpdateStatus?.operation === 'downgrade' && <p className="text-sm text-warning-600">{t('system.updateDowngradeWarning')}</p>}
+          {desktopUpdateStatus?.operation === 'downgrade' && <p className="text-sm text-warning-soft-foreground">{t('system.updateDowngradeWarning')}</p>}
           {desktopUpdateStatus?.stableAvailable && !migrationDismissed && <div className="space-y-1">
             <p className={SUBDESC_CLASS}>{t('system.updateStableMigration')}</p>
             <div className="flex gap-2">
@@ -387,7 +387,7 @@ export function DesktopUpdateCard() {
           </div>
 
           {desktopRecentCommits.length > 0 && (
-            <div className="rounded-medium border border-divider bg-content1 px-3 py-3">
+            <div className="rounded-medium border border-separator bg-surface px-3 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className={SUBTITLE_CLASS}>{t('system.desktopUpdateRecentCommitsTitle')}</p>
@@ -407,7 +407,7 @@ export function DesktopUpdateCard() {
               {desktopUpdateExpanded && (
                 <div className="mt-3 space-y-2">
                   {desktopRecentCommits.map((commit) => (
-                    <div key={`${commit.id}-${commit.publishedAt || commit.shortId}`} className="rounded-medium border border-divider bg-default-50 px-3 py-3 dark:bg-default-100/5">
+                    <div key={`${commit.id}-${commit.publishedAt || commit.shortId}`} className="rounded-medium border border-separator bg-default-soft px-3 py-3 dark:bg-default/5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className={SUBTITLE_CLASS}>
                           {commit.title || t('system.desktopUpdateNoSummary')}
@@ -444,14 +444,14 @@ export function DesktopUpdateCard() {
           </p>
 
           {desktopUpdatePhase === 'downloading' && desktopUpdateProgress && (
-            <div className="rounded-medium border border-divider bg-content1 px-3 py-3">
+            <div className="rounded-medium border border-separator bg-surface px-3 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className={SUBTITLE_CLASS}>{t('system.desktopUpdateDownloading')}</p>
                 <Chip size="sm" color="primary" variant="flat">{desktopUpdateProgressLabel}</Chip>
               </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-default-200">
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-default-hover">
                 <div
-                  className="h-full rounded-full bg-primary transition-all"
+                  className="h-full rounded-full bg-accent transition-all"
                   style={{ width: `${Math.max(0, Math.min(100, desktopUpdateProgress.percent))}%` }}
                 />
               </div>

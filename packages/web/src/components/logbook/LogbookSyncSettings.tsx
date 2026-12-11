@@ -55,7 +55,7 @@ export function LogbookSyncSettings({ callsign, initialTab }: LogbookSyncSetting
 
   if (providers.length === 0) {
     return (
-      <div className="text-center py-12 text-default-500">
+      <div className="text-center py-12 text-muted">
         {t('logbookSyncSettings.noProviders', 'No sync providers available')}
       </div>
     );
@@ -72,9 +72,9 @@ export function LogbookSyncSettings({ callsign, initialTab }: LogbookSyncSetting
           size="md"
           fullWidth
           classNames={{
-            tabList: "gap-0 w-full relative rounded-none p-0 border-b border-divider",
+            tabList: "gap-0 w-full relative rounded-none p-0 border-b border-separator",
             tab: "max-w-fit px-6 h-12 rounded-none",
-            tabContent: "group-data-[selected=true]:text-primary-600",
+            tabContent: "group-data-[selected=true]:text-accent-soft-foreground",
             panel: "p-6"
           }}
         >

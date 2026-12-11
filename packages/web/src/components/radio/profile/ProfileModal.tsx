@@ -16,7 +16,7 @@ import {
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faTrash, faPen, faArrowLeft, faCheck, faGripVertical } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { Reorder } from 'framer-motion';
 import { api } from '@tx5dr/core';
 import type { RadioProfile, HamlibConfig, AudioDeviceSettings as AudioDeviceSettingsType, SupportedRig } from '@tx5dr/contracts';
@@ -239,9 +239,9 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
   // 获取指示器颜色：绿色=激活已连接，蓝色=激活未连接，灰色=非激活
   const getIndicatorColor = (profileId: string) => {
-    if (profileId !== activeProfileId) return 'bg-default-200';
+    if (profileId !== activeProfileId) return 'bg-default-hover';
     if (radioConnection.radioConnectionStatus === RadioConnectionStatus.CONNECTED) return 'bg-success';
-    return 'bg-primary';
+    return 'bg-accent';
   };
 
   // 进入创建模式
@@ -406,7 +406,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
         <div className="space-y-3">
           {profiles.length === 0 ? (
             <div className="text-center py-8">
-              <p className="text-default-500 mb-4">{t('profileModal.noProfiles')}</p>
+              <p className="text-muted mb-4">{t('profileModal.noProfiles')}</p>
               {canManageProfiles && (
                 <Button color="primary" onPress={handleStartCreate} startContent={<FontAwesomeIcon icon={faPlus} />}>
                   {t('profileModal.newProfile')}
@@ -426,13 +426,13 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                         shadow="none"
                         radius="lg"
                         classNames={{
-                          base: `border overflow-hidden w-full ${selectedProfileId === profile.id ? 'border-primary bg-primary-50/50' : 'border-divider bg-content1'} transition-colors`
+                          base: `border overflow-hidden w-full ${selectedProfileId === profile.id ? 'border-accent bg-accent-soft/50' : 'border-separator bg-surface'} transition-colors`
                         }}
                       >
                         <div className="flex">
                           <div className={`w-1 shrink-0 ${getIndicatorColor(profile.id)}`} />
                           {canReorderProfiles && (
-                            <div className="flex items-center pl-2 cursor-grab active:cursor-grabbing text-default-300 hover:text-default-500 transition-colors">
+                            <div className="flex items-center pl-2 cursor-grab active:cursor-grabbing text-muted/50 hover:text-muted transition-colors">
                               <FontAwesomeIcon icon={faGripVertical} className="text-xs" />
                             </div>
                           )}
@@ -440,12 +440,12 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                             <div className="flex items-center justify-between">
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-medium text-default-900 truncate">{profile.name}</span>
+                                  <span className="font-medium text-foreground truncate">{profile.name}</span>
                                   {profile.id === activeProfileId && (
                                     <Chip size="sm" color="success" variant="flat">{t('profileModal.current')}</Chip>
                                   )}
                                 </div>
-                                <p className="text-xs text-default-500 truncate mt-0.5">
+                                <p className="text-xs text-muted truncate mt-0.5">
                                   {getRadioTypeLabel(profile.radio)}
                                 </p>
                               </div>
@@ -459,7 +459,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                                     onPress={() => handleStartEdit(profile)}
                                     title={t('profileModal.edit')}
                                   >
-                                    <FontAwesomeIcon icon={faPen} className="text-default-400 text-xs" />
+                                    <FontAwesomeIcon icon={faPen} className="text-muted/75 text-xs" />
                                   </Button>
                                   <Button
                                     size="sm"
@@ -502,7 +502,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
       <ModalFooter>
         <div className="flex justify-between items-center w-full">
-          <div className="text-sm text-default-400">
+          <div className="text-sm text-muted/75">
             {canApplySelectedProfile && selectedProfileId !== activeProfileId && t('profileModal.switchAndConnect')}
             {canApplySelectedProfile && selectedProfileId === activeProfileId && t('profileModal.reconnect')}
           </div>
@@ -563,9 +563,9 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
           {/* 音频设置 */}
           <div>
             {isRadioAudioMode && (
-              <Card shadow="none" radius="lg" classNames={{ base: 'border border-divider bg-content1 mb-3' }}>
+              <Card shadow="none" radius="lg" classNames={{ base: 'border border-separator bg-surface mb-3' }}>
                 <CardBody className="p-3">
-                  <div className="flex items-center gap-2 text-primary">
+                  <div className="flex items-center gap-2 text-accent">
                     <Chip size="sm" color="primary" variant="flat">{t('profileModal.icomDefault')}</Chip>
                     <span className="text-sm">{t(editRadioConfig.type === 'tci' ? 'profileModal.tciDefaultDesc' : 'profileModal.icomDefaultDesc', { device: radioAudioDeviceName })}</span>
                   </div>
@@ -618,8 +618,8 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       disableAnimation
       classNames={{
         body: "px-4 sm:px-6 py-4 sm:py-5",
-        header: "border-b border-divider px-4 sm:px-6 py-3 sm:py-4",
-        footer: "border-t border-divider px-4 sm:px-6 py-3 sm:py-4",
+        header: "border-b border-separator px-4 sm:px-6 py-3 sm:py-4",
+        footer: "border-t border-separator px-4 sm:px-6 py-3 sm:py-4",
       }}
     >
       <ModalContent>
@@ -628,7 +628,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
             <h2 className="text-xl font-bold">
               {mode === 'list' ? t('profileModal.titleList') : mode === 'create' ? t('profileModal.titleCreate') : t('profileModal.titleEdit')}
             </h2>
-            <p className="text-sm text-default-500 font-normal mt-1">
+            <p className="text-sm text-muted font-normal mt-1">
               {mode === 'list'
                 ? t('profileModal.subtitleList')
                 : mode === 'create'

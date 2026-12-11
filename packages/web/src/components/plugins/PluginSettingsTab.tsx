@@ -234,7 +234,7 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
         </Tabs>
         <div className="flex min-w-0 items-center gap-2">
           {runtimeLabel && (
-            <span className="truncate rounded-full bg-default-100 px-2 py-0.5 text-[11px] font-medium text-default-600">
+            <span className="truncate rounded-full bg-default px-2 py-0.5 text-[11px] font-medium text-muted">
               {runtimeLabel}
             </span>
           )}
@@ -257,7 +257,7 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
       </div>
 
       <div className={activeView === 'installed' ? '-mx-3 -mt-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4 pt-2 [&>*]:shrink-0' : 'hidden'}>
-        <div className="rounded-medium border border-divider bg-default-50/70 px-3 py-2">
+        <div className="rounded-medium border border-separator bg-default-soft/70 px-3 py-2">
           <div className="grid grid-cols-[max-content_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1.5">
             <DirectoryField
               label={t('plugins.directoryLabel', 'Plugin directory')}
@@ -299,7 +299,7 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
                   : t('plugins.marketExpand', 'Expand')}
                 onPress={() => setDirectoryDetailsOpen((value) => !value)}
               >
-                <FontAwesomeIcon icon={directoryDetailsOpen ? faChevronUp : faChevronDown} className="text-xs text-default-500" />
+                <FontAwesomeIcon icon={directoryDetailsOpen ? faChevronUp : faChevronDown} className="text-xs text-muted" />
               </Button>
             </div>
             {directoryDetailsOpen && (
@@ -321,23 +321,23 @@ export const PluginSettingsTab = forwardRef<PluginSettingsTabRef, PluginSettings
             )}
           </div>
           {directoryDetailsOpen && (
-            <div className="mt-2 flex flex-col gap-1 border-t border-divider pt-2 text-xs leading-5 text-default-500">
+            <div className="mt-2 flex flex-col gap-1 border-t border-separator pt-2 text-xs leading-5 text-muted">
               <p>{runtimeHint}</p>
               {runtimeInfo?.hostPluginDirHint && (
-                <p className="text-default-400">
+                <p className="text-muted/75">
                   {t('plugins.directoryHostHint', {
                     defaultValue: 'Official docker-compose host mapping: {{path}}',
                     path: runtimeInfo.hostPluginDirHint,
                   })}
                 </p>
               )}
-              <p className="text-default-400">
+              <p className="text-muted/75">
                 {t(
                   'plugins.dataDirectoryHint',
                   'Plugin source files stay in the plugin directory, while runtime state and store files are written into the plugin data directory.',
                 )}
               </p>
-              <p className="flex gap-1.5 text-warning-700">
+              <p className="flex gap-1.5 text-warning-soft-foreground">
                 <FontAwesomeIcon icon={faShieldHalved} className="mt-1 shrink-0" />
                 <span>
                   <span className="font-semibold">{t('plugins.manualInstallRiskTitle', 'Manual plugins run locally')}</span>
@@ -402,9 +402,9 @@ const DirectoryField: React.FC<DirectoryFieldProps> = ({
   openLabel,
 }) => (
   <>
-    <span className="whitespace-nowrap text-xs text-default-500">{label}</span>
+    <span className="whitespace-nowrap text-xs text-muted">{label}</span>
     <code
-      className="min-w-0 truncate rounded-sm bg-content1 px-2 py-1 text-xs text-default-700"
+      className="min-w-0 truncate rounded-sm bg-surface px-2 py-1 text-xs text-foreground"
       title={value}
     >
       {value ?? loadingLabel}
@@ -420,7 +420,7 @@ const DirectoryField: React.FC<DirectoryFieldProps> = ({
           isDisabled={!value}
           aria-label={copyLabel}
         >
-          <FontAwesomeIcon icon={copied ? faCheck : faCopy} className="text-xs text-default-500" />
+          <FontAwesomeIcon icon={copied ? faCheck : faCopy} className="text-xs text-muted" />
         </Button>
       </Tooltip>
       {canOpen && (
@@ -434,7 +434,7 @@ const DirectoryField: React.FC<DirectoryFieldProps> = ({
             isDisabled={!value}
             aria-label={openLabel}
           >
-            <FontAwesomeIcon icon={faFolderOpen} className="text-xs text-default-500" />
+            <FontAwesomeIcon icon={faFolderOpen} className="text-xs text-muted" />
           </Button>
         </Tooltip>
       )}

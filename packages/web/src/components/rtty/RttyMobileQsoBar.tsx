@@ -13,7 +13,7 @@ function DupeBadge({ callsign }: { callsign: string }) {
   const status = useWorkedStatus(callsign);
   if (status !== 'dupe') return null;
   return (
-    <span className="shrink-0 rounded-sm bg-warning-100 px-1 text-[10px] font-semibold text-warning-700 dark:bg-warning-500/20 dark:text-warning-400">
+    <span className="shrink-0 rounded-sm bg-warning-soft px-1 text-[10px] font-semibold text-warning-soft-foreground dark:bg-warning/20 dark:text-warning">
       {t('rtty.mobile.dupe', 'DUPE')}
     </span>
   );
@@ -41,7 +41,7 @@ export const RttyMobileQsoBar: React.FC = () => {
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-content1/80 p-1.5 shadow-xs ring-1 ring-default-200/60" data-testid="rtty-mobile-qso-bar">
+    <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-surface/80 p-1.5 shadow-xs ring-1 ring-border/60" data-testid="rtty-mobile-qso-bar">
       <Input
         size="sm"
         variant="flat"
@@ -64,7 +64,7 @@ export const RttyMobileQsoBar: React.FC = () => {
         value={rrst}
         maxLength={3}
         onValueChange={(value) => rttyQsoDraftStore.setRrst(value.slice(0, 3))}
-        startContent={<span className="text-[10px] text-default-400">R</span>}
+        startContent={<span className="text-[10px] text-muted/75">R</span>}
         className="w-[4.5rem] shrink-0"
         classNames={{ input: 'font-mono uppercase', inputWrapper: 'h-9 min-h-9 px-2' }}
       />

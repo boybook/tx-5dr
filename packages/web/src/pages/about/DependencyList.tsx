@@ -52,7 +52,7 @@ export const DependencyList: React.FC = () => {
         <h2 className="text-lg font-semibold text-foreground">
           {t('dependencies.title')}
         </h2>
-        <p className="text-xs text-default-500">{t('dependencies.subtitle')}</p>
+        <p className="text-xs text-muted">{t('dependencies.subtitle')}</p>
       </CardHeader>
       <CardBody className="gap-5 px-6 pb-5">
         {CATEGORY_ORDER.map((cat) => {
@@ -60,7 +60,7 @@ export const DependencyList: React.FC = () => {
           if (!items || items.length === 0) return null;
           return (
             <div key={cat} className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold text-default-700 uppercase tracking-wide">
+              <h3 className="text-sm font-semibold text-foreground uppercase tracking-wide">
                 {t(`dependencies.category.${cat}`)}
               </h3>
               <ul className="flex flex-col gap-1.5">
@@ -75,13 +75,13 @@ export const DependencyList: React.FC = () => {
                         e.preventDefault();
                         openExternal(dep.url);
                       }}
-                      className="text-primary hover:underline cursor-pointer inline-flex items-center gap-1"
+                      className="text-accent hover:underline cursor-pointer inline-flex items-center gap-1"
                     >
                       {dep.name}
                       <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-xs opacity-60" />
                     </a>
                     {dep.version && dep.version !== '—' && (
-                      <span className="text-default-400 text-xs">@{dep.version}</span>
+                      <span className="text-muted/75 text-xs">@{dep.version}</span>
                     )}
                     <Chip
                       size="sm"

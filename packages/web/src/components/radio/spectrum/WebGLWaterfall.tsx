@@ -5087,7 +5087,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               >
                 <div className="px-2 py-1">
                   <div className="text-sm font-semibold">{marker.description}</div>
-                  <div className="text-xs text-default-400">
+                  <div className="text-xs text-muted/75">
                     {`${(marker.frequency / 1_000_000).toFixed(3)} MHz`}
                   </div>
                 </div>
@@ -5154,7 +5154,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               >
                 <div className="px-2 py-1">
                   <div className="text-sm font-semibold">{callsign}</div>
-                  <div className="text-xs text-default-400">
+                  <div className="text-xs text-muted/75">
                     {frequency} Hz
                   </div>
                 </div>
@@ -5197,8 +5197,8 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                 onMouseLeave={() => setHoveredWarningOperatorId(null)}
               >
                 <div className="px-3 py-3 max-w-[240px] space-y-2">
-                  <div className="text-xs font-semibold text-default-900">{tRadio('fakeFrequency.lowPowerTitle')}</div>
-                  <div className="text-xs text-default-500">{tRadio('fakeFrequency.lowPowerHint')}</div>
+                  <div className="text-xs font-semibold text-foreground">{tRadio('fakeFrequency.lowPowerTitle')}</div>
+                  <div className="text-xs text-muted">{tRadio('fakeFrequency.lowPowerHint')}</div>
                   <div className="flex gap-2 justify-end">
                     <Button
                       size="sm"
@@ -5259,7 +5259,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               >
                 <div className="px-2 py-1">
                   <div className="text-sm font-semibold">{callsign}</div>
-                  <div className="text-xs text-default-400">
+                  <div className="text-xs text-muted/75">
                     {frequency.toFixed(0)} Hz
                   </div>
                 </div>
@@ -5284,7 +5284,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
             className="absolute top-0 h-full pointer-events-none"
             style={{ left: `${getFrequencyPosition(localGestureFrequencyOverride.frequency)}%`, transform: 'translateX(-50%)' }}
           >
-            <div className="w-0.5 h-full bg-primary-400/80" />
+            <div className="w-0.5 h-full bg-accent/80" />
           </div>
         )}
       </div>

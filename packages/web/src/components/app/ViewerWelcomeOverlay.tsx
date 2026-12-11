@@ -40,7 +40,7 @@ export function ViewerWelcomeOverlay({ isOpen }: ViewerWelcomeOverlayProps) {
       classNames={{
         body: "px-6 pt-2 pb-4",
         header: "px-6 pt-6 pb-2",
-        footer: "border-t border-divider px-6 py-3",
+        footer: "border-t border-separator px-6 py-3",
       }}
       scrollBehavior="inside"
     >
@@ -59,7 +59,7 @@ export function ViewerWelcomeOverlay({ isOpen }: ViewerWelcomeOverlayProps) {
               </div>
             )}
 
-            <p className="text-default-600 text-sm text-center">
+            <p className="text-muted text-sm text-center">
               {t('settings:profileSetup.viewerWelcomeDesc')}
             </p>
 
@@ -74,7 +74,7 @@ export function ViewerWelcomeOverlay({ isOpen }: ViewerWelcomeOverlayProps) {
             <Button
               variant="light"
               size="sm"
-              className="text-default-400"
+              className="text-muted/75"
               onPress={handleDismiss}
               startContent={<FontAwesomeIcon icon={faEye} className="text-xs" />}
             >

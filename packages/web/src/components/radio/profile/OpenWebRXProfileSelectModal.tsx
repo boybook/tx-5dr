@@ -10,7 +10,7 @@ import {
   SelectItem,
   Alert,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import type {
   OpenWebRXProfileSelectRequest,
@@ -163,7 +163,7 @@ export function OpenWebRXProfileSelectModal() {
           </Alert>
 
           <div className="mt-4">
-            <span className="text-sm text-default-500">
+            <span className="text-sm text-muted">
               {t('settings:openwebrx.profileSelect.targetFrequency')}:
             </span>{' '}
             <span className="font-mono font-semibold">{targetFreqMHz} MHz</span>

@@ -58,7 +58,7 @@ function ErrorItemTitle({ error }: { error: RadioErrorRecord }) {
       <span className="text-sm text-left whitespace-normal break-words leading-snug flex-1 min-w-0">
         {userMessage}
       </span>
-      <span className="text-xs text-default-400 shrink-0">
+      <span className="text-xs text-muted/75 shrink-0">
         {formatTime(error.timestamp)}
       </span>
     </div>
@@ -78,14 +78,14 @@ function ErrorItemDetail({ error }: { error: RadioErrorRecord }) {
 
   return (
     <div className="space-y-2 text-sm">
-      <p><span className="text-default-500">{t('errorHistory.time')}：</span>{formatDateTime(error.timestamp)}</p>
+      <p><span className="text-muted">{t('errorHistory.time')}：</span>{formatDateTime(error.timestamp)}</p>
       <p className="whitespace-pre-wrap break-words">{userMessage}</p>
       {error.code && (
-        <p><span className="text-default-500">{t('errorHistory.code')}：</span><code className="text-xs">{error.code}</code></p>
+        <p><span className="text-muted">{t('errorHistory.code')}：</span><code className="text-xs">{error.code}</code></p>
       )}
       {error.suggestions.length > 0 && (
         <div>
-          <span className="text-default-500">{t('errorHistory.suggestions')}：</span>
+          <span className="text-muted">{t('errorHistory.suggestions')}：</span>
           <ul className="list-disc list-inside ml-2 mt-1 space-y-0.5">
             {error.suggestions.map((s, i) => (
               <li key={i}>{localizeSuggestion(s)}</li>
@@ -95,18 +95,18 @@ function ErrorItemDetail({ error }: { error: RadioErrorRecord }) {
       )}
       {(showTechnicalSection || rawHamlibTrace) && (
         <details>
-          <summary className="text-default-400 cursor-pointer text-xs">
+          <summary className="text-muted/75 cursor-pointer text-xs">
             {t('error.technicalDetails')}
           </summary>
-          <pre className="text-xs bg-default-100 p-2 rounded-sm overflow-auto max-h-48 mt-1 whitespace-pre-wrap break-words">
+          <pre className="text-xs bg-default p-2 rounded-sm overflow-auto max-h-48 mt-1 whitespace-pre-wrap break-words">
             {rawHamlibTrace || error.message}
           </pre>
         </details>
       )}
       {error.stack && (
         <details>
-          <summary className="text-default-400 cursor-pointer text-xs">{t('errorHistory.stack')}</summary>
-          <pre className="text-xs bg-default-100 p-2 rounded-sm overflow-auto max-h-32 mt-1 whitespace-pre-wrap break-words">
+          <summary className="text-muted/75 cursor-pointer text-xs">{t('errorHistory.stack')}</summary>
+          <pre className="text-xs bg-default p-2 rounded-sm overflow-auto max-h-32 mt-1 whitespace-pre-wrap break-words">
             {error.stack}
           </pre>
         </details>
@@ -131,14 +131,14 @@ export const RadioErrorHistoryModal: React.FC<RadioErrorHistoryModalProps> = ({ 
         <ModalHeader className="flex flex-col gap-1">
           {t('errorHistory.title')}
           {errors.length > 0 && (
-            <span className="text-xs text-default-400 font-normal">
+            <span className="text-xs text-muted/75 font-normal">
               {t('errorHistory.count', { count: errors.length })}
             </span>
           )}
         </ModalHeader>
         <ModalBody>
           {errors.length === 0 ? (
-            <p className="text-default-500 text-center py-8">{t('errorHistory.empty')}</p>
+            <p className="text-muted text-center py-8">{t('errorHistory.empty')}</p>
           ) : (
             <Accordion variant="splitted" selectionMode="multiple">
               {errors.map((error) => (

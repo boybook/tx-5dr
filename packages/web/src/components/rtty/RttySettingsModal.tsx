@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import {
   Modal, ModalBody, ModalContent, ModalHeader, Select, SelectItem, Slider, Switch, Input,
 } from '@heroui/react';
@@ -111,7 +111,7 @@ export const RttySettingsModal: React.FC<RttySettingsModalProps> = ({ isOpen, on
         <ModalHeader className="text-base">{t('rtty.settings.title', 'RTTY settings')}</ModalHeader>
         <ModalBody className="gap-4 pb-6">
           <section className="flex flex-col gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-default-500">{t('rtty.settings.signal', 'Signal')}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{t('rtty.settings.signal', 'Signal')}</h3>
             <Select
               size="sm"
               label={t('rtty.settings.profile', 'Speed / shift')}
@@ -167,7 +167,7 @@ export const RttySettingsModal: React.FC<RttySettingsModalProps> = ({ isOpen, on
           </section>
 
           <section className="flex flex-col gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-default-500">{t('rtty.settings.receive', 'Receive')}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{t('rtty.settings.receive', 'Receive')}</h3>
             <Slider
               size="sm"
               label={t('rtty.settings.squelch', 'Squelch')}
@@ -207,11 +207,11 @@ export const RttySettingsModal: React.FC<RttySettingsModalProps> = ({ isOpen, on
               <SelectItem key="usTty">US-TTY</SelectItem>
               <SelectItem key="ita2">ITA2</SelectItem>
             </Select>
-            <div className="flex flex-col gap-2 rounded-lg bg-content2 p-3">
+            <div className="flex flex-col gap-2 rounded-lg bg-surface-secondary p-3">
               <Switch size="sm" isSelected={config.scanner} isDisabled={disabled} onValueChange={(scanner) => save({ scanner })}>
                 {t('rtty.settings.scanner', 'Signal browser')}
               </Switch>
-              <p className="text-[11px] text-default-500">
+              <p className="text-[11px] text-muted">
                 {t('rtty.settings.scannerHint', 'Finds and decodes other RTTY signals across the passband.')}
               </p>
               <Slider
@@ -225,14 +225,14 @@ export const RttySettingsModal: React.FC<RttySettingsModalProps> = ({ isOpen, on
                 onChange={(value) => setScannerChannels(Array.isArray(value) ? value[0]! : value)}
                 onChangeEnd={(value) => save({ scannerChannels: Array.isArray(value) ? value[0]! : value })}
               />
-              <p className="text-[11px] text-default-500">
+              <p className="text-[11px] text-muted">
                 {t('rtty.settings.scannerChannelsHint', 'More signals use more CPU.')}
               </p>
             </div>
           </section>
 
           <section className="flex flex-col gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-default-500">{t('rtty.settings.transmit', 'Transmit')}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{t('rtty.settings.transmit', 'Transmit')}</h3>
             <div className="grid grid-cols-2 gap-3">
               <Select
                 size="sm"

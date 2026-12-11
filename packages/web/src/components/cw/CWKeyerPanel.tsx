@@ -9,7 +9,7 @@ import {
   Chip,
   Switch,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faStop,
@@ -502,7 +502,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
         settingsContent={(
           <div className="flex w-full flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="w-20 shrink-0 text-xs text-default-600">{t('radio:cw.backendTabs', 'CW backend')}</span>
+              <span className="w-20 shrink-0 text-xs text-muted">{t('radio:cw.backendTabs', 'CW backend')}</span>
               <Tabs
                 size="sm"
                 variant="solid"
@@ -537,10 +537,10 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                 />
               </Tabs>
             </div>
-            <div className="flex items-center justify-between gap-3 border-t border-default-200 pt-2">
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-default-700">{t('radio:cw.textInputModeRealtime', 'Realtime typing')}</div>
-                <div className="mt-0.5 text-[11px] leading-4 text-default-500">
+                <div className="text-xs font-medium text-foreground">{t('radio:cw.textInputModeRealtime', 'Realtime typing')}</div>
+                <div className="mt-0.5 text-[11px] leading-4 text-muted">
                   {t('radio:cw.textInputModeDescription', 'Buffered mode sends with Enter; realtime mode queues each typed character immediately.')}
                 </div>
               </div>
@@ -552,7 +552,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
               />
             </div>
             <div className="flex items-center gap-3">
-              <span className="w-20 shrink-0 whitespace-nowrap text-xs text-default-600">{t('radio:cw.wpm', 'WPM')}</span>
+              <span className="w-20 shrink-0 whitespace-nowrap text-xs text-muted">{t('radio:cw.wpm', 'WPM')}</span>
               <Slider
                 size="sm"
                 step={1}
@@ -564,11 +564,11 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                 className="flex-1"
                 aria-label={t('radio:cw.wpm', 'WPM')}
               />
-              <span className="w-10 text-right font-mono text-xs text-default-800">{wpm}</span>
+              <span className="w-10 text-right font-mono text-xs text-foreground">{wpm}</span>
             </div>
-            <div className="border-t border-default-200 pt-2">
+            <div className="border-t border-border pt-2">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-default-700">{t('radio:cw.sidetone', 'Sidetone')}</span>
+                <span className="text-xs font-medium text-foreground">{t('radio:cw.sidetone', 'Sidetone')}</span>
                 <Button
                   size="sm"
                   variant={sidetoneEnabled ? 'solid' : 'flat'}
@@ -582,7 +582,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
               {sidetoneEnabled && (
                 <>
                   <div className="flex items-center gap-3 mb-1.5">
-                    <span className="w-20 shrink-0 text-xs text-default-500">{t('radio:cw.sidetoneFrequency', 'Pitch')}</span>
+                    <span className="w-20 shrink-0 text-xs text-muted">{t('radio:cw.sidetoneFrequency', 'Pitch')}</span>
                     <Slider
                       size="sm"
                       step={10}
@@ -593,10 +593,10 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                       className="flex-1"
                       aria-label={t('radio:cw.sidetoneFrequency', 'Sidetone pitch')}
                     />
-                    <span className="w-12 text-right font-mono text-xs text-default-800">{sidetoneFrequency}Hz</span>
+                    <span className="w-12 text-right font-mono text-xs text-foreground">{sidetoneFrequency}Hz</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="w-20 shrink-0 text-xs text-default-500">{t('radio:cw.sidetoneVolume', 'Volume')}</span>
+                    <span className="w-20 shrink-0 text-xs text-muted">{t('radio:cw.sidetoneVolume', 'Volume')}</span>
                     <Slider
                       size="sm"
                       step={0.05}
@@ -607,7 +607,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                       className="flex-1"
                       aria-label={t('radio:cw.sidetoneVolume', 'Sidetone volume')}
                     />
-                    <span className="w-12 text-right font-mono text-xs text-default-800">{Math.round(sidetoneVolume * 100)}%</span>
+                    <span className="w-12 text-right font-mono text-xs text-foreground">{Math.round(sidetoneVolume * 100)}%</span>
                   </div>
                 </>
               )}
@@ -676,11 +676,11 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
             </div>
 
             {textInputMode === 'buffered' && lastSentText && (
-              <div className={`rounded-lg p-2 transition-colors ${isManualTextPlaying ? 'bg-danger-50 dark:bg-danger-950/20' : 'bg-content2'}`}>
+              <div className={`rounded-lg p-2 transition-colors ${isManualTextPlaying ? 'bg-danger-soft dark:bg-danger-soft/20' : 'bg-surface-secondary'}`}>
                 <Button
                   color={isManualTextPlaying ? 'danger' : 'default'}
                   variant={isManualTextPlaying ? 'solid' : 'flat'}
-                  className={`relative h-12 w-full overflow-hidden rounded-md px-2 transition-colors ${isManualTextPlaying ? '' : 'hover:bg-primary-50 dark:hover:bg-primary-500/10'}`}
+                  className={`relative h-12 w-full overflow-hidden rounded-md px-2 transition-colors ${isManualTextPlaying ? '' : 'hover:bg-accent-soft dark:hover:bg-accent/10'}`}
                   onPress={() => isManualTextPlaying ? handleStopCW() : handleSendText(lastSentText)}
                   isDisabled={isActive && !isManualTextPlaying}
                 >

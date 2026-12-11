@@ -16,13 +16,13 @@ export function OperatorTransmitIssueIndicator({ issue }: { issue: OperatorTrans
 
   const content = (
     <div className="max-w-72 space-y-1 px-1 py-1.5">
-      <div className="text-sm font-semibold text-warning-700 dark:text-warning-500">{title}</div>
-      <div className="text-xs text-default-600">
+      <div className="text-sm font-semibold text-warning-soft-foreground dark:text-warning">{title}</div>
+      <div className="text-xs text-muted">
         {t(`operator.transmitIssue.codes.${issue.code}.description`)}
       </div>
-      <div className="text-xs text-default-500">{t('operator.transmitIssue.retryHint')}</div>
+      <div className="text-xs text-muted">{t('operator.transmitIssue.retryHint')}</div>
       {issue.detail && (
-        <div className="break-words font-mono text-[11px] leading-snug text-default-400">
+        <div className="break-words font-mono text-[11px] leading-snug text-muted/75">
           {issue.detail}
         </div>
       )}
@@ -40,7 +40,7 @@ export function OperatorTransmitIssueIndicator({ issue }: { issue: OperatorTrans
       <button
         type="button"
         aria-label={title}
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-warning-600 outline-hidden transition-colors hover:bg-warning/20 focus-visible:ring-2 focus-visible:ring-warning dark:text-warning-500"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-warning-soft-foreground outline-hidden transition-colors hover:bg-warning/20 focus-visible:ring-2 focus-visible:ring-warning dark:text-warning"
         onClick={(event) => {
           // The card header selects the operator on click; keep this local.
           event.stopPropagation();

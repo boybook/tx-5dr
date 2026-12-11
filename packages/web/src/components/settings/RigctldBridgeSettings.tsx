@@ -329,17 +329,17 @@ export const RigctldBridgeSettings = forwardRef<
       >
         <SettingsBlock>
           {clients.length === 0 ? (
-            <p className="text-xs leading-5 text-default-500">{t('rigctld.noClients')}</p>
+            <p className="text-xs leading-5 text-muted">{t('rigctld.noClients')}</p>
           ) : (
             <ul className="space-y-2 text-xs">
               {clients.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-default-700">{c.peer}</span>
+                  <span className="font-mono text-foreground">{c.peer}</span>
                   <Chip size="sm" variant="flat">
                     {formatDuration(Date.now() - c.connectedAt, t)}
                   </Chip>
                   {c.lastCommand && (
-                    <span className="text-default-500">
+                    <span className="text-muted">
                       {t('rigctld.lastCommand', { command: c.lastCommand })}
                     </span>
                   )}
@@ -352,7 +352,7 @@ export const RigctldBridgeSettings = forwardRef<
 
       <SettingsSection title={t('rigctld.clientSetupTitle')}>
         <SettingsBlock>
-          <ul className="list-disc space-y-1 pl-5 text-xs leading-5 text-default-500">
+          <ul className="list-disc space-y-1 pl-5 text-xs leading-5 text-muted">
             <li>{t('rigctld.clientSetupN1MM')}</li>
             <li>{t('rigctld.clientSetupWsjtx')}</li>
             <li>{t('rigctld.clientSetupDocker')}</li>
@@ -361,7 +361,7 @@ export const RigctldBridgeSettings = forwardRef<
       </SettingsSection>
 
       {!canEdit && (
-        <p className="text-xs text-default-500">{t('rigctld.insufficientPermission')}</p>
+        <p className="text-xs text-muted">{t('rigctld.insufficientPermission')}</p>
       )}
     </SettingsPage>
   );

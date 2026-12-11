@@ -68,10 +68,10 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
 
   if (descriptor.type === 'info') {
     return (
-      <div className="rounded-lg border border-default-200/60 bg-default-50/70 px-3 py-2.5">
-        <div className="text-sm font-medium text-default-700">{label}</div>
+      <div className="rounded-lg border border-border/60 bg-default-soft/70 px-3 py-2.5">
+        <div className="text-sm font-medium text-foreground">{label}</div>
         {description && (
-          <div className="mt-1 whitespace-pre-line text-xs leading-5 text-default-500">{description}</div>
+          <div className="mt-1 whitespace-pre-line text-xs leading-5 text-muted">{description}</div>
         )}
       </div>
     );
@@ -79,8 +79,8 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
 
   if (descriptor.type === 'boolean') {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-default-200/60 bg-content1 px-3 py-2">
-        {renderLabelWithHelp(label, description, 'text-sm text-default-700')}
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-surface px-3 py-2">
+        {renderLabelWithHelp(label, description, 'text-sm text-foreground')}
         <Switch
           size="sm"
           isSelected={!!value}
@@ -163,9 +163,9 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
       };
 
       return (
-        <div className="rounded-lg border border-default-200/70 bg-content1 px-3 py-2.5">
+        <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
           <div className="mb-2">
-            {renderLabelWithHelp(label, description, 'text-sm font-medium text-default-700')}
+            {renderLabelWithHelp(label, description, 'text-sm font-medium text-foreground')}
           </div>
           <Input
             size="sm"
@@ -175,7 +175,7 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
             onValueChange={setOptionSearch}
             variant="bordered"
           />
-          <div className="mt-2 flex items-center justify-between gap-3 text-xs text-default-500">
+          <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted">
             <span>
               {i18n.t('settings:plugins.selectedCount', {
                 count: selectedValues.length,
@@ -188,9 +188,9 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
               </Button>
             )}
           </div>
-          <div className="mt-2 max-h-64 overflow-y-auto rounded-md border border-default-200/70 bg-default-50/40 p-1">
+          <div className="mt-2 max-h-64 overflow-y-auto rounded-md border border-border/70 bg-default-soft/40 p-1">
             {filteredOptions.length === 0 ? (
-              <div className="px-2 py-3 text-center text-xs text-default-400">
+              <div className="px-2 py-3 text-center text-xs text-muted/75">
                 {i18n.t('settings:plugins.noOptions', { defaultValue: 'No options found.' })}
               </div>
             ) : filteredOptions.map((opt) => {
@@ -200,10 +200,10 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                 <button
                   key={opt.value}
                   type="button"
-                  className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-primary-50 text-primary-700' : 'text-default-600 hover:bg-default-100'}`}
+                  className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-accent-soft text-accent-soft-foreground' : 'text-muted hover:bg-default'}`}
                   onClick={() => toggleOption(opt.value)}
                 >
-                  <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border text-[10px] ${selected ? 'border-primary-500 bg-primary-500 text-white' : 'border-default-300 bg-content1'}`}>
+                  <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border text-[10px] ${selected ? 'border-accent bg-accent text-white' : 'border-border-secondary bg-surface'}`}>
                     {selected ? '✓' : ''}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{optionLabel}</span>
@@ -262,8 +262,8 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
     const currentValue = row[field.key] ?? getObjectFieldDefault(field);
     if (field.type === 'boolean') {
       return (
-        <div key={field.key} className="flex items-center justify-between gap-3 rounded-md border border-default-200/60 bg-content1 px-3 py-2">
-          {renderLabelWithHelp(fieldLabel, fieldDescription, 'text-sm text-default-700')}
+        <div key={field.key} className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-surface px-3 py-2">
+          {renderLabelWithHelp(fieldLabel, fieldDescription, 'text-sm text-foreground')}
           <Switch
             size="sm"
             isSelected={Boolean(currentValue)}
@@ -332,9 +332,9 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
     };
 
     return (
-      <div className="rounded-lg border border-default-200/70 bg-content1 px-3 py-2.5">
+      <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
         <div className="mb-2">
-          {renderLabelWithHelp(label, description, 'text-sm font-medium text-default-700')}
+          {renderLabelWithHelp(label, description, 'text-sm font-medium text-foreground')}
         </div>
         <div className={RESPONSIVE_SETTING_GRID_CLASS}>
           {(descriptor.keys ?? []).map((keyDescriptor) => {
@@ -362,10 +362,10 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
               };
 
               return (
-                <div key={keyDescriptor.key} className="rounded-md border border-default-200/70 bg-default-50/40 p-2">
+                <div key={keyDescriptor.key} className="rounded-md border border-border/70 bg-default-soft/40 p-2">
                   <div className="mb-2 flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      {renderLabelWithHelp(keyLabel, keyDescription, 'text-xs font-medium text-default-700')}
+                      {renderLabelWithHelp(keyLabel, keyDescription, 'text-xs font-medium text-foreground')}
                     </div>
                     {selectedValues.length > 0 && (
                       <Button
@@ -389,15 +389,15 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                     }))}
                     variant="bordered"
                   />
-                  <div className="mt-1.5 text-[11px] text-default-500">
+                  <div className="mt-1.5 text-[11px] text-muted">
                     {i18n.t('settings:plugins.selectedCount', {
                       count: selectedValues.length,
                       defaultValue: `${selectedValues.length} selected`,
                     })}
                   </div>
-                  <div className="mt-1.5 max-h-36 overflow-y-auto rounded-md border border-default-200/70 bg-content1 p-1">
+                  <div className="mt-1.5 max-h-36 overflow-y-auto rounded-md border border-border/70 bg-surface p-1">
                     {filteredOptions.length === 0 ? (
-                      <div className="px-2 py-3 text-center text-xs text-default-400">
+                      <div className="px-2 py-3 text-center text-xs text-muted/75">
                         {i18n.t('settings:plugins.noOptions', { defaultValue: 'No options found.' })}
                       </div>
                     ) : filteredOptions.map((opt) => {
@@ -407,10 +407,10 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
                         <button
                           key={opt.value}
                           type="button"
-                          className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-primary-50 text-primary-700' : 'text-default-600 hover:bg-default-100'}`}
+                          className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors ${selected ? 'bg-accent-soft text-accent-soft-foreground' : 'text-muted hover:bg-default'}`}
                           onClick={() => toggleOption(opt.value)}
                         >
-                          <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border text-[10px] ${selected ? 'border-primary-500 bg-primary-500 text-white' : 'border-default-300 bg-content1'}`}>
+                          <span className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border text-[10px] ${selected ? 'border-accent bg-accent text-white' : 'border-border-secondary bg-surface'}`}>
                             {selected ? '✓' : ''}
                           </span>
                           <span className="min-w-0 flex-1 truncate">{optionLabel}</span>
@@ -461,9 +461,9 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
     };
 
     return (
-      <div className="rounded-lg border border-default-200/70 bg-content1 px-3 py-2.5">
+      <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
         <div className="mb-2">
-          {renderLabelWithHelp(label, description, 'text-sm font-medium text-default-700')}
+          {renderLabelWithHelp(label, description, 'text-sm font-medium text-foreground')}
         </div>
         <div className={RESPONSIVE_SETTING_GRID_CLASS}>
           {(descriptor.keys ?? []).map((keyDescriptor) => {
@@ -483,25 +483,25 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
             };
 
             return (
-              <div key={keyDescriptor.key} className="rounded-md border border-default-200/70 bg-default-50/40 p-2">
+              <div key={keyDescriptor.key} className="rounded-md border border-border/70 bg-default-soft/40 p-2">
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    {renderLabelWithHelp(keyLabel, keyDescription, 'text-xs font-medium text-default-700')}
+                    {renderLabelWithHelp(keyLabel, keyDescription, 'text-xs font-medium text-foreground')}
                   </div>
                   <Button size="sm" variant="flat" className="h-7 min-w-0 shrink-0 px-2 text-[11px]" onPress={addRow}>
                     {i18n.t('common:button.add', { defaultValue: 'Add' })}
                   </Button>
                 </div>
                 {rows.length === 0 ? (
-                  <div className="rounded-md border border-dashed border-default-200 px-3 py-4 text-center text-xs text-default-400">
+                  <div className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted/75">
                     {i18n.t('settings:plugins.noItems', { defaultValue: 'No items yet.' })}
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {rows.map((row, index) => (
-                      <div key={String(row.id ?? index)} className="rounded-md border border-default-200/70 bg-content1 p-2">
+                      <div key={String(row.id ?? index)} className="rounded-md border border-border/70 bg-surface p-2">
                         <div className="mb-2 flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-default-500">
+                          <span className="text-xs font-medium text-muted">
                             {i18n.t('settings:plugins.itemNumber', { index: index + 1, defaultValue: `Item ${index + 1}` })}
                           </span>
                           <Button size="sm" color="danger" variant="light" onPress={() => removeRow(index)}>
@@ -545,9 +545,9 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
     };
 
     return (
-      <div className="rounded-lg border border-default-200/70 bg-content1 px-3 py-2.5">
+      <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
         <div className="mb-2">
-          {renderLabelWithHelp(label, description, 'text-sm font-medium text-default-700')}
+          {renderLabelWithHelp(label, description, 'text-sm font-medium text-foreground')}
         </div>
         <div className={RESPONSIVE_SETTING_GRID_CLASS}>
           {(descriptor.keys ?? []).map((keyDescriptor) => {
@@ -557,9 +557,9 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
               : undefined;
             const row = getObjectForKey(keyDescriptor.key);
             return (
-              <div key={keyDescriptor.key} className="rounded-md border border-default-200/70 bg-default-50/40 p-2">
+              <div key={keyDescriptor.key} className="rounded-md border border-border/70 bg-default-soft/40 p-2">
                 <div className="mb-2 min-w-0">
-                  {renderLabelWithHelp(keyLabel, keyDescription, 'text-xs font-medium text-default-700')}
+                  {renderLabelWithHelp(keyLabel, keyDescription, 'text-xs font-medium text-foreground')}
                 </div>
                 <div className="grid gap-2">
                   {objectFields.map((field) => renderObjectField(row, field, (fieldKey, nextValue) =>
@@ -591,25 +591,25 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
     };
 
     return (
-      <div className="rounded-lg border border-default-200/70 bg-content1 px-3 py-2.5">
+      <div className="rounded-lg border border-border/70 bg-surface px-3 py-2.5">
         <div className="mb-2 flex items-center justify-between gap-3">
           <div>
-            {renderLabelWithHelp(label, description, 'text-sm font-medium text-default-700')}
+            {renderLabelWithHelp(label, description, 'text-sm font-medium text-foreground')}
           </div>
           <Button size="sm" variant="flat" onPress={addRow}>
             {i18n.t('common:button.add', { defaultValue: 'Add' })}
           </Button>
         </div>
         {rows.length === 0 ? (
-          <div className="rounded-md border border-dashed border-default-200 px-3 py-4 text-center text-xs text-default-400">
+          <div className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted/75">
             {i18n.t('settings:plugins.noItems', { defaultValue: 'No items yet.' })}
           </div>
         ) : (
           <div className="space-y-2">
             {rows.map((row, index) => (
-              <div key={String(row.id ?? index)} className="rounded-md border border-default-200/70 bg-default-50/50 p-2">
+              <div key={String(row.id ?? index)} className="rounded-md border border-border/70 bg-default-soft/50 p-2">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-default-500">
+                  <span className="text-xs font-medium text-muted">
                     {i18n.t('settings:plugins.itemNumber', { index: index + 1, defaultValue: `Item ${index + 1}` })}
                   </span>
                   <Button size="sm" color="danger" variant="light" onPress={() => removeRow(index)}>

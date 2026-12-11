@@ -343,7 +343,7 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
   return (
     <div className="flex flex-col gap-3">
       {pluginSnapshot.pluginApiVersion && (
-        <div className="text-xs text-default-400">
+        <div className="text-xs text-muted/75">
           {t('plugins.hostPluginApiVersion', 'This TX-5DR bundles Plugin API {{version}}. Plugins declare the version they need with minPluginApiVersion.', {
             version: pluginSnapshot.pluginApiVersion,
           })}
@@ -475,7 +475,7 @@ export const PluginList = forwardRef<PluginListRef, PluginListProps>(({
       )}
 
       {plugins.length === 0 && loadFailures.length === 0 && (
-        <div className="text-sm text-default-400 text-center py-4">
+        <div className="text-sm text-muted/75 text-center py-4">
           {emptyMessage ?? t('plugins.empty', 'No plugins installed yet.')}
         </div>
       )}
@@ -499,7 +499,7 @@ const PluginSectionTitle: React.FC<PluginSectionTitleProps> = ({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="flex items-center gap-1.5 text-xs text-default-400 uppercase tracking-wider">
+    <div className="flex items-center gap-1.5 text-xs text-muted/75 uppercase tracking-wider">
       <span>{label}</span>
       <Popover
         placement="right"
@@ -511,7 +511,7 @@ const PluginSectionTitle: React.FC<PluginSectionTitleProps> = ({
           <button
             type="button"
             aria-label={helpTitle}
-            className="flex h-4 w-4 items-center justify-center rounded-full text-default-400 transition-colors hover:text-default-600"
+            className="flex h-4 w-4 items-center justify-center rounded-full text-muted/75 transition-colors hover:text-muted"
             onMouseEnter={() => setOpen(true)}
             onMouseLeave={() => setOpen(false)}
             onFocus={() => setOpen(true)}
@@ -522,10 +522,10 @@ const PluginSectionTitle: React.FC<PluginSectionTitleProps> = ({
         </PopoverTrigger>
         <PopoverContent className="max-w-64 p-3">
           <div className="space-y-1">
-            <div className="text-xs font-semibold text-default-700 normal-case tracking-normal">
+            <div className="text-xs font-semibold text-foreground normal-case tracking-normal">
               {helpTitle}
             </div>
-            <div className="text-xs text-default-500 normal-case tracking-normal">
+            <div className="text-xs text-muted normal-case tracking-normal">
               {helpDescription}
             </div>
           </div>
@@ -572,16 +572,16 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
       <Card
         shadow="none"
         radius="lg"
-        className={`w-full border bg-content1 transition-colors ${selected ? 'border-primary ring-1 ring-primary' : 'border-divider'}`}
+        className={`w-full border bg-surface transition-colors ${selected ? 'border-accent ring-1 ring-accent' : 'border-separator'}`}
       >
         <CardBody className="py-2 px-3">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => onSelect(plugin)} className="flex flex-1 min-w-0 items-center gap-2 rounded-sm text-left outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
-              <FontAwesomeIcon icon={faPuzzlePiece} className="text-default-400 text-xs" />
+            <button type="button" onClick={() => onSelect(plugin)} className="flex flex-1 min-w-0 items-center gap-2 rounded-sm text-left outline-hidden focus-visible:ring-2 focus-visible:ring-accent">
+              <FontAwesomeIcon icon={faPuzzlePiece} className="text-muted/75 text-xs" />
               <span className="flex-1 min-w-0">
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-medium truncate">{pluginTitle}</span>
-                  <span className="text-xs text-default-400">v{plugin.version}</span>
+                  <span className="text-xs text-muted/75">v{plugin.version}</span>
                   {plugin.isBuiltIn && (
                     <Chip as="span" size="sm" variant="flat" color="primary" className="text-xs h-4">
                       {t('plugins.builtin', 'Built-in')}
@@ -604,7 +604,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, selected, onSele
                   )}
                 </span>
                 {pluginDescription && (
-                  <span className="block text-xs text-default-400 truncate">{pluginDescription}</span>
+                  <span className="block text-xs text-muted/75 truncate">{pluginDescription}</span>
                 )}
               </span>
             </button>

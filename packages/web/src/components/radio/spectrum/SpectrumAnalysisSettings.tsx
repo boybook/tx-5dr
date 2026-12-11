@@ -82,10 +82,10 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
   };
 
   return (
-    <section className="space-y-3 rounded-lg bg-default-100/50 px-2 py-2 dark:bg-default-50/10">
+    <section className="space-y-3 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
       <div>
-        <div className="text-xs font-medium text-default-700">{t('spectrum.analysisPreset')}</div>
-        <div className="text-[11px] leading-tight text-default-400">
+        <div className="text-xs font-medium text-foreground">{t('spectrum.analysisPreset')}</div>
+        <div className="text-[11px] leading-tight text-muted/75">
           {t('spectrum.analysisPresetDescription')}
         </div>
       </div>
@@ -109,7 +109,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
         <Tab key="custom" title={t('spectrum.analysisPresetCustom')} />
       </Tabs>
 
-      <div className="text-[11px] tabular-nums text-default-500">
+      <div className="text-[11px] tabular-nums text-muted">
         {t('spectrum.analysisPresetSummary', {
           interval: customDraft.analysisIntervalMs,
           frameRate: derived.frameRateHz.toFixed(2),
@@ -119,7 +119,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
       </div>
 
       {customEditing && (
-        <div className="space-y-3 rounded-lg bg-default-50/40 px-2 py-2">
+        <div className="space-y-3 rounded-lg bg-default-soft/40 px-2 py-2">
           <Input
             label={t('spectrum.customRefreshInterval')}
             type="number"
@@ -132,7 +132,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
               const next = Math.max(50, Math.min(1000, Math.round(Number(value) || 50)));
                 updateDraft('analysisIntervalMs', next);
             }}
-            endContent={<span className="text-xs text-default-400">ms</span>}
+            endContent={<span className="text-xs text-muted/75">ms</span>}
           />
           <Select
             label={t('spectrum.customFftSize')}
@@ -183,7 +183,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
             {t('spectrum.customBaselineFlatten')}
           </Switch>
 
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-default-50/40 px-2 py-2 text-[11px] text-default-500">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-default-soft/40 px-2 py-2 text-[11px] text-muted">
             <span>{t('spectrum.customTimeWindow')}</span><span className="text-right tabular-nums">{derived.windowMs.toFixed(1)} ms</span>
             <span>{t('spectrum.customResolution')}</span><span className="text-right tabular-nums">{formatResolution(derived.resolutionHz)}</span>
             <span>{t('spectrum.customFrequencyRange')}</span><span className="text-right tabular-nums">0 - {derived.maxFrequencyHz} Hz</span>

@@ -17,7 +17,7 @@ export function SstvCaptureConfirmModal({
       <ModalContent>
         <ModalHeader>{t('interruptReceiveTitle')}</ModalHeader>
         <ModalBody>
-          <p className="text-sm text-default-600">{t('interruptReceiveConfirm')}</p>
+          <p className="text-sm text-muted">{t('interruptReceiveConfirm')}</p>
         </ModalBody>
         <ModalFooter>
           <Button variant="flat" onPress={onCancel}>{t('common:button.cancel')}</Button>

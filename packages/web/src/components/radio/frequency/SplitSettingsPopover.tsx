@@ -48,18 +48,18 @@ export const SplitSettingsPopover: React.FC<{ className?: string }> = ({ classNa
   }, [isInteractive, writeCapability]);
 
   const splitRow = (
-    <div className={`flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 ${!isInteractive ? 'text-default-400' : ''}`}>
+    <div className={`flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 ${!isInteractive ? 'text-muted/75' : ''}`}>
       <div className="min-w-0">
         <div className="flex items-center gap-1">
           <span className="truncate text-sm font-medium">{label}</span>
           {descriptor?.descriptionI18nKey && (
             <Tooltip content={t(descriptor.descriptionI18nKey)} size="sm" placement="top" classNames={{ content: 'max-w-[240px] text-xs' }}>
-              <FontAwesomeIcon icon={faCircleInfo} className="shrink-0 cursor-help text-xs text-default-300" />
+              <FontAwesomeIcon icon={faCircleInfo} className="shrink-0 cursor-help text-xs text-muted/50" />
             </Tooltip>
           )}
         </div>
         {disabledReason && (
-          <div className="truncate text-[11px] text-default-400">{disabledReason}</div>
+          <div className="truncate text-[11px] text-muted/75">{disabledReason}</div>
         )}
       </div>
       <Switch
@@ -80,7 +80,7 @@ export const SplitSettingsPopover: React.FC<{ className?: string }> = ({ classNa
           size="sm"
           variant="light"
           aria-label={t('radio:frequency.splitSettingsAria')}
-          className={`rounded-md text-default-400 ${className ?? 'h-7 min-w-7'}`}
+          className={`rounded-md text-muted/75 ${className ?? 'h-7 min-w-7'}`}
         >
           <FontAwesomeIcon icon={faGear} className="text-xs" />
         </Button>

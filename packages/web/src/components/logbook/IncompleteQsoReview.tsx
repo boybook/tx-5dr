@@ -179,16 +179,16 @@ export default function IncompleteQsoReview({ logBookId, writable, onBack, onRec
       </div>
       {status === 'pending' && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-default-500">{t('review.selected', { count: selected.size })}</span>
+          <span className="text-sm text-muted">{t('review.selected', { count: selected.size })}</span>
           <Button size="sm" color="primary" isDisabled={!writable || selected.size === 0 || busy}
             onPress={() => { void openPreview(); }}>{t('review.preview')}</Button>
           <Button size="sm" variant="flat" isDisabled={!writable || selected.size === 0 || busy}
             onPress={() => { void dismiss(); }}>{t('review.dismiss')}</Button>
         </div>
       )}
-      <div className="overflow-x-auto border border-default-200 rounded-md">
+      <div className="overflow-x-auto border border-border rounded-md">
         <table className="w-full text-sm text-left min-w-[660px]">
-          <thead className="bg-default-100 text-default-600"><tr>
+          <thead className="bg-default text-muted"><tr>
             <th className="p-3 w-10">{status === 'pending' && <Checkbox aria-label={t('review.selectPage')}
               isSelected={items.length > 0 && items.every(item => selected.has(item.id))}
               onValueChange={checked => {
@@ -204,7 +204,7 @@ export default function IncompleteQsoReview({ logBookId, writable, onBack, onRec
             <th className="p-3">{t('review.status')}</th><th className="p-3">{t('review.actions')}</th>
           </tr></thead>
           <tbody>
-            {items.map(item => <tr key={item.id} className="border-t border-default-200 hover:bg-default-50">
+            {items.map(item => <tr key={item.id} className="border-t border-border hover:bg-default-soft">
               <td className="p-3">{status === 'pending' && <Checkbox aria-label={item.callsign}
                 isSelected={selected.has(item.id)} isDisabled={!selected.has(item.id) && selected.size >= 100}
                 onValueChange={checked => {
@@ -230,7 +230,7 @@ export default function IncompleteQsoReview({ logBookId, writable, onBack, onRec
           </tbody>
         </table>
         {loading && <div className="p-6 flex justify-center"><Spinner size="sm" /></div>}
-        {!loading && items.length === 0 && <p className="p-6 text-center text-default-500">{t('review.empty')}</p>}
+        {!loading && items.length === 0 && <p className="p-6 text-center text-muted">{t('review.empty')}</p>}
       </div>
       <div className="flex items-center justify-end gap-2">
         <Button size="sm" isIconOnly variant="flat" title={t('review.previous')} aria-label={t('review.previous')}
@@ -248,11 +248,11 @@ export default function IncompleteQsoReview({ logBookId, writable, onBack, onRec
         <ModalContent><ModalHeader>{detail?.callsign} | {t('review.messages')}</ModalHeader><ModalBody>
           <div className="space-y-1 text-sm font-mono">
             {detail?.messages.map((message, index) => <div key={`${message.slotStartMs}-${index}`}
-              className="grid grid-cols-[6rem_2rem_minmax(0,1fr)] gap-2 border-b border-default-100 py-2">
+              className="grid grid-cols-[6rem_2rem_minmax(0,1fr)] gap-2 border-b border-separator py-2">
               <span>{new Date(message.slotStartMs).toISOString().slice(11, 19)}</span>
-              <span className={message.direction === 'tx' ? 'text-primary' : 'text-success'}>{message.direction.toUpperCase()}</span>
+              <span className={message.direction === 'tx' ? 'text-accent' : 'text-success'}>{message.direction.toUpperCase()}</span>
               <span className="min-w-0"><span className="break-all">{message.text}</span>
-                <span className="block text-xs text-default-500">{t('review.audioOffset')}: {message.audioOffsetHz} Hz
+                <span className="block text-xs text-muted">{t('review.audioOffset')}: {message.audioOffsetHz} Hz
                   {message.snr !== undefined ? ` | ${t('review.snr')}: ${message.snr} dB` : ''}</span>
               </span>
             </div>)}
@@ -262,9 +262,9 @@ export default function IncompleteQsoReview({ logBookId, writable, onBack, onRec
       <Modal isOpen={!!preview} onClose={() => setPreview(null)} size="3xl" scrollBehavior="inside">
         <ModalContent><ModalHeader>{t('review.previewTitle')}</ModalHeader><ModalBody>
           <div className="space-y-2 text-sm">
-            {preview?.map(item => <div key={item.id} className="grid grid-cols-[1fr_auto] gap-2 border-b border-default-100 py-2">
+            {preview?.map(item => <div key={item.id} className="grid grid-cols-[1fr_auto] gap-2 border-b border-separator py-2">
               <div><span className="font-mono font-medium">{item.candidate?.callsign ?? item.id}</span>
-                {item.candidate && <span className="ml-2 text-default-500">{new Date(item.candidate.startTime).toISOString().slice(0, 16)}Z | {item.candidate.mode} | {(item.candidate.frequency / 1e6).toFixed(6)} MHz | {item.candidate.reportSent}/{item.candidate.reportReceived}</span>}
+                {item.candidate && <span className="ml-2 text-muted">{new Date(item.candidate.startTime).toISOString().slice(0, 16)}Z | {item.candidate.mode} | {(item.candidate.frequency / 1e6).toFixed(6)} MHz | {item.candidate.reportSent}/{item.candidate.reportReceived}</span>}
               </div><span className={item.disposition === 'ready' ? 'text-success' : 'text-warning'}>
                 {t(`review.result.${item.disposition}`)}</span>
             </div>)}

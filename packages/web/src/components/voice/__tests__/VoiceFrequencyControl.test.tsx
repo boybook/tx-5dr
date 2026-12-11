@@ -63,7 +63,7 @@ describe('voice mode retry controls', () => {
     mount();
     const button = screen.getByRole('button', { name: 'AM' });
     expect((button as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByRole('button', { name: 'LSB' }).className).toContain('bg-primary');
+    expect(screen.getByRole('button', { name: 'LSB' }).className).toContain('bg-accent');
     fireEvent.click(button);
     await waitFor(() => expect(mocks.setFrequency).toHaveBeenCalledWith(expect.objectContaining({ frequency: 14270000, mode: 'VOICE', radioMode: 'AM' })));
     expect(mocks.setVoiceMode).not.toHaveBeenCalled();
@@ -84,8 +84,8 @@ describe('voice mode retry controls', () => {
     await waitFor(() => expect(mocks.showError).toHaveBeenCalled());
     mocks.core.writeRadioMode = true;
     view.rerender(<HeroUIProvider disableAnimation><VoiceFrequencyControl /></HeroUIProvider>);
-    expect(screen.getByRole('button', { name: 'USB' }).className).toContain('bg-primary');
-    expect(screen.getByRole('button', { name: 'AM' }).className).not.toContain('bg-primary');
+    expect(screen.getByRole('button', { name: 'USB' }).className).toContain('bg-accent');
+    expect(screen.getByRole('button', { name: 'AM' }).className).not.toContain('bg-accent');
   });
 
   it('does not enable mode writes without permission', () => {

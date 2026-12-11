@@ -14,7 +14,7 @@ import {
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faArrowLeft, faCheck, faWifi, faPlug, faBan, faSatelliteDish, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { api } from '@tx5dr/core';
 import type { HamlibConfig, AudioDeviceSettings as AudioDeviceSettingsType, SupportedRig } from '@tx5dr/contracts';
 import { RadioDeviceSettings, type RadioDeviceSettingsRef } from './RadioDeviceSettings';
@@ -199,7 +199,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   // 渲染步骤0：选择类型
   const renderStep0 = () => (
     <div className="space-y-4">
-      <p className="text-default-600">{t('settings:profileSetup.selectTypePrompt')}</p>
+      <p className="text-muted">{t('settings:profileSetup.selectTypePrompt')}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {RADIO_TYPE_OPTIONS.map(option => (
           <Card
@@ -209,17 +209,17 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
             shadow="none"
             radius="lg"
             classNames={{
-              base: 'border border-divider bg-content1 hover:border-primary transition-colors'
+              base: 'border border-separator bg-surface hover:border-accent transition-colors'
             }}
           >
             <CardBody className="p-4">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-primary-50 flex items-center justify-center shrink-0">
-                  <FontAwesomeIcon icon={option.icon} className="text-primary text-lg" />
+                <div className="w-10 h-10 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                  <FontAwesomeIcon icon={option.icon} className="text-accent text-lg" />
                 </div>
                 <div>
-                  <h4 className="font-semibold text-default-900">{option.title}</h4>
-                  <p className="text-xs text-default-500 mt-0.5">{option.description}</p>
+                  <h4 className="font-semibold text-foreground">{option.title}</h4>
+                  <p className="text-xs text-muted mt-0.5">{option.description}</p>
                 </div>
               </div>
             </CardBody>
@@ -255,7 +255,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   // 渲染步骤3：命名
   const renderStep3 = () => (
     <div className="space-y-4 py-4">
-      <p className="text-default-600">{t('settings:profileSetup.namePrompt')}</p>
+      <p className="text-muted">{t('settings:profileSetup.namePrompt')}</p>
       <Input
         label={t('settings:profileSetup.nameLabel')}
         placeholder={getDefaultName()}
@@ -263,7 +263,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
         onChange={e => setProfileName(e.target.value)}
         size="lg"
       />
-      <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
+      <div className="text-xs text-muted/75 bg-default-soft p-3 rounded-lg">
         <p>{t('settings:profileSetup.defaultNameHint', { name: getDefaultName() })}</p>
       </div>
     </div>
@@ -283,14 +283,14 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
       classNames={{
         body: "px-4 sm:px-6 pt-3 sm:pt-4 pb-5 sm:pb-6",
         header: "px-4 sm:px-6 pt-5 sm:pt-6 pb-3 sm:pb-4",
-        footer: "border-t border-divider px-4 sm:px-6 py-3 sm:py-4",
+        footer: "border-t border-separator px-4 sm:px-6 py-3 sm:py-4",
       }}
     >
       <ModalContent>
         <ModalHeader>
           <div className="w-full">
             <h2 className="text-xl font-bold">{t('settings:profileSetup.welcome')}</h2>
-            <p className="text-sm text-default-500 font-normal mt-1">
+            <p className="text-sm text-muted font-normal mt-1">
               {step === 0 ? t('settings:profileSetup.welcomeDesc') : stepTitles[step]}
             </p>
             <Progress

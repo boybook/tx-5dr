@@ -73,13 +73,13 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
     >
       <PopoverTrigger>
         <div
-          className="bg-content1 dark:bg-content2 rounded-md px-2 md:px-3 h-6 flex shrink-0 items-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
+          className="bg-surface dark:bg-surface-secondary rounded-md px-2 md:px-3 h-6 flex shrink-0 items-center gap-1 md:gap-2 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
           aria-label={t('common:remoteAccess.title')}
           title={t('common:remoteAccess.title')}
         >
-          <FontAwesomeIcon icon={faGlobe} className="text-default-400 text-xs" />
+          <FontAwesomeIcon icon={faGlobe} className="text-muted/75 text-xs" />
           {clientCount > 1 && (
-            <div className="text-xs font-mono text-default-500">
+            <div className="text-xs font-mono text-muted">
               {clientCount}
             </div>
           )}
@@ -88,7 +88,7 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
       <PopoverContent>
         <div className="w-72 p-3">
           <div className="mb-2 flex items-center justify-between gap-3">
-            <h4 className="text-sm font-semibold text-default-800">
+            <h4 className="text-sm font-semibold text-foreground">
               {t('common:remoteAccess.title')}
             </h4>
             {preset && (
@@ -100,49 +100,49 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
 
           {isLocal ? (
             <div className="space-y-3">
-              <div className="rounded-xl bg-default-50 px-3 py-3">
-                <p className="text-sm font-medium text-default-800">{t('common:remoteAccess.localTitle')}</p>
-                <p className="mt-1 text-xs leading-5 text-default-500">{t('common:remoteAccess.localDescription')}</p>
+              <div className="rounded-xl bg-default-soft px-3 py-3">
+                <p className="text-sm font-medium text-foreground">{t('common:remoteAccess.localTitle')}</p>
+                <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.localDescription')}</p>
               </div>
 
               <div className="grid gap-2">
                 <button
                   type="button"
-                  className="rounded-xl border border-primary-200 bg-primary-50/70 p-3 text-left transition hover:border-primary-400 dark:bg-primary-500/10"
+                  className="rounded-xl border border-accent/30 bg-accent-soft/70 p-3 text-left transition hover:border-accent/60 dark:bg-accent/10"
                   onClick={() => openAccessSettings('lan')}
                 >
-                  <div className="flex items-center gap-2 text-sm font-medium text-primary-700 dark:text-primary-300">
+                  <div className="flex items-center gap-2 text-sm font-medium text-accent-soft-foreground dark:text-accent">
                     <FontAwesomeIcon icon={faHouseLaptop} />
                     {t('common:remoteAccess.enableLan')}
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-default-500">{t('common:remoteAccess.enableLanDesc')}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.enableLanDesc')}</p>
                 </button>
                 <button
                   type="button"
-                  className="rounded-xl border border-divider bg-content1 p-3 text-left transition hover:border-warning-400"
+                  className="rounded-xl border border-separator bg-surface p-3 text-left transition hover:border-warning/60"
                   onClick={() => openAccessSettings('public')}
                 >
-                  <div className="flex items-center gap-2 text-sm font-medium text-default-800">
-                    <FontAwesomeIcon icon={faShieldHalved} className="text-warning-500" />
+                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <FontAwesomeIcon icon={faShieldHalved} className="text-warning" />
                     {t('common:remoteAccess.configurePublic')}
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-default-500">{t('common:remoteAccess.configurePublicDesc')}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">{t('common:remoteAccess.configurePublicDesc')}</p>
                 </button>
               </div>
 
-              <p className="text-[11px] leading-4 text-default-400">{t('common:remoteAccess.saveInSettingsHint')}</p>
+              <p className="text-[11px] leading-4 text-muted/75">{t('common:remoteAccess.saveInSettingsHint')}</p>
             </div>
           ) : networkInfo && networkInfo.addresses.length > 0 ? (
             <>
-              <p className="text-xs text-default-500 mb-2">
+              <p className="text-xs text-muted mb-2">
                 {t('common:remoteAccess.description')}
               </p>
 
               {/* 地址列表 */}
               <div className="space-y-1.5 mb-3">
                 {networkInfo.addresses.map((addr) => (
-                  <div key={addr.ip} className="flex items-center gap-1.5 bg-default-100 rounded-md px-2 py-1.5">
-                    <code className="flex-1 text-xs text-default-700 truncate">{addr.url}</code>
+                  <div key={addr.ip} className="flex items-center gap-1.5 bg-default rounded-md px-2 py-1.5">
+                    <code className="flex-1 text-xs text-foreground truncate">{addr.url}</code>
                     <Button
                       size="sm"
                       variant="light"
@@ -153,7 +153,7 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
                     >
                       <FontAwesomeIcon
                         icon={copiedUrl === addr.url ? faCheck : faCopy}
-                        className={copiedUrl === addr.url ? 'text-success text-xs' : 'text-default-400 text-xs'}
+                        className={copiedUrl === addr.url ? 'text-success text-xs' : 'text-muted/75 text-xs'}
                       />
                     </Button>
                   </div>
@@ -166,7 +166,7 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
                   <div className="bg-white p-2 rounded-md">
                     <QRCodeSVG value={primaryUrl} size={120} />
                   </div>
-                  <span className="text-xs text-default-400">
+                  <span className="text-xs text-muted/75">
                     {t('common:remoteAccess.scanToAccess')}
                   </span>
                 </div>
@@ -176,7 +176,7 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
               {clientCount > 1 && (
                 <>
                   <Divider className="my-2" />
-                  <p className="text-xs text-default-400 text-center">
+                  <p className="text-xs text-muted/75 text-center">
                     {t('common:remoteAccess.clientCount', { count: clientCount })}
                   </p>
                 </>
@@ -186,8 +186,8 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
                   <Divider className="my-3" />
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-medium text-default-700">{t('common:remoteAccess.publicViewer')}</p>
-                      <p className="text-[11px] text-default-400">{settings.allowPublicViewing ? t('common:remoteAccess.publicOn') : t('common:remoteAccess.loginRequired')}</p>
+                      <p className="text-xs font-medium text-foreground">{t('common:remoteAccess.publicViewer')}</p>
+                      <p className="text-[11px] text-muted/75">{settings.allowPublicViewing ? t('common:remoteAccess.publicOn') : t('common:remoteAccess.loginRequired')}</p>
                     </div>
                     <Chip size="sm" variant="flat" color={settings.allowPublicViewing ? 'warning' : 'success'}>
                       {settings.allowPublicViewing ? t('common:remoteAccess.enabled') : t('common:remoteAccess.disabled')}
@@ -201,13 +201,13 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
             </>
           ) : networkInfo ? (
             <div className="space-y-3">
-              <p className="text-xs text-default-400">{t('common:remoteAccess.sameNetworkHint')}</p>
+              <p className="text-xs text-muted/75">{t('common:remoteAccess.sameNetworkHint')}</p>
               <Button fullWidth size="sm" variant="flat" onPress={() => openAccessSettings()}>
                 {t('common:remoteAccess.manageSettings')}
               </Button>
             </div>
           ) : (
-            <p className="text-xs text-default-400">
+            <p className="text-xs text-muted/75">
               {t('common:status.loading')}
             </p>
           )}

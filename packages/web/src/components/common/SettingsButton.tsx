@@ -31,9 +31,9 @@ export function SettingsButton() {
       aria-label={t('action.openSettings')}
       className="relative"
     >
-      <FontAwesomeIcon icon={faCog} className="text-default-400 text-sm" />
+      <FontAwesomeIcon icon={faCog} className="text-muted/75 text-sm" />
       {isUnreadUpdateAvailable && (
-        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-danger-500 ring-2 ring-content1" />
+        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-danger ring-2 ring-surface" />
       )}
     </Button>
   );

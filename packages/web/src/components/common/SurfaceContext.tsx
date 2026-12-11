@@ -24,5 +24,5 @@ export function useSurface(): Surface {
 
 /** Card class names for the current surface: bordered on a panel, plain on a page. */
 export function useSurfaceCardClassNames(): { base?: string } {
-  return useSurface() === 'panel' ? { base: 'border border-divider bg-content1' } : {};
+  return useSurface() === 'panel' ? { base: 'border border-separator bg-surface' } : {};
 }

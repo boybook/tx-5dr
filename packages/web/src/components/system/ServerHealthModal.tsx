@@ -52,9 +52,9 @@ function Sparkline({
   height = 52,
   warnThreshold,
   criticalThreshold,
-  color = 'hsl(var(--heroui-primary))',
-  warnColor = 'hsl(var(--heroui-warning))',
-  criticalColor = 'hsl(var(--heroui-danger))',
+  color = 'var(--accent)',
+  warnColor = 'var(--warning)',
+  criticalColor = 'var(--danger)',
   timestamps,
   formatValue,
   valueMin,
@@ -189,7 +189,7 @@ function Sparkline({
             }}
           >
             {timestamps?.[hoveredIndex] && (
-              <div className="text-default-300 mb-0.5">{formatTimestamp(timestamps[hoveredIndex])}</div>
+              <div className="text-muted/50 mb-0.5">{formatTimestamp(timestamps[hoveredIndex])}</div>
             )}
             {computedSeries.map((s) => (
               <div key={`tip-${s.label}`} className="flex items-center gap-1.5">
@@ -197,7 +197,7 @@ function Sparkline({
                   className="inline-block rounded-full shrink-0"
                   style={{ width: 6, height: 6, backgroundColor: s.color }}
                 />
-                <span className="text-default-300">{s.label}</span>
+                <span className="text-muted/50">{s.label}</span>
                 <span className="font-mono font-semibold ml-1">
                   {s.formatValue
                     ? s.formatValue(s.values[hoveredIndex])
@@ -294,7 +294,7 @@ function Sparkline({
           }}
         >
           {timestamps?.[hoveredIndex] && (
-            <div className="text-default-300">{formatTimestamp(timestamps[hoveredIndex])}</div>
+            <div className="text-muted/50">{formatTimestamp(timestamps[hoveredIndex])}</div>
           )}
           <div className="font-mono font-semibold">
             {formatValue ? formatValue(values[hoveredIndex]) : values[hoveredIndex].toFixed(2)}
@@ -338,11 +338,11 @@ function MetricCard({
   sparkSeries,
 }: MetricCardProps) {
   return (
-    <div className="bg-content2 rounded-xl p-4 flex flex-col gap-3">
-      <div className="text-xs font-semibold text-default-500 uppercase tracking-wider">{title}</div>
+    <div className="bg-surface-secondary rounded-xl p-4 flex flex-col gap-3">
+      <div className="text-xs font-semibold text-muted uppercase tracking-wider">{title}</div>
       <div className="flex items-end justify-between gap-2">
         <div>
-          <div className="text-xs text-default-400">{primaryLabel}</div>
+          <div className="text-xs text-muted/75">{primaryLabel}</div>
           <div className="text-2xl font-mono font-semibold text-foreground leading-tight">{primaryValue}</div>
         </div>
       </div>
@@ -361,18 +361,18 @@ function MetricCard({
         <div className="flex flex-col gap-1.5 mt-1">
           {rows.map((row) => (
             <div key={row.label} className="flex items-center justify-between gap-2">
-              <span className="text-xs text-default-500 w-20 shrink-0">{row.label}</span>
+              <span className="text-xs text-muted w-20 shrink-0">{row.label}</span>
               {row.barPercent !== undefined ? (
-                <div className="flex-1 h-1.5 rounded-full bg-default-200 overflow-hidden">
+                <div className="flex-1 h-1.5 rounded-full bg-default-hover overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-default-400 transition-all"
+                    className="h-full rounded-full bg-muted transition-all"
                     style={{ width: `${Math.min(row.barPercent, 100)}%` }}
                   />
                 </div>
               ) : (
                 <div className="flex-1" />
               )}
-              <span className="text-xs font-mono text-default-600 text-right w-20">{row.value}</span>
+              <span className="text-xs font-mono text-muted text-right w-20">{row.value}</span>
             </div>
           ))}
         </div>
@@ -549,8 +549,8 @@ function formatGenericWorkerJob(worker: GenericWorkerPoolWorker): string {
 function CpuDetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="text-xs text-default-500">{label}</span>
-      <span className="text-xs font-mono text-default-700">{value}</span>
+      <span className="text-xs text-muted">{label}</span>
+      <span className="text-xs font-mono text-foreground">{value}</span>
     </div>
   );
 }
@@ -571,7 +571,7 @@ function CpuLoadValue({ snapshot }: { snapshot: ProcessSnapshot }) {
         <span
           role="button"
           tabIndex={0}
-          className="inline-flex cursor-help rounded-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="inline-flex cursor-help rounded-sm outline-hidden focus-visible:ring-2 focus-visible:ring-accent/40"
           onMouseEnter={() => setIsOpen(true)}
           onMouseLeave={() => setIsOpen(false)}
           onFocus={() => setIsOpen(true)}
@@ -582,7 +582,7 @@ function CpuLoadValue({ snapshot }: { snapshot: ProcessSnapshot }) {
       </PopoverTrigger>
       <PopoverContent className="w-72 p-3">
         <div className="flex w-full flex-col gap-2">
-          <div className="text-xs font-semibold text-default-600 uppercase tracking-wider">
+          <div className="text-xs font-semibold text-muted uppercase tracking-wider">
             {t('serverHealth.cpuFullData')}
           </div>
           <CpuDetailRow
@@ -605,7 +605,7 @@ function CpuLoadValue({ snapshot }: { snapshot: ProcessSnapshot }) {
             label={t('serverHealth.availableCapacity')}
             value={formatOptionalPercent(snapshot.cpu.capacity)}
           />
-          <div className="my-1 h-px bg-default-200" />
+          <div className="my-1 h-px bg-default-hover" />
           <CpuDetailRow
             label={t('serverHealth.hostCpuTotal')}
             value={formatOptionalPercent(snapshot.hostCpu?.totalUsage)}
@@ -659,9 +659,9 @@ function WorkerPoolsCard({
         : 'default';
 
   return (
-    <div className="bg-content2 rounded-xl p-4 flex flex-col gap-3">
+    <div className="bg-surface-secondary rounded-xl p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-xs font-semibold text-default-500 uppercase tracking-wider">
+        <div className="text-xs font-semibold text-muted uppercase tracking-wider">
           {t('serverHealth.workerPools')}
         </div>
         <div className="flex items-center gap-2">
@@ -676,19 +676,19 @@ function WorkerPoolsCard({
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workers')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workers')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">{totalReady}/{totalDesired}</div>
         </div>
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workerRss')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workerRss')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">{formatBytes(totalRss)}</div>
         </div>
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workerCpuPercent')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workerCpuPercent')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">{workerPoolMachineCpuPercent(snapshot).toFixed(1)}%</div>
         </div>
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workerQueue')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workerQueue')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">{totalPending}/{totalActive}</div>
         </div>
       </div>
@@ -708,36 +708,36 @@ function WorkerPoolsCard({
           const visibleWorkers = pool.workers.slice(0, 3);
           const hiddenCount = Math.max(pool.workers.length - visibleWorkers.length, 0);
           return (
-            <div key={pool.id} className="rounded-lg bg-content1 px-3 py-2">
+            <div key={pool.id} className="rounded-lg bg-surface px-3 py-2">
               <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 truncate text-xs font-semibold text-default-700">{pool.id}</div>
+                <div className="min-w-0 truncate text-xs font-semibold text-foreground">{pool.id}</div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Chip size="sm" color={status === 'ready' ? 'success' : status === 'degraded' ? 'warning' : status === 'unavailable' ? 'danger' : 'default'} variant="flat" className="h-5 text-[10px]">
                     {t(`serverHealth.workerPoolStatus.${status}`)}
                   </Chip>
-                  <span className="text-xs font-mono text-default-500">
+                  <span className="text-xs font-mono text-muted">
                     {(pool.summary.readyCount ?? 0)}/{pool.summary.desiredWorkers ?? pool.summary.workerCount ?? pool.workers.length}
                   </span>
                 </div>
               </div>
               {pool.summary.lastError && (
-                <div className="mt-2 rounded-md border border-warning-200 bg-warning-50 px-2 py-1.5 text-xs text-warning-700">
+                <div className="mt-2 rounded-md border border-warning/30 bg-warning-soft px-2 py-1.5 text-xs text-warning-soft-foreground">
                   <span className="font-medium">{t('serverHealth.workerLastError')}</span>
                   <span className="ml-1 font-mono break-all">{pool.summary.lastError}</span>
                 </div>
               )}
               <div className="mt-2 flex flex-col gap-1.5">
                 {visibleWorkers.length === 0 ? (
-                  <div className="text-xs text-default-500">{t('serverHealth.workerNoTelemetry')}</div>
+                  <div className="text-xs text-muted">{t('serverHealth.workerNoTelemetry')}</div>
                 ) : visibleWorkers.map((worker, index) => {
                   const workerId = worker.workerId ?? worker.id ?? index + 1;
                   const isStale = typeof worker.lastSeenAt === 'number' && snapshot.timestamp - worker.lastSeenAt > 5000;
                   return (
-                    <div key={String(workerId)} className="flex items-center justify-between gap-3 rounded-md bg-content2 px-2 py-1.5">
+                    <div key={String(workerId)} className="flex items-center justify-between gap-3 rounded-md bg-surface-secondary px-2 py-1.5">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono text-default-700">#{workerId}</span>
-                          <span className="text-xs text-default-400">pid {worker.pid ?? '—'}</span>
+                          <span className="text-xs font-mono text-foreground">#{workerId}</span>
+                          <span className="text-xs text-muted/75">pid {worker.pid ?? '—'}</span>
                           <Chip size="sm" color={worker.busy ? 'primary' : 'default'} variant="flat" className="h-5 text-[10px]">
                             {worker.busy ? t('serverHealth.workerBusy') : t('serverHealth.workerIdle')}
                           </Chip>
@@ -747,17 +747,17 @@ function WorkerPoolsCard({
                             </Chip>
                           )}
                         </div>
-                        <div className="mt-1 truncate text-xs text-default-500">{formatGenericWorkerJob(worker)}</div>
+                        <div className="mt-1 truncate text-xs text-muted">{formatGenericWorkerJob(worker)}</div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className="text-xs font-mono text-default-700">{formatDecodeWorkerCpuPercent(worker.cpu?.total, snapshot)}</div>
-                        <div className="text-xs font-mono text-default-500">{formatBytes(worker.memory?.rss ?? 0)}</div>
+                        <div className="text-xs font-mono text-foreground">{formatDecodeWorkerCpuPercent(worker.cpu?.total, snapshot)}</div>
+                        <div className="text-xs font-mono text-muted">{formatBytes(worker.memory?.rss ?? 0)}</div>
                       </div>
                     </div>
                   );
                 })}
                 {hiddenCount > 0 && (
-                  <div className="text-xs text-default-400 px-1">{t('serverHealth.moreWorkers', { count: hiddenCount })}</div>
+                  <div className="text-xs text-muted/75 px-1">{t('serverHealth.moreWorkers', { count: hiddenCount })}</div>
                 )}
               </div>
             </div>
@@ -786,9 +786,9 @@ function RttyTelemetryCard({ snapshot }: { snapshot: ProcessSnapshot }) {
     [t('serverHealth.rtty.txSessions'), `${tx.sessions} · ${tx.errors}`],
   ];
   return (
-    <div className="bg-content2 rounded-xl p-4 flex flex-col gap-3">
+    <div className="bg-surface-secondary rounded-xl p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-xs font-semibold text-default-500 uppercase tracking-wider">
+        <div className="text-xs font-semibold text-muted uppercase tracking-wider">
           {t('serverHealth.rtty.title')}
         </div>
         <Chip size="sm" color={stateColor} variant="flat" className="text-xs">
@@ -796,7 +796,7 @@ function RttyTelemetryCard({ snapshot }: { snapshot: ProcessSnapshot }) {
         </Chip>
       </div>
       {tx.lastError && (
-        <div className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-warning-700">
+        <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
           <div className="font-medium">{t('serverHealth.rtty.lastTxError')}</div>
           <div className="mt-1 font-mono break-all">{tx.lastError}</div>
         </div>
@@ -804,7 +804,7 @@ function RttyTelemetryCard({ snapshot }: { snapshot: ProcessSnapshot }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {items.map(([label, value]) => (
           <div key={label}>
-            <div className="text-xs text-default-400">{label}</div>
+            <div className="text-xs text-muted/75">{label}</div>
             <div className="text-sm font-mono font-semibold text-foreground">{value}</div>
           </div>
         ))}
@@ -841,9 +841,9 @@ function DecodeWorkersCard({
     : 'default';
 
   return (
-    <div className="bg-content2 rounded-xl p-4 flex flex-col gap-3">
+    <div className="bg-surface-secondary rounded-xl p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-xs font-semibold text-default-500 uppercase tracking-wider">
+        <div className="text-xs font-semibold text-muted uppercase tracking-wider">
           {t('serverHealth.decodeWorkers')}
         </div>
         <div className="flex items-center gap-2">
@@ -857,30 +857,30 @@ function DecodeWorkersCard({
       </div>
 
       {summary.lastError && (
-        <div className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-warning-700">
+        <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
           <div className="font-medium">{t('serverHealth.workerLastError')}</div>
           <div className="mt-1 font-mono break-all">{summary.lastError}</div>
-          <div className="mt-1 text-warning-600">{t('serverHealth.workerCheckLogs')}</div>
+          <div className="mt-1 text-warning-soft-foreground">{t('serverHealth.workerCheckLogs')}</div>
         </div>
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workers')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workers')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">
             {summary.readyCount}/{summary.desiredWorkers ?? summary.workerCount}
           </div>
         </div>
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workerRss')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workerRss')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">{formatBytes(summary.totalRss)}</div>
         </div>
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workerCpuPercent')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workerCpuPercent')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">{formatDecodeWorkerCpuPercent(summary.totalCpu, snapshot)}</div>
         </div>
         <div>
-          <div className="text-xs text-default-400">{t('serverHealth.workerQueue')}</div>
+          <div className="text-xs text-muted/75">{t('serverHealth.workerQueue')}</div>
           <div className="text-lg font-mono font-semibold text-foreground">
             {summary.pendingJobs}/{summary.activeJobs}
           </div>
@@ -898,7 +898,7 @@ function DecodeWorkersCard({
 
       <div className="flex flex-col gap-1.5">
         {visibleWorkers.length === 0 && (
-          <div className="rounded-lg bg-content1 px-3 py-2 text-xs text-default-500">
+          <div className="rounded-lg bg-surface px-3 py-2 text-xs text-muted">
             {t(status === 'stopped' ? 'serverHealth.workerStoppedNoTelemetry' : 'serverHealth.workerNoTelemetry')}
           </div>
         )}
@@ -907,12 +907,12 @@ function DecodeWorkersCard({
           return (
             <div
               key={worker.workerId}
-              className="flex items-center justify-between gap-3 rounded-lg bg-content1 px-3 py-2"
+              className="flex items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-default-700">#{worker.workerId}</span>
-                  <span className="text-xs text-default-400">pid {worker.pid ?? '—'}</span>
+                  <span className="text-xs font-mono text-foreground">#{worker.workerId}</span>
+                  <span className="text-xs text-muted/75">pid {worker.pid ?? '—'}</span>
                   <Chip size="sm" color={worker.busy ? 'primary' : 'default'} variant="flat" className="h-5 text-[10px]">
                     {worker.busy ? t('serverHealth.workerBusy') : t('serverHealth.workerIdle')}
                   </Chip>
@@ -922,19 +922,19 @@ function DecodeWorkersCard({
                     </Chip>
                   )}
                 </div>
-                <div className="mt-1 truncate text-xs text-default-500">
+                <div className="mt-1 truncate text-xs text-muted">
                   {formatWorkerJob(worker)}
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <div className="text-xs font-mono text-default-700">{formatDecodeWorkerCpuPercent(worker.cpu.total, snapshot)}</div>
-                <div className="text-xs font-mono text-default-500">{formatBytes(worker.memory.rss)}</div>
+                <div className="text-xs font-mono text-foreground">{formatDecodeWorkerCpuPercent(worker.cpu.total, snapshot)}</div>
+                <div className="text-xs font-mono text-muted">{formatBytes(worker.memory.rss)}</div>
               </div>
             </div>
           );
         })}
         {hiddenCount > 0 && (
-          <div className="text-xs text-default-400 px-1">
+          <div className="text-xs text-muted/75 px-1">
             {t('serverHealth.moreWorkers', { count: hiddenCount })}
           </div>
         )}
@@ -1057,7 +1057,7 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
                 {statusLabel}
               </Chip>
               {latest && (
-                <span className="text-xs text-default-400 font-mono">
+                <span className="text-xs text-muted/75 font-mono">
                   {t('serverHealth.uptime')}: {formatUptime(latest.uptimeSeconds)}
                 </span>
               )}
@@ -1067,7 +1067,7 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
 
         <ModalBody className="pb-6">
           {!latest ? (
-            <div className="text-center text-default-400 text-sm py-8">
+            <div className="text-center text-muted/75 text-sm py-8">
               {t('serverHealth.noData')}
             </div>
           ) : (
@@ -1084,13 +1084,13 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
                   sparkSeries={[
                     {
                       values: memValues.length > 0 ? memValues : [0],
-                      color: 'hsl(var(--heroui-primary))',
+                      color: 'var(--accent)',
                       label: t('serverHealth.heapUsed'),
                       formatValue: (v) => `${v.toFixed(0)} MB`,
                     },
                     {
                       values: rssValues.length > 0 ? rssValues : [0],
-                      color: 'hsl(var(--heroui-secondary))',
+                      color: 'var(--color-violet-500)',
                       label: t('serverHealth.rss'),
                       formatValue: (v) => `${v.toFixed(0)} MB`,
                     },
@@ -1135,22 +1135,22 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
               </div>
 
               {/* Event Loop - full width */}
-              <div className="bg-content2 rounded-xl p-4 flex flex-col gap-3">
-                <div className="text-xs font-semibold text-default-500 uppercase tracking-wider">{t('serverHealth.eventLoop')}</div>
+              <div className="bg-surface-secondary rounded-xl p-4 flex flex-col gap-3">
+                <div className="text-xs font-semibold text-muted uppercase tracking-wider">{t('serverHealth.eventLoop')}</div>
                 <div className="flex items-end gap-6">
                   <div>
-                    <div className="text-xs text-default-400">{t('serverHealth.p99')}</div>
+                    <div className="text-xs text-muted/75">{t('serverHealth.p99')}</div>
                     <div className="text-2xl font-mono font-semibold text-foreground leading-tight">
                       {safeFixed(latest.eventLoop.p99, 1)} ms
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-default-400">{t('serverHealth.p50')}</div>
-                    <div className="text-lg font-mono text-default-600">{safeFixed(latest.eventLoop.p50, 1)} ms</div>
+                    <div className="text-xs text-muted/75">{t('serverHealth.p50')}</div>
+                    <div className="text-lg font-mono text-muted">{safeFixed(latest.eventLoop.p50, 1)} ms</div>
                   </div>
                   <div>
-                    <div className="text-xs text-default-400">{t('serverHealth.mean')}</div>
-                    <div className="text-lg font-mono text-default-600">{safeFixed(latest.eventLoop.mean, 1)} ms</div>
+                    <div className="text-xs text-muted/75">{t('serverHealth.mean')}</div>
+                    <div className="text-lg font-mono text-muted">{safeFixed(latest.eventLoop.mean, 1)} ms</div>
                   </div>
                 </div>
                 <Sparkline
@@ -1180,9 +1180,9 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
               <RttyTelemetryCard snapshot={latest} />
 
               {unsupportedCoreCapabilities.length > 0 && (
-                <div className="bg-content2 rounded-xl p-4 flex flex-col gap-3">
+                <div className="bg-surface-secondary rounded-xl p-4 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="text-xs font-semibold text-default-500 uppercase tracking-wider">
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">
                       {t('serverHealth.coreCapabilityDiagnosticsTitle')}
                     </div>
                     <Chip
@@ -1199,7 +1199,7 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
                     {unsupportedCoreCapabilities.map((diagnostic) => (
                       <details
                         key={`${diagnostic.capability}-${diagnostic.recordedAt}`}
-                        className="group rounded-lg border border-default-200 bg-content1 px-3 py-2"
+                        className="group rounded-lg border border-border bg-surface px-3 py-2"
                       >
                         <summary className="list-none cursor-pointer">
                           <div className="flex items-start justify-between gap-3">
@@ -1212,23 +1212,23 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
                                   {capabilityLabelMap[diagnostic.capability]}
                                 </span>
                               </div>
-                              <div className="mt-1 text-xs text-default-500">
+                              <div className="mt-1 text-xs text-muted">
                                 {t('serverHealth.recordedAt')}: {new Date(diagnostic.recordedAt).toLocaleString()}
                               </div>
-                              <div className="mt-2 text-sm text-default-700 break-words">
+                              <div className="mt-2 text-sm text-foreground break-words">
                                 {diagnostic.message}
                               </div>
                             </div>
-                            <span className="mt-0.5 text-xs text-default-400 group-open:rotate-90 transition-transform">
+                            <span className="mt-0.5 text-xs text-muted/75 group-open:rotate-90 transition-transform">
                               &gt;
                             </span>
                           </div>
                         </summary>
-                        <div className="mt-3 border-t border-default-200 pt-3">
-                          <div className="text-xs text-default-500 mb-1">
+                        <div className="mt-3 border-t border-border pt-3">
+                          <div className="text-xs text-muted mb-1">
                             {t('serverHealth.stackTrace')}
                           </div>
-                          <pre className="text-xs leading-5 whitespace-pre-wrap break-all text-default-700 bg-default-100 rounded-md p-3 overflow-x-auto">
+                          <pre className="text-xs leading-5 whitespace-pre-wrap break-all text-foreground bg-default rounded-md p-3 overflow-x-auto">
                             {diagnostic.stack}
                           </pre>
                         </div>

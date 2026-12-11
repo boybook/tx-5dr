@@ -106,7 +106,7 @@ export function AuthLoginForm({
           onKeyDown={handleTokenKeyDown}
           isDisabled={state.loginLoading}
           autoFocus={autoFocus}
-          startContent={<FontAwesomeIcon icon={faKey} className="text-default-400" />}
+          startContent={<FontAwesomeIcon icon={faKey} className="text-muted/75" />}
           variant={inputVariant}
         />
       ) : (
@@ -122,7 +122,7 @@ export function AuthLoginForm({
             }}
             isDisabled={state.loginLoading}
             autoFocus={autoFocus}
-            startContent={<FontAwesomeIcon icon={faUser} className="text-default-400" />}
+            startContent={<FontAwesomeIcon icon={faUser} className="text-muted/75" />}
             variant={inputVariant}
           />
           <Input
@@ -137,7 +137,7 @@ export function AuthLoginForm({
             }}
             onKeyDown={handlePasswordKeyDown}
             isDisabled={state.loginLoading}
-            startContent={<FontAwesomeIcon icon={faLock} className="text-default-400" />}
+            startContent={<FontAwesomeIcon icon={faLock} className="text-muted/75" />}
             variant={inputVariant}
           />
         </>

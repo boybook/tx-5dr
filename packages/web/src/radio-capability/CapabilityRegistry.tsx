@@ -70,10 +70,10 @@ export const CapabilityControl = memo(function CapabilityControl({ descriptor, s
       <Component key={`${environment.scope}:${controlEditingKey(descriptor)}`} capabilityId={descriptor.id} descriptor={descriptor}
         state={environment.connected ? submission.displayState : undefined} interactive={interactive} scope={environment.scope} onWrite={submission.write} draftEditor={draftEditor} showSliderInput={showSliderInput}
         showInlineLabel={showInlineLabel} tooltipContent={inCard ? undefined : summary} />
-      {!inCard && descriptor.target?.scope === 'global' && <span className="text-[11px] text-default-500">{t('radio:capability.panel.targetGlobal')}</span>}
-      {inCard ? feedback && <span className="cap-feedback text-default-500" role="status">{feedback}</span> : <>
-        {(state?.availability === 'unavailable' || state?.lastError) && <span className="text-warning-600 text-[11px]" aria-label={reason ?? state.lastError}>{t('radio:capability.quick.unavailable')}</span>}
-        {submission.error && !state?.lastError && <span className="text-warning-600 text-[11px]">{t('radio:capability.quick.unconfirmed')}</span>}
+      {!inCard && descriptor.target?.scope === 'global' && <span className="text-[11px] text-muted">{t('radio:capability.panel.targetGlobal')}</span>}
+      {inCard ? feedback && <span className="cap-feedback text-muted" role="status">{feedback}</span> : <>
+        {(state?.availability === 'unavailable' || state?.lastError) && <span className="text-warning-soft-foreground text-[11px]" aria-label={reason ?? state.lastError}>{t('radio:capability.quick.unavailable')}</span>}
+        {submission.error && !state?.lastError && <span className="text-warning-soft-foreground text-[11px]">{t('radio:capability.quick.unconfirmed')}</span>}
       </>}
     </span>;
   // Numeric controls separate the slider value tooltip from capability details.

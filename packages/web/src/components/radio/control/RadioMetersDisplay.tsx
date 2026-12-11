@@ -161,12 +161,12 @@ const Meter: React.FC<MeterProps> = ({
       <div className="mb-1 flex items-center justify-between">
         <span className={`text-xs font-semibold ${
           alert
-            ? 'text-danger dark:text-danger-400'
+            ? 'text-danger dark:text-danger'
             : isWarning
-            ? 'text-warning dark:text-warning-400'
+            ? 'text-warning dark:text-warning'
             : isTimeout
-            ? 'text-default-400 dark:text-default-500'
-            : 'text-default-700 dark:text-default-300'
+            ? 'text-muted/75 dark:text-muted'
+            : 'text-foreground dark:text-muted/50'
         }`}>
           {label}
         </span>
@@ -176,8 +176,8 @@ const Meter: React.FC<MeterProps> = ({
             : isWarning
             ? 'text-warning font-semibold'
             : isTimeout
-            ? 'text-default-400 dark:text-default-500'
-            : 'text-default-600 dark:text-default-400'
+            ? 'text-muted/75 dark:text-muted'
+            : 'text-muted dark:text-muted/75'
         }`}>
           {(isTimeout || !readingAvailable) ? '--' : (renderDisplayValue ? renderDisplayValue() : <>{displayValue}{showUnit ? unit : ''}</>)}
         </span>
@@ -190,7 +190,7 @@ const Meter: React.FC<MeterProps> = ({
         aria-label={label}
         classNames={{
           base: 'max-w-full',
-          track: 'bg-default-200 dark:bg-default-100',
+          track: 'bg-default-hover dark:bg-default',
           indicator: alert ? 'animate-pulse' : '',
         }}
       />
@@ -325,8 +325,8 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
       className={[
         'w-full overflow-visible border transition-colors',
         isAlcOverLimit
-          ? 'bg-danger-50 border-danger/60 dark:bg-danger-500/15 dark:border-danger-400/60'
-          : 'bg-default-50 border-default-200 dark:bg-default-100/50 dark:border-default-100',
+          ? 'bg-danger-soft border-danger/60 dark:bg-danger/15'
+          : 'bg-default-soft border-border dark:bg-default/50 dark:border-separator',
         className,
       ].filter(Boolean).join(' ')}
       classNames={{ base: 'overflow-visible' }}
@@ -388,7 +388,7 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
         {showAlc && (() => {
           const alcMeter = (
             <div className="flex-1 min-w-0">
-              <div className={`rounded-md transition-colors ${isAlcOverLimit ? 'bg-danger-100/80 dark:bg-danger-500/10' : ''}`}>
+              <div className={`rounded-md transition-colors ${isAlcOverLimit ? 'bg-danger-soft/80 dark:bg-danger/10' : ''}`}>
                 <Meter
                   label="ALC"
                   value={buffered.alc.value?.percent ?? null}
@@ -436,7 +436,7 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
                         </Tooltip>
                       )}
                     </div>
-                    <div className="text-xs leading-relaxed text-default-600 dark:text-default-300">
+                    <div className="text-xs leading-relaxed text-muted dark:text-muted/50">
                       {t(alcUsesDbfs ? 'alcWarning.descriptionDbfs' : 'alcWarning.description')}
                     </div>
                   </div>
@@ -450,7 +450,7 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
                     className="w-full"
                     sliderClassName="w-full"
                   />
-                  <div className="text-[11px] text-default-400">
+                  <div className="text-[11px] text-muted/75">
                     {t('alcWarning.dismissHint')}
                   </div>
                 </div>
@@ -471,7 +471,7 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
       <ModalContent>
         <ModalHeader>{t('alcWarning.suppressConfirmTitle')}</ModalHeader>
         <ModalBody>
-          <p className="text-sm text-default-700 dark:text-default-300">
+          <p className="text-sm text-foreground dark:text-muted/50">
             {t('alcWarning.suppressConfirmDescription')}
           </p>
         </ModalBody>

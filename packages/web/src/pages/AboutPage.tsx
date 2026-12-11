@@ -57,7 +57,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
   }, [isEmbedded]);
 
   return (
-    <div className={`${isEmbedded ? 'min-h-full' : 'min-h-screen'} ${onPanel ? 'bg-transparent' : 'bg-default-100'} text-foreground`}>
+    <div className={`${isEmbedded ? 'min-h-full' : 'min-h-screen'} ${onPanel ? 'bg-transparent' : 'bg-default'} text-foreground`}>
       {showMacTitlebar && (
         <div
           className="fixed top-0 left-0 right-0 z-50 flex"
@@ -87,7 +87,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
         <Card shadow="none" classNames={cardClassNames}>
           <CardBody className="gap-3 px-6 py-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-default-500">{t('author')}</span>
+              <span className="text-sm text-muted">{t('author')}</span>
               <Button
                 size="sm"
                 variant="light"
@@ -99,7 +99,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
             </div>
             <Divider />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-default-500">{t('license')}</span>
+              <span className="text-sm text-muted">{t('license')}</span>
               <Button
                 size="sm"
                 variant="light"
@@ -109,7 +109,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
                 GPL-3.0
               </Button>
             </div>
-            <p className="text-xs text-default-400 leading-relaxed">{t('licenseNote')}</p>
+            <p className="text-xs text-muted/75 leading-relaxed">{t('licenseNote')}</p>
             <Divider />
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -145,7 +145,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
 
         <SponsorList />
 
-        <p className="text-center text-xs text-default-400 pt-2 pb-4">
+        <p className="text-center text-xs text-muted/75 pt-2 pb-4">
           © {year} {t('authorCallsign')} · GPL-3.0 · {t('version')} {displayVersion}
           {isNightly && ' · Nightly'}
           {packaged && buildInfo && ` · ${buildInfo.commitShort}`}

@@ -30,10 +30,10 @@ export const TciSpectrumSettingsPanel: React.FC<TciSpectrumSettingsProps> = ({
   const commit = () => onChange(draft);
 
   return (
-    <div className="space-y-3 rounded-lg bg-default-100/50 px-2 py-2 dark:bg-default-50/10">
+    <div className="space-y-3 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
       <div>
-        <div className="text-sm font-medium text-default-700">{t('spectrum.tciSettings.title')}</div>
-        <div className="text-[11px] leading-tight text-default-400">{t('spectrum.tciSettings.description')}</div>
+        <div className="text-sm font-medium text-foreground">{t('spectrum.tciSettings.title')}</div>
+        <div className="text-[11px] leading-tight text-muted/75">{t('spectrum.tciSettings.description')}</div>
       </div>
       <Slider
         label={t('spectrum.tciSettings.fftSize')}

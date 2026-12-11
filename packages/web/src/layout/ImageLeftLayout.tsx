@@ -104,7 +104,7 @@ export function ImageLeftLayout() {
                 aria-label="Github"
                 className="hidden md:inline-flex"
               >
-                <FontAwesomeIcon icon={faGithub} className="text-sm text-default-400" />
+                <FontAwesomeIcon icon={faGithub} className="text-sm text-muted/75" />
               </Button>
             </div>
           )}

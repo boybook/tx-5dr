@@ -291,7 +291,7 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
   }, [applyTxFrequency]);
 
   return (
-    <Card className="relative w-full shrink-0 bg-default-50 dark:bg-default-100/50 border border-default-200 dark:border-default-100" shadow="none">
+    <Card className="relative w-full shrink-0 bg-default-soft dark:bg-default/50 border border-border dark:border-separator" shadow="none">
       <div className="absolute right-1 top-1 z-10">
         <SplitSettingsPopover className="h-6 min-w-6" />
       </div>
@@ -300,11 +300,11 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
           <SplitFrequencyLayout>
             {/* RX */}
             <div className={SPLIT_FREQUENCY_ROW_CLASS}>
-              <span className="mr-2 text-[11px] font-semibold text-success-500">{t('frequency.rxLabel')}</span>
+              <span className="mr-2 text-[11px] font-semibold text-success">{t('frequency.rxLabel')}</span>
               <div className="flex flex-none items-center justify-center">
                 {frequencyDigits.map((entry, i) => {
                   if (entry.isSeparator) {
-                    return <span key={`rx-sep-${i}`} className="mx-0.5 select-none text-2xl text-default-400">.</span>;
+                    return <span key={`rx-sep-${i}`} className="mx-0.5 select-none text-2xl text-muted/75">.</span>;
                   }
                   return (
                     <FrequencyDigit
@@ -322,15 +322,15 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
                   );
                 })}
               </div>
-              <span className="ml-2 flex-none self-center text-[11px] font-semibold text-default-400">{t('frequency.mhz')}</span>
+              <span className="ml-2 flex-none self-center text-[11px] font-semibold text-muted/75">{t('frequency.mhz')}</span>
             </div>
             {/* TX */}
             <div className={SPLIT_FREQUENCY_ROW_CLASS}>
-              <span className="mr-2 text-[11px] font-semibold text-danger-500">{t('frequency.txLabel')}</span>
+              <span className="mr-2 text-[11px] font-semibold text-danger">{t('frequency.txLabel')}</span>
               <div className="flex flex-none items-center justify-center">
                 {canEditSplitTxFrequency ? txFrequencyDigits.map((entry, i) => {
                   if (entry.isSeparator) {
-                    return <span key={`tx-sep-${i}`} className="mx-0.5 select-none text-2xl text-default-400">.</span>;
+                    return <span key={`tx-sep-${i}`} className="mx-0.5 select-none text-2xl text-muted/75">.</span>;
                   }
                   return (
                     <FrequencyDigit
@@ -347,23 +347,23 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
                     />
                   );
                 }) : (
-                  <span className="font-mono text-xl font-semibold tracking-wide text-default-400 select-none">
+                  <span className="font-mono text-xl font-semibold tracking-wide text-muted/75 select-none">
                     {t('frequency.txPending')}
                   </span>
                 )}
               </div>
-              <span className="ml-2 flex-none self-center text-[11px] font-semibold text-default-400">{t('frequency.mhz')}</span>
+              <span className="ml-2 flex-none self-center text-[11px] font-semibold text-muted/75">{t('frequency.mhz')}</span>
             </div>
           </SplitFrequencyLayout>
         ) : (
           <div className="flex items-center justify-center font-mono font-bold text-foreground">
             <div className="min-w-0 shrink overflow-hidden flex justify-end" aria-hidden="true">
-              <span className="mr-2 translate-y-1 text-[11px] font-semibold text-default-400 invisible">{t('frequency.mhz')}</span>
+              <span className="mr-2 translate-y-1 text-[11px] font-semibold text-muted/75 invisible">{t('frequency.mhz')}</span>
             </div>
             <div className="flex flex-none items-center justify-center">
               {frequencyDigits.map((entry, i) => {
                 if (entry.isSeparator) {
-                  return <span key={`sep-${i}`} className="mx-0.5 select-none text-2xl text-default-400">.</span>;
+                  return <span key={`sep-${i}`} className="mx-0.5 select-none text-2xl text-muted/75">.</span>;
                 }
                 return (
                   <FrequencyDigit
@@ -381,7 +381,7 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
                 );
               })}
             </div>
-            <span className="ml-2 flex-none self-center translate-y-1 text-[11px] font-semibold text-default-400">{t('frequency.mhz')}</span>
+            <span className="ml-2 flex-none self-center translate-y-1 text-[11px] font-semibold text-muted/75">{t('frequency.mhz')}</span>
           </div>
         )}
       </CardBody>

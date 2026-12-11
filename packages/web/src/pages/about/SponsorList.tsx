@@ -41,16 +41,16 @@ export const SponsorList: React.FC = () => {
     <Card shadow="none">
       <CardHeader className="flex flex-col items-start gap-1 px-6 pt-5 pb-2">
         <h2 className="text-lg font-semibold text-foreground">{t('sponsors.title')}</h2>
-        <p className="text-xs text-default-500">{t('sponsors.subtitle')}</p>
+        <p className="text-xs text-muted">{t('sponsors.subtitle')}</p>
       </CardHeader>
       <CardBody className="gap-5 px-6 pb-5">
         {loading && (
-          <p className="text-sm text-default-500">{t('loading')}</p>
+          <p className="text-sm text-muted">{t('loading')}</p>
         )}
 
         {isEmpty && (
           <div className="flex flex-col items-center gap-3 py-6">
-            <p className="text-sm text-default-500">{t('sponsors.empty')}</p>
+            <p className="text-sm text-muted">{t('sponsors.empty')}</p>
             <Button
               color="primary"
               variant="flat"
@@ -67,7 +67,7 @@ export const SponsorList: React.FC = () => {
           if (!items || items.length === 0) return null;
           return (
             <div key={tier} className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold text-default-700 uppercase tracking-wide">
+              <h3 className="text-sm font-semibold text-foreground uppercase tracking-wide">
                 {t(`sponsors.tier.${tier}`)}
               </h3>
               <ul className="flex flex-col gap-3">
@@ -104,12 +104,12 @@ export const SponsorList: React.FC = () => {
                             {sponsor.amount}
                           </Chip>
                         )}
-                        <span className="text-xs text-default-400">
+                        <span className="text-xs text-muted/75">
                           {t('sponsors.since', { date: sponsor.since })}
                         </span>
                       </div>
                       {sponsor.message && (
-                        <p className="text-sm text-default-500 mt-1 italic">
+                        <p className="text-sm text-muted mt-1 italic">
                           “{sponsor.message}”
                         </p>
                       )}

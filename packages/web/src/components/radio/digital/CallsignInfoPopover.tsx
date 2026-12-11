@@ -141,14 +141,14 @@ function SnrSparkline({ values, timestamps }: { values: number[]; timestamps: st
           {/* Area fill */}
           <path
             d={`M${pts[0]} L${pts.join(' L')} L100,${SPARKLINE_HEIGHT - SPARKLINE_PAD_BOTTOM} L0,${SPARKLINE_HEIGHT - SPARKLINE_PAD_BOTTOM} Z`}
-            fill="hsl(var(--heroui-primary))"
+            fill="var(--accent)"
             fillOpacity={0.12}
           />
           {/* Line */}
           <polyline
             points={pts.join(' ')}
             fill="none"
-            stroke="hsl(var(--heroui-primary))"
+            stroke="var(--accent)"
             strokeWidth="1.5"
             vectorEffect="non-scaling-stroke"
           />
@@ -170,7 +170,7 @@ function SnrSparkline({ values, timestamps }: { values: number[]; timestamps: st
               top: `${hoveredYPct}%`,
               transform: 'translate(-50%, -50%)',
               width: 7, height: 7, borderRadius: '50%',
-              backgroundColor: 'hsl(var(--heroui-primary))',
+              backgroundColor: 'var(--accent)',
             }}
           />
         )}
@@ -180,7 +180,7 @@ function SnrSparkline({ values, timestamps }: { values: number[]; timestamps: st
             className="absolute bottom-full mb-1 pointer-events-none z-50 bg-black/80 text-white text-[10px] rounded-sm px-1.5 py-0.5 whitespace-nowrap"
             style={{ left: `${hoveredXPct}%`, transform: `translateX(${tooltipTranslate})` }}
           >
-            <span className="text-default-300">{timestamps[hoveredIndex]}</span>
+            <span className="text-muted/50">{timestamps[hoveredIndex]}</span>
             {' '}
             <span className="font-medium">{values[hoveredIndex]} dB</span>
           </div>
@@ -273,7 +273,7 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
           <QrzCallsignLink callsign={callsign} size="sm" className="shrink-0" />
         </span>
         {countryName && (
-          <span className="flex items-center gap-1 text-xs text-default-500">
+          <span className="flex items-center gap-1 text-xs text-muted">
             <FlagDisplay flag={flag} countryCode={countryCode} />
             {countryName}
           </span>
@@ -281,14 +281,14 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
       </div>
 
       {/* Grid + DXCC + Distance/Bearing */}
-      <div className="flex items-center justify-between mt-1.5 text-xs text-default-500">
+      <div className="flex items-center justify-between mt-1.5 text-xs text-muted">
         <span>
           {t('callsignPopover.grid')}: {grid || t('callsignPopover.noGrid')}
-          {dxccEntity && <span className="ml-1.5 text-default-400">{dxccEntity}</span>}
+          {dxccEntity && <span className="ml-1.5 text-muted/75">{dxccEntity}</span>}
         </span>
         {gridPath !== null && (
           <span
-            className="text-default-400"
+            className="text-muted/75"
             title={`${t('callsignPopover.distance')}: ${gridPath.distanceKm.toLocaleString()} km · ${t('callsignPopover.bearing')}: ${gridPath.bearingDegrees}°`}
           >
             {gridPath.distanceKm.toLocaleString()} km · {gridPath.bearingDegrees}°
@@ -296,21 +296,21 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
         )}
       </div>
       {grid && (
-        <div className="mt-1 text-xs text-default-400">
+        <div className="mt-1 text-xs text-muted/75">
           {t('callsignPopover.gridLocation')}: {gridLocationText || t('callsignPopover.gridLocationUnknown')}
-          <span className="ml-1 text-default-300">
+          <span className="ml-1 text-muted/50">
             ({t(gridIsCurrentMessage ? 'callsignPopover.gridLocationCurrent' : 'callsignPopover.gridLocationRecent')})
           </span>
           {gridLocation?.status === 'conflict' && (
             <span className="ml-1 text-warning">{t('callsignPopover.gridLocationConflict')}</span>
           )}
           {gridLocation?.status === 'ambiguous' && (
-            <span className="ml-1 text-default-300">{t('callsignPopover.gridLocationAmbiguous')}</span>
+            <span className="ml-1 text-muted/50">{t('callsignPopover.gridLocationAmbiguous')}</span>
           )}
         </div>
       )}
       {subdivisionText && (
-        <div className="mt-1 text-xs text-default-400">
+        <div className="mt-1 text-xs text-muted/75">
           {t('callsignPopover.subdivision')}: {subdivisionText}
         </div>
       )}
@@ -320,8 +320,8 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
         <>
           <Divider className="my-2" />
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-default-500">{t('callsignPopover.signal')}</span>
-            <span className="text-default-400">
+            <span className="text-muted">{t('callsignPopover.signal')}</span>
+            <span className="text-muted/75">
               {t('callsignPopover.avg')}: {avgSnr} dB
               {lastSnr !== null && <span className="ml-2">{t('callsignPopover.last')}: {lastSnr} dB</span>}
             </span>
@@ -335,14 +335,14 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
         <>
           <Divider className="my-2" />
           <div className="flex items-center justify-between text-xs">
-            <span className="text-default-500">{t('callsignPopover.signal')}</span>
-            <span className="text-default-400">{snrValues[0]} dB</span>
+            <span className="text-muted">{t('callsignPopover.signal')}</span>
+            <span className="text-muted/75">{snrValues[0]} dB</span>
           </div>
         </>
       )}
 
       {/* Footer: Seen count */}
-      <div className="flex items-center justify-end gap-1 text-[10px] text-default-400 mt-1.5">
+      <div className="flex items-center justify-end gap-1 text-[10px] text-muted/75 mt-1.5">
         {loading && <Spinner size="sm" className="scale-75" />}
         <span>{t('callsignPopover.seenTimes', { count: tracking.snrHistory.length })}</span>
       </div>

@@ -50,10 +50,10 @@ function WorkedHint({ callsign }: { callsign: string }) {
   const status = useWorkedStatus(callsign);
   if (!status) return null;
   const style = status === 'dupe'
-    ? { icon: faTriangleExclamation, className: 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400' }
+    ? { icon: faTriangleExclamation, className: 'bg-warning-soft text-warning-soft-foreground dark:bg-warning/15 dark:text-warning' }
     : status === 'worked'
-      ? { icon: faCircleInfo, className: 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300' }
-      : { icon: faCircleCheck, className: 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400' };
+      ? { icon: faCircleInfo, className: 'bg-accent-soft text-accent-soft-foreground dark:bg-accent/15 dark:text-accent' }
+      : { icon: faCircleCheck, className: 'bg-success-soft text-success-soft-foreground dark:bg-success/15 dark:text-success' };
   const text = status === 'dupe'
     ? t('rtty.qso.workedDupe', '{{callsign}}: dupe, already worked on this band in RTTY', { callsign })
     : status === 'worked'
@@ -82,9 +82,9 @@ function CallsignStatus({ hidden }: { hidden: boolean }) {
 function ShortcutHints() {
   const { t } = useTranslation('radio');
   const keys = rttyShortcutLabels();
-  const kbd = 'rounded-sm border border-default-300 bg-default-100 px-1 font-mono text-[10px] text-default-600';
+  const kbd = 'rounded-sm border border-border-secondary bg-default px-1 font-mono text-[10px] text-muted';
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-default-400 [@media(pointer:coarse)]:hidden" data-testid="rtty-shortcut-hints">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted/75 [@media(pointer:coarse)]:hidden" data-testid="rtty-shortcut-hints">
       <span><kbd className={kbd}>{keys.grab}</kbd> {t('rtty.flow.grabHint', 'grab the latest received callsign')}</span>
       <span><kbd className={kbd}>↵</kbd> {t('rtty.flow.esmHint', 'in Callsign: send exchange, then TU and log')}</span>
       <span><kbd className={kbd}>{keys.log}</kbd> {t('rtty.flow.logHint', 'log QSO')}</span>

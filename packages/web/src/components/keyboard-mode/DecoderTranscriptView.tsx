@@ -79,7 +79,7 @@ export function DecoderTranscriptView({
   return (
     <div className="mt-3">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-default-500">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-muted">
           {labels.title}
         </span>
         <div className="flex items-center gap-1">
@@ -116,15 +116,15 @@ export function DecoderTranscriptView({
         role="textbox"
         aria-multiline="true"
         aria-readonly="true"
-        className="h-16 overflow-y-auto rounded-lg bg-content2 px-2.5 py-2 font-mono text-sm leading-6 text-foreground whitespace-pre-wrap break-words outline-hidden"
+        className="h-16 overflow-y-auto rounded-lg bg-surface-secondary px-2.5 py-2 font-mono text-sm leading-6 text-foreground whitespace-pre-wrap break-words outline-hidden"
       >
         {hasTranscript ? (
           <>
             {confirmedText && <span>{confirmedText}</span>}
-            {renderedPendingText && <span className="text-default-400 opacity-80">{renderedPendingText}</span>}
+            {renderedPendingText && <span className="text-muted/75 opacity-80">{renderedPendingText}</span>}
           </>
         ) : (
-          <span className="text-default-400">{labels.empty}</span>
+          <span className="text-muted/75">{labels.empty}</span>
         )}
       </div>
     </div>

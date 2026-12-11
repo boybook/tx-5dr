@@ -26,7 +26,7 @@ import {
   faShieldHalved,
   faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import type {
   PluginMarketCatalogResponse,
   PluginMarketListing,
@@ -360,7 +360,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
       variant="flat"
       classNames={{ base: 'w-full min-w-0 p-0', list: 'min-w-0 gap-0' }}
       itemClasses={{
-        base: 'w-full min-w-0 rounded-none px-3 py-2 data-[hover=true]:bg-default-100 data-[selectable=true]:focus:bg-default-100 data-[selected=true]:bg-primary-50 data-[selected=true]:text-foreground',
+        base: 'w-full min-w-0 rounded-none px-3 py-2 data-[hover=true]:bg-default data-[selectable=true]:focus:bg-default data-[selected=true]:bg-accent-soft data-[selected=true]:text-foreground',
         wrapper: 'w-full min-w-0',
         title: 'w-full min-w-0 whitespace-normal',
         selectedIcon: 'hidden',
@@ -373,12 +373,12 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
           <ListboxItem key={item.listing.name} textValue={`${itemTitle} ${item.listing.name}`}>
             <div className="flex min-w-0 flex-col gap-0.5">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-default-800">{itemTitle}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{itemTitle}</span>
                 {pendingAction
                   ? <Spinner size="sm" className="shrink-0" />
                   : <MarketplaceStatusChip item={item} compact />}
               </div>
-              <p className="line-clamp-2 break-words text-xs leading-[18px] text-default-500">
+              <p className="line-clamp-2 break-words text-xs leading-[18px] text-muted">
                 {getMarketplaceEntryDescription(item.listing)}
               </p>
             </div>
@@ -399,11 +399,11 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h4 className="text-lg font-semibold leading-7 text-default-900">{selectedTitle}</h4>
-                <span className="text-sm text-default-400">{item.displayVersion.version}</span>
+                <h4 className="text-lg font-semibold leading-7 text-foreground">{selectedTitle}</h4>
+                <span className="text-sm text-muted/75">{item.displayVersion.version}</span>
                 <MarketplaceStatusChip item={item} />
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-default-400">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted/75">
                 <span>{listing.name}</span>
                 {listing.author && <span>{listing.author}</span>}
                 {repositoryUrl && (
@@ -468,7 +468,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
             )}
           </div>
 
-          <p className="text-sm leading-6 text-default-600">{selectedDescription}</p>
+          <p className="text-sm leading-6 text-muted">{selectedDescription}</p>
 
           {item.installedPlugin && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -479,7 +479,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                   isDisabled={!isAdmin || selectedTogglePending}
                   onValueChange={(value) => { void handleToggleEnabled(item.installedPlugin!, value); }}
                 >
-                  <span className="text-sm text-default-700">
+                  <span className="text-sm text-foreground">
                     {t('plugins.marketEnableInlineTitle', 'Enable this plugin')}
                   </span>
                 </Switch>
@@ -497,7 +497,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
           )}
 
           {selectedMarketActionNeedsWarning && (
-            <p className="flex gap-2 text-xs leading-5 text-default-500">
+            <p className="flex gap-2 text-xs leading-5 text-muted">
               <FontAwesomeIcon icon={faShieldHalved} className="mt-1 shrink-0 text-warning" />
               <span>
                 {t(
@@ -507,7 +507,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                 {repositoryUrl && (
                   <>
                     {' '}
-                    <a href={repositoryUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    <a href={repositoryUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                       {t('plugins.marketReviewSourceLink', 'Review source')}
                     </a>
                   </>
@@ -559,14 +559,14 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
         )}
 
         {!isLoading && !loadError && catalog && allItems.length === 0 && (
-          <div className="rounded-large border border-dashed border-divider px-4 py-10 text-center text-sm text-default-400">
+          <div className="rounded-large border border-dashed border-separator px-4 py-10 text-center text-sm text-muted/75">
             {t('plugins.marketEmpty', 'No marketplace plugins are available.')}
           </div>
         )}
 
         {ready && (
-          <div className="grid min-h-0 flex-1 overflow-hidden rounded-large border border-divider bg-content1 max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)]">
-            <aside className="flex min-h-0 flex-col border-divider max-lg:border-b lg:border-r">
+          <div className="grid min-h-0 flex-1 overflow-hidden rounded-large border border-separator bg-surface max-lg:grid-rows-[minmax(0,40%)_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)]">
+            <aside className="flex min-h-0 flex-col border-separator max-lg:border-b lg:border-r">
               <div className="flex shrink-0 items-center gap-1 p-2">
                 <Input
                   size="sm"
@@ -577,7 +577,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                   onClear={() => setSearch('')}
                   aria-label={t('plugins.marketSearchPlaceholder', 'Search by title, description, category, or keyword')}
                   placeholder={t('plugins.marketSearchShort', 'Search plugins')}
-                  startContent={<FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs text-default-400" />}
+                  startContent={<FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs text-muted/75" />}
                 />
                 <Tooltip content={t('plugins.marketRefresh', 'Refresh')}>
                   <Button
@@ -588,14 +588,14 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                     onPress={() => { void loadCatalog(true); }}
                     isLoading={catalogLoading && Boolean(catalog)}
                   >
-                    <FontAwesomeIcon icon={faRotate} className="text-default-500" />
+                    <FontAwesomeIcon icon={faRotate} className="text-muted" />
                   </Button>
                 </Tooltip>
               </div>
 
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {listedCount === 0 ? (
-                  <div className="px-4 py-10 text-center text-xs text-default-400">
+                  <div className="px-4 py-10 text-center text-xs text-muted/75">
                     {t('plugins.marketNoResults', 'No marketplace plugins match the current search.')}
                   </div>
                 ) : (
@@ -605,7 +605,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                       <>
                         <button
                           type="button"
-                          className="flex w-full items-center justify-between gap-2 border-t border-divider px-3 py-2 text-left text-xs text-default-500 hover:bg-default-100"
+                          className="flex w-full items-center justify-between gap-2 border-t border-separator px-3 py-2 text-left text-xs text-muted hover:bg-default"
                           aria-expanded={showUnsupported}
                           title={t('plugins.marketUnsupportedGroupHint', 'No version supports Plugin API {{version}}.', {
                             version: pluginApiVersion,
@@ -631,7 +631,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-divider px-3 py-1.5 text-[11px] text-default-400">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-separator px-3 py-1.5 text-[11px] text-muted/75">
                 <span>{t('plugins.marketCount', '{{count}} listed', { count: listedCount })}</span>
                 {pluginApiVersion && (
                   <span className="truncate">Plugin API {pluginApiVersion}</span>
@@ -641,7 +641,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
 
             <section ref={detailScrollRef} className="min-h-0 overflow-y-auto">
               {selectedItem ? renderDetail(selectedItem) : (
-                <div className="px-5 py-12 text-center text-sm text-default-400">
+                <div className="px-5 py-12 text-center text-sm text-muted/75">
                   {t('plugins.marketNoResults', 'No marketplace plugins match the current search.')}
                 </div>
               )}
@@ -659,14 +659,14 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
             {t('plugins.marketUninstallConfirmTitle', 'Uninstall plugin')}
           </ModalHeader>
           <ModalBody>
-            <div className="space-y-3 text-sm text-default-600">
+            <div className="space-y-3 text-sm text-muted">
               <p>
                 {t('plugins.marketUninstallConfirmBody', {
                   defaultValue: 'Remove {{title}} from the plugin directory?',
                   title: uninstallCandidate ? getMarketplaceEntryTitle(uninstallCandidate) : '',
                 })}
               </p>
-              <p className="text-xs text-default-500">
+              <p className="text-xs text-muted">
                 {t(
                   'plugins.marketUninstallConfirmHint',
                   'This only removes the plugin code directory. Existing plugin data and stored state remain untouched.',
@@ -704,7 +704,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
             {t('plugins.marketDowngradeConfirmTitle', 'Install an older compatible version')}
           </ModalHeader>
           <ModalBody>
-            <div className="space-y-3 text-sm text-default-600">
+            <div className="space-y-3 text-sm text-muted">
               <p>
                 {t('plugins.marketDowngradeConfirmBody', {
                   defaultValue: 'Replace {{title}} {{installed}} with the older version {{version}}?',
@@ -713,7 +713,7 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
                   version: downgradeCandidate?.target?.version ?? '',
                 })}
               </p>
-              <p className="text-xs text-default-500">
+              <p className="text-xs text-muted">
                 {t(
                   'plugins.marketDowngradeConfirmHint',
                   'An older version may not read settings or data written by the newer one. Plugin data is kept, not deleted; back it up first if it matters.',
@@ -745,13 +745,13 @@ export function PluginMarketplace({ isActive, onOpenInstalledPlugin }: PluginMar
 
 const MarketplaceSectionTitle: React.FC<{ children: React.ReactNode; end?: React.ReactNode }> = ({ children, end }) => (
   <div className="mb-2 flex items-center justify-between gap-2">
-    <h5 className="text-xs font-semibold text-default-500">{children}</h5>
+    <h5 className="text-xs font-semibold text-muted">{children}</h5>
     {end}
   </div>
 );
 
 const MarketplaceExternalLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
-  <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+  <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
     {children}
     <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-[9px]" />
   </a>
@@ -776,7 +776,7 @@ const MarketplaceStatusChip: React.FC<{ item: MarketItemState; compact?: boolean
   const status = getMarketItemStatus(item);
   if (!status) {
     return compact
-      ? <span className="shrink-0 text-[11px] text-default-400">{item.displayVersion.version}</span>
+      ? <span className="shrink-0 text-[11px] text-muted/75">{item.displayVersion.version}</span>
       : null;
   }
   const style = STATUS_CHIP[status];
@@ -793,10 +793,10 @@ const MarketplaceStatusChip: React.FC<{ item: MarketItemState; compact?: boolean
 };
 
 const NOTICE_STYLE = {
-  danger: { className: 'bg-danger-50 text-danger-700', icon: faTriangleExclamation },
-  warning: { className: 'bg-warning-50 text-warning-700', icon: faTriangleExclamation },
-  primary: { className: 'bg-primary-50 text-primary-700', icon: faCircleInfo },
-  default: { className: 'bg-default-100 text-default-600', icon: faCircleInfo },
+  danger: { className: 'bg-danger-soft text-danger-soft-foreground', icon: faTriangleExclamation },
+  warning: { className: 'bg-warning-soft text-warning-soft-foreground', icon: faTriangleExclamation },
+  primary: { className: 'bg-accent-soft text-accent-soft-foreground', icon: faCircleInfo },
+  default: { className: 'bg-default text-muted', icon: faCircleInfo },
 } as const;
 
 const MarketplaceNotice: React.FC<{
@@ -937,18 +937,18 @@ const MarketplacePermissionSection: React.FC<{ permissions: PluginPermission[] }
       >
         {t('plugins.marketPermissions', 'Requested permissions')}
       </MarketplaceSectionTitle>
-      <ul className="flex flex-col gap-2 rounded-medium border border-warning-200 px-3 py-2">
+      <ul className="flex flex-col gap-2 rounded-medium border border-warning/30 px-3 py-2">
         {permissions.map((permission) => {
           const key = getPermissionI18nKey(permission);
           return (
             <li key={permission} className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-sm font-medium text-default-800">
+                <span className="text-sm font-medium text-foreground">
                   {t(`plugins.permission.${key}.name`, permission)}
                 </span>
-                <code className="text-[11px] text-default-400">{permission}</code>
+                <code className="text-[11px] text-muted/75">{permission}</code>
               </div>
-              <p className="text-xs leading-5 text-default-500">
+              <p className="text-xs leading-5 text-muted">
                 {t(`plugins.permission.${key}.description`, permission)}
               </p>
             </li>
@@ -961,8 +961,8 @@ const MarketplacePermissionSection: React.FC<{ permissions: PluginPermission[] }
 
 const MarketplaceMeta: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] text-default-400">{label}</dt>
-    <dd className="truncate text-sm text-default-700">{children}</dd>
+    <dt className="text-[11px] text-muted/75">{label}</dt>
+    <dd className="truncate text-sm text-foreground">{children}</dd>
   </div>
 );
 
@@ -1030,7 +1030,7 @@ const MarketplaceVersionHistory: React.FC<{ item: MarketItemState }> = ({ item }
     <section>
       <MarketplaceSectionTitle
         end={versions.length > VERSION_HISTORY_PREVIEW && (
-          <button type="button" className="text-xs text-primary hover:underline" onClick={() => setExpanded((value) => !value)}>
+          <button type="button" className="text-xs text-accent hover:underline" onClick={() => setExpanded((value) => !value)}>
             {expanded
               ? t('plugins.marketCollapse', 'Collapse')
               : t('plugins.marketVersionHistoryShowAll', 'Show all {{count}} versions', { count: versions.length })}
@@ -1039,18 +1039,18 @@ const MarketplaceVersionHistory: React.FC<{ item: MarketItemState }> = ({ item }
       >
         {t('plugins.marketVersionHistory', 'Version history')}
       </MarketplaceSectionTitle>
-      <ul className="flex flex-col divide-y divide-divider">
+      <ul className="flex flex-col divide-y divide-separator">
         {shown.map((entry) => (
           <li key={entry.version} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs">
-            <span className={`w-14 font-medium ${entry.yanked ? 'text-default-400 line-through' : 'text-default-700'}`}>
+            <span className={`w-14 font-medium ${entry.yanked ? 'text-muted/75 line-through' : 'text-foreground'}`}>
               {entry.version}
             </span>
-            <span className="text-default-500">
+            <span className="text-muted">
               {t('plugins.marketMinPluginApiVersionShort', 'Plugin API ^{{version}}', {
                 version: entry.minPluginApiVersion,
               })}
             </span>
-            <span className="text-default-400">{formatDateTime(entry.publishedAt)}</span>
+            <span className="text-muted/75">{formatDateTime(entry.publishedAt)}</span>
             {item.target?.version === entry.version && (
               <Chip size="sm" variant="flat" color="secondary" className="h-5 text-[10px]">
                 {t('plugins.marketVersionForThisHost', 'For this TX-5DR')}
@@ -1078,7 +1078,7 @@ const MarketplaceReadmeSection: React.FC<{ markdown: string; sourceUrl?: string 
   const safeSourceUrl = resolveMarketplaceMarkdownUrl(sourceUrl);
 
   return (
-    <section className="border-t border-divider pt-4">
+    <section className="border-t border-separator pt-4">
       <MarketplaceSectionTitle
         end={safeSourceUrl && (
           <MarketplaceExternalLink href={safeSourceUrl}>
@@ -1088,10 +1088,10 @@ const MarketplaceReadmeSection: React.FC<{ markdown: string; sourceUrl?: string 
       >
         {t('plugins.marketReadme', 'README')}
       </MarketplaceSectionTitle>
-      <div className="prose prose-sm dark:prose-invert max-w-none text-default-700
-                      prose-headings:scroll-mt-20 prose-headings:text-default-800 prose-h1:text-lg prose-h2:text-base prose-h3:text-sm
-                      prose-p:leading-6 prose-a:text-primary prose-code:text-default-800
-                      prose-pre:max-w-full prose-pre:overflow-x-auto prose-img:my-3 prose-img:max-h-80 prose-img:rounded-large prose-img:border prose-img:border-divider">
+      <div className="prose prose-sm dark:prose-invert max-w-none text-foreground
+                      prose-headings:scroll-mt-20 prose-headings:text-foreground prose-h1:text-lg prose-h2:text-base prose-h3:text-sm
+                      prose-p:leading-6 prose-a:text-accent prose-code:text-foreground
+                      prose-pre:max-w-full prose-pre:overflow-x-auto prose-img:my-3 prose-img:max-h-80 prose-img:rounded-large prose-img:border prose-img:border-separator">
         <ReactMarkdown
           components={{
             a: ({ href, children }) => {

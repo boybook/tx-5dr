@@ -14,7 +14,7 @@ import {
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBook, faChevronRight } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useRadioModeState, usePTTState, useConnection, useOperators, useCurrentOperatorId } from '../../store/radioStore';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
@@ -326,7 +326,7 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
         <div className="flex items-center gap-2">
           <FontAwesomeIcon
             icon={faChevronRight}
-            className={`text-default-400 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
+            className={`text-muted/75 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
           />
           <span className="text-sm font-semibold">
           {titleOverride ?? (isEditing ? t('qso.editTitle') : t('qso.title'))}
@@ -383,14 +383,14 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
       <CardBody className="pt-1 gap-2">
         {/* No operator warning */}
         {!hasOperator && (
-          <div className="text-xs text-warning bg-warning-50 dark:bg-warning-50/10 rounded-md px-2 py-1.5">
+          <div className="text-xs text-warning bg-warning-soft dark:bg-warning-soft/10 rounded-md px-2 py-1.5">
             {t('qso.noOperator')}
           </div>
         )}
 
         {/* Operator info (read-only) */}
         {hasOperator && (
-          <div className="flex gap-4 text-xs text-default-500 bg-default-100 rounded-md px-2 py-1.5">
+          <div className="flex gap-4 text-xs text-muted bg-default rounded-md px-2 py-1.5">
             <span>{t('qso.myCallsign')}: <span className="font-mono font-semibold">{myCallsign}</span></span>
             {myGrid && <span>{t('qso.myGrid')}: <span className="font-mono">{myGrid}</span></span>}
           </div>
@@ -466,13 +466,13 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
         />
 
         {/* Time display */}
-        <div className="flex gap-4 text-xs text-default-400">
+        <div className="flex gap-4 text-xs text-muted/75">
           <span>{t('qso.startTime')}: <span className="font-mono">{formatTime(startTime)}</span></span>
           <span>{t('qso.endTime')}: <span className="font-mono">{formatTime(endTime)}</span></span>
         </div>
 
         {/* Auto-filled info */}
-        <div className="flex gap-4 text-xs text-default-400">
+        <div className="flex gap-4 text-xs text-muted/75">
           <span>{t('qso.frequency')}: <span className="font-mono">{((displayedFrequency || 0) / 1000000).toFixed(3)} MHz</span></span>
           <span>{t('qso.mode')}: <span className="font-mono">{displayedMode}</span></span>
         </div>
@@ -515,7 +515,7 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
               </PopoverTrigger>
               <PopoverContent className="p-3 gap-2 w-56">
                 <p className="text-sm font-medium">{t('qso.deleteConfirm')}</p>
-                <p className="text-xs text-default-500">{t('qso.deleteConfirmDesc')}</p>
+                <p className="text-xs text-muted">{t('qso.deleteConfirmDesc')}</p>
                 <div className="flex gap-2 w-full pt-1">
                   <Button
                     size="sm"

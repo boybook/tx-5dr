@@ -22,7 +22,7 @@ export function ScrollToBottomButton({
       radius="full"
       aria-label={label}
       title={iconOnly ? label : undefined}
-      className={`pointer-events-auto h-7 min-w-0 bg-background/75 text-xs text-default-500 shadow-xs ring-1 ring-default-200/70 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60 ${iconOnly ? 'w-7 px-0' : 'px-3'} ${className}`}
+      className={`pointer-events-auto h-7 min-w-0 bg-background/75 text-xs text-muted shadow-xs ring-1 ring-border/70 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60 ${iconOnly ? 'w-7 px-0' : 'px-3'} ${className}`}
       onPress={onPress}
       startContent={iconOnly ? undefined : <FontAwesomeIcon icon={faArrowDown} className="text-[10px]" />}
     >

@@ -101,20 +101,20 @@ export const PluginOperatorSettingsForm: React.FC<PluginOperatorSettingsFormProp
 
   if (operatorEntries.length === 0) {
     return (
-      <div className="rounded-xl border border-default-200/70 bg-default-50/40 px-4 py-3 text-xs text-default-400">
+      <div className="rounded-xl border border-border/70 bg-default-soft/40 px-4 py-3 text-xs text-muted/75">
         {t('plugins.noOperatorSettings', 'This plugin has no operator settings.')}
       </div>
     );
   }
 
   return (
-    <section className={className ?? 'rounded-xl border border-default-200/70 bg-default-50/40 px-4 py-3'}>
+    <section className={className ?? 'rounded-xl border border-border/70 bg-default-soft/40 px-4 py-3'}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h5 className="text-sm font-medium text-default-700">
+          <h5 className="text-sm font-medium text-foreground">
             {resolvePluginName(plugin.name, plugin.name)}
           </h5>
-          <p className="mt-1 text-xs text-default-400">
+          <p className="mt-1 text-xs text-muted/75">
             {description ?? t('plugins.operatorPluginSettingsHint', 'Operator-specific plugin settings.')}
           </p>
         </div>
@@ -153,12 +153,12 @@ export const PluginOperatorSettingsForm: React.FC<PluginOperatorSettingsFormProp
       </div>
 
       {isAutomationPaused && (
-        <div className="mb-3 rounded-md border border-warning-200/70 bg-warning-50/70 px-2.5 py-1.5 text-xs leading-5 text-warning-700 dark:border-warning-400/40 dark:bg-warning-500/10 dark:text-warning-200">
+        <div className="mb-3 rounded-md border border-warning/70 bg-warning-soft/70 px-2.5 py-1.5 text-xs leading-5 text-warning-soft-foreground dark:border-warning/40 dark:bg-warning/10 dark:text-warning">
           {t('automation.pluginPausedHint', 'Automation is paused for this operator.')}
         </div>
       )}
       {automationPauseError && (
-        <div className="mb-3 rounded-md border border-danger-200/70 bg-danger-50 px-2.5 py-1.5 text-xs leading-5 text-danger-700 dark:border-danger-400/40 dark:bg-danger-500/10 dark:text-danger-200">
+        <div className="mb-3 rounded-md border border-danger/70 bg-danger-soft px-2.5 py-1.5 text-xs leading-5 text-danger-soft-foreground dark:border-danger/40 dark:bg-danger/10 dark:text-danger">
           {automationPauseError}
         </div>
       )}

@@ -44,7 +44,7 @@ export function ClientNotificationSettings() {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-medium">{t('qsoNotifications.title')}</div>
-          <div className={`text-xs ${qsoState.preferenceEnabled && !qsoState.isEffectivelyEnabled ? 'text-warning-600' : 'text-default-500'}`}>
+          <div className={`text-xs ${qsoState.preferenceEnabled && !qsoState.isEffectivelyEnabled ? 'text-warning-soft-foreground' : 'text-muted'}`}>
             {t(`qsoNotifications.status.${qsoState.status === 'needs-permission' ? 'needsPermission' : qsoState.status}`)}
           </div>
         </div>
@@ -63,7 +63,7 @@ export function ClientNotificationSettings() {
         </Button>
       )}
       {qsoState.status === 'blocked' && (
-        <div className="space-y-2 text-xs text-warning-600">
+        <div className="space-y-2 text-xs text-warning-soft-foreground">
           <p>{t('qsoNotifications.blockedDescription')}</p>
           {typeof window !== 'undefined' && window.Tx5drAndroidNotifications?.openSettings && (
             <Button size="sm" variant="flat" onPress={() => { openSystemNotificationSettings(); }}>
@@ -73,14 +73,14 @@ export function ClientNotificationSettings() {
         </div>
       )}
       {qsoState.status === 'unsupported' && (
-        <p className="text-xs text-default-500">{t('qsoNotifications.unsupportedDescription')}</p>
+        <p className="text-xs text-muted">{t('qsoNotifications.unsupportedDescription')}</p>
       )}
-      <div className="border-t border-divider pt-3">
+      <div className="border-t border-separator pt-3">
         <div className="flex items-center justify-between gap-2">
           <span className="min-w-0 flex-1 text-sm font-medium">{t('clientNotifications.replyTitle')}</span>
           <Tooltip content={t('clientNotifications.soundSettings')}>
             <Button
-              isIconOnly size="sm" variant="light" className="h-8 w-8 min-w-8 shrink-0 text-default-500"
+              isIconOnly size="sm" variant="light" className="h-8 w-8 min-w-8 shrink-0 text-muted"
               aria-label={t('clientNotifications.soundSettings')} aria-expanded={expanded}
               onPress={() => setExpanded(value => !value)}
             ><FontAwesomeIcon icon={faSliders} /></Button>
@@ -94,7 +94,7 @@ export function ClientNotificationSettings() {
         </div>
       </div>
       {(needsAudio || soundStatus === 'error' || soundStatus === 'unsupported') && (
-        <div className="flex items-center justify-between gap-2 text-xs text-warning-600" role="status">
+        <div className="flex items-center justify-between gap-2 text-xs text-warning-soft-foreground" role="status">
           <span>{t(`clientNotifications.audioStatus.${soundStatus}`)}</span>
           {soundStatus !== 'unsupported' && (
             <Tooltip content={t('clientNotifications.activateAudio')}>
@@ -107,7 +107,7 @@ export function ClientNotificationSettings() {
         </div>
       )}
       {expanded && (
-        <div className="flex flex-col gap-3 border-t border-divider pt-3">
+        <div className="flex flex-col gap-3 border-t border-separator pt-3">
           <div className="flex items-end gap-2">
             <Select
               size="sm" className="min-w-0 flex-1" label={t('clientNotifications.sound')}
@@ -136,7 +136,7 @@ export function ClientNotificationSettings() {
           />
         </div>
       )}
-      {error && <p className="text-xs text-danger-600" role="alert">{error}</p>}
+      {error && <p className="text-xs text-danger-soft-foreground" role="alert">{error}</p>}
     </div>
   );
 }

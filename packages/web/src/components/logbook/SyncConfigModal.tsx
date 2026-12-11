@@ -52,7 +52,7 @@ export function SyncConfigModal({ isOpen, onClose, callsign, initialTab, onAfter
       backdrop="blur"
       classNames={{
         body: "p-4",
-        header: "border-b border-divider px-6 py-4",
+        header: "border-b border-separator px-6 py-4",
       }}
     >
       <ModalContent>

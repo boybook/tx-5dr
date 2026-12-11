@@ -21,22 +21,22 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
     : null;
 
   return (
-    <Card className="w-full max-w-md mx-4 mb-3 border border-default-200 bg-content1">
+    <Card className="w-full max-w-md mx-4 mb-3 border border-border bg-surface">
       <CardBody className="gap-2 px-6 py-4">
         <div className="flex items-center gap-2">
-          <FontAwesomeIcon icon={faRadio} className="text-primary text-sm shrink-0" />
+          <FontAwesomeIcon icon={faRadio} className="text-accent text-sm shrink-0" />
           <div className="min-w-0">
             {callsign && (
               <span className="font-bold text-foreground text-base mr-2">{callsign}</span>
             )}
             {name && (
-              <span className="text-default-600 text-sm">{name}</span>
+              <span className="text-muted text-sm">{name}</span>
             )}
           </div>
         </div>
 
         {(qth?.location || qth?.grid) && (
-          <div className="flex items-center gap-2 text-sm text-default-500">
+          <div className="flex items-center gap-2 text-sm text-muted">
             <FontAwesomeIcon icon={faLocationDot} className="text-xs shrink-0" />
             <span>
               {qth.location}
@@ -46,7 +46,7 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
                   href={`https://www.qrz.com/gridmapper?grid=${qth.grid}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary hover:underline"
+                  className="text-accent hover:underline"
                 >
                   {qth.grid}
                 </a>
@@ -56,7 +56,7 @@ export const StationInfoCard: React.FC<StationInfoCardProps> = ({ stationInfo })
         )}
 
         {descPreview && (
-          <p className="text-xs text-default-400 leading-relaxed mt-1 whitespace-pre-line">
+          <p className="text-xs text-muted/75 leading-relaxed mt-1 whitespace-pre-line">
             {descPreview}
           </p>
         )}

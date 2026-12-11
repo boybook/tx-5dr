@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { Chip, Tooltip } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import {
   MESSAGE_PLACEHOLDER_NAMES,
   resolveMessagePlaceholders,
@@ -44,9 +44,9 @@ const PLACEHOLDER_MISSING_LABEL_KEYS: Record<MessagePlaceholderName, string> = {
 };
 
 const CHIP_BASE_CLASS = 'mx-0.5 inline-flex h-6 items-center rounded-md border px-1.5 font-mono text-xs font-bold leading-none align-middle';
-const RESOLVED_CHIP_CLASS = 'border-emerald-300 bg-emerald-200 text-emerald-950 dark:border-emerald-300/70 dark:bg-emerald-300 dark:text-emerald-950';
-const MISSING_CHIP_CLASS = 'border-amber-300 bg-amber-200 text-amber-950 dark:border-amber-300/70 dark:bg-amber-300 dark:text-amber-950';
-const CONTROL_CHIP_CLASS = 'border-default-300 bg-default-200 text-default-700 dark:border-default-400/60 dark:bg-default-300 dark:text-default-900';
+const RESOLVED_CHIP_CLASS = 'border-emerald-300 bg-emerald-200 text-emerald-950 dark:border-emerald-300/70 dark:bg-emerald-300';
+const MISSING_CHIP_CLASS = 'border-amber-300 bg-amber-200 text-amber-950 dark:border-amber-300/70 dark:bg-amber-300';
+const CONTROL_CHIP_CLASS = 'border-border-secondary bg-default-hover text-foreground dark:border-border-tertiary/60';
 
 export interface UseMessagePlaceholdersOptions {
   /** Values for {MYCALL} {HISCALL} {TRST} {RRST}; keep the object memoized. */
@@ -152,7 +152,7 @@ export function useMessagePlaceholders({
   ), [controlTokenLabels, getPlaceholderLabel, getPlaceholderMissingLabel, tx]);
 
   const renderHint = useCallback(() => (
-    <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-content2 px-2 py-1.5 text-[11px] text-default-500">
+    <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-surface-secondary px-2 py-1.5 text-[11px] text-muted">
       <span>{tx('placeholderHint')}</span>
       {MESSAGE_PLACEHOLDER_NAMES.map((placeholder) => (
         <Tooltip

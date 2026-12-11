@@ -115,7 +115,7 @@ export const StationEditorModal: React.FC<StationEditorModalProps> = ({ isOpen, 
                 value={label}
                 maxLength={80}
                 onValueChange={setLabel}
-                startContent={<FontAwesomeIcon icon={faTag} className="text-small text-default-400" />}
+                startContent={<FontAwesomeIcon icon={faTag} className="text-small text-muted/75" />}
               />
               <div className="flex items-end gap-2">
                 <Input
@@ -136,7 +136,7 @@ export const StationEditorModal: React.FC<StationEditorModalProps> = ({ isOpen, 
                     setProbe(null);
                     setTrust(false);
                   }}
-                  startContent={<FontAwesomeIcon icon={faLink} className="text-small text-default-400" />}
+                  startContent={<FontAwesomeIcon icon={faLink} className="text-small text-muted/75" />}
                   classNames={{ input: 'font-mono text-small' }}
                 />
                 <Button

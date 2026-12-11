@@ -70,7 +70,7 @@ function confidenceClass(confidence: number): string {
   if (confidence >= 0.7) return 'text-foreground';
   if (confidence >= 0.5) return 'text-foreground/80';
   if (confidence >= 0.35) return 'text-foreground/60';
-  return 'text-default-400';
+  return 'text-muted/75';
 }
 
 function confidenceOpacity(confidence: number): string {
@@ -88,10 +88,10 @@ function CallsignButton({ callsign, confidence, onCallsign }: {
   const { t } = useTranslation('radio');
   const status = useWorkedStatus(callsign);
   const style = status === 'dupe'
-    ? 'text-default-500 line-through decoration-default-400'
+    ? 'text-muted line-through decoration-muted/50'
     : status === 'worked'
-      ? 'text-primary underline decoration-dotted decoration-primary/60'
-      : 'text-primary underline decoration-primary/40';
+      ? 'text-accent underline decoration-dotted decoration-accent/60'
+      : 'text-accent underline decoration-accent/40';
   const hint = status === 'dupe'
     ? t('rtty.terminal.workedDupe', 'Already worked on this band')
     : status === 'worked'
@@ -103,7 +103,7 @@ function CallsignButton({ callsign, confidence, onCallsign }: {
       type="button"
       tabIndex={-1}
       data-worked={status ?? 'unknown'}
-      className={`rounded-sm px-0.5 font-semibold underline-offset-2 hover:bg-primary/10 ${style} ${confidenceOpacity(confidence)}`}
+      className={`rounded-sm px-0.5 font-semibold underline-offset-2 hover:bg-accent/10 ${style} ${confidenceOpacity(confidence)}`}
       title={hint ? `${title} · ${hint}` : title}
       onClick={() => {
         onCallsign(callsign);
@@ -144,7 +144,7 @@ const SegmentView = React.memo(function SegmentView({ segment, onCallsign, onRep
 
   if (segment.kind === 'tx') {
     return (
-      <span key={segment.id} className="block text-danger-500 dark:text-danger-400" data-rtty-segment="tx">
+      <span key={segment.id} className="block text-danger" data-rtty-segment="tx">
         {segment.text.replace(/^\n+|\n+$/g, '')}
       </span>
     );
@@ -171,7 +171,7 @@ const SegmentView = React.memo(function SegmentView({ segment, onCallsign, onRep
               <button
                 type="button"
                 tabIndex={-1}
-                className={`rounded-sm px-0.5 hover:bg-default-200 ${confidenceClass(word.confidence)}`}
+                className={`rounded-sm px-0.5 hover:bg-default-hover ${confidenceClass(word.confidence)}`}
                 title={t('rtty.terminal.useReport', 'Use {{report}} as received report', { report: word.text })}
                 onClick={() => {
                   onReport(word.text);
@@ -197,10 +197,10 @@ const SegmentView = React.memo(function SegmentView({ segment, onCallsign, onRep
   const last = segment.characters.at(-1)?.at ?? segment.replayFrom;
   return (
     <span
-      className="my-1 block rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 py-1"
+      className="my-1 block rounded-md border border-dashed border-accent/40 bg-accent/5 px-2 py-1"
       data-rtty-segment="replay"
     >
-      <span className="mb-0.5 block font-sans text-[10px] font-medium text-primary">
+      <span className="mb-0.5 block font-sans text-[10px] font-medium text-accent">
         {t('rtty.terminal.replayLabel', 'Re-decoded with the new tuning (last {{seconds}} s)', {
           seconds: Math.max(1, Math.round((last - segment.replayFrom) / 1000)),
         })}
@@ -271,10 +271,10 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
     : '';
 
   return (
-    <div className={`flex min-h-0 flex-col rounded-xl bg-content1/80 p-3 shadow-xs ring-1 ring-default-200/60 ${className ?? ''}`}>
+    <div className={`flex min-h-0 flex-col rounded-xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60 ${className ?? ''}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <FontAwesomeIcon icon={faSatelliteDish} />
           </span>
           <div className="min-w-0">
@@ -286,20 +286,20 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
                   : t(`rtty.terminal.state.${state}`, state)}
               </Chip>
             </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-default-500">
+            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
               {profileSummary && (onOpenSettings ? (
                 <Tooltip content={settingsHint}>
                   {/* The modem parameters double as the way into the settings. */}
                   <button
                     type="button"
-                    className="flex h-6 shrink-0 items-center gap-1.5 rounded-md bg-default-100 px-2 font-medium text-default-700 transition-colors hover:bg-default-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-default-100"
+                    className="flex h-6 shrink-0 items-center gap-1.5 rounded-md bg-default px-2 font-medium text-foreground transition-colors hover:bg-default-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-default"
                     disabled={!canConfigure}
                     onClick={onOpenSettings}
                     data-testid="rtty-profile-settings"
                   >
-                    <FontAwesomeIcon icon={faGear} className="text-[10px] text-default-500" />
+                    <FontAwesomeIcon icon={faGear} className="text-[10px] text-muted" />
                     <span className="whitespace-nowrap">{profileSummary}</span>
-                    <FontAwesomeIcon icon={faChevronDown} className="text-[8px] text-default-400" />
+                    <FontAwesomeIcon icon={faChevronDown} className="text-[8px] text-muted/75" />
                   </button>
                 </Tooltip>
               ) : (
@@ -359,7 +359,7 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
           role="log"
           aria-live="polite"
           aria-label={t('rtty.terminal.title', 'RTTY Receive')}
-          className="h-full min-h-24 overflow-y-auto rounded-lg bg-content2 px-2.5 py-2 font-mono text-sm leading-6 whitespace-pre-wrap break-words"
+          className="h-full min-h-24 overflow-y-auto rounded-lg bg-surface-secondary px-2.5 py-2 font-mono text-sm leading-6 whitespace-pre-wrap break-words"
         >
           {hasText
             ? transcript.segments.map((segment, index) => (
@@ -374,7 +374,7 @@ export const RttyTerminal: React.FC<RttyTerminalProps> = ({
                 beforeBlock={index < transcript.segments.length - 1 && transcript.segments[index + 1]!.kind !== 'rx'}
               />
             ))
-            : <span className="text-default-400">{t('rtty.terminal.empty', 'Listening for RTTY...')}</span>}
+            : <span className="text-muted/75">{t('rtty.terminal.empty', 'Listening for RTTY...')}</span>}
         </div>
         {!stickToBottom && hasText && (
           <Button
