@@ -7,7 +7,7 @@ import { UserRole } from '@tx5dr/contracts';
 import { getApiBaseUrl } from './utils/config';
 import { AboutPage } from './pages/AboutPage';
 import { AuthProvider, useAuth, useHasMinRole } from './store/authStore';
-import './index.css';
+import './styles/global';
 
 configureApi(getApiBaseUrl());
 

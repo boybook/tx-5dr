@@ -1,0 +1,43 @@
+/*
+ * HeroUI v3 component styles, built apart from index.css while HeroUI v2 is
+ * still in use (see "Styles: HeroUI v2 and v3 together" in
+ * docs/architecture/frontend-rendering.md).
+ *
+ * v2 and v3 give the same Tailwind color names different meanings (v2
+ * `bg-overlay` is the modal backdrop, v3 `bg-overlay` the popover surface),
+ * and one build holds only one. This file compiles the v3 component CSS
+ * against the v3 theme. It emits no utilities and no preflight, only the theme
+ * variables its rules read; those it shares with index.css have equal values,
+ * and index.css loads later. It leaves out the v3 global border-color reset
+ * and does not register the v3 `dark` variant, which also follows the system
+ * color scheme.
+ *
+ * styles/global.ts loads it before index.css. Do not @import it into
+ * index.css: that would merge the two builds.
+ */
+@layer theme, base, components, utilities;
+
+/* Every @import must precede other statements, or Vite drops it. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "@heroui-v3/styles/base/overlay-motion.css" layer(base);
+@import "@heroui-v3/styles/base/scrollbar.css" layer(base);
+@import "@heroui-v3/styles/components/index.css" layer(components);
+@import "@heroui-v3/styles/themes/default";
+@import "./tokens.css";
+
+/* For @apply in the v3 component CSS only; emits nothing. */
+@reference "@heroui-v3/styles/utilities";
+@reference "@heroui-v3/styles/variants";
+
+@layer base {
+  /* From @heroui/styles base.css, without its global border-color reset. */
+  :root {
+    view-transition-name: none;
+    --z-index-overlay: 100000;
+    --z-index-toast: calc(var(--z-index-overlay) + 1);
+  }
+
+  ::view-transition {
+    pointer-events: none;
+  }
+}

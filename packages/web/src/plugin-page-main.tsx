@@ -5,7 +5,7 @@ import { HeroUIProvider } from '@heroui/react';
 import { configureApi } from '@tx5dr/core';
 import { getApiBaseUrl } from './utils/config';
 import { PluginPage } from './pages/PluginPage';
-import './index.css';
+import './styles/global';
 
 configureApi(getApiBaseUrl());
 

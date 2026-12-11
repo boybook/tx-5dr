@@ -6,7 +6,7 @@ import { configureApi } from '@tx5dr/core';
 import { getApiBaseUrl } from './utils/config';
 import { SpectrumPage } from './pages/SpectrumPage';
 import { detachSpectrumSubscriptionPauseFromWorkspace } from './utils/spectrumSubscriptionPause';
-import './index.css';
+import './styles/global';
 
 configureApi(getApiBaseUrl());
 detachSpectrumSubscriptionPauseFromWorkspace();
