@@ -2776,7 +2776,6 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       key={mode.name}
                       id={mode.name}
                       textValue={getModeDisplayLabel(mode.name)}
-                      className="text-xs py-1 px-2 min-h-6"
                     >
                       {getModeDisplayLabel(mode.name)}
                     </ListBox.Item>
