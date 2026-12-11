@@ -67,6 +67,7 @@ import {
   type ReceptionThemeId,
 } from '../../utils/receptionThemes';
 import { usePersistedGlobeLayer } from '../../utils/globeLayerPreferences';
+import { formatFrequencyMHz } from '../../utils/frequencyMHz';
 
 const logger = createLogger('RecentQSOGlobeCard');
 
@@ -1489,7 +1490,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           t('globe.pointCount', { count: data.point.count }),
           ...(data.point.callsigns.length > 0 ? [data.point.callsigns.join(', ')] : []),
           ...(latest
-            ? [`${latest.mode} · ${(latest.frequency / 1_000_000).toFixed(3)} MHz · ${formatUtcTime(latest.startTime)} UTC`]
+            ? [`${latest.mode} · ${formatFrequencyMHz(latest.frequency)} · ${formatUtcTime(latest.startTime)} UTC`]
             : []),
         ]);
       }

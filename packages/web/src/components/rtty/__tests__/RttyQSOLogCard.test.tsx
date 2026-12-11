@@ -69,7 +69,7 @@ describe('RttyQSOLogCard', () => {
     expect(logbookId).toBe('K1ABC');
     // LSB, centre 2210 Hz, shift 170 Hz: mark audio 2125 Hz.
     expect(body).toMatchObject({ callsign: 'JA1XYZ', mode: 'RTTY', frequency: 14_082_875, reportSent: '599', reportReceived: '599' });
-    expect(screen.getByText('14.083 MHz')).toBeTruthy();
+    expect(screen.getByText('14.082875 MHz')).toBeTruthy();
   });
 
   it('uses dial plus the high audio tone on USB', async () => {
