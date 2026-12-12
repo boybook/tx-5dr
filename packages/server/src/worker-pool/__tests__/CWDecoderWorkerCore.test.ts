@@ -44,11 +44,22 @@ describe('DeepCW runtime provider selection', () => {
     expect(getDeepCWExecutionProviders('directml')).toEqual(['dml']);
   });
 
-  it('adds dependency guidance when CUDA provider initialization fails', () => {
-    const message = describeDeepCWRuntimeInitializationFailure('cuda', new Error('provider not found'));
+  it('explains how to install missing CUDA components on supported packages', () => {
+    const message = describeDeepCWRuntimeInitializationFailure('cuda', new Error('provider not found'), () => false);
+
+    expect(message).toContain('CUDA components are not installed');
+    expect(message).toContain('deb/rpm');
+    expect(message).toContain('sudo tx5dr cuda install');
+    expect(message).toContain('Desktop App and Docker builds do not support CUDA');
+    expect(message).toContain('provider not found');
+  });
+
+  it('keeps dependency guidance when the installed CUDA provider fails to initialize', () => {
+    const message = describeDeepCWRuntimeInitializationFailure('cuda', new Error('driver error'), () => true);
 
     expect(message).toContain('CUDA v12');
     expect(message).toContain('switch the CW decoder runtime to CPU');
-    expect(message).toContain('provider not found');
+    expect(message).toContain('driver error');
+    expect(message).not.toContain('sudo tx5dr cuda install');
   });
 });

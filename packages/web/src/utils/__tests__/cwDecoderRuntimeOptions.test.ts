@@ -23,7 +23,8 @@ describe('CW decoder runtime options', () => {
   it('labels GPU runtimes and provides dependency hints', () => {
     expect(getCWDecoderRuntimeLabel('cuda')).toBe('CUDA');
     expect(getCWDecoderRuntimeLabel('webgpu')).toBe('WebGPU');
-    expect(getCWDecoderRuntimeDescription('cuda')).toContain('CUDA v12');
+    expect(getCWDecoderRuntimeDescription('cuda')).toContain('NVIDIA driver and CUDA 12');
+    expect(getCWDecoderRuntimeDescription('cuda')).toContain('sudo tx5dr cuda install');
     expect(getCWDecoderRuntimeDescription('webgpu')).toContain('Experimental');
   });
 });

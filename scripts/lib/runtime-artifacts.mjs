@@ -17,8 +17,7 @@ import path from 'node:path';
  * - `resourcesDir`: where `models/`, `licenses/` and `README.txt` go, relative
  *   to the app root (`..` for Tauri, whose resources sit beside `app/`).
  * - `stripAppImageConflicts`: on Linux, drop the libstdc++ shipped by wsjtx-lib
- *   and the onnxruntime CUDA/TensorRT providers, which linuxdeploy cannot bundle.
- *   Products without linuxdeploy keep them as they always have.
+ *   because linuxdeploy bundles the host copy. All Linux products omit CUDA providers.
  */
 export const RUNTIME_ARTIFACTS = {
   // Desktop App resources (packages/tauri-app/src-tauri/staged-resources/app).

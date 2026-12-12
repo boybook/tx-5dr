@@ -763,10 +763,7 @@ function cleanPlatformPrebuilds(nm, platform, arch, layout) {
     }
   }
 
-  // Desktop AppImage only: linuxdeploy bundles the host libstdc++ itself and
-  // cannot bundle CUDA providers. Other Linux products keep both, as they
-  // always have (the libstdc++ wsjtx-lib ships next to its binding; the CUDA
-  // providers DeepCW can use on Linux x64 hosts that have CUDA installed).
+  // Desktop AppImage only: linuxdeploy bundles the host libstdc++ itself.
   const stripAppImageConflicts = platform === 'linux' && layout.stripAppImageConflicts;
 
   if (stripAppImageConflicts) {
@@ -788,11 +785,9 @@ function cleanPlatformPrebuilds(nm, platform, arch, layout) {
         }
       }
     }
-    if (stripAppImageConflicts) {
-      // Remove optional NVIDIA CUDA/TensorRT provider libraries downloaded by
-      // onnxruntime-node postinstall on Linux x64. They link against host CUDA
-      // libraries (e.g. libcublas.so.13) that cannot be bundled by linuxdeploy
-      // and are unnecessary for CPU DeepCW execution inside Desktop App bundles.
+    if (platform === 'linux') {
+      // Omit the optional CUDA/TensorRT providers from every Linux artifact.
+      // Linux x64 deb/rpm admins can install them on demand with tx5dr cuda.
       const keptLinuxOnnxDir = path.join(onnxPrebuilds, 'linux', onnxKeepArch);
       if (fs.existsSync(keptLinuxOnnxDir)) {
         for (const file of fs.readdirSync(keptLinuxOnnxDir)) {

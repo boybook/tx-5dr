@@ -1443,7 +1443,7 @@
         },
         "cuda": {
           "label": "CUDA",
-          "description": "Linux x64 NVIDIA GPU; requires externally installed CUDA v12 runtime."
+          "description": "Requires the NVIDIA driver and CUDA 12; on deb/rpm, run sudo tx5dr cuda install."
         },
         "webgpu": {
           "label": "WebGPU",

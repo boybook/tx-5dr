@@ -1443,7 +1443,7 @@
         },
         "cuda": {
           "label": "CUDA",
-          "description": "Linux x64 NVIDIA GPU；需要外部安装 CUDA v12 运行时。"
+          "description": "需要 NVIDIA 驱动和 CUDA 12，使用 deb/rpm 安装时还需运行 sudo tx5dr cuda install。"
         },
         "webgpu": {
           "label": "WebGPU",

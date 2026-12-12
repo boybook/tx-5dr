@@ -187,6 +187,14 @@ if [[ ! -f "$CONFIG_ENV" ]]; then
     fi
 fi
 
+# Optional providers must match the packaged runtime before the service starts.
+if [[ "$SHARED_LIB_READY" == "1" && -f "$CUDA_MARKER" ]] && \
+   ort_version=$(onnxruntime_version) && [[ "$(<"$CUDA_MARKER")" != "$ort_version" ]]; then
+    remove_cuda_files
+    _msg "ONNX Runtime changed. To reinstall CUDA components, run: sudo tx5dr cuda install" \
+         "ONNX Runtime 版本已更改。如需重新安装 CUDA 组件，请运行：sudo tx5dr cuda install"
+fi
+
 systemctl daemon-reload 2>/dev/null || true
 systemctl enable tx5dr 2>/dev/null || true
 

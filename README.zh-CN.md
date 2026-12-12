@@ -100,6 +100,7 @@ sudo bash /usr/share/tx5dr/install.sh
 | `tx5dr status` | 状态面板（服务器、nginx、端口、SSL） |
 | `tx5dr token` | 显示管理员令牌和登录 URL |
 | `tx5dr update` | 下载并安装最新 nightly 版本 |
+| `tx5dr cuda <install\|remove\|status>` | 管理 Linux x64 上可选的 DeepCW CUDA 组件（需要 NVIDIA 驱动和 CUDA 12） |
 | `tx5dr doctor` | 全面环境诊断 |
 | `tx5dr logs` | 跟踪服务日志（`--nginx` 查看 nginx 日志） |
 | `tx5dr doctor --fix` | 运行诊断并自动修复安全的环境配置 |

@@ -163,12 +163,22 @@ export function getDeepCWExecutionProviders(
   return [normalizeExecutionProvider(backend)];
 }
 
+function hasDeepCWCudaProvider(): boolean {
+  const require = createRequire(import.meta.url);
+  const ortDir = path.dirname(require.resolve('onnxruntime-node/package.json'));
+  return existsSync(path.join(ortDir, 'bin/napi-v6/linux/x64/libonnxruntime_providers_cuda.so'));
+}
+
 export function describeDeepCWRuntimeInitializationFailure(
   backend: NonNullable<CWDecoderWorkerRequest['runtimeBackend']>,
   error: unknown,
+  cudaProviderExists = hasDeepCWCudaProvider,
 ): string {
   const original = error instanceof Error ? error.message : String(error);
   if (backend === 'cuda') {
+    if (!cudaProviderExists()) {
+      return `DeepCW CUDA components are not installed. On Linux x64 deb/rpm systems, run "sudo tx5dr cuda install". The Desktop App and Docker builds do not support CUDA. Original error: ${original}`;
+    }
     return `Selected DeepCW runtime "cuda" failed to initialize. Install and configure the NVIDIA driver and CUDA v12 runtime required by onnxruntime-node, or switch the CW decoder runtime to CPU. Original error: ${original}`;
   }
   if (backend === 'webgpu') {
