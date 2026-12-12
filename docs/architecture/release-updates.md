@@ -75,9 +75,15 @@ build so different channel results do not suppress one another.
 
 Updates stop RF and drain persistence through the owning lifecycle before
 replacing executable files. Backups are outside the installation directory.
-The desktop supervisor backs up station config/data only after the embedded Server
-exits (`prepareForUpdateInstall`), and records a pending install marker before
-handing off to `tauri-plugin-updater`. Browser-owned storage/cache entries at that
+The desktop shell verifies the downloaded package (Minisign signature and signed
+bundle version) before anything is stopped. It offers automatic installation
+only for the package type that can replace the running installation (NSIS,
+macOS app, AppImage, from the Tauri bundle type); deb, rpm, MSI and portable
+installations get manual downloads. The desktop supervisor backs up station
+config/data only after the embedded Server exits (`prepareForUpdateInstall`),
+and records a pending install marker before handing off to
+`tauri-plugin-updater`. If the platform installer then fails, the shell
+relaunches the current version, which reports the unfinished install. Browser-owned storage/cache entries at that
 exact root (including legacy Chromium/Electron session files from earlier installs)
 plus nested app `logs/`, `cache/`, and WebView profile directories are excluded
 from the station snapshot so locked or high-churn files cannot fail or bloat the

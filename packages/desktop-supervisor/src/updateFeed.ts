@@ -166,6 +166,27 @@ function pickAssetUrl(
   return { url: asset.url, source: preferredSource };
 }
 
+/**
+ * Installer family (as written into `tauri_update.installerFamily`) that can
+ * replace an installation of this bundle type, or null when none can: deb, rpm,
+ * msi and the Windows portable zip are updated by installing a new package.
+ */
+function installerFamilyForBundle(bundleType: string | null): string | null {
+  switch (bundleType) {
+    case 'nsis': return 'nsis';
+    case 'app': return 'mac-tar';
+    case 'appimage': return 'appimage';
+    default: return null;
+  }
+}
+
+function manualInstallReason(platform: string, installerFamily: string | null | undefined, autoAssetPublished: boolean): string {
+  if (!autoAssetPublished || installerFamily === undefined) return 'no_auto_update_asset';
+  if (platform === 'linux') return 'auto_update_requires_appimage';
+  if (platform === 'windows') return 'auto_update_requires_nsis_installer';
+  return 'auto_update_asset_unavailable';
+}
+
 function resolveTauriUpdateMeta(asset: ReleaseManifest['assets'][number]): {
   supported: boolean;
   target: string | null;
@@ -229,6 +250,13 @@ export class DesktopUpdateFeed {
       arch?: string;
       /** OS version override (tests). Defaults to sw_vers on macOS, otherwise unknown. */
       systemVersion?: string | null;
+      /**
+       * How the running app was installed (`TX5DR_BUNDLE_TYPE` from the Tauri
+       * shell: nsis, msi, app, appimage, deb, rpm, unknown). Only an asset whose
+       * installer family can replace this installation is offered for automatic
+       * update. Omitted, assets are not filtered by installation type.
+       */
+      bundleType?: string | null;
     },
   ) {
     this.pendingFilePath = path.join(options.configDir ?? getAppConfigDir(), PENDING_UPDATE_FILE);
@@ -401,9 +429,18 @@ export class DesktopUpdateFeed {
       const updateAvailable = operation !== 'none';
 
       const matchingAssets = manifest.assets.filter(a => a.platform === platform && a.arch === arch);
-      const autoAsset = matchingAssets.find(a => Boolean(resolveTauriUpdateMeta(a)?.supported));
+      const bundleType = this.options.bundleType;
+      const installerFamily = bundleType === undefined ? undefined : installerFamilyForBundle(bundleType);
+      const autoAsset = matchingAssets.find((a) => {
+        const meta = resolveTauriUpdateMeta(a);
+        return Boolean(meta?.supported)
+          && (installerFamily === undefined || (installerFamily !== null && meta?.installerFamily === installerFamily));
+      });
       const autoMeta = autoAsset ? resolveTauriUpdateMeta(autoAsset) : null;
-      const primaryAsset = autoAsset ?? matchingAssets[0] ?? manifest.assets[0] ?? null;
+      const samePackageAsset = bundleType
+        ? matchingAssets.find(a => a.package_type.toLowerCase() === bundleType.toLowerCase())
+        : undefined;
+      const primaryAsset = autoAsset ?? samePackageAsset ?? matchingAssets[0] ?? manifest.assets[0] ?? null;
 
       // A release built for a newer OS than this machine runs would install and
       // then fail to open, so offer neither the automatic nor a manual package.
@@ -502,7 +539,7 @@ export class DesktopUpdateFeed {
           : !this.options.isPackaged
             ? 'unpackaged_build'
             : !autoAsset
-              ? 'no_auto_update_asset'
+              ? manualInstallReason(platform, installerFamily, matchingAssets.some(a => Boolean(resolveTauriUpdateMeta(a)?.supported)))
               : !autoUpdateSignature
                 ? 'missing_updater_signature'
                 : null,

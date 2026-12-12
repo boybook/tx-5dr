@@ -196,6 +196,9 @@ export class DesktopSupervisor {
         }
       },
       isPackaged: options.isPackaged,
+      // A packaged shell always reports how it was installed; a missing value
+      // fails closed to manual updates rather than offering a foreign package.
+      bundleType: options.isPackaged ? (process.env.TX5DR_BUNDLE_TYPE || 'unknown') : undefined,
     });
 
     this.startupLogs.subscribe((payload) => {
