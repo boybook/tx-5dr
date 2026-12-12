@@ -354,9 +354,8 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         className={
           activeTab === 'about'
             ? 'min-h-full'
-            // A long page leaves room after its last section; a page that fills the
-            // height ends in its own buttons, so it keeps the same padding as the top.
-            : `mx-auto w-full max-w-4xl p-4 sm:p-6 sm:pr-14 ${FILL_HEIGHT_PAGES.has(activeTab) ? 'flex flex-1 flex-col' : 'min-h-full pb-10 sm:pb-12'}`
+            // Keep long pages at their natural height so their bottom padding scrolls with the content.
+            : `mx-auto w-full max-w-4xl p-4 sm:p-6 sm:pr-14 ${FILL_HEIGHT_PAGES.has(activeTab) ? 'flex flex-1 flex-col' : 'min-h-full shrink-0 pb-10 sm:pb-12'}`
         }
       >
         {page}
