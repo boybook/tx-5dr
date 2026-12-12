@@ -81,7 +81,7 @@ export const PluginStrategySelector: React.FC<PluginStrategySelectorProps> = ({
       fullWidth
     >
       {!compact && !hideLabel && <Label>{t('plugins.automationStrategy', 'QSO Workflow')}</Label>}
-      <Select.Trigger className={compact ? 'min-h-8 h-8 rounded-md px-2.5' : undefined}>
+      <Select.Trigger className={compact ? 'min-h-8 h-8 px-2.5' : undefined}>
         <Select.Value className={compact ? 'text-xs' : undefined} />
         <Select.Indicator />
       </Select.Trigger>
