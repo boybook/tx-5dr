@@ -317,7 +317,10 @@
     "firstPage": "First Page",
     "firstPageShort": "First",
     "lastPage": "Last Page",
-    "lastPageShort": "Last"
+    "lastPageShort": "Last",
+    "previous": "Previous page",
+    "next": "Next page",
+    "label": "Pages"
   },
   "sync": {
     "sync": "Sync",
@@ -819,7 +822,16 @@
   "liveMap": {
     "title": "Live map",
     "open": "Live map",
-    "openTooltip": "Open the live map in its own window: stations heard now, who hears you, QSOs in progress",
+    "card": {
+      "openHint": "Opens in a new window",
+      "latestSlot": "Latest slot",
+      "stations": "stations",
+      "farthest": "farthest",
+      "newDxcc": "new DXCC",
+      "noDecodes": "Nothing decoded yet",
+      "inProgress": "QSOs in progress",
+      "noQso": "No QSO in progress"
+    },
     "lensLabel": "Operator view",
     "lensAll": "All",
     "lensBusy": "In a QSO",

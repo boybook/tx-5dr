@@ -1,4 +1,8 @@
 {
   "pluginName": "WaveLog ログ同期",
-  "pluginDescription": "QSO記録を WaveLog サーバーと同期する"
+  "pluginDescription": "QSO記録を WaveLog サーバーと同期する",
+  "intro.scene": "自前またはホスティングの WaveLog を使っている場合に。交信を WaveLog サーバーと同期します。",
+  "intro.limits": "同期設定でコールサインごとに「交信後に自動アップロード」をオンにするまで、自動ではアップロードしません。",
+  "intro.steps": "「同期を設定」を押し、WaveLog のアドレスと API キーを入力して局を選びます。\n交信をアップロードまたはダウンロードします。\n必要なら「交信後に自動アップロード」をオンにします。",
+  "intro.relations": "同期設定はコールサイン（ログブック）ごとに保存され、ほかのオペレーター設定とは別です。"
 }

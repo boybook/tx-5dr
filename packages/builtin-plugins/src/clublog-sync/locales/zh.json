@@ -1,4 +1,8 @@
 {
   "pluginName": "Club Log 同步",
-  "pluginDescription": "将 QSO 记录上传到 Club Log"
+  "pluginDescription": "将 QSO 记录上传到 Club Log",
+  "intro.scene": "使用 Club Log 查看 DXCC 进度或 OQRS：把通联上传到 Club Log。",
+  "intro.limits": "默认不会自动上传；需要在同步设置里为每个呼号打开“通联后自动上传”。只支持上传，不下载记录。",
+  "intro.steps": "点“配置同步”，填写 Club Log 账号信息。\n上传通联。\n按需打开“通联后自动上传”。",
+  "intro.relations": "同步设置按呼号（日志本）保存，与操作员的其他设置无关。"
 }

@@ -5,7 +5,6 @@
  */
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RttyTranscript } from '../../../hooks/useRtty';
 import { chars, rttyConfig } from './rttyTestFixtures';
@@ -43,7 +42,7 @@ function setTranscript(segments: RttyTranscript['segments']) {
 }
 
 const mount = (props: React.ComponentProps<typeof RttyTerminal> = {}) => render(
-  <HeroUIProvider disableAnimation><RttyTerminal {...props} /></HeroUIProvider>,
+  <><RttyTerminal {...props} /></>,
 );
 
 beforeEach(() => {
@@ -126,7 +125,7 @@ describe('RttyTerminal', () => {
     expect((screen.getByRole('button', { name: 'rtty.terminal.clear' }) as HTMLButtonElement).disabled).toBe(true);
 
     setTranscript([{ kind: 'rx', id: 'r1', characters: chars('RYRY') }]);
-    view.rerender(<HeroUIProvider disableAnimation><RttyTerminal /></HeroUIProvider>);
+    view.rerender(<><RttyTerminal /></>);
     fireEvent.click(screen.getByRole('button', { name: 'rtty.terminal.clear' }));
     expect(mocks.rtty.clearTranscript).toHaveBeenCalledTimes(1);
     mocks.canControl = true;
@@ -145,10 +144,10 @@ describe('RttyTerminal', () => {
 
     // Without permission both stay visible but disabled; without a handler the parameters are plain text.
     mocks.canControl = false;
-    view.rerender(<HeroUIProvider disableAnimation><RttyTerminal onOpenSettings={onOpenSettings} /></HeroUIProvider>);
+    view.rerender(<><RttyTerminal onOpenSettings={onOpenSettings} /></>);
     expect((screen.getByTestId('rtty-profile-settings') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'rtty.settings.title' }) as HTMLButtonElement).disabled).toBe(true);
-    view.rerender(<HeroUIProvider disableAnimation><RttyTerminal /></HeroUIProvider>);
+    view.rerender(<><RttyTerminal /></>);
     expect(screen.queryByTestId('rtty-profile-settings')).toBeNull();
     expect(screen.getByText('45.45 Bd · 170 Hz · LSB')).toBeTruthy();
     mocks.canControl = true;

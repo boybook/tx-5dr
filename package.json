@@ -1,6 +1,6 @@
 {
   "name": "tx-5dr",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "A modern digital radio station for amateur radio operators. Operate FT8, FT4, and voice modes from any web browser - anywhere, anytime.",
   "private": true,
   "workspaces": [
@@ -30,7 +30,8 @@
     "generate:dxcc": "node scripts/generate-dxcc-data.mjs",
     "sync:cty": "node scripts/sync-cty-data.mjs",
     "test:tci-controls-integration": "yarn workspace @tx5dr/server exec vitest run --root ../.. scripts/tests/tci-controls.integration.test.ts",
-    "test:station": "node scripts/station-test.mjs"
+    "test:station": "node scripts/station-test.mjs",
+    "test:decode-replay": "node scripts/decode-replay.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
@@ -54,10 +55,6 @@
     "tmp": "^0.2.7",
     "uuid": "^11.1.1",
     "cmake-js": "^8.0.0",
-    "typescript": "5.8.3",
-    "@react-aria/utils@npm:3.29.1": "patch:@react-aria/utils@npm%3A3.29.1#~/.yarn/patches/@react-aria-utils-npm-3.29.1-b70c08faf6.patch",
-    "@react-aria/utils@npm:^3.29.1": "patch:@react-aria/utils@npm%3A3.29.1#~/.yarn/patches/@react-aria-utils-npm-3.29.1-b70c08faf6.patch",
-    "@react-aria/utils@npm:3.29.0": "patch:@react-aria/utils@npm%3A3.29.1#~/.yarn/patches/@react-aria-utils-npm-3.29.1-b70c08faf6.patch",
-    "@react-aria/utils@npm:^3.29.0": "patch:@react-aria/utils@npm%3A3.29.1#~/.yarn/patches/@react-aria-utils-npm-3.29.1-b70c08faf6.patch"
+    "typescript": "5.8.3"
   }
 }

@@ -1,23 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, CardBody, Chip } from '@heroui/react';
+import { Alert, Button, Card, Chip, Spinner } from '@heroui/react';
 import { api } from '@tx5dr/core';
 import type { SystemUpdateStatus } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import type { DesktopUpdateStatus } from '../../types/electron';
 import { useUpdateNotification, type UpdateStatusWithDownloads } from './UpdateNotificationProvider';
-import { useSurfaceCardClassNames } from '../common/SurfaceContext';
+import { useSurfaceCardClassName } from '../common/SurfaceContext';
 
 const logger = createLogger('DesktopUpdateCard');
 const DESKTOP_UPDATE_COMMITS_URL = 'https://github.com/boybook/tx-5dr/commits/main';
 
 const CARD_BODY_CLASS = 'px-6 py-5 space-y-4';
-const CARD_TITLE_CLASS = 'text-base font-semibold text-default-900';
-const CARD_DESC_CLASS = 'text-sm leading-6 text-default-600';
-const SUBTITLE_CLASS = 'text-sm font-medium text-default-900';
-const SUBDESC_CLASS = 'text-xs leading-5 text-default-500';
-const MUTED_CLASS = 'text-xs leading-5 text-default-400';
-const SOFT_PANEL_CLASS = 'rounded-medium bg-default-50 px-3 py-3 dark:bg-default-100/5';
+const CARD_TITLE_CLASS = 'text-base font-semibold text-foreground';
+const CARD_DESC_CLASS = 'text-sm leading-6 text-muted';
+const SUBTITLE_CLASS = 'text-sm font-medium text-foreground';
+const SUBDESC_CLASS = 'text-xs leading-5 text-muted';
+const MUTED_CLASS = 'text-xs leading-5 text-muted/75';
+const SOFT_PANEL_CLASS = 'rounded-xl bg-default-soft px-3 py-3 dark:bg-default/5';
 
 interface DesktopUpdateState extends Omit<SystemUpdateStatus, 'currentDigest' | 'latestDigest'> {
   checking?: boolean;
@@ -62,7 +62,7 @@ function formatVersionValue(value?: string | null): string {
 
 export function DesktopUpdateCard() {
   const { t } = useTranslation('common');
-  const cardClassNames = useSurfaceCardClassNames();
+  const cardClassName = useSurfaceCardClassName();
   const updateNotification = useUpdateNotification();
   const isElectron = typeof window !== 'undefined' && !!window.electronAPI;
   const [desktopUpdateStatus, setDesktopUpdateStatus] = useState<DesktopUpdateState | null>(null);
@@ -267,8 +267,8 @@ export function DesktopUpdateCard() {
   const desktopRecentCommits = desktopUpdateStatus?.recentCommits || [];
 
   return (
-    <Card shadow="none" classNames={cardClassNames}>
-      <CardBody className={`${CARD_BODY_CLASS} space-y-4`}>
+    <Card className={`gap-0 p-0 shadow-none ${cardClassName}`}>
+      <Card.Content className={`${CARD_BODY_CLASS} gap-0 space-y-4`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h4 className={CARD_TITLE_CLASS}>{t('system.updateTitle', 'Version Updates')}</h4>
@@ -279,16 +279,22 @@ export function DesktopUpdateCard() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Chip size="sm" color="default" variant="flat">
-              {updateTargetLabel}
+            <Chip size="sm" color="default" variant="soft">
+              <Chip.Label>
+                {updateTargetLabel}
+              </Chip.Label>
             </Chip>
-            <Chip size="sm" color="default" variant="flat">
-              {desktopUpdateStatus?.channel === 'nightly'
-                ? t('system.desktopUpdateChannelNightly')
-                : t('system.desktopUpdateChannelRelease')}
+            <Chip size="sm" color="default" variant="soft">
+              <Chip.Label>
+                {desktopUpdateStatus?.channel === 'nightly'
+                  ? t('system.desktopUpdateChannelNightly')
+                  : t('system.desktopUpdateChannelRelease')}
+              </Chip.Label>
             </Chip>
-            <Chip size="sm" color={desktopUpdatePhase === 'error' ? 'danger' : desktopUpdatePhase === 'downloaded' ? 'success' : desktopUpdatePhase === 'unsupported' ? 'warning' : 'default'} variant="flat">
-              {t(`system.desktopUpdatePhase.${desktopUpdatePhase}`)}
+            <Chip size="sm" color={desktopUpdatePhase === 'error' ? 'danger' : desktopUpdatePhase === 'downloaded' ? 'success' : desktopUpdatePhase === 'unsupported' ? 'warning' : 'default'} variant="soft">
+              <Chip.Label>
+                {t(`system.desktopUpdatePhase.${desktopUpdatePhase}`)}
+              </Chip.Label>
             </Chip>
           </div>
         </div>
@@ -300,7 +306,7 @@ export function DesktopUpdateCard() {
               value={desktopUpdateStatus?.targetChannel ?? desktopUpdateStatus?.channel ?? 'nightly'}
               disabled={!desktopUpdateStatus?.channelEditable || desktopUpdatePhase === 'installing' || desktopUpdateBusyAction === 'channel'}
               onChange={event => void handleChannelChange(event.target.value as 'release' | 'nightly')}
-              className="rounded-medium bg-default-100 px-3 py-2 text-foreground">
+              className="rounded-xl bg-default px-3 py-2 text-foreground">
               <option value="release">{t('system.updateStableRecommended')}</option>
               <option value="nightly">{t('system.desktopUpdateChannelNightly')}</option>
             </select>
@@ -308,12 +314,12 @@ export function DesktopUpdateCard() {
           <p className={SUBDESC_CLASS}>{t('system.updateChannelHelp')}</p>
           {desktopUpdateStatus?.targetChannel === 'nightly' && <p className={SUBDESC_CLASS}>{t('system.updateNightlyWarning')}</p>}
           {desktopUpdateStatus?.availability === 'empty' && <p role="status" className={SUBDESC_CLASS}>{t('system.updateChannelEmpty')}</p>}
-          {desktopUpdateStatus?.operation === 'downgrade' && <p className="text-sm text-warning-600">{t('system.updateDowngradeWarning')}</p>}
+          {desktopUpdateStatus?.operation === 'downgrade' && <p className="text-sm text-warning-soft-foreground">{t('system.updateDowngradeWarning')}</p>}
           {desktopUpdateStatus?.stableAvailable && !migrationDismissed && <div className="space-y-1">
             <p className={SUBDESC_CLASS}>{t('system.updateStableMigration')}</p>
             <div className="flex gap-2">
-              <Button size="sm" variant="light" onPress={() => void handleChannelChange('release')}>{t('system.updateStableRecommended')}</Button>
-              <Button size="sm" variant="light" onPress={() => { setMigrationDismissed(true); try { localStorage.setItem('tx5dr-stable-migration-dismissed', '1'); } catch { /* unavailable */ } }}>{t('system.updateMigrationDismiss')}</Button>
+              <Button size="sm" variant="ghost" onPress={() => void handleChannelChange('release')}>{t('system.updateStableRecommended')}</Button>
+              <Button size="sm" variant="ghost" onPress={() => { setMigrationDismissed(true); try { localStorage.setItem('tx5dr-stable-migration-dismissed', '1'); } catch { /* unavailable */ } }}>{t('system.updateMigrationDismiss')}</Button>
             </div>
           </div>}
           {desktopUpdateStatus?.installCommand && <>
@@ -329,8 +335,22 @@ export function DesktopUpdateCard() {
         </div>
 
         {desktopUpdateError && (
-          <Alert color="danger" variant="flat" title={t(`system.desktopUpdateAutoReason.${desktopUpdateError}`, { defaultValue: desktopUpdateError })} endContent={desktopUpdateError !== 'update_install_not_completed' && isElectron && window.electronAPI?.app?.restart ?
-            <Button onPress={() => { if (window.confirm(t('system.updateRestartCurrent'))) void window.electronAPI?.app?.restart?.(); }}>{t('system.updateRestartCurrent')}</Button> : undefined} />
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{t(`system.desktopUpdateAutoReason.${desktopUpdateError}`, { defaultValue: desktopUpdateError })}</Alert.Title>
+            </Alert.Content>
+            {desktopUpdateError !== 'update_install_not_completed' && isElectron && window.electronAPI?.app?.restart ? (
+              <Button
+                size="sm"
+                variant="danger-soft"
+                className="shrink-0 self-center"
+                onPress={() => { if (window.confirm(t('system.updateRestartCurrent'))) void window.electronAPI?.app?.restart?.(); }}
+              >
+                {t('system.updateRestartCurrent')}
+              </Button>
+            ) : null}
+          </Alert>
         )}
 
         <div className="grid gap-3 md:grid-cols-2">
@@ -366,15 +386,19 @@ export function DesktopUpdateCard() {
             <Chip
               size="sm"
               color={desktopUpdateStatus?.updateAvailable ? 'warning' : 'success'}
-              variant="flat"
+              variant="soft"
             >
-              {desktopUpdateStatus?.availability === 'empty' ? t('system.updateChannelEmpty') : desktopUpdateStatus?.availability === 'error' ? t('system.desktopUpdateCheckFailed') : desktopUpdateStatus?.updateAvailable
-                ? t('system.desktopUpdateAvailable')
-                : t('system.desktopUpdateUpToDate')}
+              <Chip.Label>
+                {desktopUpdateStatus?.availability === 'empty' ? t('system.updateChannelEmpty') : desktopUpdateStatus?.availability === 'error' ? t('system.desktopUpdateCheckFailed') : desktopUpdateStatus?.updateAvailable
+                  ? t('system.desktopUpdateAvailable')
+                  : t('system.desktopUpdateUpToDate')}
+              </Chip.Label>
             </Chip>
             {desktopUpdateStatus?.latestCommit && (
-              <Chip size="sm" color="default" variant="flat">
-                {t('system.desktopUpdateLatestCommit', { value: desktopUpdateStatus.latestCommit })}
+              <Chip size="sm" color="default" variant="soft">
+                <Chip.Label>
+                  {t('system.desktopUpdateLatestCommit', { value: desktopUpdateStatus.latestCommit })}
+                </Chip.Label>
               </Chip>
             )}
           </div>
@@ -387,7 +411,7 @@ export function DesktopUpdateCard() {
           </div>
 
           {desktopRecentCommits.length > 0 && (
-            <div className="rounded-medium border border-divider bg-content1 px-3 py-3">
+            <div className="rounded-xl border border-separator bg-surface px-3 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className={SUBTITLE_CLASS}>{t('system.desktopUpdateRecentCommitsTitle')}</p>
@@ -395,7 +419,7 @@ export function DesktopUpdateCard() {
                 </div>
                 <Button
                   size="sm"
-                  variant="light"
+                  variant="ghost"
                   onPress={() => setDesktopUpdateExpanded((value) => !value)}
                 >
                   {desktopUpdateExpanded
@@ -407,13 +431,15 @@ export function DesktopUpdateCard() {
               {desktopUpdateExpanded && (
                 <div className="mt-3 space-y-2">
                   {desktopRecentCommits.map((commit) => (
-                    <div key={`${commit.id}-${commit.publishedAt || commit.shortId}`} className="rounded-medium border border-divider bg-default-50 px-3 py-3 dark:bg-default-100/5">
+                    <div key={`${commit.id}-${commit.publishedAt || commit.shortId}`} className="rounded-xl border border-separator bg-default-soft px-3 py-3 dark:bg-default/5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className={SUBTITLE_CLASS}>
                           {commit.title || t('system.desktopUpdateNoSummary')}
                         </p>
-                        <Chip size="sm" color="default" variant="flat">
-                          {commit.shortId || commit.id || '-'}
+                        <Chip size="sm" color="default" variant="soft">
+                          <Chip.Label>
+                            {commit.shortId || commit.id || '-'}
+                          </Chip.Label>
                         </Chip>
                       </div>
                       <p className={`mt-2 ${SUBDESC_CLASS}`}>
@@ -427,11 +453,12 @@ export function DesktopUpdateCard() {
 
                   <Button
                     size="sm"
-                    variant="flat"
+                    variant="tertiary"
                     onPress={() => { void handleOpenDesktopUpdateCommits(); }}
-                    isLoading={desktopUpdateBusyAction === 'openCommits'}
+                    isPending={desktopUpdateBusyAction === 'openCommits'}
                     isDisabled={desktopUpdateBusy && desktopUpdateBusyAction !== 'openCommits'}
                   >
+                    {desktopUpdateBusyAction === 'openCommits' && <Spinner size="sm" color="current" />}
                     {t('system.desktopUpdateViewAllCommits')}
                   </Button>
                 </div>
@@ -444,14 +471,14 @@ export function DesktopUpdateCard() {
           </p>
 
           {desktopUpdatePhase === 'downloading' && desktopUpdateProgress && (
-            <div className="rounded-medium border border-divider bg-content1 px-3 py-3">
+            <div className="rounded-xl border border-separator bg-surface px-3 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className={SUBTITLE_CLASS}>{t('system.desktopUpdateDownloading')}</p>
-                <Chip size="sm" color="primary" variant="flat">{desktopUpdateProgressLabel}</Chip>
+                <Chip size="sm" color="accent" variant="soft"><Chip.Label>{desktopUpdateProgressLabel}</Chip.Label></Chip>
               </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-default-200">
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-default-hover">
                 <div
-                  className="h-full rounded-full bg-primary transition-all"
+                  className="h-full rounded-full bg-accent transition-all"
                   style={{ width: `${Math.max(0, Math.min(100, desktopUpdateProgress.percent))}%` }}
                 />
               </div>
@@ -465,71 +492,83 @@ export function DesktopUpdateCard() {
           )}
 
           {desktopUpdateStatus?.updateAvailable && !desktopUpdateStatus?.autoUpdateSupported && desktopUpdateStatus?.autoUpdateReason && (
-            <Alert color="warning" variant="flat" title={t(`system.desktopUpdateAutoReason.${desktopUpdateStatus.autoUpdateReason}`, {
-              defaultValue: t('system.desktopUpdateManualFallback'),
-              required: desktopUpdateStatus.requiredSystemVersion ?? '-',
-              current: desktopUpdateStatus.currentSystemVersion ?? '-',
-            })} />
+            <Alert status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>
+                  {t(`system.desktopUpdateAutoReason.${desktopUpdateStatus.autoUpdateReason}`, {
+                    defaultValue: t('system.desktopUpdateManualFallback'),
+                    required: desktopUpdateStatus.requiredSystemVersion ?? '-',
+                    current: desktopUpdateStatus.currentSystemVersion ?? '-',
+                  })}
+                </Alert.Title>
+              </Alert.Content>
+            </Alert>
           )}
         </div>
 
 
         <div className="flex flex-wrap gap-3">
           <Button
-            color="primary"
-            variant="flat"
+            variant="secondary"
             onPress={() => { void handleCheckDesktopUpdate(); }}
-            isLoading={desktopUpdateBusyAction === 'check' || (desktopUpdatePhase === 'checking' && desktopUpdateStatus?.checking)}
+            isPending={desktopUpdateBusyAction === 'check' || (desktopUpdatePhase === 'checking' && desktopUpdateStatus?.checking)}
             isDisabled={desktopUpdateBusy}
           >
+            {(desktopUpdateBusyAction === 'check' || (desktopUpdatePhase === 'checking' && desktopUpdateStatus?.checking)) && <Spinner size="sm" color="current" />}
             {t('system.desktopUpdateCheck')}
           </Button>
 
           {isElectronUpdateTarget && canAutoDownloadDesktopUpdate && (
             <Button
-              color="primary"
+              variant="primary"
               onPress={() => { void handleDownloadDesktopUpdate(); }}
-              isLoading={desktopUpdateBusyAction === 'download' || desktopUpdatePhase === 'downloading'}
+              isPending={desktopUpdateBusyAction === 'download' || desktopUpdatePhase === 'downloading'}
               isDisabled={(desktopUpdateBusy && desktopUpdateBusyAction !== 'download') || desktopUpdatePhase === 'downloading'}
             >
+              {(desktopUpdateBusyAction === 'download' || desktopUpdatePhase === 'downloading') && <Spinner size="sm" color="current" />}
               {desktopUpdatePhase === 'downloading' ? t('system.desktopUpdateDownloading') : t('system.desktopUpdateDownload')}
             </Button>
           )}
 
           {isElectronUpdateTarget && canInstallDownloadedDesktopUpdate && (
             <Button
-              color="success"
+              variant="primary"
+              className="bg-success text-success-foreground"
               onPress={() => { void handleInstallDesktopUpdate(); }}
-              isLoading={desktopUpdateBusyAction === 'install' || desktopUpdatePhase === 'installing'}
+              isPending={desktopUpdateBusyAction === 'install' || desktopUpdatePhase === 'installing'}
               isDisabled={(desktopUpdateBusy && desktopUpdateBusyAction !== 'install') || desktopUpdatePhase === 'installing'}
             >
+              {(desktopUpdateBusyAction === 'install' || desktopUpdatePhase === 'installing') && <Spinner size="sm" color="current" />}
               {t('system.desktopUpdateInstallAndRestart')}
             </Button>
           )}
 
           {isElectronUpdateTarget && !canAutoDownloadDesktopUpdate && !canInstallDownloadedDesktopUpdate && (
             <Button
-              color="primary"
+              variant="primary"
               onPress={() => { void handleOpenUpdateWebsite(); }}
-              isLoading={desktopUpdateBusyAction === 'openWebsite'}
+              isPending={desktopUpdateBusyAction === 'openWebsite'}
               isDisabled={desktopUpdateBusy && desktopUpdateBusyAction !== 'openWebsite'}
             >
+              {desktopUpdateBusyAction === 'openWebsite' && <Spinner size="sm" color="current" />}
               {t('system.updateOpenWebsite', 'Official website')}
             </Button>
           )}
 
           {!isElectronUpdateTarget && (
             <Button
-              color="primary"
+              variant="primary"
               onPress={() => { void handleOpenUpdateWebsite(); }}
-              isLoading={desktopUpdateBusyAction === 'openWebsite'}
+              isPending={desktopUpdateBusyAction === 'openWebsite'}
               isDisabled={desktopUpdateBusy && desktopUpdateBusyAction !== 'openWebsite'}
             >
+              {desktopUpdateBusyAction === 'openWebsite' && <Spinner size="sm" color="current" />}
               {t('system.updateOpenWebsite', 'Official website')}
             </Button>
           )}
         </div>
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 }

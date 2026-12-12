@@ -1,0 +1,67 @@
+/*
+ * TX-5DR design tokens.
+ *
+ * Brand-level colors, mapped onto the HeroUI v3 theme variables below. v3
+ * derives the rest (hover, soft, field, border, default fills) from them.
+ * The plugin theme (packages/plugin-api/src/ui/theme.ts) follows the accent
+ * tokens; its theme.test.ts checks them against this file.
+ */
+@layer base {
+  :root,
+  .light {
+    --tx-accent: #3b82f6;
+    --tx-accent-foreground: #ffffff;
+    --tx-background: #ffffff;
+    --tx-foreground: #11181c;
+    --tx-surface: #ffffff;
+    --tx-surface-secondary: #f4f4f5;
+    --tx-surface-tertiary: #e4e4e7;
+    --tx-muted: #71717a;
+    --tx-separator: rgba(17, 17, 17, 0.15);
+    --tx-success: #17c964;
+    --tx-success-foreground: #000000;
+    --tx-warning: #f5a524;
+    --tx-warning-foreground: #000000;
+    --tx-danger: #f31260;
+    --tx-danger-foreground: #ffffff;
+  }
+
+  .dark {
+    --tx-accent: #60a5fa;
+    --tx-accent-foreground: #000000;
+    --tx-background: #000000;
+    --tx-foreground: #ecedee;
+    --tx-surface: #18181b;
+    --tx-surface-secondary: #27272a;
+    --tx-surface-tertiary: #3f3f46;
+    --tx-muted: #a1a1aa;
+    --tx-separator: rgba(255, 255, 255, 0.15);
+  }
+
+  /*
+   * HeroUI v3 variables. Declared on every element that carries a theme
+   * class, after the v3 defaults (this layer comes later), so each element
+   * resolves the tokens of its own theme.
+   */
+  :root,
+  .light,
+  .dark {
+    --accent: var(--tx-accent);
+    --accent-foreground: var(--tx-accent-foreground);
+    --background: var(--tx-background);
+    --foreground: var(--tx-foreground);
+    --surface: var(--tx-surface);
+    --surface-secondary: var(--tx-surface-secondary);
+    --surface-tertiary: var(--tx-surface-tertiary);
+    --overlay: var(--tx-surface);
+    --muted: var(--tx-muted);
+    --separator: var(--tx-separator);
+    --focus: var(--tx-accent);
+    --success: var(--tx-success);
+    --success-foreground: var(--tx-success-foreground);
+    --warning: var(--tx-warning);
+    --warning-foreground: var(--tx-warning-foreground);
+    --danger: var(--tx-danger);
+    --danger-foreground: var(--tx-danger-foreground);
+  }
+}

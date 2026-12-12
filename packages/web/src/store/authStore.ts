@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
-import { createMongoAbility, type MongoAbility, type RawRuleOf, subject as caslSubject } from '@casl/ability';
+import { createMongoAbility, type MongoAbility, type RawRuleOf } from '@casl/ability';
 import { api, configureAuthToken } from '@tx5dr/core';
 import { buildAbilityRules, type PermissionGrant, type AppAction, type AppSubject } from '@tx5dr/contracts';
 import type { UserRole, AuthStatus, AuthMeResponse, LoginResponse } from '@tx5dr/contracts';
@@ -585,17 +585,6 @@ export function useHasMinRole(minRole: UserRole): boolean {
   const levels: Record<string, number> = { viewer: 0, operator: 1, admin: 2 };
   return (levels[state.role] ?? 0) >= (levels[minRole] ?? 0);
 }
-
-/**
- * 检查当前用户是否拥有指定操作员的访问权限
- */
-export function useHasOperatorAccess(operatorId: string): boolean {
-  const { state } = useAuth();
-  if (!state.role) return false;
-  if (state.role === 'admin') return true;
-  return state.operatorIds.includes(operatorId);
-}
-
 // ===== CASL Ability Hooks =====
 
 type AppAbility = MongoAbility<[string, string]>;
@@ -626,13 +615,4 @@ export function useAbility(): AppAbility {
 export function useCan(action: AppAction, subject: AppSubject): boolean {
   const ability = useAbility();
   return ability.can(action as string, subject as string);
-}
-
-/**
- * Check ability with instance data (for conditional permissions like frequency restriction).
- */
-export function useCanWithData(action: AppAction, subject: AppSubject, data: Record<string, unknown>): boolean {
-  const ability = useAbility();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return ability.can(action as string, caslSubject(subject as string, data as Record<PropertyKey, unknown>) as any);
 }

@@ -49,6 +49,7 @@ const SMOOTHING_PER_FRAME = 0.3;
 const FRAME_MS = 1000 / 60;
 const SETTLE_DEGREES = 0.0005;
 const SETTLE_LOG_ALTITUDE = 0.0003;
+/** Closest the camera gets by default; a caller may allow closer (see minAltitude). */
 const MIN_ALTITUDE = 0.05;
 const MAX_ALTITUDE = 10;
 const MAX_LATITUDE = 85;
@@ -120,11 +121,15 @@ export function useGlobeTrackpadGestures(
   globeRef: RefObject<GlobeMethods | undefined>,
   onViewChange: (view: GlobeView) => void,
   getPanLimits?: GlobePanLimitsFn,
+  /** Closest camera altitude, for views that must reach street level (placing a station). */
+  minAltitude = MIN_ALTITUDE,
 ): void {
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const getPanLimitsRef = useRef(getPanLimits);
   getPanLimitsRef.current = getPanLimits;
+  const minAltitudeRef = useRef(minAltitude);
+  minAltitudeRef.current = minAltitude;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -148,7 +153,7 @@ export function useGlobeTrackpadGestures(
       const controls = globeRef.current?.controls() as ControlsLike | undefined;
       const min = controls?.minDistance ? controls.minDistance / GLOBE_RADIUS - 1 : MIN_ALTITUDE;
       const max = controls?.maxDistance ? controls.maxDistance / GLOBE_RADIUS - 1 : MAX_ALTITUDE;
-      return { min: Math.max(MIN_ALTITUDE, min), max: Math.min(MAX_ALTITUDE, max) };
+      return { min: Math.max(minAltitudeRef.current, min), max: Math.min(MAX_ALTITUDE, max) };
     };
     const clampAltitude = (altitude: number) => {
       const { min, max } = altitudeLimits();

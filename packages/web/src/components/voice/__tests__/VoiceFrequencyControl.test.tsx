@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@tx5dr/core';
 
@@ -56,14 +55,14 @@ beforeEach(() => {
   window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const mount = () => render(<HeroUIProvider disableAnimation><VoiceFrequencyControl /></HeroUIProvider>);
+const mount = () => render(<><VoiceFrequencyControl /></>);
 
 describe('voice mode retry controls', () => {
   it('keeps warning buttons usable and retries with frequency plus mode', async () => {
     mount();
     const button = screen.getByRole('button', { name: 'AM' });
     expect((button as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByRole('button', { name: 'LSB' }).className).toContain('bg-primary');
+    expect(screen.getByRole('button', { name: 'LSB' }).className).toContain('button--primary');
     fireEvent.click(button);
     await waitFor(() => expect(mocks.setFrequency).toHaveBeenCalledWith(expect.objectContaining({ frequency: 14270000, mode: 'VOICE', radioMode: 'AM' })));
     expect(mocks.setVoiceMode).not.toHaveBeenCalled();
@@ -83,9 +82,9 @@ describe('voice mode retry controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AM' }));
     await waitFor(() => expect(mocks.showError).toHaveBeenCalled());
     mocks.core.writeRadioMode = true;
-    view.rerender(<HeroUIProvider disableAnimation><VoiceFrequencyControl /></HeroUIProvider>);
-    expect(screen.getByRole('button', { name: 'USB' }).className).toContain('bg-primary');
-    expect(screen.getByRole('button', { name: 'AM' }).className).not.toContain('bg-primary');
+    view.rerender(<><VoiceFrequencyControl /></>);
+    expect(screen.getByRole('button', { name: 'USB' }).className).toContain('button--primary');
+    expect(screen.getByRole('button', { name: 'AM' }).className).not.toContain('button--primary');
   });
 
   it('does not enable mode writes without permission', () => {

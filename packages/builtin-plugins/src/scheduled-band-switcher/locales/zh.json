@@ -25,5 +25,10 @@
   "rotationFrequenciesMhz": "轮换频率 MHz",
   "rotationFrequenciesMhzDesc": "每行一个频率，单位 MHz，例如 14.074。",
   "rotationIntervalMinutes": "轮换间隔分钟",
-  "rotationIntervalMinutesDesc": "每隔多少分钟切换到下一个频率。"
+  "rotationIntervalMinutesDesc": "每隔多少分钟切换到下一个频率。",
+  "intro.scene": "无人值守或远程站按传播规律换波段：按时间表或轮换列表切换整台电台的射频频率。",
+  "intro.limits": "会改变整台电台的频率，影响这台电台上的所有操作员；时间使用本机本地时间。",
+  "intro.steps": "开启插件。\n打开“启用自动切换”，选择时间表或循环轮换。\n填写时间窗口和频率（MHz），或轮换频率和间隔；需要时打开切换后自动调谐。",
+  "intro.relations": "设置由管理员统一配置。\n频率切换后，守候与自动起呼插件会在新频率上继续工作。",
+  "intro.pendingHint": "已开启，但“启用自动切换”还没打开，目前不会切换频率。"
 }

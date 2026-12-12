@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   txStatus: null as SstvTxStatus | null,
   txCommandResult: null as { requestId: string; accepted: boolean } | null,
 }));
-vi.mock('@heroui/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../utils/toast', () => ({ addToast: mocks.toast }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: mocks.t }) }));
 vi.mock('../useImageRadio', () => ({ useImageRadioControls: () => mocks }));
 vi.mock('../../store/radioStore', () => ({ useConnection: () => ({ state: { isReady: true, radioService: { startSstvTx: mocks.start } } }) }));

@@ -1,5 +1,16 @@
 import { useMemo } from 'react';
-import { Accordion, AccordionItem, Alert, Button, Chip, Input, Switch } from '@heroui/react';
+import {
+  Accordion,
+  Alert,
+  Button,
+  Chip,
+  Description,
+  FieldError,
+  Input,
+  Label,
+  Switch,
+  TextField,
+} from '@heroui/react';
 import type { NetworkInfo, RemoteAccessPreset, RemoteAccessSecurityStatus } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,12 +23,10 @@ import { SettingsBlock, SettingsRow, SettingsSection } from './SettingsLayout';
 const PRESETS: RemoteAccessPreset[] = ['local', 'lan', 'public'];
 
 // Accordion headers inside a settings card follow the row type scale.
-const ACCORDION_ITEM_CLASSES = {
-  trigger: 'py-0',
-  title: 'text-sm font-medium text-default-900',
-  subtitle: 'text-xs text-default-500',
-  content: 'pt-3 pb-0',
-} as const;
+const ACCORDION_TRIGGER_CLASS = 'px-0 py-0';
+const ACCORDION_TITLE_CLASS = 'text-sm font-medium text-foreground';
+const ACCORDION_SUBTITLE_CLASS = 'text-xs font-normal text-muted';
+const ACCORDION_CONTENT_CLASS = 'pt-3 pb-0';
 
 interface RemoteAccessSettingsCardProps {
   settings: RemoteAccessSecurityStatus | null;
@@ -81,13 +90,13 @@ export function RemoteAccessSettingsCard({
         title={(
           <span className="flex flex-wrap items-center gap-2">
             {t('system.remoteAccessTitle')}
-            {custom && <Chip size="sm" variant="flat">{t('system.remoteAccessCustomized')}</Chip>}
+            {custom && <Chip size="sm" variant="soft"><Chip.Label>{t('system.remoteAccessCustomized')}</Chip.Label></Chip>}
           </span>
         )}
         description={t('system.remoteAccessDesc')}
         actions={(
-          <Chip color={settings.preset === 'local' ? 'default' : settings.preset === 'lan' ? 'primary' : 'warning'} variant="flat">
-            {settings.activeConnections}/{settings.maxConnections}
+          <Chip color={settings.preset === 'local' ? 'default' : settings.preset === 'lan' ? 'accent' : 'warning'} variant="soft">
+            <Chip.Label>{settings.activeConnections}/{settings.maxConnections}</Chip.Label>
           </Chip>
         )}
       >
@@ -99,17 +108,23 @@ export function RemoteAccessSettingsCard({
                 type="button"
                 disabled={isSaving}
                 onClick={() => selectPreset(preset)}
-                className={`rounded-medium border p-3 text-left transition ${settings.preset === preset ? 'border-primary bg-primary-50 dark:bg-primary-500/10' : 'border-divider bg-default-50 hover:border-default-400'}`}
+                className={`rounded-xl border p-3 text-left transition ${settings.preset === preset ? 'border-accent bg-accent-soft dark:bg-accent/10' : 'border-separator bg-default-soft hover:border-border-tertiary'}`}
               >
-                <p className="text-sm font-medium text-default-900">{t(`system.remoteAccessPreset.${preset}.title`)}</p>
-                <p className="mt-1 text-xs leading-5 text-default-500">{t(`system.remoteAccessPreset.${preset}.desc`)}</p>
+                <p className="text-sm font-medium text-foreground">{t(`system.remoteAccessPreset.${preset}.title`)}</p>
+                <p className="mt-1 text-xs leading-5 text-muted">{t(`system.remoteAccessPreset.${preset}.desc`)}</p>
               </button>
             ))}
           </div>
 
           {network?.runtimeManagement === 'external' && (
-            <Alert color="default" variant="flat" className="mt-3 text-xs">
-              {t(supportsLocalOnly ? 'system.remoteAccessExternalManaged' : 'system.remoteAccessServerManaged')}
+            <Alert className="mt-3">
+              <Alert.Indicator />
+              {/* Centre the first 16px line on the 24px indicator. */}
+              <Alert.Content className="py-1">
+                <Alert.Description className="text-xs">
+                  {t(supportsLocalOnly ? 'system.remoteAccessExternalManaged' : 'system.remoteAccessServerManaged')}
+                </Alert.Description>
+              </Alert.Content>
             </Alert>
           )}
         </SettingsBlock>
@@ -120,11 +135,16 @@ export function RemoteAccessSettingsCard({
             description={t('system.remoteAccessLoginRequired')}
             control={(
               <Switch
-                size="sm"
                 isSelected={settings.allowPublicViewing}
                 isDisabled={isSaving}
-                onValueChange={(enabled) => onChange({ ...settings, allowPublicViewing: enabled })}
-              />
+                onChange={(enabled) => onChange({ ...settings, allowPublicViewing: enabled })}
+              >
+                <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
+              </Switch>
             )}
           />
         )}
@@ -132,21 +152,22 @@ export function RemoteAccessSettingsCard({
         {settings.preset === 'public' && (
           <SettingsBlock>
             <div className="space-y-4">
-              <Alert color="warning" variant="flat" className="text-sm">
-                <div className="space-y-1">
-                  <p className="font-medium">{t('system.remoteAccessPublicSafetyTitle')}</p>
-                  <p className="text-xs">{t('system.remoteAccessPublicSafetyDesc')}</p>
-                </div>
+              <Alert status="warning">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t('system.remoteAccessPublicSafetyTitle')}</Alert.Title>
+                  <Alert.Description className="text-xs">{t('system.remoteAccessPublicSafetyDesc')}</Alert.Description>
+                </Alert.Content>
               </Alert>
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h5 className="text-sm font-medium text-default-900">{t('system.remoteAccessAllowedWebAddresses')}</h5>
-                  <Chip size="sm" color="warning" variant="flat">{t('system.remoteAccessRequired')}</Chip>
+                  <h5 className="text-sm font-medium text-foreground">{t('system.remoteAccessAllowedWebAddresses')}</h5>
+                  <Chip size="sm" color="warning" variant="soft"><Chip.Label>{t('system.remoteAccessRequired')}</Chip.Label></Chip>
                 </div>
-                <p className="mt-0.5 text-xs leading-5 text-default-500">{t('system.remoteAccessAllowedWebAddressesDesc')}</p>
+                <p className="mt-0.5 text-xs leading-5 text-muted">{t('system.remoteAccessAllowedWebAddressesDesc')}</p>
                 {settings.allowedOrigins.length === 0 && (
-                  <p className="mt-2 text-xs font-medium text-warning-700 dark:text-warning-400">
+                  <p className="mt-2 text-xs font-medium text-warning-soft-foreground dark:text-warning">
                     {t('system.remoteAccessOriginRequired')}
                   </p>
                 )}
@@ -157,43 +178,53 @@ export function RemoteAccessSettingsCard({
                   const invalid = origin.length > 0 && !normalizeRemoteAccessOrigin(origin);
                   return (
                     <div key={index} className="flex items-start gap-2">
-                      <Input
+                      <TextField
+                        fullWidth
                         className="flex-1"
-                        label={t('system.remoteAccessWebAddress', { index: index + 1 })}
-                        placeholder="http://radio.example.com:8076"
                         value={origin}
                         isInvalid={invalid}
-                        errorMessage={invalid ? t('system.remoteAccessOriginInvalid') : undefined}
-                        onValueChange={value => updateOrigin(index, value)}
-                      />
-                      <Button className="mt-2" size="sm" variant="light" color="danger" onPress={() => removeOrigin(index)}>
+                        onChange={value => updateOrigin(index, value)}
+                      >
+                        <Label>{t('system.remoteAccessWebAddress', { index: index + 1 })}</Label>
+                        <Input placeholder="http://radio.example.com:8076" />
+                        <FieldError>{t('system.remoteAccessOriginInvalid')}</FieldError>
+                      </TextField>
+                      <Button className="mt-6 text-danger" size="sm" variant="ghost" onPress={() => removeOrigin(index)}>
                         {t('button.delete')}
                       </Button>
                     </div>
                   );
                 })}
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="flat" onPress={() => addOrigin()}>{t('system.remoteAccessAddWebAddress')}</Button>
+                  <Button size="sm" variant="tertiary" onPress={() => addOrigin()}>{t('system.remoteAccessAddWebAddress')}</Button>
                   {currentBrowserOrigin && !settings.allowedOrigins.includes(currentBrowserOrigin) && (
-                    <Button size="sm" variant="light" onPress={() => addOrigin(currentBrowserOrigin)}>
+                    <Button size="sm" variant="ghost" onPress={() => addOrigin(currentBrowserOrigin)}>
                       {t('system.remoteAccessUseCurrentAddress', { origin: currentBrowserOrigin })}
                     </Button>
                   )}
                 </div>
               </div>
 
-              <Accordion variant="light" className="px-0" itemClasses={ACCORDION_ITEM_CLASSES}>
-                <AccordionItem key="public-help" title={t('system.remoteAccessMethodHelpTitle')}>
-                  <div className="space-y-3 text-xs leading-5 text-default-500">
-                    <p><strong className="font-medium text-default-900">{t('system.remoteAccessPrivateNetworkTitle')}</strong> {t('system.remoteAccessPrivateNetworkDesc')}</p>
-                    <p><strong className="font-medium text-default-900">{t('system.remoteAccessProxyTitle')}</strong> {t('system.remoteAccessProxyDesc')}</p>
-                    <p><strong className="font-medium text-danger-600">{t('system.remoteAccessDirectPublicTitle')}</strong> {t('system.remoteAccessDirectPublicDesc')}</p>
+              <Accordion className="px-0" hideSeparator>
+                <Accordion.Item id="public-help">
+                  <Accordion.Heading>
+                    <Accordion.Trigger className={ACCORDION_TRIGGER_CLASS}>
+                      <span className={ACCORDION_TITLE_CLASS}>{t('system.remoteAccessMethodHelpTitle')}</span>
+                      <Accordion.Indicator />
+                    </Accordion.Trigger>
+                  </Accordion.Heading>
+                  <Accordion.Panel>
+                  <div className={`${ACCORDION_CONTENT_CLASS} space-y-3 text-xs leading-5 text-muted`}>
+                    <p><strong className="font-medium text-foreground">{t('system.remoteAccessPrivateNetworkTitle')}</strong> {t('system.remoteAccessPrivateNetworkDesc')}</p>
+                    <p><strong className="font-medium text-foreground">{t('system.remoteAccessProxyTitle')}</strong> {t('system.remoteAccessProxyDesc')}</p>
+                    <p><strong className="font-medium text-danger-soft-foreground">{t('system.remoteAccessDirectPublicTitle')}</strong> {t('system.remoteAccessDirectPublicDesc')}</p>
                     <p>{t('system.remoteAccessOriginTerm')}</p>
                   </div>
-                </AccordionItem>
+                  </Accordion.Panel>
+                </Accordion.Item>
               </Accordion>
 
-              <p className="text-xs leading-5 text-default-500">{t('system.remoteAccessSecurityOngoing')}</p>
+              <p className="text-xs leading-5 text-muted">{t('system.remoteAccessSecurityOngoing')}</p>
             </div>
           </SettingsBlock>
         )}
@@ -201,32 +232,86 @@ export function RemoteAccessSettingsCard({
         {network?.addresses?.length ? (
           <SettingsBlock>
             <div className="flex flex-wrap gap-2">
-              {network.addresses.map(address => <code key={address.ip} className="rounded bg-default-100 px-2 py-1 text-xs">{address.url}</code>)}
+              {network.addresses.map(address => <code key={address.ip} className="rounded-sm bg-default px-2 py-1 text-xs">{address.url}</code>)}
             </div>
           </SettingsBlock>
         ) : null}
 
         <SettingsBlock>
-          <Accordion variant="light" selectionMode="multiple" className="px-0" itemClasses={ACCORDION_ITEM_CLASSES}>
-            <AccordionItem key="advanced" title={t('system.remoteAccessAdvanced')} subtitle={t('system.remoteAccessAdvancedDesc')}>
-              <div className="space-y-3">
+          <Accordion allowsMultipleExpanded className="px-0" hideSeparator>
+            <Accordion.Item id="advanced">
+              <Accordion.Heading>
+                <Accordion.Trigger className={ACCORDION_TRIGGER_CLASS}>
+                  <span className="flex min-w-0 flex-col text-start">
+                    <span className={ACCORDION_TITLE_CLASS}>{t('system.remoteAccessAdvanced')}</span>
+                    <span className={ACCORDION_SUBTITLE_CLASS}>{t('system.remoteAccessAdvancedDesc')}</span>
+                  </span>
+                  <Accordion.Indicator />
+                </Accordion.Trigger>
+              </Accordion.Heading>
+              <Accordion.Panel>
+              <div className={`${ACCORDION_CONTENT_CLASS} space-y-3`}>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  <Input type="number" label={t('system.remoteAccessMaxUsers')} value={String(settings.maxConnections)} onValueChange={value => onChange({ ...settings, maxConnections: Number(value) })} />
-                  <Input type="number" label={t('system.remoteAccessPerIp')} value={String(settings.maxConnectionsPerIp)} onValueChange={value => onChange({ ...settings, maxConnectionsPerIp: Number(value) })} />
-                  <Input type="number" label={t('system.remoteAccessPendingAuth')} value={String(settings.maxPendingAuth)} onValueChange={value => onChange({ ...settings, maxPendingAuth: Number(value) })} />
-                  <Input type="number" label={t('system.remoteAccessAuthTimeout')} value={String(settings.authTimeoutMs / 1000)} onValueChange={value => onChange({ ...settings, authTimeoutMs: Number(value) * 1000 })} />
-                  <Input type="number" label={t('system.remoteAccessHandshakeTimeout')} value={String(settings.handshakeTimeoutMs / 1000)} onValueChange={value => onChange({ ...settings, handshakeTimeoutMs: Number(value) * 1000 })} />
+                  <TextField
+                    fullWidth
+                    type="number"
+                    value={String(settings.maxConnections)}
+                    onChange={value => onChange({ ...settings, maxConnections: Number(value) })}
+                  >
+                    <Label>{t('system.remoteAccessMaxUsers')}</Label>
+                    <Input />
+                  </TextField>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    value={String(settings.maxConnectionsPerIp)}
+                    onChange={value => onChange({ ...settings, maxConnectionsPerIp: Number(value) })}
+                  >
+                    <Label>{t('system.remoteAccessPerIp')}</Label>
+                    <Input />
+                  </TextField>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    value={String(settings.maxPendingAuth)}
+                    onChange={value => onChange({ ...settings, maxPendingAuth: Number(value) })}
+                  >
+                    <Label>{t('system.remoteAccessPendingAuth')}</Label>
+                    <Input />
+                  </TextField>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    value={String(settings.authTimeoutMs / 1000)}
+                    onChange={value => onChange({ ...settings, authTimeoutMs: Number(value) * 1000 })}
+                  >
+                    <Label>{t('system.remoteAccessAuthTimeout')}</Label>
+                    <Input />
+                  </TextField>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    value={String(settings.handshakeTimeoutMs / 1000)}
+                    onChange={value => onChange({ ...settings, handshakeTimeoutMs: Number(value) * 1000 })}
+                  >
+                    <Label>{t('system.remoteAccessHandshakeTimeout')}</Label>
+                    <Input />
+                  </TextField>
                 </div>
                 {settings.preset !== 'public' && (
-                  <Input
-                    label={t('system.remoteAccessOrigins')}
-                    description={t('system.remoteAccessOriginsDesc')}
+                  <TextField
+                    fullWidth
                     value={settings.allowedOrigins.join(', ')}
-                    onValueChange={value => onChange({ ...settings, allowedOrigins: value.split(',').map(item => item.trim()).filter(Boolean) })}
-                  />
+                    onChange={value => onChange({ ...settings, allowedOrigins: value.split(',').map(item => item.trim()).filter(Boolean) })}
+                  >
+                    <Label>{t('system.remoteAccessOrigins')}</Label>
+                    <Input />
+                    <Description>{t('system.remoteAccessOriginsDesc')}</Description>
+                  </TextField>
                 )}
               </div>
-            </AccordionItem>
+              </Accordion.Panel>
+            </Accordion.Item>
           </Accordion>
         </SettingsBlock>
       </SettingsSection>

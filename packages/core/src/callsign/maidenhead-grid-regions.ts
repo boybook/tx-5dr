@@ -4592,7 +4592,7 @@ export const MAIDENHEAD_GRID_SUBDIVISIONS: readonly MaidenheadGridSubdivision[] 
   { code: 'ZW-MW', countryCode: 'ZW', nameEn: 'Mashonaland West' },
 ] as const;
 
-export const MAIDENHEAD_GRID_REGIONS: Readonly<Record<string, MaidenheadGridRegionRef>> = {
+export const createMaidenheadGridRegions = (): Readonly<Record<string, MaidenheadGridRegionRef>> => ({
   AA00: [[[8, 1000, [112]]], []],
   AA01: [[[8, 1000, [112]]], []],
   AA02: [[[8, 1000, [112]]], []],
@@ -17770,4 +17770,4 @@ export const MAIDENHEAD_GRID_REGIONS: Readonly<Record<string, MaidenheadGridRegi
   RQ50: [[[180, 49, [3155]]], []],
   RQ90: [[[180, 78, [3155]]], []],
   RQ91: [[[180, 236, [3155]]], []],
-};
+});

@@ -28,29 +28,29 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
-      "require": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.js"
     },
     "./testing": {
+      "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
-      "require": "./dist/testing/index.js",
-      "types": "./dist/testing/index.d.ts"
+      "require": "./dist/testing/index.js"
     },
     "./toolkit": {
+      "types": "./dist/toolkit/index.d.ts",
       "import": "./dist/toolkit/index.js",
-      "require": "./dist/toolkit/index.js",
-      "types": "./dist/toolkit/index.d.ts"
+      "require": "./dist/toolkit/index.js"
     },
     "./contest": {
+      "types": "./dist/toolkit/contest/index.d.ts",
       "import": "./dist/toolkit/contest/index.js",
-      "require": "./dist/toolkit/contest/index.js",
-      "types": "./dist/toolkit/contest/index.d.ts"
+      "require": "./dist/toolkit/contest/index.js"
     },
     "./ft8": {
+      "types": "./dist/ft8/index.d.ts",
       "import": "./dist/ft8/index.js",
-      "require": "./dist/ft8/index.js",
-      "types": "./dist/ft8/index.d.ts"
+      "require": "./dist/ft8/index.js"
     },
     "./contest-logbook-ui/*": "./dist/contest-logbook-ui/*",
     "./bridge": {
@@ -74,8 +74,8 @@
     "@tx5dr/shared-config": "workspace:*",
     "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^8.57.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^5.8.3",
     "vite": "^6.4.6",
     "vitest": "^4.1.12"

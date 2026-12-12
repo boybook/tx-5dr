@@ -51,7 +51,7 @@
   transition: background 0.15s, opacity 0.15s;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--tx5dr-primary); color: #fff; }
+.btn-primary { background: var(--tx5dr-primary); color: var(--tx5dr-primary-foreground); }
 .btn-secondary {
   background: var(--tx5dr-bg-hover);
   color: var(--tx5dr-text);

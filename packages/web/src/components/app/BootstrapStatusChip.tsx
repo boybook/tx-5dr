@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Button, Chip, Popover, PopoverContent, PopoverTrigger, Spinner } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { useMemo, useState, type JSX } from 'react';
+import { Button, Chip, Popover, Spinner } from '@heroui/react';
+import { addToast } from '../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { UserRole, type BootstrapPhaseStatus, type BootstrapStatus } from '@tx5dr/contracts';
@@ -32,7 +32,7 @@ function formatDuration(ms?: number): string {
   return `${Math.round(ms / 1000)}s`;
 }
 
-function phaseTone(phase: BootstrapPhaseStatus): 'success' | 'warning' | 'danger' | 'default' | 'primary' {
+function phaseTone(phase: BootstrapPhaseStatus): 'success' | 'warning' | 'danger' | 'default' | 'accent' {
   switch (phase.state) {
     case 'ready':
     case 'skipped':
@@ -43,7 +43,7 @@ function phaseTone(phase: BootstrapPhaseStatus): 'success' | 'warning' | 'danger
     case 'failed':
       return 'danger';
     case 'running':
-      return 'primary';
+      return 'accent';
     default:
       return 'default';
   }
@@ -74,14 +74,14 @@ function visiblePhases(status: BootstrapStatus): BootstrapPhaseStatus[] {
   return status.phases.filter(phase => phase.userVisible !== false);
 }
 
-function chipCopy(status: BootstrapStatus, t: TFunction): { label: string; color: 'primary' | 'warning' | 'danger' } {
+function chipCopy(status: BootstrapStatus, t: TFunction): { label: string; color: 'accent' | 'warning' | 'danger' } {
   if (status.lifecycle === 'failed') {
     return { label: t('bootstrapStatus.chip.failed', 'Some services are not ready'), color: 'danger' };
   }
   if (status.lifecycle === 'degraded') {
     return { label: t('bootstrapStatus.chip.degraded', 'Some services are taking longer'), color: 'warning' };
   }
-  return { label: t('bootstrapStatus.chip.booting', 'Preparing background services...'), color: 'primary' };
+  return { label: t('bootstrapStatus.chip.booting', 'Preparing background services...'), color: 'accent' };
 }
 
 function phaseLabel(phase: BootstrapPhaseStatus, t: TFunction): string {
@@ -174,80 +174,81 @@ export function BootstrapStatusChip(): JSX.Element | null {
 
   return (
     <div className="fixed left-1/2 top-2 z-[9000] -translate-x-1/2 pointer-events-auto">
-      <Popover placement="bottom" showArrow>
-        <PopoverTrigger>
-          <button type="button" className="outline-none" aria-label={t('bootstrapStatus.viewAria', 'View startup status')}>
-            <Chip
-              size="sm"
-              color={copy.color}
-              variant="shadow"
-              className="cursor-pointer border border-white/30 px-2 text-xs backdrop-blur"
-              startContent={running ? <Spinner size="sm" color="current" className="scale-75" /> : undefined}
-            >
-              {copy.label}
-            </Chip>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-[min(92vw,420px)] p-0">
-          <div className="w-full p-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-sm font-semibold text-foreground">{t('bootstrapStatus.title', 'Background service startup')}</div>
-                <div className="mt-1 text-xs text-default-500">
-                  {t('bootstrapStatus.subtitle', 'Ready features remain available. This notice disappears after all services finish.')}
-                </div>
-              </div>
-              <Button size="sm" variant="light" className="h-7 px-2 text-xs" onPress={handleDismiss}>
-                {t('bootstrapStatus.dismiss', 'Dismiss')}
-              </Button>
-            </div>
-
-            <div className="mt-3 space-y-2">
-              {phases.map((phase) => (
-                <div key={phase.id} className="rounded-lg bg-content2/70 px-3 py-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-medium text-foreground">{phaseLabel(phase, t)}</div>
-                      <div className="truncate text-[11px] text-default-500">
-                        {phaseMessage(phase, t)}
-                      </div>
-                    </div>
-                    <Chip size="sm" variant="flat" color={phaseTone(phase)} className="h-5 shrink-0 text-[10px]">
-                      {phaseText(phase, t)}
-                    </Chip>
+      <Popover>
+        <Popover.Trigger tabIndex={0} className="outline-hidden" aria-label={t('bootstrapStatus.viewAria', 'View startup status')}>
+          <Chip
+            size="sm"
+            color={copy.color}
+            variant="primary"
+            className="cursor-pointer gap-1 border border-white/30 px-2 text-xs shadow-md backdrop-blur-sm"
+          >
+            {running ? <Spinner size="sm" color="current" className="scale-75" /> : null}
+            <Chip.Label>{copy.label}</Chip.Label>
+          </Chip>
+        </Popover.Trigger>
+        <Popover.Content placement="bottom" className="w-[min(92vw,420px)]">
+          <Popover.Dialog aria-label={t('bootstrapStatus.title', 'Background service startup')} className="p-0">
+            <Popover.Arrow />
+            <div className="w-full p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-foreground">{t('bootstrapStatus.title', 'Background service startup')}</div>
+                  <div className="mt-1 text-xs text-muted">
+                    {t('bootstrapStatus.subtitle', 'Ready features remain available. This notice disappears after all services finish.')}
                   </div>
-                  {phase.durationMs !== undefined && (
-                    <div className="mt-1 text-[10px] text-default-400">
-                      {t('bootstrapStatus.duration', 'Took {{duration}}', { duration: formatDuration(phase.durationMs) })}
+                </div>
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onPress={handleDismiss}>
+                  {t('bootstrapStatus.dismiss', 'Dismiss')}
+                </Button>
+              </div>
+
+              <div className="mt-3 space-y-2">
+                {phases.map((phase) => (
+                  <div key={phase.id} className="rounded-lg bg-surface-secondary/70 px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-medium text-foreground">{phaseLabel(phase, t)}</div>
+                        <div className="truncate text-[11px] text-muted">
+                          {phaseMessage(phase, t)}
+                        </div>
+                      </div>
+                      <Chip size="sm" variant="soft" color={phaseTone(phase)} className="h-5 shrink-0 text-[10px]">
+                        <Chip.Label>{phaseText(phase, t)}</Chip.Label>
+                      </Chip>
                     </div>
+                    {phase.durationMs !== undefined && (
+                      <div className="mt-1 text-[10px] text-muted/75">
+                        {t('bootstrapStatus.duration', 'Took {{duration}}', { duration: formatDuration(phase.durationMs) })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {(status.lifecycle === 'degraded' || status.lifecycle === 'failed') && (
+                <div className="mt-3 flex justify-end gap-2">
+                  {isAdmin && (
+                    <Button size="sm" variant="tertiary" className="h-7 text-xs" onPress={handleViewLogs}>
+                      {t('bootstrapStatus.viewLogs', 'View logs')}
+                    </Button>
+                  )}
+                  {canRetry && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 text-xs"
+                      isPending={isRetrying}
+                      onPress={handleRetry}
+                    >
+                      {isRetrying && <Spinner size="sm" color="current" />}
+                      {t('common:action.retry', 'Retry')}
+                    </Button>
                   )}
                 </div>
-              ))}
+              )}
             </div>
-
-            {(status.lifecycle === 'degraded' || status.lifecycle === 'failed') && (
-              <div className="mt-3 flex justify-end gap-2">
-                {isAdmin && (
-                  <Button size="sm" variant="flat" className="h-7 text-xs" onPress={handleViewLogs}>
-                    {t('bootstrapStatus.viewLogs', 'View logs')}
-                  </Button>
-                )}
-                {canRetry && (
-                  <Button
-                    size="sm"
-                    color="primary"
-                    variant="flat"
-                    className="h-7 text-xs"
-                    isLoading={isRetrying}
-                    onPress={handleRetry}
-                  >
-                    {t('common:action.retry', 'Retry')}
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        </PopoverContent>
+          </Popover.Dialog>
+        </Popover.Content>
       </Popover>
     </div>
   );

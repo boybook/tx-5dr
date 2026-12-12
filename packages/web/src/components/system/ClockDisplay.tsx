@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, Switch, Tooltip } from '@heroui/react';
+import { Button, InputGroup, Label, Popover, Spinner, Switch, TextField, Tooltip } from '@heroui/react';
+import { HEADER_CHIP_CLASS } from '../common/headerButton';
 import type { ClockStatusDetail, ClockStatusSummary } from '@tx5dr/contracts';
 import { UserRole } from '@tx5dr/contracts';
 import { ApiError, api } from '@tx5dr/core';
@@ -24,7 +25,7 @@ function getIndicatorDotColor(status: ClockStatusSummary | null): string {
     case 'alert':
       return 'bg-danger';
     default:
-      return 'bg-default-300';
+      return 'bg-default-hover';
   }
 }
 
@@ -89,7 +90,7 @@ export const ClockDisplay: React.FC = () => {
   const [isMeasuring, setIsMeasuring] = useState(false);
   const [isUpdatingAutoApply, setIsUpdatingAutoApply] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout>>();
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const appliedOffset = summary?.appliedOffsetMs ?? 0;
 
@@ -212,22 +213,14 @@ export const ClockDisplay: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="bg-content1 dark:bg-content2 rounded-md px-2 py-1 md:px-3 cursor-default whitespace-nowrap">
-        <div className="text-xs font-mono text-default-500 whitespace-nowrap">
+      <div className={`flex items-center rounded-3xl bg-default cursor-default whitespace-nowrap ${HEADER_CHIP_CLASS}`}>
+        <div className="text-xs font-mono text-muted whitespace-nowrap">
           <span className="hidden md:inline">UTC </span>{currentTime}
         </div>
       </div>
     );
   }
 
-  const clockElement = (
-    <div className="bg-content1 dark:bg-content2 rounded-md px-2 py-1 md:px-3 flex items-center gap-1 md:gap-1.5 cursor-pointer whitespace-nowrap">
-      <div className="text-xs font-mono text-default-500 whitespace-nowrap">
-        <span className="hidden md:inline">UTC </span>{currentTime}
-      </div>
-      <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${syncDotColor}`} />
-    </div>
-  );
 
   const measuredOffsetLabel = detail && (detail.syncState === 'synced' || detail.syncState === 'stale')
     ? `${formatOffset(detail.measuredOffsetMs)}ms`
@@ -238,116 +231,133 @@ export const ClockDisplay: React.FC = () => {
   const autoApplyEnabled = detail?.autoApplyOffset ?? false;
 
   return (
-    <Popover isOpen={isOpen} onOpenChange={setIsOpen} placement="bottom-end">
-      <Tooltip content={tooltipContent} placement="bottom" isDisabled={isOpen}>
-        <div>
-          <PopoverTrigger>{clockElement}</PopoverTrigger>
-        </div>
+    <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
+      {/* The tooltip and the popover share the button; the tooltip is off while the popover is open. */}
+      <Tooltip delay={300} isDisabled={isOpen}>
+        <Button
+          variant="tertiary"
+          size="sm"
+          className={`${HEADER_CHIP_CLASS} font-mono font-normal text-muted`}
+          aria-label={t('clock.title')}
+        >
+          <span><span className="hidden md:inline">UTC </span>{currentTime}</span>
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncDotColor}`} />
+        </Button>
+        <Tooltip.Content placement="bottom">{tooltipContent}</Tooltip.Content>
       </Tooltip>
-      <PopoverContent className="w-80 p-3">
-        <div className="flex flex-col gap-3">
-          <div className="text-sm font-medium">{t('clock.title')}</div>
+      <Popover.Content placement="bottom end" className="w-80">
+        <Popover.Dialog aria-label={t('clock.title')} className="p-3">
+          <div className="flex flex-col gap-3">
+            <div className="text-sm font-medium">{t('clock.title')}</div>
 
-          {feedback && (
-            <div className={`text-xs px-2 py-1.5 rounded-md ${
-              feedback.type === 'success'
-                ? 'bg-success-50 text-success-700 dark:bg-success-100/10 dark:text-success-400'
-                : 'bg-danger-50 text-danger-700 dark:bg-danger-100/10 dark:text-danger-400'
-            }`}>
-              {feedback.message}
-            </div>
-          )}
-
-          <div className="flex flex-col gap-1 text-xs text-default-500">
-            {!connectionState.isConnected && (
-              <div className="text-warning-600 dark:text-warning-400">{t('clock.unavailable')}</div>
-            )}
-            <div className="flex justify-between gap-2">
-              <span>{t('clock.measuredOffset')}</span>
-              <span className="font-mono">{measuredOffsetLabel}</span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span>{t('clock.appliedOffset')}</span>
-              <span className="font-mono">{formatOffset(appliedOffset)}ms</span>
-            </div>
-            {lastSyncLabel && (
-              <div className="flex justify-between gap-2">
-                <span>{t('clock.lastSync')}</span>
-                <span className="text-right">{lastSyncLabel}</span>
+            {feedback && (
+              <div className={`text-xs px-3 py-2 rounded-xl ${
+                feedback.type === 'success'
+                  ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft/10 dark:text-success'
+                  : 'bg-danger-soft text-danger-soft-foreground dark:bg-danger-soft/10 dark:text-danger'
+              }`}>
+                {feedback.message}
               </div>
             )}
-            {detail?.errorMessage && (
-              <div className="text-danger-500">{t('clock.error', { message: detail.errorMessage })}</div>
-            )}
-          </div>
 
-          <div className="rounded-lg border border-divider px-3 py-2">
+            <div className="flex flex-col gap-1 text-xs text-muted">
+              {!connectionState.isConnected && (
+                <div className="text-warning-soft-foreground dark:text-warning">{t('clock.unavailable')}</div>
+              )}
+              <div className="flex justify-between gap-2">
+                <span>{t('clock.measuredOffset')}</span>
+                <span className="font-mono">{measuredOffsetLabel}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>{t('clock.appliedOffset')}</span>
+                <span className="font-mono">{formatOffset(appliedOffset)}ms</span>
+              </div>
+              {lastSyncLabel && (
+                <div className="flex justify-between gap-2">
+                  <span>{t('clock.lastSync')}</span>
+                  <span className="text-right">{lastSyncLabel}</span>
+                </div>
+              )}
+              {detail?.errorMessage && (
+                <div className="text-danger">{t('clock.error', { message: detail.errorMessage })}</div>
+              )}
+            </div>
+
             <Switch
-              size="sm"
               isSelected={autoApplyEnabled}
-              onValueChange={handleAutoApplyChange}
+              onChange={handleAutoApplyChange}
               isDisabled={isLoadingDetail || isSaving || isMeasuring || isUpdatingAutoApply || !connectionState.isConnected}
             >
-              <span className="text-xs font-medium">{t('clock.autoApplyNtp')}</span>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+                <Label className="text-xs font-medium">{t('clock.autoApplyNtp')}</Label>
+              </Switch.Content>
             </Switch>
-          </div>
 
-          <div className="flex gap-1.5">
-            <Button
-              size="sm"
-              variant="flat"
-              onPress={handleMeasure}
-              isLoading={isMeasuring}
-              isDisabled={!connectionState.isConnected || isLoadingDetail || isSaving}
-              className="flex-1"
-            >
-              {t('clock.measure')}
-            </Button>
-            <Button
-              size="sm"
-              color="primary"
-              variant="flat"
-              onPress={handleApplyMeasured}
-              isDisabled={
-                isLoadingDetail
-                || isSaving
-                || isMeasuring
-                || !detail
-                || (detail.syncState !== 'synced' && detail.syncState !== 'stale')
-              }
-              className="flex-1"
-            >
-              {t('clock.applyNtp')}
-            </Button>
-          </div>
+            <div className="flex gap-1.5">
+              <Button
+                size="sm"
+                variant="tertiary"
+                onPress={handleMeasure}
+                isPending={isMeasuring}
+                isDisabled={!connectionState.isConnected || isLoadingDetail || isSaving}
+                className="flex-1"
+              >
+                {isMeasuring && <Spinner size="sm" color="current" />}
+                {t('clock.measure')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={handleApplyMeasured}
+                isDisabled={
+                  isLoadingDetail
+                  || isSaving
+                  || isMeasuring
+                  || !detail
+                  || (detail.syncState !== 'synced' && detail.syncState !== 'stale')
+                }
+                className="flex-1"
+              >
+                {t('clock.applyNtp')}
+              </Button>
+            </div>
 
-          <div className="flex gap-1.5 items-end">
-            <Input
-              size="sm"
-              type="number"
-              label={t('clock.manualOffset')}
-              value={manualOffset}
-              onValueChange={setManualOffset}
-              endContent={<span className="text-xs text-default-400">ms</span>}
-              classNames={{ input: 'text-right font-mono' }}
-              isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
-            />
-            <Button
-              size="sm"
-              variant="flat"
-              onPress={handleSetManual}
-              isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
-              className="flex-shrink-0"
-            >
-              {t('clock.apply')}
-            </Button>
-          </div>
+            <div className="flex gap-1.5 items-end">
+              <TextField
+                type="number"
+                className="min-w-0 flex-1"
+                value={manualOffset}
+                onChange={setManualOffset}
+                isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
+              >
+                <Label className="text-xs">{t('clock.manualOffset')}</Label>
+                <InputGroup>
+                  <InputGroup.Input className="text-right font-mono" />
+                  <InputGroup.Suffix>
+                    <span className="text-xs text-muted/75">ms</span>
+                  </InputGroup.Suffix>
+                </InputGroup>
+              </TextField>
+              <Button
+                size="sm"
+                variant="tertiary"
+                onPress={handleSetManual}
+                isDisabled={isLoadingDetail || isSaving || isMeasuring || !connectionState.isConnected}
+                className="shrink-0"
+              >
+                {t('clock.apply')}
+              </Button>
+            </div>
 
-          {isLoadingDetail && (
-            <div className="text-xs text-default-400">{t('clock.loading')}</div>
-          )}
-        </div>
-      </PopoverContent>
+            {isLoadingDetail && (
+              <div className="text-xs text-muted/75">{t('clock.loading')}</div>
+            )}
+          </div>
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 };

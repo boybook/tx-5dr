@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RttyConfig } from '@tx5dr/contracts';
 import { rttyConfig, txStatus } from './rttyTestFixtures';
@@ -18,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@heroui/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../../utils/toast', () => ({ addToast: mocks.toast }));
 vi.mock('../../../store/authStore', () => ({ useCan: () => true }));
 vi.mock('../../../hooks/useRtty', () => ({
   useRtty: () => ({ config: mocks.config, txStatus: txStatus(), updateConfig: mocks.updateConfig }),
@@ -27,7 +26,7 @@ vi.mock('../../../hooks/useRtty', () => ({
 import { RttySettingsModal } from '../RttySettingsModal';
 
 const ui = (onClose = vi.fn()) => (
-  <HeroUIProvider disableAnimation><RttySettingsModal isOpen onClose={onClose} /></HeroUIProvider>
+  <><RttySettingsModal isOpen onClose={onClose} /></>
 );
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 

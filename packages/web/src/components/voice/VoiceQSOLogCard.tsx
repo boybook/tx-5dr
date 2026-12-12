@@ -1,20 +1,20 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Card,
-  CardBody,
-  CardHeader,
   Input,
+  InputGroup,
   Button,
-  Textarea,
+  Label,
+  ListBox,
+  TextArea,
+  TextField,
   Select,
-  SelectItem,
+  Spinner,
   Popover,
-  PopoverTrigger,
-  PopoverContent,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBook, faChevronRight } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useRadioModeState, usePTTState, useConnection, useOperators, useCurrentOperatorId } from '../../store/radioStore';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
@@ -318,15 +318,15 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
     : (radioMode.currentRadioMode || 'USB');
 
   return (
-    <Card className="w-full" shadow="sm">
-      <CardHeader
-        className="flex justify-between items-center cursor-pointer select-none pb-3"
+    <Card className="rounded-2xl w-full gap-0 p-0">
+      <Card.Header
+        className="flex flex-row justify-between items-center cursor-pointer select-none p-3"
         onClick={() => setCollapsed(prev => !prev)}
       >
         <div className="flex items-center gap-2">
           <FontAwesomeIcon
             icon={faChevronRight}
-            className={`text-default-400 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
+            className={`text-muted/75 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
           />
           <span className="text-sm font-semibold">
           {titleOverride ?? (isEditing ? t('qso.editTitle') : t('qso.title'))}
@@ -338,7 +338,7 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <Button
               size="sm"
-              variant="flat"
+              variant="tertiary"
               onPress={() => {
                 if (!currentOperatorId || !myCallsign) return;
                 openLogbookWindow({
@@ -348,131 +348,143 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
               }}
               isDisabled={!currentOperatorId || !myCallsign}
               className="h-7 min-h-7 min-w-0 w-8 px-0 sm:w-auto sm:px-2"
-              title={t('radio:operator.viewLog')}
               aria-label={t('radio:operator.viewLog')}
-              startContent={<FontAwesomeIcon icon={faBook} />}
+              render={(props) => <button {...props} title={t('radio:operator.viewLog')} />}
             >
+              <FontAwesomeIcon icon={faBook} />
               <span className="hidden sm:inline">{t('radio:operator.log')}</span>
             </Button>
             <Select
-              size="sm"
-              variant="flat"
+              variant="secondary"
               aria-label={t('qso.operator')}
-              selectedKeys={currentOperatorId ? [currentOperatorId] : []}
-              onSelectionChange={(keys) => {
-                const selected = Array.from(keys)[0] as string;
-                if (selected) setCurrentOperatorId(selected);
+              value={currentOperatorId ?? null}
+              onChange={(key) => {
+                if (key == null || Array.isArray(key)) return;
+                setCurrentOperatorId(String(key));
               }}
               className="w-32"
-              classNames={{ trigger: 'h-7 min-h-7 px-2', value: 'font-mono text-xs' }}
             >
-              {operators.map((op) => (
-                <SelectItem key={op.id} textValue={op.context.myCall || op.id}>
-                  {op.context.myCall || op.id}
-                </SelectItem>
-              ))}
+              <Select.Trigger className="h-7 min-h-7 px-2">
+                <Select.Value className="font-mono text-xs" />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {operators.map((op) => (
+                    <ListBox.Item key={op.id} id={op.id} textValue={op.context.myCall || op.id}>
+                      {op.context.myCall || op.id}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
           </div>
         )}
-      </CardHeader>
+      </Card.Header>
       <div
         className="grid transition-[grid-template-rows] duration-200 ease-in-out"
         style={{ gridTemplateRows: isCollapsed ? '0fr' : '1fr' }}
       >
         <div className="overflow-hidden">
-      <CardBody className="pt-1 gap-2">
+      <Card.Content className="p-3 pt-1 gap-2">
         {/* No operator warning */}
         {!hasOperator && (
-          <div className="text-xs text-warning bg-warning-50 dark:bg-warning-50/10 rounded-md px-2 py-1.5">
+          <div className="text-xs text-warning bg-warning-soft dark:bg-warning-soft/10 rounded-md px-2 py-1.5">
             {t('qso.noOperator')}
           </div>
         )}
 
         {/* Operator info (read-only) */}
         {hasOperator && (
-          <div className="flex gap-4 text-xs text-default-500 bg-default-100 rounded-md px-2 py-1.5">
+          <div className="flex gap-4 text-xs text-muted bg-default rounded-md px-2 py-1.5">
             <span>{t('qso.myCallsign')}: <span className="font-mono font-semibold">{myCallsign}</span></span>
             {myGrid && <span>{t('qso.myGrid')}: <span className="font-mono">{myGrid}</span></span>}
           </div>
         )}
 
         {/* Callsign - large input */}
-        <Input
-          label={t('qso.callsign')}
-          placeholder={t('qso.callsignPlaceholder')}
+        <TextField
+          fullWidth
           value={formData.callsign}
-          onValueChange={(v) => updateField('callsign', v.toUpperCase())}
-          endContent={<QrzCallsignLink callsign={formData.callsign} size="md" className="mr-1" />}
-          variant="flat"
-          size="lg"
-          classNames={{ input: 'font-mono font-bold text-xl uppercase' }}
-        />
+          onChange={(v) => updateField('callsign', v.toUpperCase())}
+        >
+          <Label>{t('qso.callsign')}</Label>
+          <InputGroup fullWidth variant="secondary">
+            <InputGroup.Input
+              placeholder={t('qso.callsignPlaceholder')}
+              className="font-mono font-bold text-xl uppercase"
+            />
+            <InputGroup.Suffix>
+              <QrzCallsignLink callsign={formData.callsign} size="md" className="mr-1" />
+            </InputGroup.Suffix>
+          </InputGroup>
+        </TextField>
 
         {/* RST row */}
         <div className="flex gap-2">
-          <Input
-            label={t('qso.rstSent')}
+          <TextField
             value={formData.rstSent}
-            onValueChange={(v) => updateField('rstSent', v)}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('rstSent', v)}
             className="w-1/2"
-            classNames={{ input: 'font-mono' }}
-          />
-          <Input
-            label={t('qso.rstReceived')}
+          >
+            <Label>{t('qso.rstSent')}</Label>
+            <Input variant="secondary" fullWidth className="font-mono" />
+          </TextField>
+          <TextField
             value={formData.rstReceived}
-            onValueChange={(v) => updateField('rstReceived', v)}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('rstReceived', v)}
             className="w-1/2"
-            classNames={{ input: 'font-mono' }}
-          />
+          >
+            <Label>{t('qso.rstReceived')}</Label>
+            <Input variant="secondary" fullWidth className="font-mono" />
+          </TextField>
         </div>
 
         {/* QTH + Grid on same row */}
         <div className="flex gap-2">
-          <Input
-            label={t('qso.qth')}
-            placeholder={t('qso.qthPlaceholder')}
+          <TextField
             value={formData.qth}
-            onValueChange={(v) => updateField('qth', v)}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('qth', v)}
             className="w-1/2"
-          />
-          <Input
-            label={t('qso.grid')}
-            placeholder={t('qso.gridPlaceholder')}
+          >
+            <Label>{t('qso.qth')}</Label>
+            <Input variant="secondary" fullWidth placeholder={t('qso.qthPlaceholder')} />
+          </TextField>
+          <TextField
             value={formData.grid}
-            onValueChange={(v) => updateField('grid', v.toUpperCase())}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('grid', v.toUpperCase())}
             className="w-1/2"
-            classNames={{ input: 'font-mono uppercase' }}
-          />
+          >
+            <Label>{t('qso.grid')}</Label>
+            <Input variant="secondary" fullWidth placeholder={t('qso.gridPlaceholder')} className="font-mono uppercase" />
+          </TextField>
         </div>
 
         {/* Notes */}
-        <Textarea
-          label={t('qso.comment')}
-          placeholder={t('qso.commentPlaceholder')}
+        <TextField
+          fullWidth
           value={formData.comment}
-          onValueChange={(v) => updateField('comment', v)}
-          variant="flat"
-          size="sm"
-          minRows={1}
-          maxRows={3}
-        />
+          onChange={(v) => updateField('comment', v)}
+        >
+          <Label>{t('qso.comment')}</Label>
+          <TextArea
+            variant="secondary"
+            fullWidth
+            rows={1}
+            placeholder={t('qso.commentPlaceholder')}
+            className="field-sizing-content min-h-0 max-h-24 resize-none"
+          />
+        </TextField>
 
         {/* Time display */}
-        <div className="flex gap-4 text-xs text-default-400">
+        <div className="flex gap-4 text-xs text-muted/75">
           <span>{t('qso.startTime')}: <span className="font-mono">{formatTime(startTime)}</span></span>
           <span>{t('qso.endTime')}: <span className="font-mono">{formatTime(endTime)}</span></span>
         </div>
 
         {/* Auto-filled info */}
-        <div className="flex gap-4 text-xs text-default-400">
+        <div className="flex gap-4 text-xs text-muted/75">
           <span>{t('qso.frequency')}: <span className="font-mono">{((displayedFrequency || 0) / 1000000).toFixed(3)} MHz</span></span>
           <span>{t('qso.mode')}: <span className="font-mono">{displayedMode}</span></span>
         </div>
@@ -480,17 +492,18 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
         {/* Action buttons */}
         <div className="flex gap-2 pt-1">
           <Button
-            color="primary"
+            variant="primary"
             onPress={handleLogQSO}
-            isLoading={isSubmitting}
+            isPending={isSubmitting}
             isDisabled={!formData.callsign.trim() || !hasOperator}
             className="flex-1"
             size="sm"
           >
+            {isSubmitting && <Spinner size="sm" color="current" />}
             {isEditing ? t('qso.save') : t('qso.logQSO')}
           </Button>
           <Button
-            variant="flat"
+            variant="tertiary"
             onPress={handleClear}
             isDisabled={isSubmitting || isDeleting}
             size="sm"
@@ -501,45 +514,44 @@ export const VoiceQSOLogCard: React.FC<VoiceQSOLogCardProps> = ({
             <Popover
               isOpen={deletePopoverOpen}
               onOpenChange={setDeletePopoverOpen}
-              placement="top-end"
             >
-              <PopoverTrigger>
-                <Button
-                  variant="flat"
-                  color="danger"
-                  isDisabled={isSubmitting || isDeleting}
-                  size="sm"
-                >
-                  {t('qso.delete')}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="p-3 gap-2 w-56">
-                <p className="text-sm font-medium">{t('qso.deleteConfirm')}</p>
-                <p className="text-xs text-default-500">{t('qso.deleteConfirmDesc')}</p>
-                <div className="flex gap-2 w-full pt-1">
-                  <Button
-                    size="sm"
-                    color="danger"
-                    isLoading={isDeleting}
-                    onPress={handleDelete}
-                    className="flex-1"
-                  >
-                    {t('qso.delete')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="flat"
-                    onPress={() => setDeletePopoverOpen(false)}
-                    isDisabled={isDeleting}
-                  >
-                    {t('qso.cancel')}
-                  </Button>
-                </div>
-              </PopoverContent>
+              <Button
+                variant="danger-soft"
+                isDisabled={isSubmitting || isDeleting}
+                size="sm"
+              >
+                {t('qso.delete')}
+              </Button>
+              <Popover.Content placement="top end" className="w-56">
+                <Popover.Dialog aria-label={t('qso.deleteConfirm')} className="flex flex-col gap-2 p-3">
+                  <p className="text-sm font-medium">{t('qso.deleteConfirm')}</p>
+                  <p className="text-xs text-muted">{t('qso.deleteConfirmDesc')}</p>
+                  <div className="flex gap-2 w-full pt-1">
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      isPending={isDeleting}
+                      onPress={handleDelete}
+                      className="flex-1"
+                    >
+                      {isDeleting && <Spinner size="sm" color="current" />}
+                      {t('qso.delete')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      onPress={() => setDeletePopoverOpen(false)}
+                      isDisabled={isDeleting}
+                    >
+                      {t('qso.cancel')}
+                    </Button>
+                  </div>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           )}
         </div>
-      </CardBody>
+      </Card.Content>
         </div>
       </div>
     </Card>

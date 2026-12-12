@@ -1,20 +1,10 @@
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-  Input,
-  Card,
-  CardBody,
-  Progress
-} from '@heroui/react';
+import { Button, Card, Input, Label, Modal, ProgressBar, Spinner, TextField } from '@heroui/react';
+import { cardVariants } from '@heroui/styles';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faArrowLeft, faCheck, faWifi, faPlug, faBan, faSatelliteDish, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { api } from '@tx5dr/core';
 import type { HamlibConfig, AudioDeviceSettings as AudioDeviceSettingsType, SupportedRig } from '@tx5dr/contracts';
 import { RadioDeviceSettings, type RadioDeviceSettingsRef } from './RadioDeviceSettings';
@@ -47,6 +37,13 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
 
   const radioSettingsRef = useRef<RadioDeviceSettingsRef | null>(null);
   const audioSettingsRef = useRef<AudioDeviceSettingsRef | null>(null);
+  // Changing step unmounts the button that had focus; the dialog would then focus the
+  // first field of the new step, and a model search opens its list on focus. Focus the
+  // step itself instead, which also lets a screen reader start from its top.
+  const stepContentRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    stepContentRef.current?.focus({ preventScroll: true });
+  }, [step]);
 
   // Auto-match tracking
   const autoAudioAppliedRef = useRef<number | null>(null);
@@ -98,6 +95,18 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
       .catch(() => { /* silently ignore */ });
   }, [radioConfig.serial?.rigModel, radioConfig.type, rigs]);
 
+  // Radio-audio modes default to their virtual radio audio device
+  const resetAudioForType = (type: RadioType) => {
+    autoAudioAppliedRef.current = null;
+    userManuallyChangedAudioRef.current = false;
+    if (type === 'icom-wlan' || type === 'tci') {
+      const deviceName = type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
+      setAudioConfig({ ...NEW_PROFILE_AUDIO_DEFAULTS, inputDeviceName: deviceName, outputDeviceName: deviceName });
+    } else {
+      setAudioConfig(NEW_PROFILE_AUDIO_DEFAULTS);
+    }
+  };
+
   // 步骤1：选择类型后
   const handleSelectType = (type: RadioType) => {
     setSelectedType(type);
@@ -108,15 +117,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
         tci: { ...DEFAULT_TCI_RADIO_CONFIG },
       }),
     });
-    autoAudioAppliedRef.current = null;
-    userManuallyChangedAudioRef.current = false;
-    // Radio-audio modes default to their virtual radio audio device
-    if (type === 'icom-wlan' || type === 'tci') {
-      const deviceName = type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
-      setAudioConfig({ ...NEW_PROFILE_AUDIO_DEFAULTS, inputDeviceName: deviceName, outputDeviceName: deviceName });
-    } else {
-      setAudioConfig(NEW_PROFILE_AUDIO_DEFAULTS);
-    }
+    resetAudioForType(type);
     if (type === 'none') {
       // 无电台模式直接跳到音频
       setStep(2);
@@ -199,31 +200,29 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   // 渲染步骤0：选择类型
   const renderStep0 = () => (
     <div className="space-y-4">
-      <p className="text-default-600">{t('settings:profileSetup.selectTypePrompt')}</p>
+      <p className="text-muted">{t('settings:profileSetup.selectTypePrompt')}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {RADIO_TYPE_OPTIONS.map(option => (
-          <Card
+          <button
+            type="button"
             key={option.type}
-            isPressable
-            onPress={() => handleSelectType(option.type)}
-            shadow="none"
-            radius="lg"
-            classNames={{
-              base: 'border border-divider bg-content1 hover:border-primary transition-colors'
-            }}
+            onClick={() => handleSelectType(option.type)}
+            className={cardVariants().base({
+              className: 'p-0 gap-0 text-left cursor-pointer border border-separator bg-surface shadow-none hover:border-accent transition-colors focus-visible:outline-2 focus-visible:outline-focus',
+            })}
           >
-            <CardBody className="p-4">
+            <Card.Content className="p-4">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-primary-50 flex items-center justify-center flex-shrink-0">
-                  <FontAwesomeIcon icon={option.icon} className="text-primary text-lg" />
+                <div className="w-10 h-10 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                  <FontAwesomeIcon icon={option.icon} className="text-accent text-lg" />
                 </div>
                 <div>
-                  <h4 className="font-semibold text-default-900">{option.title}</h4>
-                  <p className="text-xs text-default-500 mt-0.5">{option.description}</p>
+                  <h4 className="font-semibold text-foreground">{option.title}</h4>
+                  <p className="text-xs text-muted mt-0.5">{option.description}</p>
                 </div>
               </div>
-            </CardBody>
-          </Card>
+            </Card.Content>
+          </button>
         ))}
       </div>
     </div>
@@ -236,6 +235,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
         ref={radioSettingsRef}
         initialConfig={radioConfig}
         onChange={setRadioConfig}
+        typeLocked
       />
     </div>
   );
@@ -255,15 +255,12 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   // 渲染步骤3：命名
   const renderStep3 = () => (
     <div className="space-y-4 py-4">
-      <p className="text-default-600">{t('settings:profileSetup.namePrompt')}</p>
-      <Input
-        label={t('settings:profileSetup.nameLabel')}
-        placeholder={getDefaultName()}
-        value={profileName}
-        onChange={e => setProfileName(e.target.value)}
-        size="lg"
-      />
-      <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
+      <p className="text-muted">{t('settings:profileSetup.namePrompt')}</p>
+      <TextField value={profileName} onChange={setProfileName}>
+        <Label>{t('settings:profileSetup.nameLabel')}</Label>
+        <Input placeholder={getDefaultName()} />
+      </TextField>
+      <div className="text-xs text-muted/75 bg-default-soft p-3 rounded-lg">
         <p>{t('settings:profileSetup.defaultNameHint', { name: getDefaultName() })}</p>
       </div>
     </div>
@@ -272,77 +269,63 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   const stepTitles = [t('settings:profileSetup.step0'), t('settings:profileSetup.step1'), t('settings:profileSetup.step2'), t('settings:profileSetup.step3')];
 
   return (
-    <Modal
-      isOpen={isOpen}
-      isDismissable={false}
-      hideCloseButton
-      size="3xl"
-      scrollBehavior="inside"
-      placement="center"
-      backdrop="blur"
-      classNames={{
-        body: "px-4 sm:px-6 pt-3 sm:pt-4 pb-5 sm:pb-6",
-        header: "px-4 sm:px-6 pt-5 sm:pt-6 pb-3 sm:pb-4",
-        footer: "border-t border-divider px-4 sm:px-6 py-3 sm:py-4",
-      }}
-    >
-      <ModalContent>
-        <ModalHeader>
-          <div className="w-full">
-            <h2 className="text-xl font-bold">{t('settings:profileSetup.welcome')}</h2>
-            <p className="text-sm text-default-500 font-normal mt-1">
-              {step === 0 ? t('settings:profileSetup.welcomeDesc') : stepTitles[step]}
-            </p>
-            <Progress
-              value={progressValue}
-              color="primary"
-              size="sm"
-              className="mt-3"
-            />
-          </div>
-        </ModalHeader>
-
-        <ModalBody>
-          {step === 0 && renderStep0()}
-          {step === 1 && renderStep1()}
-          {step === 2 && renderStep2()}
-          {step === 3 && renderStep3()}
-        </ModalBody>
-
-        {step > 0 && (
-          <ModalFooter>
-            <div className="flex justify-between items-center w-full">
-              <Button
-                variant="light"
-                onPress={handleBack}
-                startContent={<FontAwesomeIcon icon={faArrowLeft} />}
+    // First-run setup is blocking: no backdrop, Escape or close-button dismissal.
+    <Modal.Backdrop isOpen={isOpen} isDismissable={false} isKeyboardDismissDisabled variant="blur">
+      <Modal.Container size="lg" scroll="inside" placement="center">
+        <Modal.Dialog className="p-0 max-w-3xl sm:w-[min(48rem,calc(100vw-5rem))]">
+          <Modal.Header className="px-4 sm:px-6 pt-5 sm:pt-6 pb-3 sm:pb-4">
+            <div className="w-full">
+              <Modal.Heading className="text-xl font-bold">{t('settings:profileSetup.welcome')}</Modal.Heading>
+              <p className="text-sm text-muted font-normal mt-1">
+                {step === 0 ? t('settings:profileSetup.welcomeDesc') : stepTitles[step]}
+              </p>
+              <ProgressBar
+                value={progressValue}
+                size="sm"
+                className="mt-3"
+                aria-label={stepTitles[step]}
               >
-                {t('settings:profileSetup.back')}
-              </Button>
-              <div className="flex gap-2">
-                {step < 3 ? (
-                  <Button
-                    color="primary"
-                    onPress={handleNext}
-                    endContent={<FontAwesomeIcon icon={faArrowRight} />}
-                  >
-                    {t('settings:profileSetup.next')}
-                  </Button>
-                ) : (
-                  <Button
-                    color="primary"
-                    onPress={handleFinish}
-                    isLoading={isCreating}
-                    startContent={!isCreating ? <FontAwesomeIcon icon={faCheck} /> : undefined}
-                  >
-                    {t('settings:profileSetup.finish')}
-                  </Button>
-                )}
-              </div>
+                <ProgressBar.Track>
+                  <ProgressBar.Fill />
+                </ProgressBar.Track>
+              </ProgressBar>
             </div>
-          </ModalFooter>
-        )}
-      </ModalContent>
-    </Modal>
+          </Modal.Header>
+
+          <Modal.Body className="mt-0 px-4 sm:px-6 pt-3 sm:pt-4 pb-5 sm:pb-6">
+            <div ref={stepContentRef} tabIndex={-1} className="outline-none">
+              {step === 0 && renderStep0()}
+              {step === 1 && renderStep1()}
+              {step === 2 && renderStep2()}
+              {step === 3 && renderStep3()}
+            </div>
+          </Modal.Body>
+
+          {step > 0 && (
+            <Modal.Footer className="mt-0 border-t border-separator px-4 sm:px-6 py-3 sm:py-4">
+              <div className="flex justify-between items-center w-full">
+                <Button variant="ghost" onPress={handleBack}>
+                  <FontAwesomeIcon icon={faArrowLeft} />
+                  {t('settings:profileSetup.back')}
+                </Button>
+                <div className="flex gap-2">
+                  {step < 3 ? (
+                    <Button variant="primary" onPress={handleNext}>
+                      {t('settings:profileSetup.next')}
+                      <FontAwesomeIcon icon={faArrowRight} />
+                    </Button>
+                  ) : (
+                    <Button variant="primary" onPress={handleFinish} isPending={isCreating}>
+                      {isCreating ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faCheck} />}
+                      {t('settings:profileSetup.finish')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </Modal.Footer>
+          )}
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }

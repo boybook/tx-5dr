@@ -57,7 +57,7 @@ export const QrzCallsignLink: React.FC<QrzCallsignLinkProps> = ({
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex items-center justify-center rounded text-default-400 transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center rounded-sm text-muted/75 transition-colors hover:text-accent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent ${sizeClass} ${className}`}
       onClickCapture={onClickCapture}
       onMouseDown={(event) => {
         if (stopPropagation) event.stopPropagation();

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Input, Switch, Tooltip } from '@heroui/react';
+import { Button, InputGroup, Switch, TextField, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPaperPlane, faStop, faTowerBroadcast, faHeadphones, faRepeat } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -251,8 +251,8 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
   return (
     <div className="flex flex-col gap-2" data-testid="rtty-tx-buffer">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <div className="flex min-w-[6rem] flex-1 items-center gap-2 text-[11px] text-default-500" data-testid="rtty-tx-status">
-          <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${onAir ? 'animate-pulse bg-danger' : active ? 'bg-warning' : stopped ? 'bg-danger-300' : 'bg-default-300'}`} />
+        <div className="flex min-w-[6rem] flex-1 items-center gap-2 text-[11px] text-muted" data-testid="rtty-tx-status">
+          <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${onAir ? 'animate-pulse bg-danger' : active ? 'bg-warning' : stopped ? 'bg-danger-soft-hover' : 'bg-default-hover'}`} />
           <span
             className={`${repeatText || finishing ? 'shrink-0' : 'truncate'} ${stopped && !active ? 'font-semibold text-danger' : ''}`}
             title={owner ? t('rtty.tx.startedBy', 'by {{label}}', { label: owner }) : undefined}
@@ -261,12 +261,12 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
           </span>
           {/* A repeat always returns to receive after each message: its chip says enough. */}
           {finishing && !repeatText && (
-            <span className="min-w-0 truncate rounded bg-default-100 px-1.5 py-px text-default-600" data-testid="rtty-finishing">
+            <span className="min-w-0 truncate rounded-sm bg-default px-1.5 py-px text-muted" data-testid="rtty-finishing">
               {t('rtty.tx.finishing', 'Returns to receive after this')}
             </span>
           )}
           {repeatText && (
-            <span className="flex min-w-0 shrink items-center gap-1 truncate rounded bg-warning-100 px-1.5 py-px text-warning-700 dark:bg-warning-500/20 dark:text-warning-400" data-testid="rtty-repeat">
+            <span className="flex min-w-0 shrink items-center gap-1 truncate rounded-sm bg-warning-soft px-1.5 py-px text-warning-soft-foreground dark:bg-warning/20 dark:text-warning" data-testid="rtty-repeat">
               <FontAwesomeIcon icon={faRepeat} className="text-[9px]" />
               <span className="truncate">{repeatText}</span>
             </span>
@@ -279,58 +279,63 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
           )}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          <Tooltip content={t('rtty.tx.keyUpHint', 'Key up and send idle diddles')}>
+          <Tooltip delay={0}>
             <Button
               size="sm"
-              variant="flat"
-              color="danger"
-              className="h-7 min-w-0 px-2.5"
-              startContent={<FontAwesomeIcon icon={faTowerBroadcast} className="text-[10px]" />}
+              variant="danger-soft"
+              className="h-7 min-w-0 gap-1.5 px-2.5"
               isDisabled={!canTransmit || active}
               onPress={() => append('\n', { placeholderValues })}
             >
+              <FontAwesomeIcon icon={faTowerBroadcast} className="text-[10px]" />
               {t('rtty.tx.keyUp', 'TX')}
             </Button>
+            <Tooltip.Content>{t('rtty.tx.keyUpHint', 'Key up and send idle diddles')}</Tooltip.Content>
           </Tooltip>
-          <Tooltip content={t('rtty.tx.receiveHint', 'Return to receive after the buffer is sent')}>
+          <Tooltip delay={0}>
             <Button
               size="sm"
-              variant="flat"
-              className="h-7 min-w-0 px-2.5"
-              startContent={<FontAwesomeIcon icon={faHeadphones} className="text-[10px]" />}
+              variant="tertiary"
+              className="h-7 min-w-0 gap-1.5 px-2.5"
               isDisabled={!active || (txStatus?.finishing ?? false)}
               onPress={finish}
             >
+              <FontAwesomeIcon icon={faHeadphones} className="text-[10px]" />
               {t('rtty.tx.receive', 'RX')}
             </Button>
+            <Tooltip.Content>{t('rtty.tx.receiveHint', 'Return to receive after the buffer is sent')}</Tooltip.Content>
           </Tooltip>
-          <Tooltip content={t('rtty.tx.abortHint', 'Stop now and discard unsent text (Esc)')}>
+          <Tooltip delay={0}>
             <Button
               size="sm"
-              variant="solid"
-              color="danger"
-              className="h-7 min-w-0 px-2.5"
-              startContent={<FontAwesomeIcon icon={faStop} className="text-[10px]" />}
+              variant="danger"
+              className="h-7 min-w-0 gap-1.5 px-2.5"
               isDisabled={!active && !repeat}
               onPress={abort}
             >
+              <FontAwesomeIcon icon={faStop} className="text-[10px]" />
               {t('rtty.tx.abort', 'Stop')}
             </Button>
+            <Tooltip.Content>{t('rtty.tx.abortHint', 'Stop now and discard unsent text (Esc)')}</Tooltip.Content>
           </Tooltip>
           <Switch
-            size="sm"
+            className="ml-1"
             isSelected={inputMode === 'realtime'}
-            onValueChange={(realtime) => setInputMode(realtime ? 'realtime' : 'line')}
-            classNames={{ base: 'ml-1', label: 'text-[11px] text-default-500 whitespace-nowrap' }}
+            onChange={(realtime) => setInputMode(realtime ? 'realtime' : 'line')}
           >
-            {t('rtty.tx.realtime', 'Type ahead')}
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              <span className="whitespace-nowrap text-[11px] text-muted">{t('rtty.tx.realtime', 'Type ahead')}</span>
+            </Switch.Content>
           </Switch>
         </div>
       </div>
 
       {inputMode === 'realtime' ? (
         <div
-          className={`relative min-h-14 [@media(max-height:820px)]:min-h-10 cursor-text rounded-lg bg-content2 px-2.5 py-2 font-mono text-sm leading-6 whitespace-pre-wrap break-words ring-offset-1 focus-within:ring-2 ${onAir ? 'focus-within:ring-danger' : 'focus-within:ring-primary'} ${canTransmit ? '' : 'opacity-60'}`}
+          className={`relative min-h-14 [@media(max-height:820px)]:min-h-10 cursor-text rounded-lg bg-surface-secondary px-2.5 py-2 font-mono text-sm leading-6 whitespace-pre-wrap break-words ring-offset-1 focus-within:ring-2 ${onAir ? 'focus-within:ring-danger' : 'focus-within:ring-accent'} ${canTransmit ? '' : 'opacity-60'}`}
           onClick={() => captureRef.current?.focus()}
         >
           {/* A real (transparent) textarea receives the keys so soft keyboards
@@ -346,16 +351,16 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
             onKeyDown={handleRealtimeKey}
             onChange={handleRealtimeInput}
             onPaste={handlePaste}
-            className="absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-transparent opacity-0 outline-none"
+            className="absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-transparent opacity-0 outline-hidden"
           />
           {txStatus && (txStatus.sentText || txStatus.committedText || pendingText) ? (
             <>
-              <span className="text-default-400" data-testid="rtty-sent">{txStatus.sentText}</span>
-              <span className="text-danger-500 dark:text-danger-400" data-testid="rtty-committed">{txStatus.committedText}</span>
-              <span className="rounded-sm bg-primary/10 text-primary" data-testid="rtty-pending">{pendingText}</span>
+              <span className="text-muted/75" data-testid="rtty-sent">{txStatus.sentText}</span>
+              <span className="text-danger" data-testid="rtty-committed">{txStatus.committedText}</span>
+              <span className="rounded-xs bg-accent/10 text-accent" data-testid="rtty-pending">{pendingText}</span>
               {finishing && (
                 <span
-                  className="mx-0.5 inline-flex h-5 items-center rounded border border-default-300 bg-default-200 px-1 align-middle font-mono text-[10px] font-bold leading-none text-default-700"
+                  className="mx-0.5 inline-flex h-5 items-center rounded-sm border border-border-secondary bg-default-hover px-1 align-middle font-mono text-[10px] font-bold leading-none text-foreground"
                   title={t('rtty.tx.finishing', 'Returns to receive after this')}
                   data-testid="rtty-rx-marker"
                 >
@@ -365,7 +370,7 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
               <span className="ml-px inline-block h-4 w-px animate-pulse bg-foreground align-middle" />
             </>
           ) : (
-            <span className={focusHint ? 'text-warning-600 dark:text-warning-400' : 'text-default-400'} data-testid={focusHint ? 'rtty-focus-hint' : undefined}>
+            <span className={focusHint ? 'text-warning-soft-foreground dark:text-warning' : 'text-muted/75'} data-testid={focusHint ? 'rtty-focus-hint' : undefined}>
               {!canTransmit
                 ? t('rtty.tx.placeholderDisabled', 'Transmit is not available')
                 : focusHint
@@ -375,25 +380,34 @@ export const RttyTxBuffer: React.FC<RttyTxBufferProps> = ({ placeholderValues, r
           )}
         </div>
       ) : (
-        <Input
-          ref={lineRef}
-          size="sm"
+        <TextField
+          fullWidth
           value={line}
-          onValueChange={(value) => setLine(value.toUpperCase().slice(0, MAX_CHUNK))}
-          maxLength={MAX_CHUNK}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') { event.preventDefault(); sendLine(); }
-            if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); if (active || repeat) abort(); }
+          onChange={(value) => setLine(value.toUpperCase().slice(0, MAX_CHUNK))}
+          onKeyDown={(event: React.KeyboardEvent<HTMLInputElement> & { continuePropagation?: () => void }) => {
+            // An Enter that confirms an IME composition must not send the line.
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); sendLine(); return; }
+            if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); if (active || repeat) abort(); return; }
+            // react-aria stops key propagation once a handler is set; keep other keys flowing.
+            event.continuePropagation?.();
           }}
-          placeholder={t('rtty.tx.linePlaceholder', 'Type a line and press Enter to send')}
           isDisabled={!canTransmit}
-          classNames={{ input: 'font-mono uppercase' }}
-          endContent={(
-            <Button isIconOnly size="sm" variant="light" aria-label={t('rtty.tx.send', 'Send')} onPress={sendLine} isDisabled={!line.trim() || !canTransmit}>
-              <FontAwesomeIcon icon={faPaperPlane} className="text-xs" />
-            </Button>
-          )}
-        />
+          aria-label={t('rtty.tx.linePlaceholder', 'Type a line and press Enter to send')}
+        >
+          <InputGroup fullWidth>
+            <InputGroup.Input
+              ref={lineRef}
+              maxLength={MAX_CHUNK}
+              placeholder={t('rtty.tx.linePlaceholder', 'Type a line and press Enter to send')}
+              className="font-mono uppercase"
+            />
+            <InputGroup.Suffix className="pr-1">
+              <Button isIconOnly size="sm" variant="ghost" aria-label={t('rtty.tx.send', 'Send')} onPress={sendLine} isDisabled={!line.trim() || !canTransmit}>
+                <FontAwesomeIcon icon={faPaperPlane} className="text-xs" />
+              </Button>
+            </InputGroup.Suffix>
+          </InputGroup>
+        </TextField>
       )}
 
     </div>

@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyboardMessagePanel, RttyTxStatus } from '@tx5dr/contracts';
 import type { RttyTranscript } from '../../../hooks/useRtty';
@@ -38,7 +37,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../store/authStore', () => ({ useAuth: () => ({ state: { label: 'Me' } }), useCan: () => true }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@heroui/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../../utils/toast', () => ({ addToast: mocks.toast }));
 vi.mock('@tx5dr/core', async original => ({ ...await original<object>(), api: mocks.api }));
 vi.mock('../../../store/radioStore', () => ({
   useOperators: () => ({ operators: [{ id: 'op1', context: { myCall: 'K1ABC' } }] }),
@@ -70,7 +69,7 @@ function makePanel(slotCount = 3): KeyboardMessagePanel {
   };
 }
 
-const ui = () => <HeroUIProvider disableAnimation><RttyMacroPanel /></HeroUIProvider>;
+const ui = () => <><RttyMacroPanel /></>;
 
 async function mountPanel() {
   const view = render(ui());

@@ -2,7 +2,6 @@
 import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { HeroUIProvider } from '@heroui/react';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -32,9 +31,9 @@ function env(overrides: Partial<CapabilityEnvironment> = {}): CapabilityEnvironm
   return { connected: true, canControl: true, isAdmin: true, transmitting: false, profileId: 'p', scope: 'p:1', write: vi.fn(), ...overrides };
 }
 function Host({ children, environment, states = new Map() }: { children: ReactNode; environment: CapabilityEnvironment; states?: Map<string, CapabilityState> }) {
-  return <I18nextProvider i18n={i18n}><HeroUIProvider disableAnimation><CapabilityEnvironmentContext.Provider value={environment}>
+  return <I18nextProvider i18n={i18n}><><CapabilityEnvironmentContext.Provider value={environment}>
     <CapabilityStatesContext.Provider value={states}><div className="radio-capability-controls">{children}</div></CapabilityStatesContext.Provider>
-  </CapabilityEnvironmentContext.Provider></HeroUIProvider></I18nextProvider>;
+  </CapabilityEnvironmentContext.Provider></></I18nextProvider>;
 }
 
 describe('shared HeroUI capability controls', () => {

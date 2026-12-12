@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 
 /*
  * Layout primitives shared by every settings tab, so tabs differ in content,
@@ -10,25 +10,37 @@ import React from 'react';
  * Type scale, three sizes only:
  *   - page title            text-lg  font-semibold
  *   - section title, label  text-sm  font-semibold / font-medium
- *   - description, hint     text-xs  text-default-500
+ *   - description, hint     text-xs  text-muted
  *
  * Spacing: 24px between sections, 8px between a section label and its card,
  * rows padded 16px x 12px.
+ *
+ * Inside a card that already has a border (an operator card, say), use
+ * SettingsList instead of SettingsSection: the same rows in a tinted panel
+ * with no second border, so groups stand apart without nesting cards.
  */
+
+/** True inside a SettingsList, whose rows sit flush with the surrounding card's padding. */
+const FlushRowsContext = createContext(false);
 
 interface SettingsPageProps {
   title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * Stretch to the height of the content area (pages listed in the settings
+   * dialog's FILL_HEIGHT_PAGES), so a child with flex-1 can take the rest.
+   */
+  fill?: boolean;
   children: React.ReactNode;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ title, description, actions, children }) => (
-  <div className="flex flex-col gap-6">
-    <header className="flex items-start justify-between gap-4">
+export const SettingsPage: React.FC<SettingsPageProps> = ({ title, description, actions, fill, children }) => (
+  <div className={`flex flex-col gap-6 ${fill ? 'flex-1' : ''}`}>
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <h3 className="text-lg font-semibold text-default-900">{title}</h3>
-        {description && <p className="mt-1 text-sm text-default-500">{description}</p>}
+        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
@@ -40,24 +52,31 @@ interface SettingsSectionProps {
   title?: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * Put the content straight under the label, without the card: for a single control
+   * that draws its own border, such as a text area, which a card would only box twice.
+   */
+  bare?: boolean;
   children: React.ReactNode;
 }
 
 /** A labelled group: the label sits above one bordered card of rows. */
-export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, description, actions, children }) => (
+export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, description, actions, bare, children }) => (
   <section className="flex flex-col gap-2">
     {(title || description || actions) && (
-      <div className="flex items-end justify-between gap-4 px-1">
+      <div className="flex flex-col gap-2 px-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          {title && <h4 className="text-sm font-semibold text-default-900">{title}</h4>}
-          {description && <p className="mt-0.5 text-xs leading-5 text-default-500">{description}</p>}
+          {title && <h4 className="text-sm font-semibold text-foreground">{title}</h4>}
+          {description && <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
     )}
-    <div className="divide-y divide-divider rounded-large border border-divider bg-content1">
-      {children}
-    </div>
+    {bare ? children : (
+      <div className="divide-y divide-separator rounded-2xl border border-separator bg-surface">
+        {children}
+      </div>
+    )}
   </section>
 );
 
@@ -71,11 +90,11 @@ interface SettingsRowProps {
 }
 
 export const SettingsRow: React.FC<SettingsRowProps> = ({ label, description, control, children }) => (
-  <div className="px-4 py-3">
+  <div className={useContext(FlushRowsContext) ? 'py-3' : 'px-4 py-3'}>
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-default-900">{label}</div>
-        {description && <p className="mt-0.5 text-xs leading-5 text-default-500">{description}</p>}
+        <div className="text-sm font-medium text-foreground">{label}</div>
+        {description && <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>}
       </div>
       {control && <div className="flex shrink-0 items-center gap-2">{control}</div>}
     </div>
@@ -85,5 +104,26 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({ label, description, co
 
 /** Free-form content inside a section card, padded like a row. */
 export const SettingsBlock: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="px-4 py-3">{children}</div>
+  <div className={useContext(FlushRowsContext) ? 'py-3' : 'px-4 py-3'}>{children}</div>
+);
+
+interface SettingsListProps {
+  title?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+/**
+ * A group of rows inside an existing card: the title above a tinted panel. The panel's
+ * edge marks the group, so the lines between its rows stay faint.
+ *
+ * The panel's tint is the colour HeroUI gives controls at rest (`--default`: an unchecked
+ * switch's track, a toggle group), so inside it that fill moves one step further.
+ */
+export const SettingsList: React.FC<SettingsListProps> = ({ title, children }) => (
+  <section className="flex flex-col gap-2">
+    {title && <h5 className="px-1 text-sm font-semibold text-foreground">{title}</h5>}
+    <div className="divide-y divide-separator/50 rounded-xl bg-surface-secondary px-3 [--default:var(--surface-tertiary)]">
+      <FlushRowsContext.Provider value>{children}</FlushRowsContext.Provider>
+    </div>
+  </section>
 );

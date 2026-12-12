@@ -106,3 +106,58 @@ export function getGridBounds(grid?: string | null): GridBounds | null {
     centerLat: (latMin + latMax) / 2,
   };
 }
+
+export type GridLength = 4 | 6 | 8;
+
+const LETTERS_UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWX';
+
+/**
+ * Encodes a position as a Maidenhead locator of 4, 6 or 8 characters: field (20° × 10°),
+ * square (2° × 1°), subsquare (5′ × 2.5′) and extended square (30″ × 15″).
+ * Returns undefined for coordinates out of range.
+ */
+export function coordinatesToGrid(latitude: number, longitude: number, length: GridLength = 6): string | undefined {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return undefined;
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return undefined;
+
+  // The north pole and the antimeridian belong to the last cell, not one past it.
+  const lon = Math.min(longitude + 180, 360 - 1e-9);
+  const lat = Math.min(latitude + 90, 180 - 1e-9);
+
+  const lonField = Math.floor(lon / 20);
+  const latField = Math.floor(lat / 10);
+  const lonSquare = Math.floor((lon % 20) / 2);
+  const latSquare = Math.floor(lat % 10);
+  let grid = LETTERS_UPPER[lonField] + LETTERS_UPPER[latField] + lonSquare + latSquare;
+  if (length === 4) return grid;
+
+  const lonSubFraction = ((lon % 2) / 2) * 24;
+  const latSubFraction = (lat % 1) * 24;
+  const lonSub = Math.floor(lonSubFraction);
+  const latSub = Math.floor(latSubFraction);
+  grid += LETTERS_UPPER[lonSub] + LETTERS_UPPER[latSub];
+  if (length === 6) return grid;
+
+  grid += String(Math.floor((lonSubFraction - lonSub) * 10)) + String(Math.floor((latSubFraction - latSub) * 10));
+  return grid;
+}
+
+/**
+ * The locator length that does not claim more than a position fix knows: an extended
+ * square is about 900 m × 460 m at the equator, a subsquare about 9 km × 4.6 km.
+ */
+export function gridLengthForAccuracy(accuracyMeters?: number | null): GridLength {
+  if (accuracyMeters == null || !Number.isFinite(accuracyMeters)) return 6;
+  if (accuracyMeters <= 500) return 8;
+  if (accuracyMeters <= 5000) return 6;
+  return 4;
+}
+
+/** Whether the locator's cell contains the position (edges included). */
+export function gridContainsCoordinates(grid: string | null | undefined, latitude: number, longitude: number): boolean {
+  const bounds = getGridBounds(grid);
+  if (!bounds) return false;
+  const epsilon = 1e-9;
+  return latitude >= bounds.latMin - epsilon && latitude <= bounds.latMax + epsilon
+    && longitude >= bounds.lonMin - epsilon && longitude <= bounds.lonMax + epsilon;
+}

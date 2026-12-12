@@ -1,6 +1,6 @@
 [package]
 name = "tx5dr-app"
-version = "1.0.3"
+version = "1.1.0"
 description = "A modern digital radio station for amateur radio operators."
 authors = ["BG5DRB"]
 edition = "2021"

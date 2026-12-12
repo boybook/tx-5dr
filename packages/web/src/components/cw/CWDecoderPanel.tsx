@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Button,
+  Label,
+  ListBox,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
   Select,
-  SelectItem,
+  Spinner,
   Tooltip,
+  type Key,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faMicrochip, faSatelliteDish } from '@fortawesome/free-solid-svg-icons';
@@ -76,6 +75,15 @@ function getBackendAttribution(backendId: string, backend: Record<string, unknow
     };
   }
   return BACKEND_ATTRIBUTIONS[backendId] ?? null;
+}
+
+/** Trigger shows the item's text value, not its rich list content. */
+function selectedTextOnly({ isPlaceholder, selectedText, defaultChildren }: {
+  isPlaceholder: boolean;
+  selectedText: string;
+  defaultChildren: React.ReactNode;
+}): React.ReactNode {
+  return isPlaceholder ? defaultChildren : selectedText;
 }
 
 function makeSettingsDraft(backend: string, modelSize: string, runtimeBackend: string): DecoderSettingsDraft {
@@ -161,7 +169,7 @@ export function CWDecoderPanel() {
     }
   };
 
-  const handleBackendChange = (key: React.Key) => {
+  const handleBackendChange = (key: Key) => {
     if (!canConfigureDecoder) return;
     const nextBackendId = String(key);
     const nextBackend = backends.find(item => item.id === nextBackendId);
@@ -176,7 +184,7 @@ export function CWDecoderPanel() {
     });
   };
 
-  const handleModelSizeChange = (key: React.Key) => {
+  const handleModelSizeChange = (key: Key) => {
     if (!canConfigureDecoder) return;
     setSettingsDraft(prev => ({
       ...(prev ?? makeSettingsDraft(backendId, modelSize, runtimeBackend)),
@@ -184,7 +192,7 @@ export function CWDecoderPanel() {
     }));
   };
 
-  const handleRuntimeBackendChange = (key: React.Key) => {
+  const handleRuntimeBackendChange = (key: Key) => {
     if (!canConfigureDecoder) return;
     setSettingsDraft(prev => ({
       ...(prev ?? makeSettingsDraft(backendId, modelSize, runtimeBackend)),
@@ -233,7 +241,7 @@ export function CWDecoderPanel() {
 
   return (
     <>
-      <div className="flex-shrink-0 rounded-xl bg-content1/80 p-3 shadow-sm ring-1 ring-default-200/60">
+      <div className="shrink-0 rounded-2xl bg-surface/80 p-3 shadow-xs ring-1 ring-border/60">
         <DecoderHeader
           icon={faSatelliteDish}
           title={t('cw.decoder.title', 'CW Decoder')}
@@ -251,57 +259,68 @@ export function CWDecoderPanel() {
               <span className="truncate">{model}</span>
               <span>·</span>
               <span className="truncate">{runtime}</span>
-              <Tooltip content={canConfigureDecoder ? t('cw.decoder.settings', 'Decoder settings') : t('cw.decoder.configPermissionRequired', 'No permission to change decoder settings')}>
+              <Tooltip delay={0}>
                 <Button
                   isIconOnly
                   size="sm"
-                  variant="light"
-                  className="ml-0.5 h-5 min-w-5 text-default-500"
+                  variant="ghost"
+                  className="ml-0.5 h-5 w-5 min-w-5 text-muted"
                   aria-label={t('cw.decoder.settings', 'Decoder settings')}
                   isDisabled={!canConfigureDecoder}
                   onPress={openSettings}
                 >
                   <FontAwesomeIcon icon={faGear} className="text-[10px]" />
                 </Button>
+                <Tooltip.Content>
+                  {canConfigureDecoder ? t('cw.decoder.settings', 'Decoder settings') : t('cw.decoder.configPermissionRequired', 'No permission to change decoder settings')}
+                </Tooltip.Content>
               </Tooltip>
-              <Select
-                size="sm"
-                aria-label={t('cw.decoder.filter', 'Audio filter')}
+              {/* The native title hint sits on a wrapper: RAC Select and its trigger drop `title`. */}
+              <span
+                className="w-[76px] shrink-0"
                 title={t('cw.decoder.filterSummary', '{{target}} Hz tone · {{width}} Hz width', {
                   target: targetFreqHz,
                   width: filterWidthHz,
                 })}
-                selectedKeys={[String(filterWidthHz)]}
-                isDisabled={!canConfigureDecoder || savingFilterWidth !== null}
-                disallowEmptySelection
-                classNames={{
-                  base: 'w-[76px] shrink-0',
-                  trigger: 'h-5 min-h-5 rounded-md bg-content2 px-1.5',
-                  value: 'text-[10px] text-default-500',
-                  selectorIcon: 'h-3 w-3 text-default-400',
-                }}
-                onSelectionChange={(keys) => {
-                  if (keys === 'all') return;
-                  const key = Array.from(keys)[0];
-                  const width = Number(key);
-                  if (Number.isFinite(width)) {
-                    void handleFilterWidthChange(width);
-                  }
-                }}
               >
-                {filterWidthOptions.map(width => (
-                  <SelectItem key={String(width)} textValue={`${width} Hz`}>
-                    {width} Hz
-                  </SelectItem>
-                ))}
-              </Select>
+                <Select
+                  fullWidth
+                  variant="secondary"
+                  aria-label={t('cw.decoder.filter', 'Audio filter')}
+                  value={String(filterWidthHz)}
+                  isDisabled={!canConfigureDecoder || savingFilterWidth !== null}
+                  onChange={(key) => {
+                    // Re-selecting the current width keeps it.
+                    if (key == null || Array.isArray(key)) return;
+                    const width = Number(key);
+                    if (Number.isFinite(width)) {
+                      void handleFilterWidthChange(width);
+                    }
+                  }}
+                >
+                  <Select.Trigger className="h-5 min-h-5 rounded-md bg-surface-secondary px-1.5">
+                    <Select.Value className="text-[10px] text-muted" />
+                    <Select.Indicator className="h-3 w-3 text-muted/75" />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {filterWidthOptions.map(width => (
+                        <ListBox.Item key={String(width)} id={String(width)} textValue={`${width} Hz`}>
+                          {width} Hz
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+              </span>
             </>
           )}
         />
 
         {showDecoderDetails && decoderErrorText && (
           <div
-            className="mt-3 break-words rounded-medium bg-danger-50 px-3 py-2 text-xs leading-5 text-danger-600"
+            className="mt-3 break-words rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs leading-5 text-danger-soft-foreground"
             title={decoderErrorKey ? status.lastError ?? undefined : undefined}
           >
             {decoderErrorText}
@@ -319,117 +338,143 @@ export function CWDecoderPanel() {
         />
       </div>
 
-      <Modal isOpen={settingsOpen} onClose={closeSettings} size="sm" placement="center"
-        scrollBehavior="inside"
-      >
-        <ModalContent>
-          <ModalHeader className="flex flex-col gap-1">
-            <span>{t('cw.decoder.settings', 'Decoder settings')}</span>
-            <span className="text-xs font-normal text-default-500">
-              {draftBackendLabel} · {normalizedDraftModelSize} · {getCWDecoderRuntimeLabel(normalizedDraftRuntimeBackend)}
-            </span>
-          </ModalHeader>
-          <ModalBody className="gap-4">
-            <div className="space-y-1.5">
+      <Modal.Backdrop isOpen={settingsOpen} onOpenChange={(open) => { if (!open) closeSettings(); }}>
+        <Modal.Container size="sm" placement="center" scroll="inside">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header className="flex flex-col items-start gap-1">
+              <Modal.Heading>{t('cw.decoder.settings', 'Decoder settings')}</Modal.Heading>
+              <span className="text-xs font-normal text-muted">
+                {draftBackendLabel} · {normalizedDraftModelSize} · {getCWDecoderRuntimeLabel(normalizedDraftRuntimeBackend)}
+              </span>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-4 text-foreground">
+              <div className="space-y-1.5">
+                <Select
+                  fullWidth
+                  value={draft.backend || null}
+                  isDisabled={!canConfigureDecoder || backends.length === 0 || savingSettings}
+                  onChange={(key) => {
+                    if (key == null || Array.isArray(key)) return;
+                    handleBackendChange(key);
+                  }}
+                >
+                  <Label>{t('cw.decoder.backend', 'Backend')}</Label>
+                  <Select.Trigger>
+                    <Select.Value>{selectedTextOnly}</Select.Value>
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {backends.map(backend => (
+                        <ListBox.Item key={backend.id} id={backend.id} textValue={getBackendLabel(backend) || backend.id}>
+                          <div className="flex flex-1 items-center justify-between gap-2">
+                            <span>{getBackendLabel(backend) || backend.id}</span>
+                            {backend.available === false && <span className="text-[10px] text-warning">{t('cw.decoder.unavailable', 'Unavailable')}</span>}
+                          </div>
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+                {draftAttribution && (
+                  <div className="px-1 text-xs font-normal leading-5 text-muted/75">
+                    {t('cw.decoder.backendSourceLicenseNotice', '{{name}} is {{license}} open-source software. Original project:', {
+                      name: draftAttribution.name,
+                      license: draftAttribution.license,
+                    })}
+                    {' '}
+                    <button
+                      type="button"
+                      className="text-left text-accent underline-offset-2 hover:underline"
+                      onClick={() => openExternal(draftAttribution.sourceUrl)}
+                    >
+                      {draftAttribution.sourceUrl}
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <Select
-                size="sm"
-                label={t('cw.decoder.backend', 'Backend')}
-                selectedKeys={draft.backend ? [draft.backend] : []}
-                isDisabled={!canConfigureDecoder || backends.length === 0 || savingSettings}
-                onSelectionChange={(keys) => {
-                  if (keys === 'all') return;
-                  const key = Array.from(keys)[0];
-                  if (key) handleBackendChange(key);
+                fullWidth
+                value={normalizedDraftModelSize || null}
+                isDisabled={!canConfigureDecoder || savingSettings}
+                onChange={(key) => {
+                  if (key == null || Array.isArray(key)) return;
+                  handleModelSizeChange(key);
                 }}
               >
-                {backends.map(backend => (
-                  <SelectItem key={backend.id} textValue={getBackendLabel(backend) || backend.id}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span>{getBackendLabel(backend) || backend.id}</span>
-                      {backend.available === false && <span className="text-[10px] text-warning">{t('cw.decoder.unavailable', 'Unavailable')}</span>}
-                    </div>
-                  </SelectItem>
-                ))}
+                <Label>{t('cw.decoder.modelSize', 'Model size')}</Label>
+                <Select.Trigger>
+                  <Select.Value>{selectedTextOnly}</Select.Value>
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {modelSizeOptions.map(size => (
+                      <ListBox.Item key={size} id={size} textValue={size}>
+                        {t(`cw.decoder.modelSizes.${size}`, size)}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
               </Select>
-              {draftAttribution && (
-                <div className="px-1 text-xs font-normal leading-5 text-default-400">
-                  {t('cw.decoder.backendSourceLicenseNotice', '{{name}} is {{license}} open-source software. Original project:', {
-                    name: draftAttribution.name,
-                    license: draftAttribution.license,
-                  })}
-                  {' '}
-                  <button
-                    type="button"
-                    className="text-left text-primary underline-offset-2 hover:underline"
-                    onClick={() => openExternal(draftAttribution.sourceUrl)}
-                  >
-                    {draftAttribution.sourceUrl}
-                  </button>
-                </div>
-              )}
-            </div>
 
-            <Select
-              size="sm"
-              label={t('cw.decoder.modelSize', 'Model size')}
-              selectedKeys={normalizedDraftModelSize ? [normalizedDraftModelSize] : []}
-              isDisabled={!canConfigureDecoder || savingSettings}
-              onSelectionChange={(keys) => {
-                if (keys === 'all') return;
-                const key = Array.from(keys)[0];
-                if (key) handleModelSizeChange(key);
-              }}
-            >
-              {modelSizeOptions.map(size => (
-                <SelectItem key={size} textValue={size}>
-                  {t(`cw.decoder.modelSizes.${size}`, size)}
-                </SelectItem>
-              ))}
-            </Select>
-
-            <Select
-              size="sm"
-              label={t('cw.decoder.runtimeMode', 'Runtime mode')}
-              selectedKeys={normalizedDraftRuntimeBackend ? [normalizedDraftRuntimeBackend] : []}
-              isDisabled={!canConfigureDecoder || savingSettings}
-              onSelectionChange={(keys) => {
-                if (keys === 'all') return;
-                const key = Array.from(keys)[0];
-                if (key) handleRuntimeBackendChange(key);
-              }}
-            >
-              {runtimeBackendOptions.map(runtimeOption => {
-                const description = getCWDecoderRuntimeDescription(runtimeOption);
-                return (
-                  <SelectItem key={runtimeOption} textValue={getCWDecoderRuntimeLabel(runtimeOption)}>
-                    <div className="flex flex-col gap-0.5">
-                      <span>{t(`cw.decoder.runtimeBackends.${runtimeOption}.label`, getCWDecoderRuntimeLabel(runtimeOption))}</span>
-                      {description && (
-                        <span className="text-[11px] leading-4 text-default-400">
-                          {t(`cw.decoder.runtimeBackends.${runtimeOption}.description`, description)}
-                        </span>
-                      )}
-                    </div>
-                  </SelectItem>
-                );
-              })}
-            </Select>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="flat" onPress={closeSettings} isDisabled={savingSettings}>
-              {t('cw.decoder.cancel', 'Cancel')}
-            </Button>
-            <Button
-              color="primary"
-              onPress={saveSettings}
-              isLoading={savingSettings}
-              isDisabled={!canConfigureDecoder || !settingsChanged}
-            >
-              {t('cw.decoder.save', 'Save')}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+              <Select
+                fullWidth
+                value={normalizedDraftRuntimeBackend || null}
+                isDisabled={!canConfigureDecoder || savingSettings}
+                onChange={(key) => {
+                  if (key == null || Array.isArray(key)) return;
+                  handleRuntimeBackendChange(key);
+                }}
+              >
+                <Label>{t('cw.decoder.runtimeMode', 'Runtime mode')}</Label>
+                <Select.Trigger>
+                  <Select.Value>{selectedTextOnly}</Select.Value>
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {runtimeBackendOptions.map(runtimeOption => {
+                      const description = getCWDecoderRuntimeDescription(runtimeOption);
+                      return (
+                        <ListBox.Item key={runtimeOption} id={runtimeOption} textValue={getCWDecoderRuntimeLabel(runtimeOption)}>
+                          <div className="flex flex-1 flex-col gap-0.5">
+                            <span>{t(`cw.decoder.runtimeBackends.${runtimeOption}.label`, getCWDecoderRuntimeLabel(runtimeOption))}</span>
+                            {description && (
+                              <span className="text-[11px] leading-4 text-muted/75">
+                                {t(`cw.decoder.runtimeBackends.${runtimeOption}.description`, description)}
+                              </span>
+                            )}
+                          </div>
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      );
+                    })}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={closeSettings} isDisabled={savingSettings}>
+                {t('cw.decoder.cancel', 'Cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                onPress={saveSettings}
+                isPending={savingSettings}
+                isDisabled={!canConfigureDecoder || !settingsChanged}
+              >
+                {savingSettings && <Spinner size="sm" color="current" />}
+                {t('cw.decoder.save', 'Save')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </>
   );
 }

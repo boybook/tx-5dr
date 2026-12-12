@@ -1,22 +1,22 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { Button, Popover, Spinner, Tooltip } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
 import { RadioConnectionStatus, type TxFaultSignal } from '@tx5dr/contracts';
 import { usePTTState, useRadioConnectionState } from '../../../store/radioStore';
 import { useCan } from '../../../store/authStore';
 import { localizeError } from '../../../utils/errorToast';
+import { addToast } from '../../../utils/toast';
 
 /** HeroUI theme colors for SVG paints; they follow light/dark automatically. */
 const C = {
-  danger: 'hsl(var(--heroui-danger))',
-  warning: 'hsl(var(--heroui-warning))',
-  success: 'hsl(var(--heroui-success))',
-  surface: 'hsl(var(--heroui-content1))',
-  line: 'hsl(var(--heroui-default-300))',
-  ink: 'hsl(var(--heroui-default-600))',
-  muted: 'hsl(var(--heroui-default-500))',
+  danger: 'var(--danger)',
+  warning: 'var(--warning)',
+  success: 'var(--success)',
+  surface: 'var(--surface)',
+  line: 'color-mix(in oklab, var(--muted) 45%, transparent)',
+  ink: 'color-mix(in oklab, var(--foreground) 80%, var(--muted))',
+  muted: 'var(--muted)',
 } as const;
 
 type UsbState = 'ok' | 'broken' | 'reconnecting' | 'restored';
@@ -53,23 +53,23 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
       role="alert"
       aria-live="assertive"
       data-testid="tx-fault-panel"
-      className={`overflow-hidden rounded-xl border border-danger-200 bg-content1 text-xs shadow-medium ${className}`}
+      className={`overflow-hidden rounded-xl border border-danger/30 bg-surface text-xs shadow-md ${className}`}
     >
-      <header className="flex items-center gap-2.5 bg-gradient-to-r from-danger-100 via-danger-50 to-transparent px-3 py-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-danger text-white shadow-small">
+      <header className="flex items-center gap-2.5 bg-linear-to-r from-danger/15 via-danger/5 to-transparent px-3 py-2">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-danger text-danger-foreground shadow-sm">
           <AlertGlyph />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-semibold text-danger-700">
+          <h3 className="truncate text-sm font-semibold text-danger">
             {t(linkLost || !pttUnconfirmed ? 'txFault.title' : 'txFault.titleUnconfirmed')}
           </h3>
-          <p className="truncate text-default-500">
+          <p className="truncate text-muted">
             {t(linkLost ? 'txFault.cause' : 'txFault.causeUnconfirmed')}
             {time && <span className="tabular-nums"> · {time}</span>}
           </p>
         </div>
         {txFault.active && (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-default-100 px-2 py-0.5 font-medium text-default-700">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-default px-2 py-0.5 font-medium text-foreground">
             <LockGlyph className="h-3 w-3" />
             {t('txFault.locked')}
           </span>
@@ -77,8 +77,8 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
       </header>
 
       {repeated && (
-        <div className="flex items-center gap-2 border-y border-danger-100 bg-danger-50 px-3 py-1 text-danger-700">
-          <span className="rounded bg-danger px-1.5 text-[11px] font-semibold tabular-nums text-white">
+        <div className="flex items-center gap-2 border-y border-danger/15 bg-danger-soft px-3 py-1 text-danger">
+          <span className="rounded bg-danger px-1.5 text-[11px] font-semibold tabular-nums text-danger-foreground">
             ×{txFault.recentOccurrences}
           </span>
           <span className="font-medium">{t('txFault.repeated', { count: txFault.recentOccurrences })}</span>
@@ -88,7 +88,7 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
       {/* Diagram and steps sit side by side when there is room and stack otherwise. */}
       <div className="grid gap-2.5 p-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <div className="rounded-lg bg-default-50 px-1">
+          <div className="rounded-lg bg-surface-secondary px-1">
             <StationDiagram usbState={usbState} linkLost={linkLost} pttUnconfirmed={pttUnconfirmed} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -99,7 +99,7 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
         <div className="flex min-w-0 flex-col justify-center">
           {canResolve
             ? <ResolutionSteps pttUnconfirmed={pttUnconfirmed} radioConnected={radioConnected} faultActive={txFault.active} />
-            : <p className="text-default-500">{t('txFault.action.noPermission')}</p>}
+            : <p className="text-muted">{t('txFault.action.noPermission')}</p>}
         </div>
       </div>
     </section>
@@ -109,26 +109,26 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
 function TipsPopover({ emphasized }: { emphasized: boolean }) {
   const { t } = useTranslation('radio');
   return (
-    <Popover placement="top" showArrow>
-      <PopoverTrigger>
-        <Button
-          size="sm"
-          color="primary"
-          variant={emphasized ? 'flat' : 'light'}
-          className="ms-auto h-6 min-w-0 gap-1 px-2 text-xs"
-          endContent={<ChevronGlyph className="h-3 w-3 rotate-180" />}
-        >
-          {t('txFault.tips.title')}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[380px] max-w-[92vw] p-2">
+    <Popover>
+      <Button
+        size="sm"
+        variant={emphasized ? 'secondary' : 'ghost'}
+        className="ms-auto h-6 min-w-0 gap-1 px-2 text-xs text-accent"
+      >
+        {t('txFault.tips.title')}
+        <ChevronGlyph className="h-3 w-3 rotate-180" />
+      </Button>
+      <Popover.Content placement="top" className="w-[380px] max-w-[92vw]">
+        <Popover.Dialog aria-label={t('txFault.tips.title')} className="p-2">
+        <Popover.Arrow />
         <div className="grid w-full grid-cols-2 gap-1.5 text-xs">
           <Tip icon={<PowerGlyph />} title={t('txFault.tips.power.title')} detail={t('txFault.tips.power.detail')} />
           <Tip icon={<ChokeGlyph />} title={t('txFault.tips.choke.title')} detail={t('txFault.tips.choke.detail')} />
           <Tip icon={<FerriteGlyph />} title={t('txFault.tips.ferrite.title')} detail={t('txFault.tips.ferrite.detail')} />
           <Tip icon={<BondGlyph />} title={t('txFault.tips.bond.title')} detail={t('txFault.tips.bond.detail')} />
         </div>
-      </PopoverContent>
+        </Popover.Dialog>
+      </Popover.Content>
     </Popover>
   );
 }
@@ -139,22 +139,27 @@ function SignalChip({ signal, deviceName }: { signal: TxFaultSignal; deviceName:
     ? t('txFault.signalDetail.audio-output-lost-named', { name: deviceName })
     : t(`txFault.signalDetail.${signal}`);
   return (
-    <Tooltip content={detail} size="sm" delay={200}>
-      <span tabIndex={0} className="flex cursor-default items-center gap-1 rounded-full border border-default-200 bg-content1 px-2 py-0.5 text-default-700">
+    <Tooltip delay={200}>
+      <Tooltip.Trigger<'span'>
+        render={(props) => <span {...props} />}
+        tabIndex={0}
+        className="flex cursor-default items-center gap-1 rounded-full border border-separator bg-surface px-2 py-0.5 text-foreground"
+      >
         <span className="h-1.5 w-1.5 rounded-full bg-danger" />
         {t(`txFault.signal.${signal}`)}
-      </span>
+      </Tooltip.Trigger>
+      <Tooltip.Content className="max-w-64 whitespace-normal text-xs leading-snug">{detail}</Tooltip.Content>
     </Tooltip>
   );
 }
 
 function Tip({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-default-100 bg-content1 p-2">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary-50 text-primary">{icon}</span>
+    <div className="flex items-start gap-2 rounded-lg border border-separator bg-surface p-2">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">{icon}</span>
       <div className="min-w-0">
-        <div className="font-medium text-default-800">{title}</div>
-        <div className="text-[11px] leading-snug text-default-500">{detail}</div>
+        <div className="font-medium text-foreground">{title}</div>
+        <div className="text-[11px] leading-snug text-muted">{detail}</div>
       </div>
     </div>
   );
@@ -203,24 +208,26 @@ function ResolutionSteps({ pttUnconfirmed, radioConnected, faultActive }: {
   let step1Action: ReactNode = null;
   if (pttUnconfirmed && radioConnected) {
     step1Action = (
-      <Button size="sm" color="danger" className="h-7" isLoading={busy === 'ptt'} isDisabled={busy !== null} onPress={() => void resolvePtt()}>
+      <Button size="sm" variant="danger" className="h-7" isPending={busy === 'ptt'} isDisabled={busy !== null} onPress={() => void resolvePtt()}>
+        {busy === 'ptt' && <Spinner size="sm" color="current" />}
         {t('txFault.action.retryRelease')}
       </Button>
     );
   } else if (pttUnconfirmed && confirming) {
     step1Action = (
       <div className="flex gap-1">
-        <Button size="sm" color="danger" className="h-7 min-w-0" isLoading={busy === 'ptt'} isDisabled={busy !== null} onPress={() => void resolvePtt()}>
+        <Button size="sm" variant="danger" className="h-7 min-w-0" isPending={busy === 'ptt'} isDisabled={busy !== null} onPress={() => void resolvePtt()}>
+          {busy === 'ptt' && <Spinner size="sm" color="current" />}
           {t('txFault.action.confirm')}
         </Button>
-        <Button size="sm" variant="flat" className="h-7 min-w-0 px-2" isDisabled={busy !== null} onPress={() => setConfirming(false)}>
+        <Button size="sm" variant="secondary" className="h-7 min-w-0 px-2" isDisabled={busy !== null} onPress={() => setConfirming(false)}>
           {t('txFault.action.cancel')}
         </Button>
       </div>
     );
   } else if (pttUnconfirmed) {
     step1Action = (
-      <Button size="sm" color="danger" className="h-7" isDisabled={busy !== null} onPress={() => setConfirming(true)}>
+      <Button size="sm" variant="danger" className="h-7" isDisabled={busy !== null} onPress={() => setConfirming(true)}>
         {t('txFault.action.confirmStopped')}
       </Button>
     );
@@ -245,14 +252,13 @@ function ResolutionSteps({ pttUnconfirmed, radioConnected, faultActive }: {
           action={(
             <Button
               size="sm"
-              color="primary"
-              variant={pttUnconfirmed ? 'flat' : 'solid'}
+              variant={pttUnconfirmed ? 'secondary' : 'primary'}
               className="h-7"
-              isLoading={busy === 'ack'}
+              isPending={busy === 'ack'}
               isDisabled={pttUnconfirmed || busy !== null}
-              startContent={busy === 'ack' ? undefined : <LockGlyph open className="h-3.5 w-3.5" />}
               onPress={() => void unlock()}
             >
+              {busy === 'ack' ? <Spinner size="sm" color="current" /> : <LockGlyph open className="h-3.5 w-3.5" />}
               {t('txFault.action.unlock')}
             </Button>
           )}
@@ -270,14 +276,14 @@ function Step({ index, state, title, hint, action }: {
   action: ReactNode;
 }) {
   const frame = {
-    current: 'border-primary-200 bg-content1 shadow-small',
-    done: 'border-success-200 bg-success-50',
-    blocked: 'border-default-200 bg-content1 opacity-70',
+    current: 'border-accent/30 bg-surface shadow-sm',
+    done: 'border-success/30 bg-success-soft',
+    blocked: 'border-separator bg-surface opacity-70',
   }[state];
   const badge = {
-    current: 'bg-primary text-white',
-    done: 'bg-success text-white',
-    blocked: 'bg-default-200 text-default-500',
+    current: 'bg-accent text-accent-foreground',
+    done: 'bg-success text-success-foreground',
+    blocked: 'bg-default text-muted',
   }[state];
   return (
     <li className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 ${frame}`}>
@@ -285,8 +291,8 @@ function Step({ index, state, title, hint, action }: {
         {state === 'done' ? <CheckGlyph className="h-2.5 w-2.5" /> : index}
       </span>
       <div className="min-w-0 flex-1">
-        <div className={`font-semibold ${state === 'done' ? 'text-success-700' : 'text-default-800'}`}>{title}</div>
-        <p className={`text-[11px] leading-snug ${state === 'done' ? 'text-success-700' : 'text-default-500'}`}>{hint}</p>
+        <div className={`font-semibold ${state === 'done' ? 'text-success' : 'text-foreground'}`}>{title}</div>
+        <p className={`text-[11px] leading-snug ${state === 'done' ? 'text-success' : 'text-muted'}`}>{hint}</p>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </li>

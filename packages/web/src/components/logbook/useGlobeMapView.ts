@@ -78,12 +78,20 @@ export interface GlobePanLimits {
   uniformLongitude: boolean;
 }
 
+export interface GlobeMapViewOptions {
+  /** The view to start in; by default the one last chosen on the logbook globe. */
+  initialView?: GlobeView;
+  /** Remember changes as the logbook globe's choice (default). */
+  persist?: boolean;
+}
+
 export function useGlobeMapView(
   globeRef: RefObject<GlobeMethods | undefined>,
   projection: GlobeMapProjection,
   running: boolean,
+  { initialView, persist = true }: GlobeMapViewOptions = {},
 ) {
-  const [view, setView] = useState<GlobeView>(loadGlobeView);
+  const [view, setView] = useState<GlobeView>(() => initialView ?? loadGlobeView());
   const flatRef = useRef(view === 'flat');
   flatRef.current = view === 'flat';
   const runningRef = useRef(running);
@@ -169,8 +177,8 @@ export function useGlobeMapView(
       projection.setMorph(target);
       return;
     }
-    saveGlobeView(view);
-    logger.info('Logbook globe view changed', { view });
+    if (persist) saveGlobeView(view);
+    logger.info('Globe view changed', { view });
     if (!runningRef.current || !globe) {
       projection.setMorph(target);
       return;
@@ -203,7 +211,7 @@ export function useGlobeMapView(
       // A switch cut short still ends in a whole view.
       if (!runningRef.current) projection.setMorph(target);
     };
-  }, [view, globeRef, projection]);
+  }, [view, globeRef, projection, persist]);
 
 
   /** Pan bounds for the trackpad gestures at an altitude; null on the globe. */

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, createContext, useContext } from 'react';
-import { Tabs, Tab } from '@heroui/react';
+import { Tabs } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faListUl, faMicrophone, faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -43,8 +43,8 @@ function Divider({ isDragging, onMouseDown }: { isDragging: boolean; onMouseDown
   return (
     <div
       className={[
-        'w-1 cursor-col-resize flex-shrink-0 group transition-all duration-200',
-        isDragging ? 'bg-primary-400' : 'bg-transparent hover:bg-primary-200',
+        'w-1 cursor-col-resize shrink-0 group transition-all duration-200',
+        isDragging ? 'bg-accent' : 'bg-transparent hover:bg-accent-soft-hover',
       ].join(' ')}
       onMouseDown={onMouseDown}
     >
@@ -56,9 +56,9 @@ function Divider({ isDragging, onMouseDown }: { isDragging: boolean; onMouseDown
           ].join(' ')}
         >
           <div className="flex flex-col space-y-1">
-            <div className="h-4 w-0.5 rounded-full bg-default-600"></div>
-            <div className="h-4 w-0.5 rounded-full bg-default-600"></div>
-            <div className="h-4 w-0.5 rounded-full bg-default-600"></div>
+            <div className="h-4 w-0.5 rounded-full bg-muted"></div>
+            <div className="h-4 w-0.5 rounded-full bg-muted"></div>
+            <div className="h-4 w-0.5 rounded-full bg-muted"></div>
           </div>
         </div>
       </div>
@@ -205,7 +205,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
               }`}
               aria-hidden={selectedTab !== 'left'}
             >
-              <div className="h-full overflow-auto bg-content2 dark:bg-content1">
+              <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
                 {leftContent}
               </div>
             </div>
@@ -226,54 +226,47 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
                 }`}
                 aria-hidden={selectedTab !== 'extra'}
               >
-                <div className="h-full overflow-auto bg-content1">
+                <div className="h-full overflow-auto bg-surface">
                   {extraContent}
                 </div>
               </div>
             )}
           </div>
 
-          <div className="app-safe-area-pb flex-shrink-0 border-t border-divider bg-content2">
+          <div className="app-safe-area-pb shrink-0 border-t border-separator bg-surface-secondary">
+            {/* Navigation only: the panes above stay mounted, so no Tabs.Panel is rendered here. */}
             <Tabs
-              aria-label={t('splitLayout.pageSwitch')}
               selectedKey={selectedTab}
-              onSelectionChange={(key) => setSelectedTab(key as string)}
-              variant="light"
-              size="lg"
-              fullWidth
-              classNames={{
-                tabList: 'w-full',
-              }}
+              onSelectionChange={(key) => setSelectedTab(String(key))}
+              className="w-full"
             >
-              <Tab
-                key="left"
-                title={(
-                  <div className="flex items-center gap-2">
-                    <FontAwesomeIcon icon={leftIcon} className="text-sm" />
-                    <span>{resolvedLeftLabel}</span>
-                  </div>
-                )}
-              />
-              <Tab
-                key="right"
-                title={(
-                  <div className="flex items-center gap-2">
-                    <FontAwesomeIcon icon={rightIcon} className="text-sm" />
-                    <span>{resolvedRightLabel}</span>
-                  </div>
-                )}
-              />
-              {hasExtraPane && (
-                <Tab
-                  key="extra"
-                  title={(
+              <Tabs.ListContainer className="bg-transparent">
+                <Tabs.List aria-label={t('splitLayout.pageSwitch')} className="w-full">
+                  <Tabs.Tab id="left" className="h-10">
                     <div className="flex items-center gap-2">
-                      <FontAwesomeIcon icon={faPuzzlePiece} className="text-sm" />
-                      <span>{resolvedExtraLabel}</span>
+                      <FontAwesomeIcon icon={leftIcon} className="text-sm" />
+                      <span>{resolvedLeftLabel}</span>
                     </div>
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                  <Tabs.Tab id="right" className="h-10">
+                    <div className="flex items-center gap-2">
+                      <FontAwesomeIcon icon={rightIcon} className="text-sm" />
+                      <span>{resolvedRightLabel}</span>
+                    </div>
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                  {hasExtraPane && (
+                    <Tabs.Tab id="extra" className="h-10">
+                      <div className="flex items-center gap-2">
+                        <FontAwesomeIcon icon={faPuzzlePiece} className="text-sm" />
+                        <span>{resolvedExtraLabel}</span>
+                      </div>
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
                   )}
-                />
-              )}
+                </Tabs.List>
+              </Tabs.ListContainer>
             </Tabs>
           </div>
         </div>
@@ -292,10 +285,10 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           className={`app-viewport-height flex w-full ${className}`}
         >
           <div
-            className="flex-shrink-0 overflow-hidden"
+            className="shrink-0 overflow-hidden"
             style={{ width: `${leftWidth}%` }}
           >
-            <div className="h-full overflow-auto bg-content2 dark:bg-content1">
+            <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
               {leftContent}
             </div>
           </div>
@@ -322,10 +315,10 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
         className={`app-viewport-height flex w-full ${className}`}
       >
         <div
-          className="flex-shrink-0 overflow-hidden"
+          className="shrink-0 overflow-hidden"
           style={{ width: `${leftWidth}%` }}
         >
-          <div className="h-full overflow-auto bg-content2 dark:bg-content1">
+          <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
             {leftContent}
           </div>
         </div>
@@ -344,10 +337,10 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
         <Divider isDragging={dragTarget === 'extra'} onMouseDown={handleMouseDown('extra')} />
 
         <div
-          className="flex-shrink-0 overflow-hidden"
+          className="shrink-0 overflow-hidden"
           style={{ width: `${extraWidth}%` }}
         >
-          <div className="h-full overflow-auto bg-content1">
+          <div className="h-full overflow-auto bg-surface">
             {extraContent}
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { createLogger } from '../utils/logger';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '@tx5dr/core';
 import type { FaxCalibrationCommandResult, ImageFaxCalibration, ImagePaperBoundary, ImageRadioStatus, ImageReceiveProfile, ImageRxEvent, ImageSessionSummary, ImageSstvModeInfo, ImageTemplate, SstvTxCommandResult, SstvTxStatus } from '@tx5dr/contracts';
@@ -31,8 +31,6 @@ interface ImageRadioControlContextValue {
   resetFaxCalibration: (calibration: ImageFaxCalibration) => void;
   refreshTemplates: (operatorId?: string) => Promise<void>;
 }
-
-type ImageRadioContextValue = ImageRadioReceiveContextValue & ImageRadioControlContextValue;
 
 const ImageRadioReceiveContext = createContext<ImageRadioReceiveContextValue | null>(null);
 const ImageRadioControlContext = createContext<ImageRadioControlContextValue | null>(null);
@@ -257,11 +255,6 @@ export function ImageRadioProvider({ children }: { children: ReactNode }) {
     </ImageRadioControlContext.Provider>
   );
 }
-
-export function useImageRadio(): ImageRadioContextValue {
-  return { ...useImageRadioReceive(), ...useImageRadioControls() };
-}
-
 export function useImageRadioReceive(): ImageRadioReceiveContextValue {
   const value = useContext(ImageRadioReceiveContext);
   if (!value) throw new Error('useImageRadioReceive must be used inside ImageRadioProvider');

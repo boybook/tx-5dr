@@ -89,13 +89,13 @@ export const ModeRightTopTabs: React.FC<ModeRightTopTabsProps> = ({
   return (
     <div className="h-full flex flex-col">
       <div
-        className="flex-shrink-0 flex items-center gap-2 p-1 px-2 md:p-2 md:px-3 select-none"
+        className="shrink-0 flex items-center gap-2 p-1 px-2 md:p-2 md:px-3 select-none"
         data-tauri-drag-region="deep"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties & { WebkitAppRegion: string }}
       >
         {showTabBar ? (
           <div
-            className="min-w-0 flex-shrink overflow-hidden"
+            className="min-w-0 shrink overflow-hidden"
             data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
@@ -110,8 +110,8 @@ export const ModeRightTopTabs: React.FC<ModeRightTopTabsProps> = ({
                     className={[
                       'min-w-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
                       selected
-                        ? 'bg-content2 text-foreground'
-                        : 'text-default-500 hover:bg-content2/80 hover:text-foreground',
+                        ? 'bg-surface-secondary text-foreground'
+                        : 'text-muted hover:bg-surface-secondary/80 hover:text-foreground',
                     ].join(' ')}
                   >
                     {item.label}
@@ -123,7 +123,7 @@ export const ModeRightTopTabs: React.FC<ModeRightTopTabsProps> = ({
         ) : null}
         <div className="min-w-0 flex-1 self-stretch" aria-hidden="true" />
         <div
-          className="flex flex-shrink-0 items-center gap-2"
+          className="flex shrink-0 items-center gap-2"
           data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >

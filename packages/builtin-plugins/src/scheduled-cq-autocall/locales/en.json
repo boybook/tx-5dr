@@ -22,5 +22,10 @@
   "scheduledCqIntervalEnabled": "Enable all-band interval CQ",
   "scheduledCqIntervalEnabledDesc": "Start CQ at a fixed interval on all bands. This can be used together with all-band fixed-time tasks.",
   "scheduledCqIntervalMinutes": "CQ Interval Minutes",
-  "scheduledCqIntervalMinutesDesc": "How many minutes to wait between CQ attempts. After enabling, the first interval CQ waits for one full interval."
+  "scheduledCqIntervalMinutesDesc": "How many minutes to wait between CQ attempts. After enabling, the first interval CQ waits for one full interval.",
+  "intro.scene": "Call CQ at fixed times every day, or every so often while you leave the station running: when a time is due, it starts the operator's own CQ.",
+  "intro.limits": "Starts CQ only while the operator is fully idle and never interrupts a contact. Times use this computer's local time.",
+  "intro.steps": "Enable the plugin.\nTurn on \"Enable scheduled CQ\".\nAdd fixed-time tasks, or turn on interval CQ and set the minutes; settings can also differ per band.",
+  "intro.relations": "Once CQ starts, the operator's QSO workflow takes over, for example Standard QSO's \"Resume CQ after QSO\".\nCan run together with watch plugins: watch while idle, call CQ when a time is due.",
+  "intro.pendingHint": "Enabled, but \"Enable scheduled CQ\" is off, so it will not start CQ yet."
 }

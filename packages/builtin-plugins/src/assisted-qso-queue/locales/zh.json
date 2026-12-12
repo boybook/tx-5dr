@@ -5,5 +5,10 @@
   "strategyOverviewDesc": "双击消息列表中的目标可手动入队，可靠的直接来呼会自动入队；队列按当前交互进度依次使用标准 FT8/FT4 流程通联。",
   "parallelStreams": "同时通联数",
   "parallelStreamsDesc": "最多同时处理多少个标准 FT8/FT4 QSO；默认 1 个，最多 3 个。",
-  "actionRetry": "重试", "actionRemove": "移除"
+  "actionRetry": "重试",
+  "actionRemove": "移除",
+  "intro.scene": "想自己挑目标、让软件排队依次完成通联：双击消息即可入队，可靠的直接来呼也会自动入队。",
+  "intro.limits": "不会自己去回应他人 CQ；在它下面，守候类自动起呼插件不会发起呼叫。",
+  "intro.steps": "选择“辅助队列”作为通联机制。\n双击消息列表里的目标把它加入队列。\n按需设置同时通联数（最多 3 个）。",
+  "intro.relations": "与标准通联共用一部分设置，例如已通联的判断方式。\n守候呼号、守候网格、守候新类型等自动起呼插件在辅助队列下不生效。"
 }

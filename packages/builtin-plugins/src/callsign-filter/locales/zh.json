@@ -28,5 +28,9 @@
   "blockedDxccEntityCodes": "屏蔽的 DXCC 实体",
   "blockedDxccEntityCodesDesc": "所有波段共用的 DXCC 屏蔽实体。未识别 DXCC 的呼号不会被屏蔽。",
   "bandBlockedDxccEntityCodes": "各波段 DXCC 屏蔽",
-  "bandBlockedDxccEntityCodesDesc": "为每个波段选择要屏蔽的 DXCC 实体。未选择实体的波段不会做 DXCC 屏蔽。"
+  "bandBlockedDxccEntityCodesDesc": "为每个波段选择要屏蔽的 DXCC 实体。未选择实体的波段不会做 DXCC 屏蔽。",
+  "intro.scene": "不想自动呼叫某些台站、前缀或 DXCC 实体：自动选台时把它们排除在外。",
+  "intro.limits": "默认只影响自动选台，不隐藏消息列表里的消息；也可以选择同时过滤消息面板。",
+  "intro.steps": "开启插件。\n选择过滤模式，每行填一个要过滤掉的呼号或前缀。\n需要时打开按 DXCC 实体屏蔽，或按波段分别设置规则。",
+  "intro.relations": "与信噪比过滤、无回复记忆一起作用于自动选台，任一插件排除的台站都不会被自动选中。"
 }

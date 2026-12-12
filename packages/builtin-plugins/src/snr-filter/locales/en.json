@@ -6,5 +6,9 @@
   "minSNR": "Minimum SNR (dB)",
   "minSNRDesc": "Candidates below this SNR threshold will be filtered out",
   "prioritizeHigherSNR": "After the threshold, rank by higher SNR",
-  "prioritizeHigherSNRDesc": "On: after a station meets the minimum SNR above, automatic calling prefers candidates with higher SNR; new DXCC, new grid, or new callsign is used as secondary sorting. Off: after the threshold, novelty targets such as new DXCC or new grid can still be chosen first."
+  "prioritizeHigherSNRDesc": "On: after a station meets the minimum SNR above, automatic calling prefers candidates with higher SNR; new DXCC, new grid, or new callsign is used as secondary sorting. Off: after the threshold, novelty targets such as new DXCC or new grid can still be chosen first.",
+  "intro.scene": "Skip stations you can barely hear: automatic target selection first drops stations below a minimum SNR.",
+  "intro.limits": "It does not hide messages from the list or stop you picking a station yourself. It applies to every operator on this station.",
+  "intro.steps": "Enable the plugin.\nAdjust the minimum SNR if needed (default -15 dB).\nTurn on sorting by SNR above the threshold if you want stronger stations first.",
+  "intro.relations": "With SNR sorting on, the strongest station also wins when several auto-call plugins match at once.\nIts settings are set by an administrator."
 }

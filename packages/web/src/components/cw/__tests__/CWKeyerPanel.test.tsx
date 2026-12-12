@@ -10,7 +10,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CWKeyerStatus, CWMessagePanel } from '@tx5dr/contracts';
 import { createStorageStub } from './cwTestStorage';
@@ -39,7 +38,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@heroui/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../../utils/toast', () => ({ addToast: mocks.toast }));
 vi.mock('@tx5dr/core', async original => ({ ...await original<object>(), api: mocks.api }));
 vi.mock('../../../store/radioStore', () => ({
   useConnection: () => ({ state: { isConnected: true, radioService: mocks.service } }),
@@ -83,7 +82,7 @@ function activeStatus(overrides: Partial<CWKeyerStatus> = {}): CWKeyerStatus {
   } as CWKeyerStatus;
 }
 
-const ui = () => <HeroUIProvider disableAnimation><CWKeyerPanel /></HeroUIProvider>;
+const ui = () => <><CWKeyerPanel /></>;
 
 async function mountPanel() {
   const view = render(ui());

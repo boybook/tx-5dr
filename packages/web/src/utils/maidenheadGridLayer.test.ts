@@ -3,8 +3,10 @@ import {
   GRID_FIELD_COLUMNS,
   GRID_SQUARE_COLUMNS,
   GRID_SQUARE_SWITCH_ALTITUDE,
+  GRID_SUBSQUARE_SWITCH_ALTITUDE,
   buildGridStatusData,
   getGridSquareBlend,
+  getGridSubsquareBlend,
   gridSquareAt,
 } from './maidenheadGridLayer';
 
@@ -70,5 +72,13 @@ describe('getGridSquareBlend', () => {
     expect(getGridSquareBlend(2)).toBe(0);
     expect(getGridSquareBlend(0.3)).toBe(1);
     expect(getGridSquareBlend(GRID_SQUARE_SWITCH_ALTITUDE)).toBeCloseTo(0.5);
+  });
+});
+
+describe('getGridSubsquareBlend', () => {
+  it('adds subsquares only close to the ground', () => {
+    expect(getGridSubsquareBlend(0.3)).toBe(0);
+    expect(getGridSubsquareBlend(0.02)).toBe(1);
+    expect(getGridSubsquareBlend(GRID_SUBSQUARE_SWITCH_ALTITUDE)).toBeCloseTo(0.5);
   });
 });

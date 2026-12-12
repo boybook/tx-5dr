@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardBody, CardHeader, Chip } from '@heroui/react';
+import { Card, Chip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
 import dependencies from '../../data/dependencies.json';
@@ -47,20 +47,20 @@ export const DependencyList: React.FC = () => {
   }, []);
 
   return (
-    <Card shadow="none">
-      <CardHeader className="flex flex-col items-start gap-1 px-6 pt-5 pb-2">
+    <Card className="gap-0 p-0 shadow-none">
+      <Card.Header className="flex flex-col items-start gap-1 px-6 pt-5 pb-2">
         <h2 className="text-lg font-semibold text-foreground">
           {t('dependencies.title')}
         </h2>
-        <p className="text-xs text-default-500">{t('dependencies.subtitle')}</p>
-      </CardHeader>
-      <CardBody className="gap-5 px-6 pb-5">
+        <p className="text-xs text-muted">{t('dependencies.subtitle')}</p>
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-5 px-6 pb-5">
         {CATEGORY_ORDER.map((cat) => {
           const items = grouped[cat];
           if (!items || items.length === 0) return null;
           return (
             <div key={cat} className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold text-default-700 uppercase tracking-wide">
+              <h3 className="text-sm font-semibold text-foreground uppercase tracking-wide">
                 {t(`dependencies.category.${cat}`)}
               </h3>
               <ul className="flex flex-col gap-1.5">
@@ -75,20 +75,22 @@ export const DependencyList: React.FC = () => {
                         e.preventDefault();
                         openExternal(dep.url);
                       }}
-                      className="text-primary hover:underline cursor-pointer inline-flex items-center gap-1"
+                      className="text-accent hover:underline cursor-pointer inline-flex items-center gap-1"
                     >
                       {dep.name}
                       <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-xs opacity-60" />
                     </a>
                     {dep.version && dep.version !== '—' && (
-                      <span className="text-default-400 text-xs">@{dep.version}</span>
+                      <span className="text-muted/75 text-xs">@{dep.version}</span>
                     )}
                     <Chip
                       size="sm"
-                      variant="flat"
+                      variant="soft"
                       color={isCopyleftLicense(dep.license) ? 'warning' : 'default'}
                     >
-                      {dep.license}
+                      <Chip.Label>
+                        {dep.license}
+                      </Chip.Label>
                     </Chip>
                   </li>
                 ))}
@@ -96,7 +98,7 @@ export const DependencyList: React.FC = () => {
             </div>
           );
         })}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };

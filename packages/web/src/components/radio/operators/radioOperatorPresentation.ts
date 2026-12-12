@@ -188,8 +188,8 @@ export function resolveRadioOperatorCyclePresentation(
       isTransmit,
       transmitContent,
       progressColor: transmitIssue
-        ? 'hsl(var(--heroui-warning) / 0.25)'
-        : 'hsl(var(--heroui-danger) / 0.15)',
+        ? 'color-mix(in oklab, var(--warning) 25%, transparent)'
+        : 'color-mix(in oklab, var(--danger) 15%, transparent)',
       transmitIssue,
     };
   }

@@ -45,8 +45,9 @@ function CycleDot({
   const color = cycle === 0 ? 'var(--ft8-cycle-even)'
     : cycle === 1 ? 'var(--ft8-cycle-odd)' : undefined;
   return (
-    <Tooltip content={label} placement="top" offset={4}>
-      <span
+    <Tooltip delay={0}>
+      <Tooltip.Trigger<'span'>
+        render={(props) => <span {...props} />}
         role="img"
         aria-label={label}
         data-cycle={cycle ?? 'unknown'}
@@ -54,26 +55,27 @@ function CycleDot({
         className="relative flex h-3 w-3 shrink-0 items-center justify-center"
       >
         <span
-          className={`h-2 w-2 rounded-full ${cycle === undefined ? 'border border-default-400 bg-transparent' : ''}`}
+          className={`h-2 w-2 rounded-full ${cycle === undefined ? 'border border-border-tertiary bg-transparent' : ''}`}
           style={color ? { backgroundColor: color } : undefined}
         />
         {incompatible && (
           <span
             aria-hidden="true"
-            className="absolute h-px w-3 rotate-45 bg-default-500 shadow-[0_0_0_1px_var(--heroui-background)]"
+            className="absolute h-px w-3 rotate-45 bg-muted shadow-[0_0_0_1px_var(--background)]"
           />
         )}
-      </span>
+      </Tooltip.Trigger>
+      <Tooltip.Content placement="top" offset={4}>{label}</Tooltip.Content>
     </Tooltip>
   );
 }
 
 const TONE_CLASS: Record<AssistedQueueRow['tone'], string> = {
-  neutral: 'text-default-500',
-  active: 'text-primary-600 dark:text-primary-400',
-  success: 'text-success-600 dark:text-success-400',
-  warning: 'text-warning-600 dark:text-warning-400',
-  danger: 'text-danger-600 dark:text-danger-400',
+  neutral: 'text-muted',
+  active: 'text-accent-soft-foreground dark:text-accent',
+  success: 'text-success-soft-foreground dark:text-success',
+  warning: 'text-warning-soft-foreground dark:text-warning',
+  danger: 'text-danger-soft-foreground dark:text-danger',
 };
 
 const ICONS: Record<AssistedQueueRow['icon'], typeof faCircle> = {
@@ -166,7 +168,7 @@ function QueueRow({
   const rowContent = (
     <div
       role="listitem"
-      className={`relative flex h-7 items-center bg-transparent pl-1.5 pr-2 text-xs transition-[background-color,opacity] hover:bg-default-200/60 sm:pl-2 sm:pr-3 ${
+      className={`relative flex h-7 items-center bg-transparent pl-1.5 pr-2 text-xs transition-[background-color,opacity] hover:bg-default-hover/60 sm:pl-2 sm:pr-3 ${
         isNew ? 'operator-queue-row-new' : ''
       } ${incompatible && !active ? 'opacity-60' : ''}`}
       onAnimationEnd={(event) => {
@@ -176,7 +178,7 @@ function QueueRow({
       <div className="flex min-w-0 items-center gap-1 font-mono font-medium">
         <span
           aria-hidden="true"
-          className={`flex w-3 shrink-0 items-center justify-center text-default-400 ${
+          className={`flex w-3 shrink-0 items-center justify-center text-muted/75 ${
             row.draggable ? 'cursor-grab' : 'cursor-not-allowed opacity-30'
           }`}
         >
@@ -193,7 +195,7 @@ function QueueRow({
               <FlagDisplay flag={callsignInfo.flag} countryCode={callsignInfo.countryCode} />
             )}
             {countryName && (
-              <span className="min-w-0 truncate font-sans text-[10px] font-normal text-default-400" title={countryName}>
+              <span className="min-w-0 truncate font-sans text-[10px] font-normal text-muted/75" title={countryName}>
                 {countryName}
               </span>
             )}
@@ -201,7 +203,7 @@ function QueueRow({
         </CallsignInfoPopover>
       </div>
       {metadata.length > 0 && (
-        <span className="ml-2 min-w-0 flex-1 truncate text-[10px] text-default-400" title={metadata.join(' · ')}>
+        <span className="ml-2 min-w-0 flex-1 truncate text-[10px] text-muted/75" title={metadata.join(' · ')}>
           {metadata.join(' · ')}
         </span>
       )}
@@ -226,32 +228,32 @@ function QueueRow({
           />
         ) : <>
         {onRetry && (
-          <Tooltip content={retryLabel} placement="top" offset={4}>
+          <Tooltip delay={0}>
             <Button
               isIconOnly
               size="sm"
-              variant="light"
-              color="default"
-              className="h-5 w-5 min-w-5 text-default-400"
+              variant="ghost"
+              className="h-5 w-5 min-w-5 text-muted/75"
               aria-label={retryLabel}
               onPress={onRetry}
             >
               <FontAwesomeIcon icon={faRotateRight} className="text-[9px]" />
             </Button>
+            <Tooltip.Content placement="top" offset={4}>{retryLabel}</Tooltip.Content>
           </Tooltip>
         )}
-        <Tooltip content={removeLabel} placement="top" offset={4}>
+        <Tooltip delay={0}>
           <Button
             isIconOnly
             size="sm"
-            variant="light"
-            color="default"
-            className="h-5 w-5 min-w-5 text-default-400"
+            variant="ghost"
+            className="h-5 w-5 min-w-5 text-muted/75"
             aria-label={removeLabel}
             onPress={onRemove}
           >
             <FontAwesomeIcon icon={faTrash} className="text-[9px]" />
           </Button>
+          <Tooltip.Content placement="top" offset={4}>{removeLabel}</Tooltip.Content>
         </Tooltip>
         </>}
       </span>
@@ -342,8 +344,8 @@ export function OperatorQueueTable({ operatorId, queue }: OperatorQueueTableProp
   }, [connection.state.radioService, operatorId, queue.version]);
 
   return (
-    <div role="group" aria-label={t('operator.queue.title')} className="overflow-hidden rounded-md bg-default-100 text-foreground">
-      <div className="flex h-6 items-center justify-between bg-default-200/70 pl-2 pr-1 text-[10px] font-medium text-default-500 sm:pl-3 sm:pr-2">
+    <div role="group" aria-label={t('operator.queue.title')} className="overflow-hidden rounded-md bg-default text-foreground">
+      <div className="flex h-6 items-center justify-between bg-default-hover/70 pl-2 pr-1 text-[10px] font-medium text-muted sm:pl-3 sm:pr-2">
         <span className="flex items-center gap-1">
           {t('operator.queue.title')}
           {currentCycleLabel && (
@@ -353,24 +355,24 @@ export function OperatorQueueTable({ operatorId, queue }: OperatorQueueTableProp
             />
           )}
         </span>
-        <Tooltip content={t('operator.queue.clear')} placement="top" offset={4}>
+        <Tooltip delay={0}>
           <Button
             isIconOnly
             isDisabled={queue.rows.length === 0}
             size="sm"
-            variant="light"
-            color="default"
-            className="h-5 w-5 min-w-5 text-default-400"
+            variant="ghost"
+            className="h-5 w-5 min-w-5 text-muted/75"
             aria-label={t('operator.queue.clear')}
             onPress={clear}
           >
             <FontAwesomeIcon icon={faTrash} className="text-[9px]" />
           </Button>
+          <Tooltip.Content placement="top" offset={4}>{t('operator.queue.clear')}</Tooltip.Content>
         </Tooltip>
       </div>
       <div role="list" className="overflow-y-auto overscroll-contain" style={{ height: QUEUE_BODY_HEIGHT_PX }}>
         {queue.rows.length === 0 && (
-          <div className="flex h-full items-center justify-center px-3 text-center text-[11px] text-default-400">
+          <div className="flex h-full items-center justify-center px-3 text-center text-[11px] text-muted/75">
             <span>{t('operator.queue.emptyHint')}</span>
           </div>
         )}

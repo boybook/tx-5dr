@@ -1,4 +1,8 @@
 {
   "pluginName": "LoTW Sync",
-  "pluginDescription": "Sync QSO records with ARRL Logbook of The World"
+  "pluginDescription": "Sync QSO records with ARRL Logbook of The World",
+  "intro.scene": "You want LoTW confirmations for DXCC, WAS and other awards: upload contacts to ARRL Logbook of The World and download confirmations.",
+  "intro.limits": "Nothing is uploaded automatically until you turn on upload after each QSO for a callsign in the sync settings.",
+  "intro.steps": "Press \"Configure sync\" and import the LoTW certificate for the callsign.\nUpload contacts or download confirmations.\nTurn on upload after each QSO if you want it.",
+  "intro.relations": "Sync settings are kept per callsign (logbook), separately from other operator settings."
 }

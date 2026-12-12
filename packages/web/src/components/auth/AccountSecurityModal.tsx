@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
+  Description,
   Input,
+  Label,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
   Spinner,
+  TextField,
 } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
 import type { AuthMeResponse } from '@tx5dr/contracts';
@@ -99,72 +98,82 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
   }, [canSave, password, t, username]);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="md" placement="center"
-      scrollBehavior="inside"
-    >
-      <ModalContent>
-        <ModalHeader>{t('auth:accountSecurity.title')}</ModalHeader>
-        <ModalBody className="gap-4">
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Spinner size="lg" />
-            </div>
-          ) : me ? (
-            <>
-              <div className="rounded-lg bg-content2 px-4 py-3 text-sm text-default-600">
-                <p>{t('auth:accountSecurity.boundToToken', { label: me.label })}</p>
-                <p className="mt-1 text-xs text-default-500">
-                  {isConfigured
-                    ? t('auth:accountSecurity.configuredHint')
-                    : t('auth:accountSecurity.notConfiguredHint')}
-                </p>
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <Modal.Container placement="center" size="md" scroll="inside">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{t('auth:accountSecurity.title')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body className="flex flex-col gap-4">
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <Spinner size="lg" />
               </div>
+            ) : me ? (
+              <>
+                <div className="rounded-lg bg-surface-secondary px-4 py-3 text-sm text-muted">
+                  <p>{t('auth:accountSecurity.boundToToken', { label: me.label })}</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {isConfigured
+                      ? t('auth:accountSecurity.configuredHint')
+                      : t('auth:accountSecurity.notConfiguredHint')}
+                  </p>
+                </div>
 
-              <Input
-                label={t('auth:accountSecurity.usernameLabel')}
-                placeholder={t('auth:accountSecurity.usernamePlaceholder')}
-                value={username}
-                onValueChange={setUsername}
-                isDisabled={!canSelfManage || saving}
-                variant="bordered"
-              />
+                <TextField
+                  fullWidth
+                  value={username}
+                  onChange={setUsername}
+                  isDisabled={!canSelfManage || saving}
+                >
+                  <Label>{t('auth:accountSecurity.usernameLabel')}</Label>
+                  <Input placeholder={t('auth:accountSecurity.usernamePlaceholder')} />
+                </TextField>
 
-              <Input
-                label={t('auth:accountSecurity.passwordLabel')}
-                placeholder={isConfigured
-                  ? t('auth:accountSecurity.passwordPlaceholderOptional')
-                  : t('auth:accountSecurity.passwordPlaceholderRequired')}
-                description={isConfigured
-                  ? t('auth:accountSecurity.passwordDescriptionOptional')
-                  : t('auth:accountSecurity.passwordDescriptionRequired')}
-                type="password"
-                value={password}
-                onValueChange={setPassword}
-                isDisabled={!canSelfManage || saving}
-                isRequired={passwordRequired}
-                variant="bordered"
-              />
+                <TextField
+                  fullWidth
+                  type="password"
+                  value={password}
+                  onChange={setPassword}
+                  isDisabled={!canSelfManage || saving}
+                  isRequired={passwordRequired}
+                >
+                  <Label>{t('auth:accountSecurity.passwordLabel')}</Label>
+                  <Input
+                    placeholder={isConfigured
+                      ? t('auth:accountSecurity.passwordPlaceholderOptional')
+                      : t('auth:accountSecurity.passwordPlaceholderRequired')}
+                  />
+                  <Description>
+                    {isConfigured
+                      ? t('auth:accountSecurity.passwordDescriptionOptional')
+                      : t('auth:accountSecurity.passwordDescriptionRequired')}
+                  </Description>
+                </TextField>
 
-              {!canSelfManage && (
-                <p className="text-warning text-sm">{t('auth:accountSecurity.selfServiceDisabled')}</p>
-              )}
-            </>
-          ) : null}
-        </ModalBody>
-        <ModalFooter>
-          <Button variant="flat" onPress={onClose}>
-            {t('common:button.cancel')}
-          </Button>
-          <Button
-            color="primary"
-            onPress={() => void handleSave()}
-            isDisabled={!canSave}
-            isLoading={saving}
-          >
-            {t('common:button.save')}
-          </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+                {!canSelfManage && (
+                  <p className="text-warning text-sm">{t('auth:accountSecurity.selfServiceDisabled')}</p>
+                )}
+              </>
+            ) : null}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="tertiary" onPress={onClose}>
+              {t('common:button.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onPress={() => void handleSave()}
+              isDisabled={!canSave}
+              isPending={saving}
+            >
+              {saving && <Spinner size="sm" color="current" />}
+              {t('common:button.save')}
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }

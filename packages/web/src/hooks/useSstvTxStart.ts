@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { addToast } from '@heroui/toast';
+import { addToast } from '../utils/toast';
 import type { SstvTxEnvelopeSelection } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
 

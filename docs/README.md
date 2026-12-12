@@ -39,6 +39,8 @@ in the site repository. Host, SDK, plugin and data-format versions are separate.
 - [RTTY over AFSK](decisions/rtty-afsk.md)
 - [Desktop shell, stations and the bridge contract](decisions/desktop-remote-station.md)
 - [Virtual frequency shift and decode history](decisions/virtual-frequency-decode-history.md)
+- [Settings drafts and the single save button](decisions/settings-drafts.md)
+- [Manual tune through the radio's own TUNE](decisions/radio-tune.md)
 
 ## Development
 

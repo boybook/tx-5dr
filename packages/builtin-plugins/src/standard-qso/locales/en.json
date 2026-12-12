@@ -27,5 +27,9 @@
   "new_callsign_first": "New Callsign First",
   "balanced": "Balanced",
   "startCQ": "Start CQ",
-  "stopTransmitting": "Stop Transmitting"
+  "stopTransmitting": "Stop Transmitting",
+  "intro.scene": "Everyday FT8/FT4 contacts: pick a target yourself or answer other stations' CQ automatically, then exchange reports and 73 the standard way.",
+  "intro.limits": "Each operator uses one QSO workflow at a time. Automatic behaviour such as answering other stations' CQ is off until you turn it on.",
+  "intro.steps": "Choose \"Standard QSO\" here or in the QSO workflow popover.\nTurn on switches such as \"Auto reply to CQ\" or \"Resume CQ after QSO\" if you want them.\nTune timeouts, call attempts and target preference in the operator's More settings.",
+  "intro.relations": "Watch and scheduled auto-call plugins work with Standard QSO.\nTarget selection and filter plugins change which stations it picks automatically."
 }

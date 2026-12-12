@@ -1,13 +1,12 @@
 import React, { lazy, memo, Suspense, useEffect, useState } from 'react';
 import { useHasMinRole } from '../../store/authStore';
-import { UserRole, type RemoteAccessPreset } from '@tx5dr/contracts';
-import type { SettingsTab } from '../settings/SettingsModal';
+import { UserRole } from '@tx5dr/contracts';
+import type { SettingsOpenRequest } from '../settings/SettingsModal';
 import { Spinner } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { AccountSecurityModal } from '../auth/AccountSecurityModal';
 
 const SettingsModal = lazy(() => import('../settings/SettingsModal').then(module => ({ default: module.SettingsModal })));
-const ProfileModal = lazy(() => import('../radio/profile/ProfileModal').then(module => ({ default: module.ProfileModal })));
 
 export const OPEN_ACCOUNT_SECURITY_MODAL_EVENT = 'openAccountSecurityModal';
 
@@ -15,35 +14,27 @@ function GlobalModalHostInner() {
   const { t } = useTranslation('common');
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('radio');
-  const [settingsInitialFrequencyPresetMode, setSettingsInitialFrequencyPresetMode] = useState<string | undefined>(undefined);
-  const [settingsInitialRemoteAccessPreset, setSettingsInitialRemoteAccessPreset] = useState<RemoteAccessPreset | undefined>(undefined);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  // A new object per event, so asking for the open page again still navigates to it.
+  const [settingsRequest, setSettingsRequest] = useState<SettingsOpenRequest>({});
   const [isAccountSecurityOpen, setIsAccountSecurityOpen] = useState(false);
 
   useEffect(() => {
+    // Radio profiles are managed on the settings dialog's "Radio & audio" page.
     const handleOpenProfileModal = () => {
       if (isAdmin) {
-        setIsProfileModalOpen(true);
+        setSettingsRequest({ tab: 'radio_profile' });
+        setIsSettingsOpen(true);
       }
     };
 
     const handleOpenSettingsModal = (event: Event) => {
-      const customEvent = event as CustomEvent<{
-        tab?: SettingsTab;
-        frequencyPresetMode?: string;
-        remoteAccessPreset?: RemoteAccessPreset;
-      }>;
-      const tab = customEvent.detail?.tab;
-      const frequencyPresetMode = customEvent.detail?.frequencyPresetMode;
-      if (tab) {
-        setSettingsInitialTab(tab);
-      }
-
-      setSettingsInitialFrequencyPresetMode(
-        typeof frequencyPresetMode === 'string' ? frequencyPresetMode : undefined,
-      );
-      setSettingsInitialRemoteAccessPreset(customEvent.detail?.remoteAccessPreset);
+      const detail = (event as CustomEvent<SettingsOpenRequest | undefined>).detail;
+      setSettingsRequest({
+        tab: detail?.tab,
+        pluginName: typeof detail?.pluginName === 'string' ? detail.pluginName : undefined,
+        frequencyPresetMode: typeof detail?.frequencyPresetMode === 'string' ? detail.frequencyPresetMode : undefined,
+        remoteAccessPreset: detail?.remoteAccessPreset,
+      });
       setIsSettingsOpen(true);
     };
 
@@ -72,16 +63,7 @@ function GlobalModalHostInner() {
         <SettingsModal
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
-          initialTab={settingsInitialTab}
-          initialFrequencyPresetMode={settingsInitialFrequencyPresetMode}
-          initialRemoteAccessPreset={settingsInitialRemoteAccessPreset}
-        />
-      )}</Suspense>
-
-      <Suspense fallback={pending}>{isAdmin && isProfileModalOpen && (
-        <ProfileModal
-          isOpen={isProfileModalOpen}
-          onClose={() => setIsProfileModalOpen(false)}
+          request={settingsRequest}
         />
       )}</Suspense>
 

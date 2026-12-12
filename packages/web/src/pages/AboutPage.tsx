@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardBody, Divider } from '@heroui/react';
+import { Button, Card, Separator } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { faBug, faFileLines, faUser } from '@fortawesome/free-solid-svg-icons';
@@ -14,7 +14,7 @@ import { DependencyList } from './about/DependencyList';
 import { SponsorList } from './about/SponsorList';
 import { DesktopUpdateCard } from '../components/app/DesktopUpdateCard';
 import { useLanguage } from '../hooks/useLanguage';
-import { useSurface, useSurfaceCardClassNames } from '../components/common/SurfaceContext';
+import { useSurface, useSurfaceCardClassName } from '../components/common/SurfaceContext';
 
 const REPO_URL = 'https://github.com/boybook/tx-5dr';
 const ISSUES_URL = 'https://github.com/boybook/tx-5dr/issues';
@@ -30,7 +30,7 @@ interface AboutPageProps {
 export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard = false }) => {
   // Grey page background when standalone; the settings dialog provides a white panel.
   const onPanel = useSurface() === 'panel';
-  const cardClassNames = useSurfaceCardClassNames();
+  const cardClassName = useSurfaceCardClassName();
   useTheme();
   useLanguage();
   const { t } = useTranslation('about');
@@ -57,7 +57,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
   }, [isEmbedded]);
 
   return (
-    <div className={`${isEmbedded ? 'min-h-full' : 'min-h-screen'} ${onPanel ? 'bg-transparent' : 'bg-default-100'} text-foreground`}>
+    <div className={`${isEmbedded ? 'min-h-full' : 'min-h-screen'} ${onPanel ? 'bg-transparent' : 'bg-default'} text-foreground`}>
       {showMacTitlebar && (
         <div
           className="fixed top-0 left-0 right-0 z-50 flex"
@@ -76,76 +76,75 @@ export const AboutPage: React.FC<AboutPageProps> = ({ embedded, showUpdateCard =
         className="max-w-3xl mx-auto p-6 space-y-4"
         style={showMacTitlebar ? { paddingTop: TITLEBAR_HEIGHT + 16 } : undefined}
       >
-        <Card shadow="none" classNames={cardClassNames}>
-          <CardBody className="px-6 py-5">
+        <Card className={`gap-0 p-0 shadow-none ${cardClassName}`}>
+          <Card.Content className="px-6 py-5">
             <AboutHeader />
-          </CardBody>
+          </Card.Content>
         </Card>
 
         {showUpdateCard && <DesktopUpdateCard />}
 
-        <Card shadow="none" classNames={cardClassNames}>
-          <CardBody className="gap-3 px-6 py-5">
+        <Card className={`gap-0 p-0 shadow-none ${cardClassName}`}>
+          <Card.Content className="flex flex-col gap-3 px-6 py-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-default-500">{t('author')}</span>
+              <span className="text-sm text-muted">{t('author')}</span>
               <Button
                 size="sm"
-                variant="light"
-                startContent={<FontAwesomeIcon icon={faUser} />}
+                variant="ghost"
                 onPress={() => openExternal(AUTHOR_URL)}
               >
+                <FontAwesomeIcon icon={faUser} />
                 {t('authorCallsign')} (boybook)
               </Button>
             </div>
-            <Divider />
+            <Separator />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-default-500">{t('license')}</span>
+              <span className="text-sm text-muted">{t('license')}</span>
               <Button
                 size="sm"
-                variant="light"
-                startContent={<FontAwesomeIcon icon={faFileLines} />}
+                variant="ghost"
                 onPress={() => openExternal(LICENSE_URL)}
               >
+                <FontAwesomeIcon icon={faFileLines} />
                 GPL-3.0
               </Button>
             </div>
-            <p className="text-xs text-default-400 leading-relaxed">{t('licenseNote')}</p>
-            <Divider />
+            <p className="text-xs text-muted/75 leading-relaxed">{t('licenseNote')}</p>
+            <Separator />
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
-                variant="flat"
-                color="primary"
-                startContent={<FontAwesomeIcon icon={faGithub} />}
+                variant="secondary"
                 onPress={() => openExternal(REPO_URL)}
               >
+                <FontAwesomeIcon icon={faGithub} />
                 {t('repository')}
               </Button>
               <Button
                 size="sm"
-                variant="flat"
-                startContent={<FontAwesomeIcon icon={faBug} />}
+                variant="tertiary"
                 onPress={() => openExternal(ISSUES_URL)}
               >
+                <FontAwesomeIcon icon={faBug} />
                 {t('issues')}
               </Button>
               <Button
                 size="sm"
-                variant="flat"
-                startContent={<FontAwesomeIcon icon={faFileLines} />}
+                variant="tertiary"
                 onPress={() => openExternal(LICENSE_URL)}
               >
+                <FontAwesomeIcon icon={faFileLines} />
                 {t('viewLicense')}
               </Button>
             </div>
-          </CardBody>
+          </Card.Content>
         </Card>
 
         <DependencyList />
 
         <SponsorList />
 
-        <p className="text-center text-xs text-default-400 pt-2 pb-4">
+        <p className="text-center text-xs text-muted/75 pt-2 pb-4">
           © {year} {t('authorCallsign')} · GPL-3.0 · {t('version')} {displayVersion}
           {isNightly && ' · Nightly'}
           {packaged && buildInfo && ` · ${buildInfo.commitShort}`}

@@ -1,4 +1,8 @@
 {
   "pluginName": "WaveLog Sync",
-  "pluginDescription": "Sync QSO records with a WaveLog server"
+  "pluginDescription": "Sync QSO records with a WaveLog server",
+  "intro.scene": "You run a self-hosted or hosted WaveLog: sync contacts with your WaveLog server.",
+  "intro.limits": "Nothing is uploaded automatically until you turn on upload after each QSO for a callsign in the sync settings.",
+  "intro.steps": "Press \"Configure sync\", enter the WaveLog address and API key, and choose the station.\nUpload or download contacts.\nTurn on upload after each QSO if you want it.",
+  "intro.relations": "Sync settings are kept per callsign (logbook), separately from other operator settings."
 }

@@ -44,7 +44,7 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-background px-6 py-10">
         <div className="flex w-full max-w-lg flex-col items-center gap-6 text-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-danger-50">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-danger-soft">
             <FontAwesomeIcon icon={faTriangleExclamation} className="text-3xl text-danger" />
           </div>
 
@@ -52,21 +52,20 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
             <h1 className="text-xl font-semibold text-foreground">
               {i18n.t('common:appError.title')}
             </h1>
-            <p className="mx-auto max-w-md text-sm leading-6 text-default-500">
+            <p className="mx-auto max-w-md text-sm leading-6 text-muted">
               {i18n.t('common:appError.description')}
             </p>
           </div>
 
           <div className="flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
             <Button
-              color="primary"
-              variant="flat"
-              startContent={<FontAwesomeIcon icon={faRotateRight} />}
+              variant="secondary"
               onPress={this.handleRetry}
             >
+              <FontAwesomeIcon icon={faRotateRight} />
               {i18n.t('common:appError.retry')}
             </Button>
-            <Button variant="light" onPress={() => window.location.reload()}>
+            <Button variant="ghost" onPress={() => window.location.reload()}>
               {i18n.t('common:appError.refresh')}
             </Button>
           </div>

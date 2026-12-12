@@ -5,5 +5,10 @@
   "strategyOverviewDesc": "Double-click a target in the message list to add it manually. Reliable direct callers join automatically, and the queue works each target using the standard FT8/FT4 QSO flow.",
   "parallelStreams": "Concurrent QSOs",
   "parallelStreamsDesc": "Maximum standard FT8/FT4 QSOs to work at once. Defaults to 1 and supports up to 3.",
-  "actionRetry": "Retry", "actionRemove": "Remove"
+  "actionRetry": "Retry",
+  "actionRemove": "Remove",
+  "intro.scene": "You pick the targets and the app works through them in order: double-click a message to queue it, and reliable direct calls to you are queued automatically.",
+  "intro.limits": "It does not answer other stations' CQ on its own, and watch-style auto-call plugins do not call while it is in use.",
+  "intro.steps": "Choose \"Assisted Queue\" as the QSO workflow.\nDouble-click a target in the message list to add it to the queue.\nSet how many QSOs may run at the same time (up to 3).",
+  "intro.relations": "Shares some settings with Standard QSO, such as how worked stations are judged.\nAuto-call plugins such as watched callsign, watched grid and watched novelty have no effect under Assisted Queue."
 }

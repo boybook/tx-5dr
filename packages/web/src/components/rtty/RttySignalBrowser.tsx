@@ -3,7 +3,7 @@ import { Button, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronDown, faChevronUp, faWaveSquare } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import type { RttyScanChannel } from '@tx5dr/contracts';
 import { useRtty, useRttyScan } from '../../hooks/useRtty';
 import { useCan } from '../../store/authStore';
@@ -47,34 +47,34 @@ export const RttySignalBrowser: React.FC<RttySignalBrowserProps> = ({ myCallsign
   };
 
   return (
-    <div className="mt-2 rounded-lg bg-content2/60 px-2 py-1.5" data-testid="rtty-signal-browser">
-      <div className="flex items-center justify-between gap-2 text-[11px] text-default-500">
+    <div className="mt-2 rounded-lg bg-surface-secondary/60 px-2 py-1.5" data-testid="rtty-signal-browser">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
         <span className="flex items-center gap-1.5">
           <FontAwesomeIcon icon={faWaveSquare} className="text-[10px]" />
           {t('rtty.browser.title', 'Signals')}
-          <span className="text-default-400">{channels.length}</span>
+          <span className="text-muted/75">{channels.length}</span>
         </span>
         {channels.length > COLLAPSED_ROWS && (
           <Button
             size="sm"
-            variant="light"
-            className="h-5 min-w-0 px-1 text-[10px]"
+            variant="ghost"
+            className="h-5 min-w-0 gap-1 px-1 text-[10px]"
             onPress={() => setExpanded((value) => !value)}
-            endContent={<FontAwesomeIcon icon={expanded ? faChevronUp : faChevronDown} className="text-[9px]" />}
           >
             {expanded ? t('rtty.browser.less', 'Less') : t('rtty.browser.more', 'All')}
+            <FontAwesomeIcon icon={expanded ? faChevronUp : faChevronDown} className="text-[9px]" />
           </Button>
         )}
       </div>
       {channels.length === 0 ? (
-        <div className="py-1 text-[11px] text-default-400">{t('rtty.browser.empty', 'No other RTTY signals in the passband')}</div>
+        <div className="py-1 text-[11px] text-muted/75">{t('rtty.browser.empty', 'No other RTTY signals in the passband')}</div>
       ) : (
         <ul className="mt-1 flex flex-col gap-0.5">
           {visible.map((channel) => {
             const tuned = isTuned(channel);
             const callsign = lastCallsignIn(channel.preview, myCallsign);
             return (
-              <li key={channel.id} className={`flex items-center gap-2 rounded-md px-1 ${tuned ? 'bg-primary/10' : 'hover:bg-default-100'}`}>
+              <li key={channel.id} className={`flex items-center gap-2 rounded-md px-1 ${tuned ? 'bg-accent/10' : 'hover:bg-default'}`}>
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left disabled:cursor-default"
@@ -82,20 +82,19 @@ export const RttySignalBrowser: React.FC<RttySignalBrowserProps> = ({ myCallsign
                   title={tuned ? t('rtty.browser.tuned', 'Receiving this signal') : t('rtty.browser.tune', 'Tune to {{hz}} Hz', { hz: Math.round(channel.centerHz) })}
                   onClick={() => tune(channel)}
                 >
-                  <span className={`w-12 shrink-0 font-mono text-[11px] ${tuned ? 'font-semibold text-primary' : 'text-default-600'}`}>
+                  <span className={`w-12 shrink-0 font-mono text-[11px] ${tuned ? 'font-semibold text-accent' : 'text-muted'}`}>
                     {Math.round(channel.centerHz)}
                   </span>
-                  <span className="w-11 shrink-0 font-mono text-[10px] text-default-400">{`${Math.round(channel.snrDb)} dB`}</span>
-                  <span className={`min-w-0 flex-1 truncate font-mono text-[11px] ${channel.locked ? 'text-foreground' : 'text-default-400'}`}>
+                  <span className="w-11 shrink-0 font-mono text-[10px] text-muted/75">{`${Math.round(channel.snrDb)} dB`}</span>
+                  <span className={`min-w-0 flex-1 truncate font-mono text-[11px] ${channel.locked ? 'text-foreground' : 'text-muted/75'}`}>
                     {channel.preview.trim() || '…'}
                   </span>
                 </button>
                 {callsign && onCallsign && (
-                  <Tooltip content={t('rtty.browser.useCallsign', 'Tune here and work {{callsign}}', { callsign })}>
+                  <Tooltip delay={0}>
                     <Button
                       size="sm"
-                      variant="flat"
-                      color="primary"
+                      variant="secondary"
                       className="h-5 min-w-0 shrink-0 px-1.5 font-mono text-[10px]"
                       isDisabled={transmitting}
                       onPress={() => {
@@ -105,6 +104,7 @@ export const RttySignalBrowser: React.FC<RttySignalBrowserProps> = ({ myCallsign
                     >
                       {callsign}
                     </Button>
+                    <Tooltip.Content>{t('rtty.browser.useCallsign', 'Tune here and work {{callsign}}', { callsign })}</Tooltip.Content>
                   </Tooltip>
                 )}
               </li>

@@ -2,7 +2,8 @@ import { getFourCharacterGrid } from '@tx5dr/contracts';
 import type { CallsignInfo } from './callsign.js';
 import {
   MAIDENHEAD_GRID_COUNTRIES,
-  MAIDENHEAD_GRID_REGIONS,
+  createMaidenheadGridRegions,
+  type MaidenheadGridRegionRef,
   MAIDENHEAD_GRID_SUBDIVISIONS,
 } from './maidenhead-grid-regions.js';
 
@@ -44,8 +45,9 @@ const EXPLICIT_DXCC_ENTITY_COUNTRIES = new Map<number, string>([
   [294, 'GB'],
 ]);
 
-function resolveCountries(grid: string): GridLocationCountry[] {
-  const record = MAIDENHEAD_GRID_REGIONS[grid];
+let gridRegions: ReturnType<typeof createMaidenheadGridRegions> | undefined;
+
+function resolveCountries(record: MaidenheadGridRegionRef | undefined): GridLocationCountry[] {
   if (!record) return [];
 
   return record[0].map(([countryId, coveragePermille, subdivisionIds]) => {
@@ -109,7 +111,9 @@ export function resolveGridLocation(
     return { grid: normalizedGrid, status: 'unknown', countries: [] };
   }
 
-  const countries = resolveCountries(normalizedGrid);
+  gridRegions ??= createMaidenheadGridRegions();
+  const record = gridRegions[normalizedGrid];
+  const countries = resolveCountries(record);
   if (isZangnanGrid(countries)) {
     return {
       grid: normalizedGrid,
@@ -142,7 +146,6 @@ export function resolveGridLocation(
   }
 
   const entityCode = callsignInfo.entityCode;
-  const record = MAIDENHEAD_GRID_REGIONS[normalizedGrid];
   const entityCountryCode = entityCode === undefined ? undefined : EXPLICIT_DXCC_ENTITY_COUNTRIES.get(entityCode);
   const callsignCountryCode = entityCountryCode || callsignInfo.countryCode;
   // The cross-strait pair is compatible only for this display conflict cue.

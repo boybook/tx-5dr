@@ -1,5 +1,5 @@
 import type React from 'react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import type {
   CoreCapabilityDiagnostics,
   CoreRadioCapabilities,

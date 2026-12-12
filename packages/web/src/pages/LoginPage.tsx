@@ -21,17 +21,17 @@ const StationProfileLine: React.FC<{ stationInfo: StationInfo }> = ({ stationInf
   return (
     <div className="flex flex-col items-center gap-1 text-center">
       {(callsign || name) && (
-        <p className="text-small text-foreground">
+        <p className="text-sm text-foreground">
           {callsign && <span className="font-semibold">{callsign}</span>}
-          {callsign && name && <span className="mx-1.5 text-default-300">·</span>}
-          {name && <span className="text-default-600">{name}</span>}
+          {callsign && name && <span className="mx-1.5 text-muted/50">·</span>}
+          {name && <span className="text-muted">{name}</span>}
         </p>
       )}
       {(qth?.location || qth?.grid) && (
-        <p className="flex items-center gap-1.5 text-tiny text-default-500">
+        <p className="flex items-center gap-1.5 text-xs text-muted">
           <FontAwesomeIcon icon={faLocationDot} className="text-[10px]" />
           {qth?.location}
-          {qth?.location && qth?.grid && <span className="text-default-300">·</span>}
+          {qth?.location && qth?.grid && <span className="text-muted/50">·</span>}
           {qth?.grid && <span className="font-mono">{qth.grid}</span>}
         </p>
       )}
@@ -46,21 +46,21 @@ const DesktopStationFooter: React.FC = () => {
   if (!hasDesktopCapability('stations')) return null;
   const isRemote = station?.kind === 'remote';
   return (
-    <div className="flex items-center justify-between gap-3 text-tiny text-default-500">
+    <div className="flex items-center justify-between gap-3 text-xs text-muted">
       <span className="flex min-w-0 items-center gap-2">
-        <FontAwesomeIcon icon={isRemote ? faTowerBroadcast : faComputer} className={isRemote ? 'text-secondary' : 'text-primary'} />
+        <FontAwesomeIcon icon={isRemote ? faTowerBroadcast : faComputer} className={isRemote ? 'text-violet-500' : 'text-accent'} />
         <span className="truncate">
           {isRemote ? (station?.label ?? t('tag.remote')) : t('tag.embedded')}
-          {isRemote && station?.url && <span className="ml-1.5 font-mono text-default-400">{displayHost(station.url)}</span>}
+          {isRemote && station?.url && <span className="ml-1.5 font-mono text-muted/75">{displayHost(station.url)}</span>}
         </span>
       </span>
       <Button
         size="sm"
-        variant="light"
-        className="flex-shrink-0 text-default-500"
-        startContent={<FontAwesomeIcon icon={faSliders} className="text-[11px]" />}
+        variant="ghost"
+        className="shrink-0 text-muted"
         onPress={() => void openStationManager()}
       >
+        <FontAwesomeIcon icon={faSliders} className="text-[11px]" />
         {t('tag.manage')}
       </Button>
     </div>
@@ -87,7 +87,7 @@ export function LoginPage() {
       {isElectron() && isMacOS() && (
         <div
           aria-hidden
-          className="h-10 w-full flex-shrink-0"
+          className="h-10 w-full shrink-0"
           data-tauri-drag-region="deep"
           style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
         />
@@ -105,7 +105,7 @@ export function LoginPage() {
               <img src="./favicon.svg" alt="" className="h-14 w-14 select-none" draggable={false} />
               <div className="flex flex-col gap-1">
                 <h1 className="text-3xl font-semibold tracking-tight">TX-5DR</h1>
-                <p className="text-small text-default-500">{t('auth:loginPage.subtitle')}</p>
+                <p className="text-sm text-muted">{t('auth:loginPage.subtitle')}</p>
               </div>
               {stationInfo && <StationProfileLine stationInfo={stationInfo} />}
             </header>
@@ -115,7 +115,7 @@ export function LoginPage() {
             <div className="flex flex-col">
               <button
                 type="button"
-                className="flex w-fit items-center gap-1.5 rounded-small text-tiny text-default-400 outline-none transition-colors hover:text-default-600 focus-visible:ring-2 focus-visible:ring-focus"
+                className="flex w-fit items-center gap-1.5 rounded-lg text-xs text-muted/75 outline-hidden transition-colors hover:text-muted focus-visible:ring-2 focus-visible:ring-focus"
                 aria-expanded={helpExpanded}
                 onClick={() => setHelpExpanded(!helpExpanded)}
               >
@@ -132,7 +132,7 @@ export function LoginPage() {
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
                     transition={{ duration: 0.22, ease }}
-                    className="overflow-hidden pl-4 text-tiny leading-relaxed text-default-400"
+                    className="overflow-hidden pl-4 text-xs leading-relaxed text-muted/75"
                   >
                     <span className="block pt-1.5">{t('auth:loginPage.helpContent')}</span>
                   </motion.p>

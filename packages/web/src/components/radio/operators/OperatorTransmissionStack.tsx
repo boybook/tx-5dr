@@ -17,7 +17,7 @@ export function OperatorTransmissionStack({
   tone = 'danger',
 }: OperatorTransmissionStackProps) {
   const headerToneClassName = tone === 'warning'
-    ? 'text-warning-700 dark:text-warning-500'
+    ? 'text-warning-soft-foreground dark:text-warning'
     : 'text-danger';
   const rows = transmissions.filter((transmission) => Boolean(transmission.text));
   const title = rows.map((transmission) => transmission.text).join('\n') || fallbackText;
@@ -26,7 +26,7 @@ export function OperatorTransmissionStack({
       <div
         className={variant === 'header'
           ? `truncate font-mono text-lg font-bold ${headerToneClassName}`
-          : `min-w-0 flex-1 truncate font-mono text-sm ${rows.length > 0 ? 'text-foreground' : 'text-default-400'}`}
+          : `min-w-0 flex-1 truncate font-mono text-sm ${rows.length > 0 ? 'text-foreground' : 'text-muted/75'}`}
         title={title}
       >
         {rows[0]?.text || fallbackText}

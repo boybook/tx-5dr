@@ -307,6 +307,36 @@
   "system": {
     "title": "系统设置",
     "description": "配置系统级别的功能选项。",
+    "advancedOptions": "高级选项",
+    "pages": {
+      "remoteAccess": {
+        "title": "远程访问",
+        "description": "决定其他设备能否访问这台电台，以及桌面版的浏览器 HTTPS 入口。"
+      },
+      "realtimeAudio": {
+        "title": "监听 / 语音服务器",
+        "description": "选择浏览器收听和语音发射所用的实时音频链路。"
+      },
+      "decodeTime": {
+        "title": "解码与时间",
+        "description": "保持时钟准确，调整解码强度，并防止异常的重复发射。"
+      },
+      "dataSharing": {
+        "title": "数据共享",
+        "description": "把解码结果上报到 PSKReporter，并实时查看谁收到了你的信号。"
+      },
+      "diagnostics": {
+        "title": "诊断与反馈",
+        "description": "帮助开发者定位问题：匿名统计、日志上传、日志等级与性能诊断。"
+      }
+    },
+    "decodeSectionTitle": "解码",
+    "decodeAdvancedDesc": "FT8 / FT4 解码窗口、发射时解码与频谱",
+    "transmitProtectionTitle": "发射保护",
+    "realtimeAdvancedDesc": "外部 UDP 地址、端口要求与部署排障",
+    "pskrAdvancedDesc": "天线信息、上报间隔与测试服务器",
+    "desktopHttpsAdvancedDesc": "启用开关、证书模式、端口与证书详情",
+    "desktopAppTitle": "桌面应用",
     "anonymousTelemetryConsent": "您还没有选择是否参与。在此之前，不会发送统计数据。",
     "anonymousTelemetryUnavailable": "当前构建未配置统计服务地址，因此不会发送任何数据。",
     "anonymousTelemetryEnabled": "已开启",
@@ -396,20 +426,18 @@
     "desktopHttpsAdvancedTitle": "高级：HTTPS 与证书细节",
     "realtimeSettingsCardTitle": "监听 / 语音服务器",
     "realtimeSettingsCardDesc": "在这里统一配置实时音频传输策略、rtc-data-audio UDP 公网入口，以及 ws-compat 回退路径。",
-    "realtimeSettingsSimpleGuide": "推荐顺序：默认使用 WebRTC Data Audio；局域网 / 本机通常无需额外配置；FRP 公网访问时填写下方“外部 UDP 地址”并映射 UDP 端口；若 UDP 不通，客户端会自动回退到 ws-compat。",
     "realtimeBrowserEntryTitle": "浏览器默认接入方式",
     "realtimeBrowserEntryDesc": "默认情况下，客户端复用当前站点的 /api/realtime/rtc-data-audio 信令入口；真正的低延迟音频由 ICE 选择 UDP DataChannel，失败时回退 ws-compat。",
     "realtimeBrowserEntryDefaultBadge": "默认同站点信令",
     "realtimeBrowserEntryOverrideBadge": "已启用高级覆盖",
     "realtimeBrowserEntryCurrentLabel": "当前对客户端生效的实时语音入口",
-    "realtimeFrpHintTitle": "FRP / 额外反向代理提示",
-    "realtimeFrpHintDesc": "若使用 FRP 公网访问，网页入口仍走 HTTP/TCP；rtc-data-audio 还需要单独映射一个 UDP 端口，并在下方填写 VPS 对外主机名/IP 和 UDP 端口。UDP 连不上时会自动回退到 ws-compat。",
     "realtimeTransportPolicy": "实时音频传输策略",
-    "realtimeTransportPolicyDesc": "这里决定“优先走哪条音频链路”。自动优选会先尝试 rtc-data-audio，并在 ICE/DataChannel 失败时回退 ws-compat；如果你只想走单端口 TCP，选择兼容模式。",
+    "realtimeTransportPolicyChoice": "音频链路",
+    "realtimeTransportPolicyDesc": "WebRTC Data Audio 走 UDP，延迟最低；连不上时客户端自动回退到 ws-compat（WebSocket，单个 TCP 端口）。局域网和本机无需配置；通过 FRP 等公网访问时，在“高级选项”中填写外部 UDP 地址。",
     "realtimeTransportPolicyAuto": "自动优选（推荐）",
     "realtimeTransportPolicyCompat": "兼容模式（单端口 / 本地低延迟）",
-    "realtimeTransportPolicyAutoHint": "推荐默认值。优先尝试 WebRTC Data Audio；若 UDP/ICE/DataChannel 连不上，会自动回退到同站点 ws-compat，避免连接失败。",
-    "realtimeTransportPolicyCompatHint": "适用于只允许 TCP、UDP 映射不可用、企业网络拦截 UDP，或你明确要固定单端口路径的场景。设置后将跳过 rtc-data-audio，始终使用 ws-compat。",
+    "realtimeTransportPolicyAutoHint": "适合大多数情况。",
+    "realtimeTransportPolicyCompatHint": "只允许 TCP、UDP 无法映射或被网络拦截时选择。始终使用 ws-compat，不再尝试 WebRTC Data Audio。",
     "realtimeAdminGuideTitle": "管理员部署说明",
     "realtimeAdminGuideDesc": "这里展示当前实时链路、UDP 端点、信令路径与回退信息，用于部署排障。",
     "realtimeAdminOnly": "管理员",
@@ -684,7 +712,7 @@
     },
     "realtimePathRtcDataAudio": "WebRTC Data Audio",
     "rtcDataAudioPublicUdpTitle": "WebRTC Data Audio 外部 UDP 地址",
-    "rtcDataAudioPublicUdpDesc": "用于 FRP/VPS/公网映射。这里填写浏览器从外网能访问到的 UDP 入口，不是内网 IP；留空主机名即不发布公网 ICE candidate。",
+    "rtcDataAudioPublicUdpDesc": "通过 FRP、VPS 等公网访问时使用：网页仍走 HTTP/TCP，WebRTC Data Audio 还需要单独映射一个 UDP 端口。这里填写浏览器从外网能访问到的 UDP 入口，不是内网 IP；主机名留空即不发布公网候选。",
     "rtcDataAudioPublicHostLabel": "公网主机名/IP",
     "rtcDataAudioPublicHostPlaceholder": "例如 radio.example.com 或 203.0.113.10",
     "rtcDataAudioPublicUdpPortLabel": "公网 UDP 端口",
@@ -693,10 +721,7 @@
     "rtcDataAudioLocalUdpPort": "本地 UDP {{port}}",
     "rtcDataAudioPublicEndpointActive": "当前将追加公网候选 {{host}}:{{port}}。保存后对新连接或重新连接生效。",
     "rtcDataAudioPublicUdpHint": "主机名留空时关闭公网候选；端口留空时默认使用本地 UDP 端口。保存不会重建当前会话。",
-    "realtimeRtcDataAudioBenefitsTitle": "默认实时链路：WebRTC Data Audio 使用轻量 UDP-like DataChannel，以最低延迟为目标。",
-    "realtimeRtcDataAudioBenefitsDesc": "如果 DataChannel 或 UDP 无法连通，TX-5DR 会自动回退到 WS/PCM，并复用同一套浏览器音频运行时。",
     "realtimeBrowserEntryRtcHint": "信令复用当前站点的 WebSocket 路径；媒体帧通过 rtc-data-audio WebRTC DataChannel 发送，并可回退到 ws-compat。",
-    "realtimeRtcDataAudioApplyHint": "保存后的 UDP 端点设置只影响新的实时会话或重连；当前正在监听或采集的会话不会自动重建。",
     "rtcDataAudioPublicEndpoint": "公网端点：{{endpoint}}",
     "rtcDataAudioPublicEndpointLabel": "公网 UDP 端点",
     "realtimePortHintRtcDataAudio": "外网客户端需要访问这里显示的固定 UDP 端口。使用 FRP 时，请把 VPS 的 UDP 端口映射到服务器同一个 UDP 端口。",

@@ -9,5 +9,9 @@
   "failurePenaltyDesc": "TX1 阶段完全无回复并放弃目标时扣除的分数。因直接呼叫切换目标时扣除一半。",
   "recoveryPerCycle": "每回合恢复分数",
   "recoveryPerCycleDesc": "记忆分数按时间惰性恢复时，每个 FT8 收发回合增加的分数。",
-  "memoryManagerTitle": "记忆分数"
+  "memoryManagerTitle": "记忆分数",
+  "intro.scene": "避免反复呼叫一个听不到你的台站：记住最近多次呼叫都没回应的台站，暂时不再自动追它们。",
+  "intro.limits": "对方主动呼叫你时不会拦截；记忆分数会随时间自动恢复，不是永久屏蔽。",
+  "intro.steps": "开启插件即可，默认值适合大多数情况。\n需要时调整阈值分数、失败扣分和每回合恢复分数。\n在“通联机制”浮层的记忆分数面板里可以查看和清除记录。",
+  "intro.relations": "与呼号过滤、信噪比过滤一起作用于自动选台。"
 }

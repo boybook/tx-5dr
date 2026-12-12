@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Button, Card, CardBody, CardHeader, Checkbox, Divider, Spinner } from '@heroui/react';
+import { Alert, Button, Card, Checkbox, Separator, Spinner } from '@heroui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faShieldHalved, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons';
@@ -33,7 +33,7 @@ const ConnectSteps: React.FC<{ phase: DesktopStationConnectState['phase'] | unde
         const active = index === current;
         return (
           <li key={step.phase} className="flex items-center gap-3">
-            <span className="relative flex h-6 w-6 flex-shrink-0 items-center justify-center">
+            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
               <AnimatePresence mode="wait" initial={false}>
                 {done ? (
                   <motion.span
@@ -48,7 +48,7 @@ const ConnectSteps: React.FC<{ phase: DesktopStationConnectState['phase'] | unde
                   </motion.span>
                 ) : active ? (
                   <motion.span key="active" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <Spinner size="sm" color="primary" />
+                    <Spinner size="sm" />
                   </motion.span>
                 ) : (
                   <motion.span
@@ -56,12 +56,12 @@ const ConnectSteps: React.FC<{ phase: DesktopStationConnectState['phase'] | unde
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="h-2 w-2 rounded-full bg-default-300"
+                    className="h-2 w-2 rounded-full bg-default-hover"
                   />
                 )}
               </AnimatePresence>
             </span>
-            <span className={`text-small transition-colors duration-200 ${active ? 'font-medium text-foreground' : done ? 'text-default-600' : 'text-default-400'}`}>
+            <span className={`text-sm transition-colors duration-200 ${active ? 'font-medium text-foreground' : done ? 'text-muted' : 'text-muted/75'}`}>
               {t(step.labelKey)}
             </span>
           </li>
@@ -100,24 +100,24 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
 
   const secondaryActions = (
     <>
-      <Button variant="flat" onPress={onOpenEmbedded} isDisabled={busy}>{t('actions.openEmbedded')}</Button>
-      <Button variant="light" onPress={onManage} isDisabled={busy}>{t('actions.manage')}</Button>
+      <Button variant="tertiary" onPress={onOpenEmbedded} isDisabled={busy}>{t('actions.openEmbedded')}</Button>
+      <Button variant="ghost" onPress={onManage} isDisabled={busy}>{t('actions.manage')}</Button>
     </>
   );
 
   return (
-    <Card shadow="md" className="w-full max-w-[480px] border border-default-100">
-      <CardHeader className="flex items-center gap-3 px-6 pb-3 pt-5">
-        <span className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-large transition-colors duration-200 ${certificateIssue ? 'bg-warning/15 text-warning' : view === 'failed' ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'}`}>
+    <Card className="w-full max-w-[480px] gap-0 p-0">
+      <Card.Header className="flex flex-row items-center gap-3 px-6 pb-3 pt-5">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-colors duration-200 ${certificateIssue ? 'bg-warning/15 text-warning' : view === 'failed' ? 'bg-danger/10 text-danger' : 'bg-accent/10 text-accent'}`}>
           <FontAwesomeIcon icon={certificateIssue ? faShieldHalved : faTowerBroadcast} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-medium font-semibold text-foreground">{station.label}</p>
-          <p className="truncate font-mono text-tiny text-default-500">{displayHost(station.url)}</p>
+          <p className="truncate text-base font-semibold text-foreground">{station.label}</p>
+          <p className="truncate font-mono text-xs text-muted">{displayHost(station.url)}</p>
         </div>
-      </CardHeader>
-      <Divider />
-      <CardBody className="px-6 py-5">
+      </Card.Header>
+      <Separator />
+      <Card.Content className="px-6 py-5">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={view}
@@ -129,24 +129,36 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
           >
             {view === 'progress' && (
               <>
-                <p className="text-small text-default-500">{t('connect.title')}</p>
+                <p className="text-sm text-muted">{t('connect.title')}</p>
                 <ConnectSteps phase={phase} />
                 {connection?.notice === 'portReassigned' && (
-                  <Alert color="warning" variant="flat" description={t('connect.portReassigned')} />
+                  <Alert status="warning">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{t('connect.portReassigned')}</Alert.Description>
+                    </Alert.Content>
+                  </Alert>
                 )}
               </>
             )}
 
             {view === 'trust' && connection?.certificate && (
               <>
-                <Alert color="warning" variant="flat" title={t('cert.untrustedTitle')} description={t('cert.untrustedBody')} />
+                <Alert status="warning">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Title>{t('cert.untrustedTitle')}</Alert.Title>
+                    <Alert.Description>{t('cert.untrustedBody')}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
                 <CertificateDetails fingerprint256={connection.certificate.fingerprint256} certificate={connection.certificate} />
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    color="primary"
-                    isLoading={busy}
+                    variant="primary"
+                    isPending={busy}
                     onPress={() => onTrust(connection.certificate!.fingerprint256)}
                   >
+                    {busy && <Spinner size="sm" color="current" />}
                     {t('actions.trustAndConnect')}
                   </Button>
                   {secondaryActions}
@@ -156,12 +168,13 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
 
             {view === 'failed' && (
               <>
-                <Alert
-                  color="danger"
-                  variant="flat"
-                  title={changed ? t('cert.changedTitle') : t('connect.failedTitle')}
-                  description={describeConnectError(t, connection?.error)}
-                />
+                <Alert status="danger">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Title>{changed ? t('cert.changedTitle') : t('connect.failedTitle')}</Alert.Title>
+                    <Alert.Description>{describeConnectError(t, connection?.error)}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
                 {changed && (
                   <>
                     <CertificateDetails
@@ -169,29 +182,33 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
                       previousFingerprint256={changed.expected}
                     />
                     <Checkbox
-                      size="sm"
-                      color="danger"
                       isSelected={confirmedChange}
-                      onValueChange={setConfirmedChange}
+                      onChange={setConfirmedChange}
                       isDisabled={!changed.actual}
                     >
-                      <span className="text-small">{t('cert.changedConfirm')}</span>
+                      <Checkbox.Content>
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        <span className="text-sm">{t('cert.changedConfirm')}</span>
+                      </Checkbox.Content>
                     </Checkbox>
                   </>
                 )}
                 <div className="flex flex-wrap gap-2">
                   {changed && (
                     <Button
-                      color="danger"
-                      variant="solid"
+                      variant="danger"
                       isDisabled={!confirmedChange || !changed.actual}
-                      isLoading={busy}
+                      isPending={busy}
                       onPress={() => changed.actual && onTrust(changed.actual)}
                     >
+                      {busy && <Spinner size="sm" color="current" />}
                       {t('actions.trustNewAndConnect')}
                     </Button>
                   )}
-                  <Button color={changed ? 'default' : 'primary'} variant={changed ? 'flat' : 'solid'} onPress={onRetry} isLoading={busy && !changed}>
+                  <Button variant={changed ? 'tertiary' : 'primary'} onPress={onRetry} isPending={busy && !changed}>
+                    {busy && !changed && <Spinner size="sm" color="current" />}
                     {t('actions.retry')}
                   </Button>
                   {secondaryActions}
@@ -200,7 +217,7 @@ export const StationConnectFlow: React.FC<StationConnectFlowProps> = ({
             )}
           </motion.div>
         </AnimatePresence>
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };

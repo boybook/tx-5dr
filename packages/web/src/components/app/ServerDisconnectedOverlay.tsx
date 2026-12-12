@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlug } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import type { RadioService } from '../../services/radioService';
 
@@ -103,21 +103,20 @@ export function ServerDisconnectedOverlay({ isConnected, isConnecting, radioServ
       <div className="flex flex-col items-center gap-4 text-center">
         {connecting ? (
           <>
-            <Spinner size="lg" color="primary" />
-            <p className="text-default-500 text-sm">{t('common:serverError.connecting')}</p>
+            <Spinner size="lg" />
+            <p className="text-muted text-sm">{t('common:serverError.connecting')}</p>
           </>
         ) : (
           <>
-            <div className="w-16 h-16 rounded-full bg-default-100 flex items-center justify-center">
-              <FontAwesomeIcon icon={faPlug} className="text-default-400 text-2xl" />
+            <div className="w-16 h-16 rounded-full bg-default flex items-center justify-center">
+              <FontAwesomeIcon icon={faPlug} className="text-muted/75 text-2xl" />
             </div>
             <div>
-              <p className="text-default-700 font-medium">{t('common:serverError.disconnected')}</p>
-              <p className="text-default-400 text-sm mt-1">{t('common:serverError.checkNetwork')}</p>
+              <p className="text-foreground font-medium">{t('common:serverError.disconnected')}</p>
+              <p className="text-muted/75 text-sm mt-1">{t('common:serverError.checkNetwork')}</p>
             </div>
             <Button
-              color="primary"
-              variant="flat"
+              variant="secondary"
               onPress={handleReconnect}
               className="mt-2"
             >

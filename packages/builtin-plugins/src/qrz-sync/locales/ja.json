@@ -1,4 +1,8 @@
 {
   "pluginName": "QRZ.com ログの同期",
-  "pluginDescription": "QSO記録を QRZ.com ログブックと同期する"
+  "pluginDescription": "QSO記録を QRZ.com ログブックと同期する",
+  "intro.scene": "QRZ.com のログブックで交信を管理している場合に。交信を QRZ.com Logbook と同期します。",
+  "intro.limits": "同期設定でコールサインごとに「交信後に自動アップロード」をオンにするまで、自動ではアップロードしません。",
+  "intro.steps": "「同期を設定」を押し、QRZ.com Logbook の API キーを入力します。\n交信をアップロードまたはダウンロードします。\n必要なら「交信後に自動アップロード」をオンにします。",
+  "intro.relations": "同期設定はコールサイン（ログブック）ごとに保存され、ほかのオペレーター設定とは別です。"
 }

@@ -3,10 +3,10 @@ import type { StrategyActionDescriptor, StrategyAttention } from '@tx5dr/contrac
 import { OperatorStrategyActions } from './OperatorStrategyActions';
 
 const TONE_CLASS: Record<StrategyAttention['tone'], string> = {
-  danger: 'bg-danger-50 text-danger-700',
-  warning: 'bg-warning-50 text-warning-700',
-  success: 'bg-success-50 text-success-700',
-  info: 'bg-primary-50 text-primary-700',
+  danger: 'bg-danger-soft text-danger-soft-foreground',
+  warning: 'bg-warning-soft text-warning-soft-foreground',
+  success: 'bg-success-soft text-success-soft-foreground',
+  info: 'bg-accent-soft text-accent-soft-foreground',
 };
 
 export function resolveAttentionActions(

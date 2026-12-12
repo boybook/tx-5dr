@@ -15,5 +15,10 @@
   "triggerCqOrSignoff": "CQ or RR73/73",
   "triggerAny": "Any appearance",
   "autocallPriority": "Autocall Priority",
-  "autocallPriorityDesc": "Higher values win when multiple automatic-call plugins match in the same slot."
+  "autocallPriorityDesc": "Higher values win when multiple automatic-call plugins match in the same slot.",
+  "intro.scene": "Chase new ones while you listen: when a DXCC entity, grid or callsign not yet in the current logbook appears, it is called in the next transmit slot. Several kinds can be watched at once.",
+  "intro.limits": "Works only while the operator is fully idle. It does not interrupt a contact and never starts a CQ for you.",
+  "intro.steps": "Enable the plugin.\nChoose what to watch for: new DXCC, new grid, new callsign, or several of them.\nStay idle; it starts calling on a match, and you can pause it at any time.",
+  "intro.relations": "When several auto-call plugins match in the same slot, the order shown under \"Who is called first\" decides.\nHas no effect while the operator uses a target-queue workflow such as Assisted Queue.\nWith \"Auto-call Idle Frequency\" on, it moves to a quieter audio frequency before calling.",
+  "intro.pendingHint": "Enabled, but nothing is selected to watch for, so it will not call anyone yet."
 }

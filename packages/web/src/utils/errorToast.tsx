@@ -6,8 +6,7 @@
  * @module errorToast
  */
 
-import { addToast } from '@heroui/toast';
-import { Button } from '@heroui/react';
+import { addToast } from './toast';
 import { ApiError } from '@tx5dr/core';
 import i18n from '../i18n/index';
 import { createLogger } from './logger';
@@ -160,21 +159,9 @@ export function showErrorToast(options: ErrorToastOptions): void {
       ? [action]
       : [];
 
-  const endContent = normalizedActions.length > 0 ? (
-    <div className="flex items-center gap-2">
-      {normalizedActions.map((item) => (
-        <Button
-          key={item.label}
-          size="sm"
-          color="primary"
-          variant="flat"
-          onPress={item.handler}
-        >
-          {item.label}
-        </Button>
-      ))}
-    </div>
-  ) : undefined;
+  // HeroUI v3 toasts carry one action button; the first action wins.
+  const firstAction = normalizedActions[0];
+  const toastAction = firstAction ? { label: firstAction.label, onPress: firstAction.handler } : undefined;
 
   // 设置标题
   const titleMap: Record<string, string> = {
@@ -203,22 +190,9 @@ export function showErrorToast(options: ErrorToastOptions): void {
     description,
     color,
     timeout,
-    endContent,
-    hideCloseButton: false  // 始终显示关闭按钮
+    action: toastAction,
   });
 }
-
-/**
- * 快捷方法：显示错误提示
- */
-export function showError(message: string, suggestions?: string[]): void {
-  showErrorToast({
-    userMessage: message,
-    suggestions,
-    severity: 'error'
-  });
-}
-
 // ========== 错误代码特殊处理辅助函数 ==========
 
 /**

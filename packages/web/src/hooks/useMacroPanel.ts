@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../utils/toast';
 import { useTranslation } from 'react-i18next';
 import type {
   KeyboardMessagePanel,

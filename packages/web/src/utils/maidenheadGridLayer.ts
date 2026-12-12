@@ -14,7 +14,8 @@ import {
  *
  * One transparent sphere shell carries the whole overlay: the fragment shader
  * derives each pixel's latitude and longitude, draws the field (2-character)
- * and square (4-character) grid lines, fills worked and confirmed cells from a
+ * and square (4-character) grid lines, close to the ground also the subsquare
+ * (6-character) lines, fills worked and confirmed cells from a
  * status texture and writes the grid labels from a glyph atlas. Panning and
  * zooming therefore cost no CPU work and no mesh rebuilds; the CPU only
  * rewrites the status texture when the worked grid data changes.
@@ -30,12 +31,20 @@ export const GRID_FIELD_ROWS = 18;
 /** Camera altitude at which the overlay is half way between fields and squares. */
 export const GRID_SQUARE_SWITCH_ALTITUDE = 0.62;
 const GRID_SQUARE_SWITCH_SPAN = 0.1;
+/**
+ * Camera altitude at which subsquares (5' x 2.5', about 9 x 4.6 km) are half shown.
+ * Their lines and labels also fade by on-screen size, so on a small map they appear only
+ * closer in: the station position picker zooms down to 0.015 for them.
+ */
+export const GRID_SUBSQUARE_SWITCH_ALTITUDE = 0.09;
+const GRID_SUBSQUARE_SWITCH_SPAN = 0.03;
 /** Above the land caps and the reception glow, below points, arcs and rings. */
 export const GRID_SHELL_ALTITUDE = 0.0065;
 export const GRID_SHELL_SEGMENTS = { width: 192, height: 96 } as const;
 
-/** 'A'..'R' then '0'..'9'. */
-const GLYPHS = 'ABCDEFGHIJKLMNOPQR0123456789';
+/** 'A'..'X' (fields use A..R, subsquares A..X) then '0'..'9'. */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWX0123456789';
+const DIGIT_GLYPH_OFFSET = 24;
 const GLYPH_WIDTH = 32;
 const GLYPH_HEIGHT = 56;
 
@@ -127,6 +136,14 @@ export function getGridSquareBlend(cameraAltitude: number): number {
   return 1 - t * t * (3 - 2 * t);
 }
 
+/** 0 hides subsquares, 1 shows them over the squares; blended around their switch altitude. */
+export function getGridSubsquareBlend(cameraAltitude: number): number {
+  const low = GRID_SUBSQUARE_SWITCH_ALTITUDE - GRID_SUBSQUARE_SWITCH_SPAN;
+  const high = GRID_SUBSQUARE_SWITCH_ALTITUDE + GRID_SUBSQUARE_SWITCH_SPAN;
+  const t = Math.min(1, Math.max(0, (cameraAltitude - low) / (high - low)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
 // The shell keeps shading the sphere; only its place on screen unrolls.
 const vertexShader = /* glsl */ `
 ${GLOBE_MAP_VERTEX_PARS}
@@ -144,6 +161,7 @@ uniform sampler2D uFields;
 uniform sampler2D uGlyphs;
 uniform float uHasGlyphs;
 uniform float uSquareBlend;
+uniform float uSubsquareBlend;
 /** Rendered pixels per natural pixel (below 1 while resolution is lowered). */
 uniform float uPixelScale;
 uniform vec3 uLineColor;
@@ -160,19 +178,26 @@ vec4 over(vec4 a, vec4 b) {
   return a + b * (1.0 - a.a);
 }
 
-float glyphAt(float slot, vec2 cell, float squares) {
-  if (squares < 0.5) {
+const float DIGIT_OFFSET = ${DIGIT_GLYPH_OFFSET}.0;
+
+// level: 0 fields (two letters), 1 squares (field letters and two digits),
+// 2 subsquares (their two letters within the square).
+float glyphAt(float slot, vec2 cell, float level) {
+  if (level < 0.5) {
     return slot < 0.5 ? cell.x : cell.y;
+  }
+  if (level > 1.5) {
+    return slot < 0.5 ? mod(cell.x, 24.0) : mod(cell.y, 24.0);
   }
   if (slot < 0.5) return floor(cell.x / 10.0);
   if (slot < 1.5) return floor(cell.y / 10.0);
-  if (slot < 2.5) return 18.0 + mod(cell.x, 10.0);
-  return 18.0 + mod(cell.y, 10.0);
+  if (slot < 2.5) return DIGIT_OFFSET + mod(cell.x, 10.0);
+  return DIGIT_OFFSET + mod(cell.y, 10.0);
 }
 
 // lngLat: degrees shifted to [0, 360) x [0, 180).
 vec4 drawLevel(
-  vec2 lngLat, vec2 cellSize, vec2 cells, sampler2D status, float squares,
+  vec2 lngLat, vec2 cellSize, vec2 cells, sampler2D status, float level,
   float baseLineAlpha, float fillAlpha, float labelHeight, float charCount
 ) {
   vec2 g = lngLat / cellSize;
@@ -180,7 +205,8 @@ vec4 drawLevel(
   // rendering resolution is lowered.
   vec2 w = max(fwidth(g) * uPixelScale, vec2(1e-6));
   vec2 cell = clamp(floor(g), vec2(0.0), cells - 1.0);
-  vec4 s = texture2D(status, (cell + 0.5) / cells);
+  // Subsquares carry no worked status: only fields and squares are counted.
+  vec4 s = level > 1.5 ? vec4(0.0) : texture2D(status, (cell + 0.5) / cells);
   float worked = step(0.5, s.r);
   float confirmed = step(0.5, s.g);
   vec3 cellColor = mix(uWorkedColor, uConfirmedColor, confirmed);
@@ -212,7 +238,7 @@ vec4 drawLevel(
     float ty = (q.y + height * 0.5) / height;
     float inside = step(0.0, tx) * step(tx, charCount) * step(0.0, ty) * step(ty, 1.0);
     float slot = clamp(floor(tx), 0.0, charCount - 1.0);
-    float glyph = glyphAt(slot, cell, squares);
+    float glyph = glyphAt(slot, cell, level);
     vec2 uv = vec2((glyph + fract(tx)) / GLYPH_COUNT, ty);
     float ink = textureGrad(
       uGlyphs, uv,
@@ -245,6 +271,13 @@ void main() {
       lngLat, vec2(2.0, 1.0), vec2(${GRID_SQUARE_COLUMNS}.0, ${GRID_SQUARE_ROWS}.0), uSquares, 1.0,
       0.1, 0.18, 0.26, 4.0
     );
+  }
+  if (uSubsquareBlend > 0.001) {
+    // Over the squares, which stay: a subsquare is read inside its square.
+    color = over(uSubsquareBlend * drawLevel(
+      lngLat, vec2(2.0 / 24.0, 1.0 / 24.0), vec2(4320.0, 4320.0), uSquares, 2.0,
+      0.08, 0.0, 0.011, 2.0
+    ), color);
   }
   if (color.a < 0.002) discard;
   gl_FragColor = color;
@@ -315,6 +348,7 @@ export function createMaidenheadGridLayer(projection: GlobeMapProjection = creat
       uGlyphs: { value: glyphs },
       uHasGlyphs: { value: glyphs ? 1 : 0 },
       uSquareBlend: { value: getGridSquareBlend(1) },
+      uSubsquareBlend: { value: 0 },
       uPixelScale: { value: 1 },
       uLineColor: { value: toShaderColor('rgb(248, 113, 113)') },
       uWorkedColor: { value: toShaderColor('rgb(239, 68, 68)') },
@@ -338,7 +372,9 @@ export function createMaidenheadGridLayer(projection: GlobeMapProjection = creat
   mesh.onBeforeRender = (_renderer: unknown, _scene: unknown, camera: { position: { length(): number } }) => {
     const globeRadius = mesh.scale.x / (1 + GRID_SHELL_ALTITUDE);
     if (globeRadius > 0) {
-      material.uniforms.uSquareBlend.value = getGridSquareBlend(camera.position.length() / globeRadius - 1);
+      const altitude = camera.position.length() / globeRadius - 1;
+      material.uniforms.uSquareBlend.value = getGridSquareBlend(altitude);
+      material.uniforms.uSubsquareBlend.value = getGridSubsquareBlend(altitude);
     }
   };
 

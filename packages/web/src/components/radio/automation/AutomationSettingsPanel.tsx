@@ -2,11 +2,16 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Disclosure,
+  FieldError,
   Input,
+  ListBox,
+  OverlayTriggerStateContext,
   Select,
-  SelectItem,
   Spinner,
-  Textarea,
+  TextArea,
+  TextField,
+  ToggleButton,
   Tooltip,
 } from '@heroui/react';
 import { useConnection, useOperators } from '../../../store/radioStore';
@@ -19,7 +24,11 @@ import type {
 } from '@tx5dr/contracts';
 import { createLogger } from '../../../utils/logger';
 import { pluginApi } from '../../../utils/pluginApi';
-import { resolvePluginLabel, resolvePluginName } from '../../../utils/pluginLocales';
+import { resolvePluginDescription, resolvePluginLabel, resolvePluginName } from '../../../utils/pluginLocales';
+import { openSettingsPage } from '../../plugins/openSettingsPage';
+import { getPluginSettingsPage } from '../../plugins/pluginSettingsPage';
+import { getPluginUsageState } from '../../plugins/pluginUsageState';
+import { PluginUsageChip, usePluginUsageExplanation } from '../../plugins/PluginUsageChip';
 import { usePluginSnapshot } from '../../../hooks/usePluginSnapshot';
 import { usePluginPanelMeta } from '../../../hooks/usePluginPanelMeta';
 import {
@@ -61,9 +70,8 @@ interface PluginQuickGroup {
 const QUICK_ACTION_SPINNER = (
   <Spinner
     size="sm"
-    variant="simple"
     color="current"
-    classNames={{ base: 'shrink-0' }}
+    className="shrink-0"
   />
 );
 
@@ -97,6 +105,20 @@ export function shouldShowAutomationStrategySelector(
   filter: AutomationPanelFilter,
 ): boolean {
   return filter === 'all' && plugins.filter((plugin) => plugin.type === 'strategy').length > 1;
+}
+
+/**
+ * Automation plugins that are installed but not turned on, listed (collapsed) at the
+ * bottom of the popover so they can be discovered. Turning one on happens in settings.
+ */
+export function getAvailableAutomationPlugins(
+  plugins: PluginStatus[],
+  filter: AutomationPanelFilter,
+): PluginStatus[] {
+  return plugins.filter((plugin) => plugin.type === 'utility'
+    && (!plugin.enabled || plugin.autoDisabled)
+    && getPluginSettingsPage(plugin) === 'plugins_automation'
+    && pluginMatchesAutomationFilter(plugin, filter));
 }
 
 function usesGeneratedSettingEditor(descriptor: PluginSettingDescriptor): boolean {
@@ -136,8 +158,8 @@ function AutomationSettingsPanelSkeleton({
 } = {}): React.JSX.Element {
   return (
     <div className={`${className} max-w-full min-w-0 space-y-1.5 ${paddingClassName}`}>
-      <div className="h-2 w-16 animate-pulse rounded-full bg-default-200/80" />
-      <div className="h-8 w-full animate-pulse rounded-md bg-default-100/90" />
+      <div className="h-2 w-16 animate-pulse rounded-full bg-default-hover/80" />
+      <div className="h-8 w-full animate-pulse rounded-xl bg-default/90" />
     </div>
   );
 }
@@ -456,14 +478,24 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
     }
   }, [operatorId, t]);
 
+  const strategyFeatures = pluginSnapshot.plugins
+    .find((plugin) => plugin.type === 'strategy' && plugin.name === currentStrategy)?.strategyFeatures;
+  const availablePlugins = getAvailableAutomationPlugins(pluginSnapshot.plugins, filter);
+  const availableSection = availablePlugins.length > 0 ? (
+    <AvailableAutomationPlugins plugins={availablePlugins} />
+  ) : null;
+
   if (loading) {
     return <AutomationSettingsPanelSkeleton className={className} paddingClassName={paddingClassName} />;
   }
 
   if (!showStrategySelector && activeGroups.length === 0) {
     return (
-      <div className="py-2 text-xs text-default-400">
-        {t('automation.empty', 'No quick automation actions are available for this operator.')}
+      <div className={`${className} max-w-full min-w-0 space-y-2.5 ${paddingClassName}`}>
+        <div className="py-2 text-xs text-muted/75">
+          {t('automation.empty', 'No quick automation actions are available for this operator.')}
+        </div>
+        {availableSection}
       </div>
     );
   }
@@ -471,14 +503,14 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
   return (
     <div className={`${className} max-w-full min-w-0 space-y-2.5 ${paddingClassName}`}>
       {error && (
-        <div className="rounded-md border border-danger-200 bg-danger-50 px-2.5 py-2 text-[11px] leading-5 text-danger-700">
+        <div className="rounded-xl border border-danger/30 bg-danger-soft px-2.5 py-2 text-[11px] leading-5 text-danger-soft-foreground">
           {error}
         </div>
       )}
 
       {showStrategySelector && (
         <section className="space-y-1.5">
-          <div className="px-1 text-[10px] uppercase tracking-[0.12em] text-default-400">
+          <div className="px-1 text-[10px] uppercase tracking-[0.12em] text-muted/75">
             {t('plugins.automationStrategy', 'QSO Workflow')}
           </div>
           <PluginStrategySelector
@@ -496,36 +528,46 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
         const pauseActionLabel = isPluginPaused
           ? t('automation.resumePlugin', 'Resume')
           : t('automation.pausePlugin', 'Pause');
+        const usage = plugin.type === 'strategy' ? null : getPluginUsageState(plugin, operatorId, {
+          strategyFeatures,
+          operatorSettings: savedSettingsMap[plugin.name] ?? {},
+        });
         return (
         <section key={plugin.name} className="space-y-1.5">
           <div className="flex items-center justify-between gap-2 px-1">
-            <div className="min-w-0 truncate text-[10px] uppercase tracking-[0.12em] text-default-400">
+            <div className="min-w-0 truncate text-[10px] uppercase tracking-[0.12em] text-muted/75">
               {resolvePluginName(plugin.name, plugin.name)}
             </div>
+            {usage && <PluginUsageChip plugin={plugin} usage={usage} className="ml-auto h-5" />}
             {canPausePlugin && (
-              <Tooltip content={pauseActionLabel} placement="left" offset={6}>
+              <Tooltip>
                 <Button
                   isIconOnly
                   size="sm"
-                  variant={isPluginPaused ? 'flat' : 'light'}
-                  color={isPluginPaused ? 'warning' : 'default'}
-                  className="h-6 w-6 min-w-6 shrink-0 rounded-full text-[10px]"
-                  isLoading={pausingPluginName === plugin.name}
-                  spinner={QUICK_ACTION_SPINNER}
+                  variant={isPluginPaused ? 'tertiary' : 'ghost'}
+                  className={`h-6 w-6 min-w-6 shrink-0 rounded-full text-[10px] ${
+                    isPluginPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
+                  }`}
+                  isPending={pausingPluginName === plugin.name}
                   aria-label={pauseActionLabel}
-                  title={pauseActionLabel}
                   onPress={() => void handleTogglePluginPause(plugin)}
                 >
-                  <FontAwesomeIcon icon={isPluginPaused ? faPlay : faPause} />
+                  {pausingPluginName === plugin.name
+                    ? QUICK_ACTION_SPINNER
+                    : <FontAwesomeIcon icon={isPluginPaused ? faPlay : faPause} />}
                 </Button>
+                <Tooltip.Content placement="left" offset={6}>{pauseActionLabel}</Tooltip.Content>
               </Tooltip>
             )}
           </div>
 
           {isPluginPaused && (
-            <div className="rounded-md border border-warning-200/70 bg-warning-50/70 px-2.5 py-1.5 text-[11px] leading-4 text-warning-700 dark:border-warning-400/40 dark:bg-warning-500/10 dark:text-warning-200">
+            <div className="rounded-xl border border-warning/70 bg-warning-soft/70 px-2.5 py-1.5 text-[11px] leading-4 text-warning-soft-foreground dark:border-warning/40 dark:bg-warning/10 dark:text-warning">
               {t('automation.pluginPausedHint', 'Automation is paused for this operator.')}
             </div>
+          )}
+          {usage && (usage.state === 'pending' || usage.state === 'blocked') && (
+            <AutomationUsageHint plugin={plugin} usage={usage} strategyName={currentStrategy} />
           )}
 
           {settings.length > 0 && (
@@ -572,7 +614,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   currentSettings,
                 );
                 const description = descriptionKey ? resolvePluginLabel(descriptionKey, plugin.name) : '';
-                const renderQuickLabel = (className = 'flex-1 text-[11px] text-default-500') => (
+                const renderQuickLabel = (className = 'flex-1 text-[11px] text-muted') => (
                   <PluginSettingLabelWithHelp
                     label={label}
                     description={description}
@@ -586,29 +628,27 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                 if (descriptor.type === 'boolean') {
                   const isEnabled = currentValue === true;
                   return (
-                    <Button
+                    <ToggleButton
                       key={fieldId}
                       size="sm"
-                      variant="light"
-                      className={`h-8 w-full min-w-0 justify-between rounded-md border border-default-200/70 px-2.5 ${
-                        isEnabled ? 'bg-primary-50 text-primary-700' : 'bg-content1 text-default-700'
-                      }`}
+                      fullWidth
+                      className="h-8 min-w-0 justify-between px-3"
+                      isSelected={isEnabled}
                       isDisabled={savingSettingKey === fieldId}
-                      isLoading={visibleSavingSettingKey === fieldId}
-                      spinner={QUICK_ACTION_SPINNER}
-                      spinnerPlacement="end"
-                      onPress={() => {
-                        void handleBooleanToggle(plugin, entry.settingKey, !isEnabled);
+                      onChange={(selected) => {
+                        void handleBooleanToggle(plugin, entry.settingKey, selected);
                       }}
                     >
                       {renderQuickLabel('flex-1 text-xs')}
                       <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-                        <FontAwesomeIcon
-                          icon={faCheck}
-                          className={isEnabled ? 'text-primary-600' : 'opacity-0'}
-                        />
+                        {visibleSavingSettingKey === fieldId ? QUICK_ACTION_SPINNER : (
+                          <FontAwesomeIcon
+                            icon={faCheck}
+                            className={isEnabled ? 'text-accent-soft-foreground' : 'opacity-0'}
+                          />
+                        )}
                       </span>
-                    </Button>
+                    </ToggleButton>
                   );
                 }
 
@@ -618,32 +658,38 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                      className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                     >
                       <div className="mb-1">{renderQuickLabel()}</div>
                       <Select
-                        size="sm"
+                        fullWidth
                         aria-label={label}
-                        classNames={{
-                          trigger: 'min-h-8 h-8 px-2 rounded-md',
-                          value: 'text-xs',
-                          popoverContent: 'min-w-[180px]',
-                        }}
-                        disallowEmptySelection
-                        selectedKeys={hasSelectedOption ? [selectedValue] : []}
+                        value={hasSelectedOption ? selectedValue : null}
                         isDisabled={savingSettingKey === fieldId}
-                        onSelectionChange={(keys) => {
-                          const value = Array.from(keys as Set<string>)[0];
-                          if (value) {
-                            void handleImmediateValueChange(plugin, entry.settingKey, value);
-                          }
+                        onChange={(key) => {
+                          // Choosing the selected option again never clears it.
+                          if (key == null || Array.isArray(key)) return;
+                          void handleImmediateValueChange(plugin, entry.settingKey, String(key));
                         }}
                       >
-                        {(descriptor.options ?? []).map((option) => (
-                          <SelectItem key={option.value}>
-                            {resolvePluginLabel(option.label, plugin.name)}
-                          </SelectItem>
-                        ))}
+                        <Select.Trigger className="min-h-8 h-8 px-2">
+                          <Select.Value className="text-xs" />
+                          <Select.Indicator />
+                        </Select.Trigger>
+                        <Select.Popover className="min-w-[180px]">
+                          <ListBox>
+                            {(descriptor.options ?? []).map((option) => (
+                              <ListBox.Item
+                                key={option.value}
+                                id={option.value}
+                                textValue={resolvePluginLabel(option.label, plugin.name)}
+                              >
+                                {resolvePluginLabel(option.label, plugin.name)}
+                                <ListBox.ItemIndicator />
+                              </ListBox.Item>
+                            ))}
+                          </ListBox>
+                        </Select.Popover>
                       </Select>
                     </div>
                   );
@@ -659,46 +705,56 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                     return (
                       <div
                         key={fieldId}
-                        className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                        className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                       >
                         <div className="mb-1 flex items-center justify-between gap-2">
                           {renderQuickLabel()}
                           {dirty && (
                             <Button
                               size="sm"
-                              color="primary"
-                              variant="flat"
-                              className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                              variant="secondary"
+                              className="h-6 min-w-0 px-2 text-[11px]"
                               isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
-                              isLoading={visibleSavingSettingKey === fieldId}
-                              spinner={QUICK_ACTION_SPINNER}
-                              spinnerPlacement="end"
+                              isPending={visibleSavingSettingKey === fieldId}
                               onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
-                            >
+                              >
                               {t('common:button.save')}
-                            </Button>
+                              {visibleSavingSettingKey === fieldId && QUICK_ACTION_SPINNER}
+                              </Button>
                           )}
                         </div>
                         <Select
-                          size="sm"
+                          fullWidth
                           aria-label={label}
                           selectionMode="multiple"
-                          selectedKeys={new Set(selectedValues)}
+                          value={selectedValues}
                           isDisabled={savingSettingKey === fieldId}
-                          onSelectionChange={(keys) => {
-                            handleSettingDraftChange(plugin.name, entry.settingKey, Array.from(keys as Set<string>).map(String));
-                          }}
-                          classNames={{
-                            trigger: 'min-h-8 px-2 rounded-md',
-                            value: 'whitespace-normal text-xs',
-                            popoverContent: 'min-w-[220px]',
+                          onChange={(keys) => {
+                            handleSettingDraftChange(
+                              plugin.name,
+                              entry.settingKey,
+                              (Array.isArray(keys) ? keys : keys == null ? [] : [keys]).map(String),
+                            );
                           }}
                         >
-                          {(descriptor.options ?? []).map((option) => (
-                            <SelectItem key={option.value} textValue={resolvePluginLabel(option.label, plugin.name)}>
-                              {resolvePluginLabel(option.label, plugin.name)}
-                            </SelectItem>
-                          ))}
+                          <Select.Trigger className="min-h-8 px-2">
+                            <Select.Value className="whitespace-normal text-xs" />
+                            <Select.Indicator />
+                          </Select.Trigger>
+                          <Select.Popover className="min-w-[220px]">
+                            <ListBox>
+                              {(descriptor.options ?? []).map((option) => (
+                                <ListBox.Item
+                                  key={option.value}
+                                  id={option.value}
+                                  textValue={resolvePluginLabel(option.label, plugin.name)}
+                                >
+                                  {resolvePluginLabel(option.label, plugin.name)}
+                                  <ListBox.ItemIndicator />
+                                </ListBox.Item>
+                              ))}
+                            </ListBox>
+                          </Select.Popover>
                         </Select>
                       </div>
                     );
@@ -712,41 +768,38 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                      className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         {renderQuickLabel()}
                         {dirty && (
                           <Button
                             size="sm"
-                            color="primary"
-                            variant="flat"
-                            className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                            variant="secondary"
+                            className="h-6 min-w-0 px-2 text-[11px]"
                             isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
-                            isLoading={visibleSavingSettingKey === fieldId}
-                            spinner={QUICK_ACTION_SPINNER}
-                            spinnerPlacement="end"
+                            isPending={visibleSavingSettingKey === fieldId}
                             onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
-                          >
+                            >
                             {t('common:button.save')}
-                          </Button>
+                            {visibleSavingSettingKey === fieldId && QUICK_ACTION_SPINNER}
+                            </Button>
                         )}
                       </div>
-                      <Textarea
-                        size="sm"
+                      <TextField
+                        fullWidth
                         aria-label={label}
                         value={textValue}
-                        onValueChange={(value) => handleSettingDraftChange(plugin.name, entry.settingKey, value)}
-                        minRows={2}
-                        maxRows={6}
+                        onChange={(value) => handleSettingDraftChange(plugin.name, entry.settingKey, value)}
                         isInvalid={Boolean(validationIssue)}
-                        errorMessage={validationMessage || undefined}
-                        classNames={{
-                          input: 'text-xs leading-5',
-                          inputWrapper: 'rounded-md px-2 py-1 shadow-none',
-                          errorMessage: 'text-[11px]',
-                        }}
-                      />
+                      >
+                        {/* Two to six lines, growing with the text where the browser supports field sizing. */}
+                        <TextArea
+                          rows={2}
+                          className="text-xs leading-5 px-2 py-1 shadow-none resize-none [field-sizing:content] min-h-[3.25rem] max-h-[8.25rem]"
+                        />
+                        {validationMessage && <FieldError className="text-[11px]">{validationMessage}</FieldError>}
+                      </TextField>
                     </div>
                   );
                 }
@@ -758,17 +811,15 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                         <div className="flex justify-end">
                           <Button
                             size="sm"
-                            color="primary"
-                            variant="flat"
-                            className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                            variant="secondary"
+                            className="h-6 min-w-0 px-2 text-[11px]"
                             isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
-                            isLoading={visibleSavingSettingKey === fieldId}
-                            spinner={QUICK_ACTION_SPINNER}
-                            spinnerPlacement="end"
+                            isPending={visibleSavingSettingKey === fieldId}
                             onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
-                          >
+                            >
                             {t('common:button.save')}
-                          </Button>
+                            {visibleSavingSettingKey === fieldId && QUICK_ACTION_SPINNER}
+                            </Button>
                         </div>
                       )}
                       <PluginSettingField
@@ -787,45 +838,43 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                      className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         {renderQuickLabel()}
                         {dirty && (
                           <Button
                             size="sm"
-                            color="primary"
-                            variant="flat"
-                            className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                            variant="secondary"
+                            className="h-6 min-w-0 px-2 text-[11px]"
                             isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
-                            isLoading={visibleSavingSettingKey === fieldId}
-                            spinner={QUICK_ACTION_SPINNER}
-                            spinnerPlacement="end"
+                            isPending={visibleSavingSettingKey === fieldId}
                             onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
-                          >
+                            >
                             {t('common:button.save')}
-                          </Button>
+                            {visibleSavingSettingKey === fieldId && QUICK_ACTION_SPINNER}
+                            </Button>
                         )}
                       </div>
-                      <Input
-                        size="sm"
+                      <TextField
+                        fullWidth
                         type="number"
                         aria-label={label}
                         value={String(currentValue ?? descriptor.default ?? '')}
-                        min={descriptor.min}
-                        max={descriptor.max}
-                        onValueChange={(value) => {
+                        onChange={(value) => {
                           handleSettingDraftChange(
                             plugin.name,
                             entry.settingKey,
                             value === '' ? '' : Number(value),
                           );
                         }}
-                        classNames={{
-                          input: 'text-xs',
-                          inputWrapper: 'min-h-8 h-8 rounded-md px-2 shadow-none',
-                        }}
-                      />
+                      >
+                        <Input
+                          min={descriptor.min}
+                          max={descriptor.max}
+                          className="text-xs min-h-8 h-8 px-2 shadow-none"
+                        />
+                      </TextField>
                     </div>
                   );
                 }
@@ -833,39 +882,34 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                 return (
                   <div
                     key={fieldId}
-                    className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2"
+                    className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                   >
                     <div className="mb-1 flex items-center justify-between gap-2">
                       {renderQuickLabel()}
                       {dirty && (
                         <Button
                           size="sm"
-                          color="primary"
-                          variant="flat"
-                          className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                          variant="secondary"
+                          className="h-6 min-w-0 px-2 text-[11px]"
                           isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
-                          isLoading={visibleSavingSettingKey === fieldId}
-                          spinner={QUICK_ACTION_SPINNER}
-                          spinnerPlacement="end"
+                          isPending={visibleSavingSettingKey === fieldId}
                           onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
-                        >
+                          >
                           {t('common:button.save')}
-                        </Button>
+                          {visibleSavingSettingKey === fieldId && QUICK_ACTION_SPINNER}
+                          </Button>
                       )}
                     </div>
-                    <Input
-                      size="sm"
+                    <TextField
+                      fullWidth
                       aria-label={label}
                       value={String(currentValue ?? '')}
-                      onValueChange={(value) => handleSettingDraftChange(plugin.name, entry.settingKey, value)}
+                      onChange={(value) => handleSettingDraftChange(plugin.name, entry.settingKey, value)}
                       isInvalid={Boolean(validationIssue)}
-                      errorMessage={validationMessage || undefined}
-                      classNames={{
-                        input: 'text-xs',
-                        inputWrapper: 'min-h-8 h-8 rounded-md px-2 shadow-none',
-                        errorMessage: 'text-[11px]',
-                      }}
-                    />
+                    >
+                      <Input className="text-xs min-h-8 h-8 px-2 shadow-none" />
+                      {validationMessage && <FieldError className="text-[11px]">{validationMessage}</FieldError>}
+                    </TextField>
                   </div>
                 );
               })}
@@ -901,15 +945,14 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   <Button
                     key={actionKey}
                     size="sm"
-                    variant="flat"
-                    className="h-8 w-full min-w-0 justify-start rounded-md px-2.5 text-xs"
-                    isLoading={visibleRunningButtonKey === actionKey}
+                    variant="tertiary"
+                    className="h-8 w-full min-w-0 justify-start px-3 text-xs"
+                    isPending={visibleRunningButtonKey === actionKey}
                     isDisabled={isPluginPaused}
-                    spinner={QUICK_ACTION_SPINNER}
-                    spinnerPlacement="end"
                     onPress={() => void handleButtonAction(plugin, action)}
                   >
                     {resolvePluginLabel(action.label, plugin.name)}
+                    {visibleRunningButtonKey === actionKey && QUICK_ACTION_SPINNER}
                   </Button>
                 );
               })}
@@ -918,6 +961,71 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
         </section>
         );
       })}
+      {availableSection}
     </div>
+  );
+};
+
+const AutomationUsageHint: React.FC<{
+  plugin: PluginStatus;
+  usage: ReturnType<typeof getPluginUsageState>;
+  strategyName?: string;
+}> = ({ plugin, usage, strategyName }) => {
+  const explanation = usePluginUsageExplanation(plugin, usage, strategyName);
+  if (!explanation) return null;
+  return (
+    <div className={`rounded-xl px-3 py-2 text-[11px] leading-4 ${
+      usage.state === 'blocked'
+        ? 'bg-danger-soft/70 text-danger-soft-foreground'
+        : 'bg-warning-soft/70 text-warning-soft-foreground'
+    }`}
+    >
+      {explanation}
+    </div>
+  );
+};
+
+/**
+ * Installed automation plugins that are not on, collapsed by default. Each links to its
+ * card in settings; nothing is turned on from here.
+ */
+const AvailableAutomationPlugins: React.FC<{ plugins: PluginStatus[] }> = ({ plugins }) => {
+  const { t } = useTranslation('settings');
+  const overlayState = React.useContext(OverlayTriggerStateContext);
+  const learnMore = (pluginName: string) => {
+    overlayState?.close();
+    openSettingsPage('plugins_automation', pluginName);
+  };
+  return (
+    <Disclosure className="border-t border-separator/70 pt-1.5">
+      <Disclosure.Heading>
+        <Disclosure.Trigger className="flex w-full items-center justify-between gap-2 px-1 py-1 text-[10px] uppercase tracking-[0.12em] text-muted/75">
+          {t('automation.availablePlugins', { count: plugins.length })}
+          <Disclosure.Indicator className="size-3" />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <ul className="space-y-1 pt-1">
+          {plugins.map((plugin) => (
+            <li key={plugin.name} className="flex items-start gap-2 rounded-xl bg-surface-secondary px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-medium text-foreground">{resolvePluginName(plugin.name, plugin.name)}</div>
+                <div className="line-clamp-2 text-[11px] leading-4 text-muted">
+                  {resolvePluginDescription(plugin.name, plugin.description)}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 shrink-0 px-1.5 text-[11px] text-accent"
+                onPress={() => learnMore(plugin.name)}
+              >
+                {t('automation.learnMore')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Disclosure.Content>
+    </Disclosure>
   );
 };

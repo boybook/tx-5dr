@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button, Spinner } from '@heroui/react';
 import { api } from '@tx5dr/core';
 import type { CapabilityDescriptor, CapabilityState, CapabilityValue } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
@@ -69,10 +69,10 @@ export const CapabilityGroupControl = memo(function CapabilityGroupControl({ des
         onChange: text => { if (enabled && !inFlight.current) { setDraft(previous => ({ ...previous, [descriptor.id]: text })); setFailed(false); } },
       }} />)}
     {dirty && <span className="cap-item">
-      <Button size="sm" className="cap-button" color="primary" isDisabled={!enabled || !payload || pending} isLoading={pending} onPress={() => { void apply(); }}>{t('radio:capability.quick.apply')}</Button>
-      <Button size="sm" className="cap-button" variant="light" isDisabled={pending} onPress={() => { setDraft({}); setFailed(false); }}>{t('radio:capability.panel.cancelGroup')}</Button>
+      <Button size="sm" className="cap-button" variant="primary" isDisabled={!enabled || !payload || pending} isPending={pending} onPress={() => { void apply(); }}>{pending && <Spinner size="sm" color="current" />}{t('radio:capability.quick.apply')}</Button>
+      <Button size="sm" className="cap-button" variant="ghost" isDisabled={pending} onPress={() => { setDraft({}); setFailed(false); }}>{t('radio:capability.panel.cancelGroup')}</Button>
     </span>}
-    {dirty && !payload && <span className="text-warning-600 text-[11px]" role="status">{t('radio:capability.quick.invalidGroup')}</span>}
+    {dirty && !payload && <span className="text-warning-soft-foreground text-[11px]" role="status">{t('radio:capability.quick.invalidGroup')}</span>}
     {failed && <span className="text-danger text-[11px]" role="alert">{t('radio:capability.panel.groupFailed')}</span>}
   </span>;
 }, (previous, next) => previous.active === next.active && previous.descriptionPlacement === next.descriptionPlacement && previous.descriptors.length === next.descriptors.length

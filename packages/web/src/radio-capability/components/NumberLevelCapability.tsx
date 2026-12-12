@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
-import { Button, ButtonGroup, Input, Slider, Tooltip } from '@heroui/react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Button, ButtonGroup, Input, Slider, TextField, Tooltip } from '@heroui/react';
+import { TooltipRegion } from '../TooltipRegion';
 import { useTranslation } from 'react-i18next';
 import type { CapabilityComponentProps } from '../control-types';
 import { capabilityShortLabel } from '../control-presentation';
@@ -26,8 +27,12 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
   const edit = useNumberControl({ descriptor, state, enabled: interactive && !draftEditor, scope, discrete, onWrite: write });
   const label = capabilityShortLabel(descriptor, t);
   const actualText = state?.value == null ? '—' : formatCapabilityNumber(Number(state.value), descriptor);
-  const detailsTooltip = { content: tooltipContent, isDisabled: !tooltipContent, delay: 350, closeDelay: 0, size: 'sm' as const, classNames: { content: 'max-w-[300px] text-xs' } };
-  if (!descriptor.writable) return <Tooltip {...detailsTooltip}><span className="cap-item">{showInlineLabel && <span className="cap-label text-default-500">{label}</span>}<span className="cap-number-label">{actualText}</span></span></Tooltip>;
+  // Capability details show after a short hover; the slider value tooltip is separate (below).
+  const withDetails = (node: ReactNode, enabled: boolean, className?: string) => <Tooltip delay={350} closeDelay={0} isDisabled={!enabled || !tooltipContent}>
+    <TooltipRegion className={className}>{node}</TooltipRegion>
+    <Tooltip.Content className="max-w-[300px] text-xs">{tooltipContent}</Tooltip.Content>
+  </Tooltip>;
+  if (!descriptor.writable) return withDetails(<>{showInlineLabel && <span className="cap-label text-muted">{label}</span>}<span className="cap-number-label">{actualText}</span></>, true, 'cap-item');
   const min = limits?.min == null ? undefined : toInputNumber(limits.min, descriptor);
   const max = limits?.max == null ? undefined : toInputNumber(limits.max, descriptor);
   const inverted = descriptor.display?.mode !== 'percent' && (descriptor.display?.transform?.scale ?? 1) < 0;
@@ -38,50 +43,59 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
   const selectedOption = discrete && edit.displayValue !== null ? getDiscreteOptionDisplayText(options, descriptor, edit.displayValue, key => t(key)) : null;
   const showInput = !usesSlider || showSliderInput;
   const sliderValueText = edit.displayValue === null ? '—' : selectedOption ?? formatCapabilityNumber(edit.displayValue, descriptor);
-  const labelElement = <span className="cap-label text-default-500">{label}</span>;
-  return <Tooltip {...detailsTooltip} isDisabled={!showInput || !tooltipContent}><span className="cap-item">
-    {showInlineLabel && (showInput ? labelElement : <Tooltip {...detailsTooltip}>{labelElement}</Tooltip>)}
+  const labelElement = <span className="cap-label text-muted">{label}</span>;
+  return withDetails(<>
+    {showInlineLabel && (showInput ? labelElement : withDetails(labelElement, true))}
     {showModes && <ButtonGroup size="sm" className="gap-px" aria-label={t('radio:capability.rf_power.label')}>
-      {(['percent', 'hamlib-discrete'] as const).map(value => <Tooltip key={value} content={t(`radio:capability.rf_power.modes.${value === 'percent' ? 'percent' : 'hamlib'}`)}>
-        <Button className="cap-button cap-segment cap-value-toggle" variant="flat" color={mode === value ? 'primary' : 'default'} aria-pressed={mode === value}
+      {(['percent', 'hamlib-discrete'] as const).map(value => <Tooltip key={value}>
+        <Button className="cap-button cap-segment cap-value-toggle" size="sm" variant={mode === value ? 'secondary' : 'tertiary'} aria-pressed={mode === value}
           isDisabled={!interactive} onPress={() => { edit.cancel(); setMode(value); }}>{value === 'percent' ? '%' : t('radio:capability.quick.steps')}</Button>
+        <Tooltip.Content>{t(`radio:capability.rf_power.modes.${value === 'percent' ? 'percent' : 'hamlib'}`)}</Tooltip.Content>
       </Tooltip>)}
     </ButtonGroup>}
-    {usesSlider && range && <Slider size="sm" aria-label={t(descriptor.labelI18nKey)}
-      minValue={discrete ? 0 : range.min} maxValue={discrete ? options.length - 1 : range.max} step={discrete ? 1 : range.step ?? 0.01}
-      value={discrete ? findDiscreteOptionIndex(options, edit.displayValue) : sliderValue}
-      isDisabled={!interactive || (descriptor.readable && edit.actual === null)}
-      showTooltip={!showInput}
-      tooltipProps={{ content: sliderValueText, size: 'sm', delay: 0, closeDelay: 0, classNames: { content: 'text-xs tabular-nums' },
-        isOpen: sliderHovered || sliderFocused ? true : undefined }}
-      onMouseEnter={() => setSliderHovered(true)} onMouseLeave={() => setSliderHovered(false)}
-      onFocus={event => setSliderFocused(event.target.matches(':focus-visible'))} onBlur={() => setSliderFocused(false)}
-      classNames={{ base: 'cap-slider', track: 'cap-slider-track', thumb: 'cap-slider-thumb bg-primary after:bg-primary' }}
-      onChange={value => { const number = Array.isArray(value) ? value[0] : value; edit.slide(discrete ? options[Math.round(number)]?.value ?? range.min : number); }}
-      onChangeEnd={edit.endSlide} />}
+    {usesSlider && range && <Tooltip delay={0} closeDelay={0} isOpen={!showInput && (sliderHovered || sliderFocused)}>
+      <TooltipRegion className="cap-slider-region"
+        onMouseEnter={() => setSliderHovered(true)} onMouseLeave={() => setSliderHovered(false)}
+        onFocus={event => setSliderFocused(event.target.matches(':focus-visible'))} onBlur={() => setSliderFocused(false)}>
+        <Slider aria-label={t(descriptor.labelI18nKey)} className="cap-slider"
+          minValue={discrete ? 0 : range.min} maxValue={discrete ? options.length - 1 : range.max} step={discrete ? 1 : range.step ?? 0.01}
+          value={discrete ? findDiscreteOptionIndex(options, edit.displayValue) : sliderValue}
+          isDisabled={!interactive || (descriptor.readable && edit.actual === null)}
+          onChange={value => { const number = Array.isArray(value) ? value[0] : value; edit.slide(discrete ? options[Math.round(number)]?.value ?? range.min : number); }}
+          onChangeEnd={edit.endSlide}>
+          <Slider.Track className="cap-slider-track">
+            <Slider.Fill />
+            <Slider.Thumb className="cap-slider-thumb" />
+          </Slider.Track>
+        </Slider>
+      </TooltipRegion>
+      <Tooltip.Content className="text-xs tabular-nums">{sliderValueText}</Tooltip.Content>
+    </Tooltip>}
     {showInput && <>
     <span className="cap-input-target" onClick={event => {
       if (event.target instanceof HTMLInputElement) return;
       event.currentTarget.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus();
     }}>
-    <Input size="sm" type="number" aria-label={t(descriptor.labelI18nKey)} value={draftEditor?.text ?? edit.input} placeholder="—"
-      classNames={{ base: 'cap-input', inputWrapper: 'cap-input-wrapper', input: 'cap-input-field' }}
+    <TextField type="number" aria-label={t(descriptor.labelI18nKey)} value={draftEditor?.text ?? edit.input} className="cap-input"
       style={{ width: numberInputWidth(descriptor, edit.actual) }}
-      min={inverted ? max : min} max={inverted ? min : max} step={inputStep(descriptor)}
-      onValueChange={draftEditor?.onChange ?? edit.edit} onBlur={draftEditor ? undefined : event => {
-        // Keyboard navigation into the panel header leaves this edit without applying it.
-        if (event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-capability-navigation]')) edit.cancel();
-        else edit.commit();
-      }} isDisabled={!interactive}
+      onChange={draftEditor?.onChange ?? edit.edit} isDisabled={!interactive}
       onKeyDown={event => {
         if (draftEditor) return;
         if (event.key === 'Enter') { event.preventDefault(); edit.commit(); }
         if (event.key === 'Escape') { event.preventDefault(); edit.cancel(); }
-      }} />
+      }}>
+      <Input className="cap-input-field" placeholder="—"
+        min={inverted ? max : min} max={inverted ? min : max} step={inputStep(descriptor)}
+        onBlur={draftEditor ? undefined : event => {
+          // Keyboard navigation into the panel header leaves this edit without applying it.
+          if (event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-capability-navigation]')) edit.cancel();
+          else edit.commit();
+        }} />
+    </TextField>
     </span>
-    {unit && <span className="cap-number-label text-default-500">{unit}</span>}
-    {selectedOption && <span className="cap-number-label text-default-500">{selectedOption}</span>}
+    {unit && <span className="cap-number-label text-muted">{unit}</span>}
+    {selectedOption && <span className="cap-number-label text-muted">{selectedOption}</span>}
     </>}
-    {!descriptor.readable && state?.meta?.acknowledgement === 'sent' && <span className="text-[11px] text-default-500">{t('radio:capability.panel.sent')}</span>}
-  </span></Tooltip>;
+    {!descriptor.readable && state?.meta?.acknowledgement === 'sent' && <span className="text-[11px] text-muted">{t('radio:capability.panel.sent')}</span>}
+  </>, showInput, 'cap-item');
 }
