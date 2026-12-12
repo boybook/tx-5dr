@@ -84,6 +84,8 @@ interface LogbookViewerProps {
   operatorId: string;
   logBookId?: string;
   operatorCallsign?: string;
+  /** The operator's grid; the globe's station point when nothing else gives one. */
+  operatorGrid?: string;
 }
 
 interface QSOFilters {
@@ -169,7 +171,7 @@ function selectedFilterKey(keys: Selection): string | undefined {
   return key === undefined || key === FILTER_ALL_KEY ? undefined : String(key);
 }
 
-const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, operatorCallsign }) => {
+const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, operatorCallsign, operatorGrid }) => {
   const { t } = useTranslation('logbook');
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const importFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -2466,6 +2468,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             active={drawingActive}
             onOpenLiveMap={() => openLiveMapWindow({ operatorId: operatorId || undefined })}
             logBookId={effectiveLogBookId}
+            operatorGrid={operatorGrid}
             qsos={qsos}
             loading={loading}
             bandFilter={filters.band}

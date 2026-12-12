@@ -159,47 +159,52 @@ function buildHighlightedRemoteRing(lat: number, lng: number, rgb?: string): Glo
   };
 }
 
-export function buildPagedQSOGlobeModel(qsos: QSORecord[], stationInfo?: StationInfo | null): RecentQSOGlobeModel {
-  const validMyGridRecord = qsos.find((qso) => typeof qso.myGrid === 'string' && !!gridToCoordinates(qso.myGrid));
-  const homeCoords = validMyGridRecord?.myGrid ? gridToCoordinates(validMyGridRecord.myGrid) : null;
-  const fallbackStationCoords = stationInfo?.qth?.latitude != null && stationInfo?.qth?.longitude != null
-    ? { lat: stationInfo.qth.latitude, lon: stationInfo.qth.longitude }
-    : null;
-  const fallbackStationGridCoords = stationInfo?.qth?.grid ? gridToCoordinates(stationInfo.qth.grid) : null;
-  const homePoint = homeCoords && validMyGridRecord?.myGrid
-    ? {
-      lat: homeCoords.lat,
-      lng: homeCoords.lon,
-      size: 0.75,
-      color: HOME_POINT_COLOR,
-      grid: validMyGridRecord.myGrid,
-      count: 1,
-      callsigns: [],
-      isHome: true,
-    }
-    : fallbackStationCoords
-      ? {
-        lat: fallbackStationCoords.lat,
-        lng: fallbackStationCoords.lon,
-        size: 0.75,
-        color: HOME_POINT_COLOR,
-        grid: stationInfo?.qth?.grid || '',
-        count: 1,
-        callsigns: [],
-        isHome: true,
-      }
-      : fallbackStationGridCoords && stationInfo?.qth?.grid
-        ? {
-          lat: fallbackStationGridCoords.lat,
-          lng: fallbackStationGridCoords.lon,
-          size: 0.75,
-          color: HOME_POINT_COLOR,
-          grid: stationInfo.qth.grid,
-          count: 1,
-          callsigns: [],
-          isHome: true,
-        }
-        : null;
+/**
+ * The station point, from the first source that gives a position: the "my
+ * grid" of a record on the page, the station's coordinates, the station's
+ * grid, and last the operator's grid. A logbook page without any of the first
+ * three (imported or hand-entered records, no station location) still has the
+ * grid the operator transmits from.
+ */
+function resolveHomePoint(
+  qsos: QSORecord[],
+  stationInfo?: StationInfo | null,
+  operatorGrid?: string | null,
+): GlobeStationPoint | null {
+  const point = (lat: number, lng: number, grid: string): GlobeStationPoint => ({
+    lat,
+    lng,
+    size: 0.75,
+    color: HOME_POINT_COLOR,
+    grid,
+    count: 1,
+    callsigns: [],
+    isHome: true,
+  });
+
+  const recordGrid = qsos.find((qso) => typeof qso.myGrid === 'string' && !!gridToCoordinates(qso.myGrid))?.myGrid;
+  const recordCoords = recordGrid ? gridToCoordinates(recordGrid) : null;
+  if (recordGrid && recordCoords) return point(recordCoords.lat, recordCoords.lon, recordGrid);
+
+  const qth = stationInfo?.qth;
+  if (qth?.latitude != null && qth?.longitude != null) return point(qth.latitude, qth.longitude, qth.grid || '');
+
+  const stationGridCoords = qth?.grid ? gridToCoordinates(qth.grid) : null;
+  if (qth?.grid && stationGridCoords) return point(stationGridCoords.lat, stationGridCoords.lon, qth.grid);
+
+  const ownGrid = operatorGrid?.trim().toUpperCase();
+  const ownGridCoords = ownGrid ? gridToCoordinates(ownGrid) : null;
+  if (ownGrid && ownGridCoords) return point(ownGridCoords.lat, ownGridCoords.lon, ownGrid);
+
+  return null;
+}
+
+export function buildPagedQSOGlobeModel(
+  qsos: QSORecord[],
+  stationInfo?: StationInfo | null,
+  operatorGrid?: string | null,
+): RecentQSOGlobeModel {
+  const homePoint = resolveHomePoint(qsos, stationInfo, operatorGrid);
 
   const pointMap = new Map<string, GlobeStationPoint>();
   const arcs: GlobeArc[] = [];

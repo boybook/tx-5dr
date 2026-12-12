@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ListBox, Popover, Select, Spinner, Tooltip } from '@heroui/react';
 import type { LogBookWorkedGridItem, OperatorStatus, QSORecord, StationInfo } from '@tx5dr/contracts';
-import { api, ApiError, getBandFromFrequency } from '@tx5dr/core';
+import { api, ApiError, getBandFromFrequency, gridToCoordinates } from '@tx5dr/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faCommentDots, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import Globe, { type GlobeMethods } from 'react-globe.gl';
@@ -295,6 +295,11 @@ export interface RecentQSOGlobeCardProps {
   desktopLeftOverlay?: React.ReactNode;
   desktopRightOverlay?: React.ReactNode;
   operators?: OperatorStatus[];
+  /**
+   * The logbook operator's grid: the station point when neither the records on
+   * the page nor the station information give a position.
+   */
+  operatorGrid?: string;
   /** PSK Reporter reports of other stations hearing this logbook's operator. */
   reception?: ReceptionView | null;
   /** Whether the viewer may turn reception feedback on (administrators only). */
@@ -345,6 +350,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   desktopLeftOverlay,
   desktopRightOverlay,
   operators: operatorsProp,
+  operatorGrid,
   reception = null,
   canEnableReception = false,
   liveDecodes = null,
@@ -406,10 +412,18 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const viewportHeight = useViewportHeightValue();
 
 
-  const globeModel = useMemo(() => buildPagedQSOGlobeModel(qsos, stationInfo), [qsos, stationInfo]);
   const operatorsCtx = useContext(OperatorsContext);
   // The logbook page shows history only; what is on air now is the live map's.
   const operators = isLive ? (operatorsProp ?? operatorsCtx?.operators ?? EMPTY_OPERATORS) : EMPTY_OPERATORS;
+  // Without a station location the station point falls back to an operator's
+  // grid: on the live map the first operator in the lens that has one.
+  const homeOperatorGrid = isLive
+    ? operators.find(op => gridToCoordinates(op.context?.myGrid?.trim() ?? ''))?.context.myGrid
+    : operatorGrid;
+  const globeModel = useMemo(
+    () => buildPagedQSOGlobeModel(qsos, stationInfo, homeOperatorGrid),
+    [qsos, stationInfo, homeOperatorGrid],
+  );
   // The slot on the air, to tell each operator's transmit slots from its
   // receive slots. It comes from the station, timed by its calibrated clock
   // (the operator cards use the same), never from this computer's clock.

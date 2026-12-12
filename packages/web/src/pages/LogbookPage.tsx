@@ -35,6 +35,7 @@ const LogbookContent: React.FC = () => {
   const [logBookId, setLogBookId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [operatorCallsign, setOperatorCallsign] = useState<string>('');
+  const [operatorGrid, setOperatorGrid] = useState<string>('');
 
   useEffect(() => {
     // 独立页面中的裸 fetch/WS helper 仍从 localStorage 读取 JWT。
@@ -62,6 +63,7 @@ const LogbookContent: React.FC = () => {
           const detail = await api.getOperator(opId);
           // 使用 myCallsign 而不是 context.myCall
           setOperatorCallsign(detail.data?.myCallsign || opId);
+          setOperatorGrid(detail.data?.myGrid || '');
         } else {
           setOperatorCallsign(logId);
         }
@@ -180,6 +182,7 @@ const LogbookContent: React.FC = () => {
           operatorId={operatorId}
           logBookId={logBookId}
           operatorCallsign={operatorCallsign}
+          operatorGrid={operatorGrid}
         />
       </div>
     </div>
