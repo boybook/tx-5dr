@@ -105,6 +105,13 @@
     "category": "backend"
   },
   {
+    "name": "@boybook/ft8rs-node",
+    "version": "0.1.1",
+    "license": "GPL-3.0-only",
+    "url": "https://github.com/boybook/ft8rs/tree/main/crates/ft8rs-node",
+    "category": "backend"
+  },
+  {
     "name": "hamlib",
     "version": "0.7.9",
     "license": "LGPL-2.1",
@@ -158,6 +165,13 @@
     "version": "—",
     "license": "GPL-3.0",
     "url": "https://wsjt.sourceforge.io/wsjtx.html",
+    "category": "protocol"
+  },
+  {
+    "name": "ft8rs",
+    "version": "0.1.0",
+    "license": "GPL-3.0-only",
+    "url": "https://github.com/tallcode/ft8rs",
     "category": "protocol"
   },
   {
