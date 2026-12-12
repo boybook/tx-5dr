@@ -232,6 +232,84 @@ async function smokeClientTools(appRoot, nodeBin) {
 }
 
 /**
+ * Starts the packaged client-tools proxy as the Android app does
+ * (tx5dr-android-bridge RuntimeProcessSupport.kt): cwd = app root, a relative
+ * `packages/client-tools/src/proxy.js` path, a minimal environment without
+ * NODE_PATH, STATIC_DIR = the packaged web bundle and TARGET = the running
+ * packaged server. Checks the ready file, the web index, an /api request and
+ * a /api/ws WebSocket upgrade through the proxy.
+ */
+async function smokeClientToolsProxy(appRoot, nodeBin, serverPort) {
+  const webDir = bundleManifest?.webDir || 'packages/web/dist';
+  const staticDir = path.join(appRoot, ...webDir.split('/'));
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'tx5dr-client-tools-smoke-'));
+  const readyFile = path.join(temporary, 'client-tools-ready.json');
+  const proxyPort = await allocateLoopbackPort();
+  let output = '';
+  const child = spawn(nodeBin, ['packages/client-tools/src/proxy.js'], {
+    cwd: appRoot,
+    env: {
+      PATH: process.env.PATH || '/usr/bin:/bin',
+      HOME: temporary,
+      NODE_ENV: 'production',
+      PORT: String(proxyPort),
+      HOST: '127.0.0.1',
+      TARGET: `http://127.0.0.1:${serverPort}`,
+      STATIC_DIR: staticDir,
+      TX5DR_PORT_SCAN_STEPS: '0',
+      TX5DR_CLIENT_TOOLS_READY_FILE: readyFile,
+      TX5DR_CLIENT_TOOLS_LOG_FILE: path.join(temporary, 'client-tools.log'),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const exited = once(child, 'exit');
+  child.stdout.on('data', (data) => { output = (output + data).slice(-8000); });
+  child.stderr.on('data', (data) => { output = (output + data).slice(-8000); });
+  try {
+    let ready = null;
+    for (let i = 0; i < 40 && !ready; i += 1) {
+      if (child.exitCode !== null) throw new Error(`Packaged client-tools proxy exited: ${child.exitCode}\n${output}`);
+      try {
+        const state = JSON.parse(await fs.readFile(readyFile, 'utf8'));
+        if (state.httpOk || state.error) ready = state;
+      } catch { /* starting */ }
+      if (!ready) await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    if (!ready) throw new Error(`Packaged client-tools proxy wrote no ready file\n${output}`);
+    if (!ready.httpOk || ready.httpPort !== proxyPort) {
+      throw new Error(`Packaged client-tools proxy not ready: ${JSON.stringify(ready)}\n${output}`);
+    }
+    if (!ready.staticDirExists) throw new Error(`Packaged client-tools STATIC_DIR missing: ${staticDir}`);
+
+    const base = `http://127.0.0.1:${proxyPort}`;
+    const index = await fetch(`${base}/`, { signal: AbortSignal.timeout(5000) });
+    const indexHtml = await index.text();
+    if (!index.ok || !indexHtml.toLowerCase().includes('<html')) {
+      throw new Error(`Packaged client-tools did not serve the web index: ${index.status}`);
+    }
+    const hello = await fetch(`${base}/api/hello`, { signal: AbortSignal.timeout(5000) });
+    if (!hello.ok) throw new Error(`Packaged client-tools /api proxy failed: ${hello.status} ${await hello.text()}`);
+
+    if (typeof WebSocket === 'function') {
+      await new Promise((resolve, reject) => {
+        const socket = new WebSocket(`ws://127.0.0.1:${proxyPort}/api/ws`);
+        const timer = setTimeout(() => { socket.close(); reject(new Error('Packaged client-tools /api/ws upgrade timed out')); }, 5000);
+        socket.addEventListener('open', () => { clearTimeout(timer); socket.close(); resolve(); });
+        socket.addEventListener('error', () => { clearTimeout(timer); reject(new Error(`Packaged client-tools /api/ws upgrade failed\n${output}`)); });
+      });
+    }
+    process.stdout.write(`Packaged client-tools proxy verified: web index, /api and /api/ws via ${webDir}\n`);
+  } finally {
+    child.kill('SIGTERM');
+    let timer;
+    await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 5000); })]);
+    clearTimeout(timer);
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await fs.rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
+  }
+}
+
+/**
  * Loads the bundled `tx5dr update` script (linux/tx5dr-cli.sh) without touching
  * the network: an unknown option is rejected only after every import resolved.
  */
@@ -392,6 +470,12 @@ try {
       }
 
       process.stdout.write(`Packaged builtin plugins (${pluginsList.length}) & UI static assets verified\n`);
+    }
+
+    // Android starts client-tools itself; the Desktop App starts it through the
+    // supervisor, which smokeIsolatedSupervisor covers.
+    if (isBundledAppRoot && hasClientTools) {
+      await smokeClientToolsProxy(root, node, port);
     }
 
     const response = await fetch(`http://127.0.0.1:${port}/api/system/internal/prepare-shutdown`, {

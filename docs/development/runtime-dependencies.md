@@ -151,9 +151,12 @@ node scripts/stage-runtime-app.mjs --artifact <tauri|linux|android|docker> --out
   - For Linux, Android and Docker app roots (the extracted deb and Android
     archive in CI), it copies the app root into an isolated temp directory and
     runs the same checks, booting the server through `server-launcher.js` and
-    loading `update-cli.js` (and client-tools for Android) in place of the
-    desktop-supervisor check. The Docker image is checked by its builder stage
-    (native preflight from the staged tree) and by CI starting the image.
+    loading `update-cli.js` in place of the desktop-supervisor check. For
+    Android it also starts `packages/client-tools/src/proxy.js` the way the
+    Android app does (cwd = app root, no `NODE_PATH`, `STATIC_DIR` = the web
+    bundle) and checks the web index, `/api` and `/api/ws` through it. The
+    Docker image is checked by its builder stage (native preflight from the
+    staged tree) and by CI starting the image.
 - **Adding new modules, workers, or disk assets**:
   - Always declare new runtime dependencies in the owning workspace's
     `dependencies` (never rely on hoisted transitive packages).

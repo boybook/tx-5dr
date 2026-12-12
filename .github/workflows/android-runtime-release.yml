@@ -47,8 +47,7 @@ jobs:
             libasound2-dev libpulse-dev \
             libhamlib-dev libhamlib4 \
             libopus-dev libfftw3-dev libudev-dev libusb-1.0-0-dev \
-            build-essential python3-dev pkg-config gfortran cmake ninja-build \
-            rsync
+            build-essential python3-dev pkg-config gfortran cmake ninja-build
 
       - name: Install dependencies
         shell: bash
@@ -115,8 +114,12 @@ jobs:
           EXTRACT_DIR=$(mktemp -d)
           trap 'rm -rf "$EXTRACT_DIR"' EXIT
           tar -xzf "$ARCHIVE" -C "$EXTRACT_DIR"
-          export NODE_PATH="$EXTRACT_DIR/node_modules"
+          # No NODE_PATH: the Android app sets none, and the smoke checks the
+          # archive from an isolated copy with its own module resolution.
           SOURCE_SHA="${{ inputs.source_ref }}" node scripts/smoke-packaged-server.mjs "$EXTRACT_DIR"
+          # Every ELF file must run on Debian 12 (glibc 2.36, GCC 12), the same
+          # baseline as the Linux server; the Android rootfs is Debian 13.
+          node scripts/check-linux-glibc.mjs "$EXTRACT_DIR"
 
       - name: Prepare release assets
         shell: bash
