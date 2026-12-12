@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Popover, Button, Chip, Separator, Tooltip } from '@heroui/react';
+import { Popover, Button, Chip, InputGroup, Separator, TextField, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLink, faCopy, faCheck, faHouseLaptop, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
 import { QRCodeSVG } from 'qrcode.react';
@@ -143,32 +143,36 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
                 {/* 地址列表 */}
                 <div className="space-y-1.5 mb-3">
                   {networkInfo.addresses.map((addr) => (
-                    <div key={addr.ip} className="flex items-center gap-1.5 bg-default rounded-md px-2 py-1.5">
-                      <code className="flex-1 text-xs text-foreground truncate">{addr.url}</code>
-                      <Tooltip delay={300}>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          isIconOnly
-                          className="min-w-6 w-6 h-6"
-                          onPress={() => handleCopy(addr.url)}
-                          aria-label={t('common:remoteAccess.copyLink')}
-                        >
-                          <FontAwesomeIcon
-                            icon={copiedUrl === addr.url ? faCheck : faCopy}
-                            className={copiedUrl === addr.url ? 'text-success text-xs' : 'text-muted/75 text-xs'}
-                          />
-                        </Button>
-                        <Tooltip.Content>{t('common:remoteAccess.copyLink')}</Tooltip.Content>
-                      </Tooltip>
-                    </div>
+                    <TextField key={addr.ip} isReadOnly value={addr.url} aria-label={addr.url}>
+                      <InputGroup variant="secondary" fullWidth>
+                        <InputGroup.Input className="font-mono text-xs" />
+                        <InputGroup.Suffix className="pr-1">
+                          <Tooltip delay={300}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              isIconOnly
+                              className="min-w-6 w-6 h-6"
+                              onPress={() => handleCopy(addr.url)}
+                              aria-label={t('common:remoteAccess.copyLink')}
+                            >
+                              <FontAwesomeIcon
+                                icon={copiedUrl === addr.url ? faCheck : faCopy}
+                                className={copiedUrl === addr.url ? 'text-success text-xs' : 'text-muted/75 text-xs'}
+                              />
+                            </Button>
+                            <Tooltip.Content>{t('common:remoteAccess.copyLink')}</Tooltip.Content>
+                          </Tooltip>
+                        </InputGroup.Suffix>
+                      </InputGroup>
+                    </TextField>
                   ))}
                 </div>
 
                 {/* QR 码 */}
                 {primaryUrl && (
                   <div className="flex flex-col items-center gap-1.5">
-                    <div className="bg-white p-2 rounded-md">
+                    <div className="bg-white p-2 rounded-xl">
                       <QRCodeSVG value={primaryUrl} size={120} />
                     </div>
                     <span className="text-xs text-muted/75">

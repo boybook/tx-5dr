@@ -119,15 +119,18 @@ export function TunerCapabilitySurface() {
     if (active || releasePending) wsClient.send(WSMessageType.STOP_TUNE_TONE, {});
     else wsClient.send(WSMessageType.START_TUNE_TONE, currentOperatorId ? { operatorId: currentOperatorId } : {});
   };
-  return <div className="radio-capability-controls w-64 max-w-[calc(100vw-3rem)] py-2 space-y-3">
+  const showSwitch = Boolean(switchDescriptor && switchState?.supported);
+  const showTune = Boolean(tuneDescriptor && tuneState?.supported);
+  return <div className="radio-capability-controls w-64 max-w-[calc(100vw-3rem)] space-y-3">
     <section className="space-y-2">
       <div className="text-sm font-medium">{t('radio:tuner.builtInTitle')}</div>
-      <p className="text-xs text-muted">{t('radio:tuner.builtInDescription')}</p>
-      <div className="cap-item">
+      <p className="text-xs text-muted">
+        {showSwitch || showTune ? t('radio:tuner.builtInDescription') : t('radio:tuner.builtInUnsupported')}
+      </p>
+      {(showSwitch || showTune) && <div className="cap-item">
         {switchDescriptor && switchState?.supported && <CapabilityControl descriptor={switchDescriptor} state={switchState} />}
         {tuneDescriptor && tuneState?.supported && <CapabilityControl descriptor={tuneDescriptor} state={tuneState} />}
-      </div>
-      {!switchState?.supported && !tuneState?.supported && <p className="text-xs text-muted">{t('radio:tuner.builtInUnsupported')}</p>}
+      </div>}
     </section>
     <section className="space-y-2 border-t border-separator pt-3">
       <div className="text-sm font-medium">{t(text.title)}</div>

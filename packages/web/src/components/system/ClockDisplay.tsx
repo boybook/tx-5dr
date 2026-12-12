@@ -256,7 +256,7 @@ export const ClockDisplay: React.FC = () => {
             <div className="text-sm font-medium">{t('clock.title')}</div>
 
             {feedback && (
-              <div className={`text-xs px-2 py-1.5 rounded-md ${
+              <div className={`text-xs px-3 py-2 rounded-xl ${
                 feedback.type === 'success'
                   ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft/10 dark:text-success'
                   : 'bg-danger-soft text-danger-soft-foreground dark:bg-danger-soft/10 dark:text-danger'
@@ -288,20 +288,18 @@ export const ClockDisplay: React.FC = () => {
               )}
             </div>
 
-            <div className="rounded-lg border border-separator px-3 py-2">
-              <Switch
-                isSelected={autoApplyEnabled}
-                onChange={handleAutoApplyChange}
-                isDisabled={isLoadingDetail || isSaving || isMeasuring || isUpdatingAutoApply || !connectionState.isConnected}
-              >
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                  <Label className="text-xs font-medium">{t('clock.autoApplyNtp')}</Label>
-                </Switch.Content>
-              </Switch>
-            </div>
+            <Switch
+              isSelected={autoApplyEnabled}
+              onChange={handleAutoApplyChange}
+              isDisabled={isLoadingDetail || isSaving || isMeasuring || isUpdatingAutoApply || !connectionState.isConnected}
+            >
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+                <Label className="text-xs font-medium">{t('clock.autoApplyNtp')}</Label>
+              </Switch.Content>
+            </Switch>
 
             <div className="flex gap-1.5">
               <Button

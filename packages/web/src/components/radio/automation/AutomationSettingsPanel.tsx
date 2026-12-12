@@ -11,6 +11,7 @@ import {
   Spinner,
   TextArea,
   TextField,
+  ToggleButton,
   Tooltip,
 } from '@heroui/react';
 import { useConnection, useOperators } from '../../../store/radioStore';
@@ -158,7 +159,7 @@ function AutomationSettingsPanelSkeleton({
   return (
     <div className={`${className} max-w-full min-w-0 space-y-1.5 ${paddingClassName}`}>
       <div className="h-2 w-16 animate-pulse rounded-full bg-default-hover/80" />
-      <div className="h-8 w-full animate-pulse rounded-md bg-default/90" />
+      <div className="h-8 w-full animate-pulse rounded-xl bg-default/90" />
     </div>
   );
 }
@@ -502,7 +503,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
   return (
     <div className={`${className} max-w-full min-w-0 space-y-2.5 ${paddingClassName}`}>
       {error && (
-        <div className="rounded-md border border-danger/30 bg-danger-soft px-2.5 py-2 text-[11px] leading-5 text-danger-soft-foreground">
+        <div className="rounded-xl border border-danger/30 bg-danger-soft px-2.5 py-2 text-[11px] leading-5 text-danger-soft-foreground">
           {error}
         </div>
       )}
@@ -561,7 +562,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
           </div>
 
           {isPluginPaused && (
-            <div className="rounded-md border border-warning/70 bg-warning-soft/70 px-2.5 py-1.5 text-[11px] leading-4 text-warning-soft-foreground dark:border-warning/40 dark:bg-warning/10 dark:text-warning">
+            <div className="rounded-xl border border-warning/70 bg-warning-soft/70 px-2.5 py-1.5 text-[11px] leading-4 text-warning-soft-foreground dark:border-warning/40 dark:bg-warning/10 dark:text-warning">
               {t('automation.pluginPausedHint', 'Automation is paused for this operator.')}
             </div>
           )}
@@ -627,17 +628,15 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                 if (descriptor.type === 'boolean') {
                   const isEnabled = currentValue === true;
                   return (
-                    <Button
+                    <ToggleButton
                       key={fieldId}
                       size="sm"
-                      variant="ghost"
-                      className={`h-8 w-full min-w-0 justify-between rounded-md border border-border/70 px-2.5 ${
-                        isEnabled ? 'bg-accent-soft text-accent-soft-foreground' : 'bg-surface text-foreground'
-                      }`}
+                      fullWidth
+                      className="h-8 min-w-0 justify-between px-3"
+                      isSelected={isEnabled}
                       isDisabled={savingSettingKey === fieldId}
-                      isPending={visibleSavingSettingKey === fieldId}
-                      onPress={() => {
-                        void handleBooleanToggle(plugin, entry.settingKey, !isEnabled);
+                      onChange={(selected) => {
+                        void handleBooleanToggle(plugin, entry.settingKey, selected);
                       }}
                     >
                       {renderQuickLabel('flex-1 text-xs')}
@@ -649,7 +648,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                           />
                         )}
                       </span>
-                    </Button>
+                    </ToggleButton>
                   );
                 }
 
@@ -659,7 +658,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
+                      className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                     >
                       <div className="mb-1">{renderQuickLabel()}</div>
                       <Select
@@ -673,7 +672,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                           void handleImmediateValueChange(plugin, entry.settingKey, String(key));
                         }}
                       >
-                        <Select.Trigger className="min-h-8 h-8 px-2 rounded-md">
+                        <Select.Trigger className="min-h-8 h-8 px-2">
                           <Select.Value className="text-xs" />
                           <Select.Indicator />
                         </Select.Trigger>
@@ -706,7 +705,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                     return (
                       <div
                         key={fieldId}
-                        className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
+                        className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                       >
                         <div className="mb-1 flex items-center justify-between gap-2">
                           {renderQuickLabel()}
@@ -714,7 +713,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                              className="h-6 min-w-0 px-2 text-[11px]"
                               isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
                               isPending={visibleSavingSettingKey === fieldId}
                               onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
@@ -738,7 +737,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                             );
                           }}
                         >
-                          <Select.Trigger className="min-h-8 px-2 rounded-md">
+                          <Select.Trigger className="min-h-8 px-2">
                             <Select.Value className="whitespace-normal text-xs" />
                             <Select.Indicator />
                           </Select.Trigger>
@@ -769,7 +768,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
+                      className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         {renderQuickLabel()}
@@ -777,7 +776,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                           <Button
                             size="sm"
                             variant="secondary"
-                            className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                            className="h-6 min-w-0 px-2 text-[11px]"
                             isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
                             isPending={visibleSavingSettingKey === fieldId}
                             onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
@@ -797,7 +796,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                         {/* Two to six lines, growing with the text where the browser supports field sizing. */}
                         <TextArea
                           rows={2}
-                          className="text-xs leading-5 rounded-md px-2 py-1 shadow-none resize-none [field-sizing:content] min-h-[3.25rem] max-h-[8.25rem]"
+                          className="text-xs leading-5 px-2 py-1 shadow-none resize-none [field-sizing:content] min-h-[3.25rem] max-h-[8.25rem]"
                         />
                         {validationMessage && <FieldError className="text-[11px]">{validationMessage}</FieldError>}
                       </TextField>
@@ -813,7 +812,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                           <Button
                             size="sm"
                             variant="secondary"
-                            className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                            className="h-6 min-w-0 px-2 text-[11px]"
                             isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
                             isPending={visibleSavingSettingKey === fieldId}
                             onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
@@ -839,7 +838,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                   return (
                     <div
                       key={fieldId}
-                      className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
+                      className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         {renderQuickLabel()}
@@ -847,7 +846,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                           <Button
                             size="sm"
                             variant="secondary"
-                            className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                            className="h-6 min-w-0 px-2 text-[11px]"
                             isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
                             isPending={visibleSavingSettingKey === fieldId}
                             onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
@@ -873,7 +872,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                         <Input
                           min={descriptor.min}
                           max={descriptor.max}
-                          className="text-xs min-h-8 h-8 rounded-md px-2 shadow-none"
+                          className="text-xs min-h-8 h-8 px-2 shadow-none"
                         />
                       </TextField>
                     </div>
@@ -883,7 +882,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                 return (
                   <div
                     key={fieldId}
-                    className="rounded-md border border-border/70 bg-surface px-2.5 py-2"
+                    className="rounded-xl border border-border/70 bg-surface px-3 py-2"
                   >
                     <div className="mb-1 flex items-center justify-between gap-2">
                       {renderQuickLabel()}
@@ -891,7 +890,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                         <Button
                           size="sm"
                           variant="secondary"
-                          className="h-6 min-w-0 rounded-md px-2 text-[11px]"
+                          className="h-6 min-w-0 px-2 text-[11px]"
                           isDisabled={Boolean(validationIssue) || savingSettingKey === fieldId}
                           isPending={visibleSavingSettingKey === fieldId}
                           onPress={() => void handleSaveDraftSetting(plugin, entry.settingKey)}
@@ -908,7 +907,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                       onChange={(value) => handleSettingDraftChange(plugin.name, entry.settingKey, value)}
                       isInvalid={Boolean(validationIssue)}
                     >
-                      <Input className="text-xs min-h-8 h-8 rounded-md px-2 shadow-none" />
+                      <Input className="text-xs min-h-8 h-8 px-2 shadow-none" />
                       {validationMessage && <FieldError className="text-[11px]">{validationMessage}</FieldError>}
                     </TextField>
                   </div>
@@ -947,7 +946,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
                     key={actionKey}
                     size="sm"
                     variant="tertiary"
-                    className="h-8 w-full min-w-0 justify-start rounded-md px-2.5 text-xs"
+                    className="h-8 w-full min-w-0 justify-start px-3 text-xs"
                     isPending={visibleRunningButtonKey === actionKey}
                     isDisabled={isPluginPaused}
                     onPress={() => void handleButtonAction(plugin, action)}
@@ -975,7 +974,7 @@ const AutomationUsageHint: React.FC<{
   const explanation = usePluginUsageExplanation(plugin, usage, strategyName);
   if (!explanation) return null;
   return (
-    <div className={`rounded-md px-2.5 py-1.5 text-[11px] leading-4 ${
+    <div className={`rounded-xl px-3 py-2 text-[11px] leading-4 ${
       usage.state === 'blocked'
         ? 'bg-danger-soft/70 text-danger-soft-foreground'
         : 'bg-warning-soft/70 text-warning-soft-foreground'
@@ -1008,7 +1007,7 @@ const AvailableAutomationPlugins: React.FC<{ plugins: PluginStatus[] }> = ({ plu
       <Disclosure.Content>
         <ul className="space-y-1 pt-1">
           {plugins.map((plugin) => (
-            <li key={plugin.name} className="flex items-start gap-2 rounded-md bg-surface-secondary px-2.5 py-1.5">
+            <li key={plugin.name} className="flex items-start gap-2 rounded-xl bg-surface-secondary px-3 py-2">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-medium text-foreground">{resolvePluginName(plugin.name, plugin.name)}</div>
                 <div className="line-clamp-2 text-[11px] leading-4 text-muted">

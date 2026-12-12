@@ -32,6 +32,15 @@
   --tooltip-delay: 300ms;
 }
 
+/*
+ * Radio and checkbox groups put mt-4 on every item to clear the group's Label.
+ * A group labelled only by aria-label has no Label above its first item.
+ */
+.radio-group[data-orientation="vertical"] > [data-slot="radio"]:first-child,
+.checkbox-group > [data-slot="checkbox"]:first-child {
+  margin-top: 0;
+}
+
 /* A tab is width: 100% of a max-content list, which would let an icon + label wrap. */
 .tabs__tab {
   white-space: nowrap;

@@ -883,16 +883,13 @@ export function TokenManagement() {
               <Input placeholder={t('auth:token.createModal.labelPlaceholder')} />
             </TextField>
             {/* 角色 */}
-            <div>
-              <p className="text-sm font-medium">{t('auth:token.createModal.roleLabel')}</p>
-              <p className="text-xs text-muted/75 mb-2">{t('auth:token.createModal.roleDesc')}</p>
-              <div className="border border-border rounded-lg p-3">
-                <RadioGroup
-                  aria-label={t('auth:token.createModal.roleLabel')}
+            <RadioGroup
                   value={newRole}
                   onChange={(v) => setNewRole(v as UserRole)}
                   isDisabled={!!editingToken?.system}
                 >
+                  <Label>{t('auth:token.createModal.roleLabel')}</Label>
+                  <Description>{t('auth:token.createModal.roleDesc')}</Description>
                   {([
                     [UserRole.VIEWER, t('auth:token.createModal.roleViewer'), t('auth:token.createModal.roleViewerDesc')],
                     [UserRole.OPERATOR, t('auth:token.createModal.roleOperator'), t('auth:token.createModal.roleOperatorDesc')],
@@ -908,21 +905,16 @@ export function TokenManagement() {
                       <Description>{description}</Description>
                     </Radio>
                   ))}
-                </RadioGroup>
-              </div>
-            </div>
+            </RadioGroup>
 
             {/* 授权操作员 */}
             {newRole !== UserRole.ADMIN && operators.length > 0 && (
-              <div>
-                <p className="text-sm font-medium">{t('auth:token.createModal.authorizedOperators')}</p>
-                <p className="text-xs text-muted/75 mb-2">{t('auth:token.createModal.authorizedOperatorsDesc')}</p>
-                <div className="border border-border rounded-lg p-3">
-                  <CheckboxGroup
-                    aria-label={t('auth:token.createModal.authorizedOperators')}
+              <CheckboxGroup
                     value={newOperatorIds}
                     onChange={setNewOperatorIds}
                   >
+                    <Label>{t('auth:token.createModal.authorizedOperators')}</Label>
+                    <Description>{t('auth:token.createModal.authorizedOperatorsDesc')}</Description>
                     {operators.map((op) => (
                       <Checkbox key={op.id} value={op.id}>
                         <Checkbox.Content className="text-sm">
@@ -933,30 +925,29 @@ export function TokenManagement() {
                         </Checkbox.Content>
                       </Checkbox>
                     ))}
-                  </CheckboxGroup>
-                </div>
-              </div>
+              </CheckboxGroup>
             )}
 
             <div>
-              <p className="text-sm font-medium">{t('auth:token.loginCredential.sectionTitle')}</p>
-              <p className="text-xs text-muted/75 mb-2">{t('auth:token.loginCredential.sectionDesc')}</p>
-              <div className="border border-border rounded-lg p-3 space-y-3">
-                <div className="rounded-lg bg-surface-secondary px-3 py-2 text-xs text-muted space-y-1">
-                  <p className="font-medium text-foreground">
+              <p className="text-sm font-medium text-foreground">{t('auth:token.loginCredential.sectionTitle')}</p>
+              <p className="text-xs text-muted mb-2">{t('auth:token.loginCredential.sectionDesc')}</p>
+              <Card variant="secondary">
+                <Card.Header>
+                  <Card.Title>
                     {t(`auth:token.loginCredential.status.${LOGIN_CREDENTIAL_STATUS_I18N_KEYS[loginCredentialUiState.kind]}.title`, {
                       username: editingToken?.loginCredential?.username ?? loginCredentialUsername.trim(),
                     })}
-                  </p>
-                  <p className="text-muted">
+                  </Card.Title>
+                  <Card.Description className="text-xs">
                     {t(`auth:token.loginCredential.status.${LOGIN_CREDENTIAL_STATUS_I18N_KEYS[loginCredentialUiState.kind]}.description`)}
-                  </p>
+                  </Card.Description>
                   {loginCredentialUiState.selfServiceAllowed && (
-                    <p className="text-muted">
+                    <Card.Description className="text-xs">
                       {t('auth:token.loginCredential.selfServicePermissionHint')}
-                    </p>
+                    </Card.Description>
                   )}
-                </div>
+                </Card.Header>
+                <Card.Content className="gap-3">
 
                 {!editingToken ? (
                   <>
@@ -1101,15 +1092,16 @@ export function TokenManagement() {
                     )}
                   </>
                 )}
-              </div>
+                </Card.Content>
+              </Card>
             </div>
 
             {/* 额外权限（仅 OPERATOR 角色显示） */}
             {newRole === UserRole.OPERATOR && (
               <div>
-                <p className="text-sm font-medium">{t('auth:permissions.title')}</p>
-                <p className="text-xs text-muted/75 mb-2">{t('auth:permissions.description')}</p>
-                <div className="border border-border rounded-lg p-3 space-y-3">
+                <p className="text-sm font-medium text-foreground">{t('auth:permissions.title')}</p>
+                <p className="text-xs text-muted mb-2">{t('auth:permissions.description')}</p>
+                <Card variant="secondary" className="gap-3">
                   {PERMISSION_GROUPS.map((group) => (
                     <div key={group.key}>
                       <p className="text-xs text-muted font-medium mb-1.5">{t(`auth:permissions.group.${group.key}`)}</p>
@@ -1269,7 +1261,7 @@ export function TokenManagement() {
                       </div>
                     </div>
                   ))}
-                </div>
+                </Card>
               </div>
             )}
 
@@ -1336,7 +1328,7 @@ export function TokenManagement() {
             {justCreatedTokenValue && (
               <>
                 <p className="text-sm text-muted">{t('auth:token.created.warning')}</p>
-                <div className="flex items-center gap-2 bg-default rounded-lg p-3">
+                <div className="flex items-center gap-2 bg-default rounded-field p-3">
                   <code className="flex-1 text-sm break-all">{justCreatedTokenValue}</code>
                   <Tooltip>
                     <Button
@@ -1398,7 +1390,7 @@ export function TokenManagement() {
                 <div className="bg-white p-4 rounded-xl shadow-xs">
                   <QRCodeSVG value={shareUrl} size={200} />
                 </div>
-                <div className="flex items-center gap-2 w-full bg-default rounded-lg px-3 py-2">
+                <div className="flex items-center gap-2 w-full bg-default rounded-field px-3 py-2">
                   <code className="flex-1 text-xs break-all text-muted">{shareUrl}</code>
                   <Tooltip>
                     <Button
