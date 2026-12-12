@@ -79,7 +79,10 @@ The desktop shell verifies the downloaded package (Minisign signature and signed
 bundle version) before anything is stopped. It offers automatic installation
 only for the package type that can replace the running installation (NSIS,
 macOS app, AppImage, from the Tauri bundle type); deb, rpm, MSI and portable
-installations get manual downloads. The desktop supervisor backs up station
+installations get manual downloads. Those packages replace the Electron
+(<= 1.0.2) desktop install through the package manager: the deb keeps the
+Electron package name `tx-5dr`, and the rpm (named `TX-5DR` by Tauri) declares
+`obsoletes: tx-5dr` in `tauri.conf.json`. The desktop supervisor backs up station
 config/data only after the embedded Server exits (`prepareForUpdateInstall`),
 and records a pending install marker before handing off to
 `tauri-plugin-updater`. If the platform installer then fails, the shell

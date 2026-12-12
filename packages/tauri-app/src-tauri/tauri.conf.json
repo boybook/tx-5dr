@@ -49,6 +49,9 @@
           "libgtk-3-0",
           "libayatana-appindicator3-1"
         ]
+      },
+      "rpm": {
+        "obsoletes": ["tx-5dr"]
       }
     }
   },
