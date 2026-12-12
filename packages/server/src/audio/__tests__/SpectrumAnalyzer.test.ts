@@ -187,6 +187,20 @@ describe('SpectrumAnalyzer', () => {
       expect(flatDb[peakIndex]).toBeGreaterThan(flatDb[skirtIndex] + 10);
     });
 
+    it('preserves most bins of an already level floor while correcting larger deviations', async () => {
+      let seed = 122;
+      const noise = Float32Array.from({ length: 8192 }, () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return (seed / 2 ** 32 - 0.5) * 0.05;
+      });
+      const config = { sampleRate: 6000, fftSize: 8192, windowFunction: 'blackmanHarris' as const };
+      const raw = decodeDbValues(await new SpectrumAnalyzer(config).analyze(noise));
+      const soft = decodeDbValues(await new SpectrumAnalyzer({ ...config, haloReduce: true }).analyze(noise));
+      const unchanged = soft.filter((db, i) => db === raw[i]).length;
+      expect(unchanged).toBeGreaterThan(raw.length / 2);
+      expect(unchanged).toBeLessThan(raw.length);
+    });
+
     it('IF baseline flatten flattens a colored (tilted) noise floor', async () => {
       const analyzerPlain = new SpectrumAnalyzer({
         sampleRate: 6000,

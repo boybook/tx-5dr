@@ -84,7 +84,6 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
   return (
     <section className="space-y-3 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
       <div>
-        <div className="text-xs font-medium text-foreground">{t('spectrum.analysisPreset')}</div>
         <div className="text-[11px] leading-tight text-muted/75">
           {t('spectrum.analysisPresetDescription')}
         </div>

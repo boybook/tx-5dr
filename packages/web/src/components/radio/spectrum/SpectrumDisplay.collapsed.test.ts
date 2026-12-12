@@ -126,12 +126,7 @@ describe('spectrum recovery state helpers', () => {
     const current = {
       mode: 'auto' as const,
       manual: { minDb: -35, maxDb: 10 },
-      auto: {
-        updateInterval: 10,
-        minPercentile: 15,
-        maxPercentile: 99,
-        rangeExpansionFactor: 4,
-      },
+      auto: { brightnessDb: 2, dynamicRangeDb: 52 },
     };
 
     expect(resolveAudioRangeSettingsForModeChange(current, 'manual', { min: -42.4, max: 9.6 })).toEqual({

@@ -36,7 +36,7 @@ export type SpectrumThemeId = typeof SPECTRUM_THEME_IDS[number];
 
 export const DEFAULT_SPECTRUM_THEME_ID: SpectrumThemeId = 'classic';
 
-const NEUTRAL_CURVE: SpectrumThemeCurve = { gamma: 1, contrast: 1, bias: 0 };
+export const NEUTRAL_CURVE: SpectrumThemeCurve = { gamma: 1, contrast: 1, bias: 0 };
 
 const safeCurve = (curve: SpectrumThemeCurve): SpectrumThemeCurve => ({
   gamma: clamp(curve.gamma, 0.2, 3),
@@ -487,17 +487,51 @@ export function getSafeSpectrumThemeCurve(id: unknown): SpectrumThemeCurve {
   return safeCurve(getSpectrumTheme(id).curve);
 }
 
-export function buildSpectrumThemeColorLut(id: unknown): Uint8Array {
-  const theme = getSpectrumTheme(id);
-  const sortedStops = [...theme.stops].sort((left, right) => left.at - right.at);
-  const lut = new Uint8Array(256 * 4);
+// At the default 42 dB span, quiet audio clusters near 24/255, noise peaks
+// near 72 and weak traces around 80–112. Spread the floor across dark shades
+// before the steeper rise for traces. Values are positions in the source palette.
+const AUDIO_LEVELS = [0, 24, 56, 72, 88, 112, 160, 208, 255] as const;
+type AudioCurve = readonly number[] & { length: typeof AUDIO_LEVELS.length };
+const TURBO_AUDIO: AudioCurve = [0, 1, 3, 6, 54, 101, 161, 211, 255];
+const AUDIO_CURVES: Record<SpectrumThemeId, AudioCurve> = {
+  classic:          [ 0, 32, 46,  53,  88,  99, 144, 200, 255],
+  'wsjtx-default':  [ 7, 16, 26,  38, 151, 170, 195, 228, 255],
+  'wsjtx-digipan':  [16, 36, 56,  69, 153, 173, 196, 228, 255],
+  'wsjtx-scope':    [ 6, 14, 22,  29,  87, 113, 156, 206, 255],
+  'wsjtx-sunburst': [18, 39, 58,  69, 174, 189, 205, 224, 255],
+  'openwebrx-turbo': TURBO_AUDIO,
+  'sdrpp-turbo': TURBO_AUDIO,
+  'spectrum-lab':   [ 3, 11, 20,  28, 146, 165, 192, 220, 255],
+  'gray-hot':       [ 4, 17, 30,  41, 155, 183, 212, 235, 255],
+  amber:            [ 0, 30, 58,  72, 162, 186, 210, 233, 255],
+  ice:              [ 0, 26, 52,  66, 153, 173, 205, 230, 255],
+};
 
+export function buildSpectrumThemeColorLut(id: unknown, audio = false): Uint8Array {
+  const { stops, id: themeId } = getSpectrumTheme(id);
+  const curve = audio ? AUDIO_CURVES[themeId] : null;
+  const lut = new Uint8Array(256 * 4);
+  // colorsToStops supplies ordered stops. Walk them once, including both endpoints.
+  let left = 0;
+  let segment = 0;
   for (let index = 0; index < 256; index += 1) {
-    const t = index / 255;
-    const leftStop = findLeftStop(sortedStops, t);
-    lut[index * 4] = leftStop.color[0];
-    lut[index * 4 + 1] = leftStop.color[1];
-    lut[index * 4 + 2] = leftStop.color[2];
+    let position = index;
+    if (curve) {
+      while (index > AUDIO_LEVELS[segment + 1]) segment++;
+      const start = AUDIO_LEVELS[segment];
+      const mix = (index - start) / (AUDIO_LEVELS[segment + 1] - start);
+      position = curve[segment] + mix * (curve[segment + 1] - curve[segment]);
+    }
+    const t = position / 255;
+    while (left + 2 < stops.length && stops[left + 1].at <= t) left++;
+    const a = stops[left];
+    const b = stops[left + 1];
+    const fraction = (t - a.at) / (b.at - a.at);
+    // Turbo starts at a visibly bright purple even at its lowest stop.
+    const gain = curve === TURBO_AUDIO ? Math.min(1, 0.27 + index / 120) : 1;
+    for (let channel = 0; channel < 3; channel++) {
+      lut[index * 4 + channel] = Math.round(gain * interpolateChannel(a.color[channel], b.color[channel], fraction));
+    }
     lut[index * 4 + 3] = 255;
   }
 
@@ -558,16 +592,6 @@ function sampleStopsForPreview(stops: readonly SpectrumThemeStop[], maxStops: nu
     sampled.push(stops[sourceIndex]);
   }
   return sampled;
-}
-
-function findLeftStop(stops: SpectrumThemeStop[], value: number): SpectrumThemeStop {
-  let current = stops[0];
-  for (const stop of stops) {
-    if (stop.at <= value) {
-      current = stop;
-    }
-  }
-  return current;
 }
 
 function interpolateChannel(left: number, right: number, factor: number): number {

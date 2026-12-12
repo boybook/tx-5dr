@@ -19,18 +19,13 @@ import {
   buildSpectrumThemeColorLut,
   DEFAULT_SPECTRUM_THEME_ID,
   getSafeSpectrumThemeCurve,
+  NEUTRAL_CURVE,
   type SpectrumThemeId,
 } from './spectrumThemes';
 import type { SpectrumViewportRuntime } from '../../../spectrum/SpectrumViewportRuntime';
+import { DEFAULT_AUTO_RANGE, SpectrumAutoRange, type AutoRangeSettings } from '../../../spectrum/SpectrumAutoRange';
 
 const logger = createLogger('WebGLWaterfall');
-
-export interface AutoRangeConfig {
-  updateInterval: number;      // 更新频率（帧数），默认10
-  minPercentile: number;        // 最小值百分位数（0-100），默认15
-  maxPercentile: number;        // 最大值百分位数（0-100），默认99
-  rangeExpansionFactor: number; // 范围扩展因子，默认4.0
-}
 
 export interface RxFrequency {
   operatorId: string;
@@ -147,7 +142,7 @@ interface WebGLWaterfallProps {
   minDb?: number;
   maxDb?: number;
   autoRange?: boolean;
-  autoRangeConfig?: AutoRangeConfig;
+  autoRangeConfig?: AutoRangeSettings;
   rxFrequencies?: RxFrequency[];
   txFrequencies?: TxFrequency[];
   txBandOverlays?: TxBandOverlay[];
@@ -200,8 +195,6 @@ interface WebGLWaterfallProps {
   markerOnly?: boolean;
   /** 纹理总行数，不足时底部用暗色填充，实现从顶部逐渐填充的效果 */
   totalRows?: number;
-  /** 当前是否处于发射状态，用于 TX/RX 自动范围分离 */
-  isTransmitting?: boolean;
   /** 瀑布图颜色和强度曲线主题 */
   themeId?: SpectrumThemeId;
   /**
@@ -411,6 +404,12 @@ export function getWaterfallCanvasPixelRatio(devicePixelRatio: number | null | u
   );
 }
 
+export function prependWaterfallRows<T>(history: T[], incoming: readonly T[], limit: number): void {
+  if (incoming.length === 1) history.unshift(incoming[0]);
+  else history.unshift(...incoming.slice().reverse());
+  if (history.length > limit) history.length = limit;
+}
+
 export function createWaterfallUploadBuffer(width: number, height: number): Uint8Array {
   return new Uint8Array(Math.max(0, width) * Math.max(0, height));
 }
@@ -468,13 +467,6 @@ interface HorizontalWheelFrequencyRuntime {
   onDragFrequencyPreview: ((frequency: number) => void) | undefined;
   onDragFrequencyChange: ((frequency: number) => void) | undefined;
   onDragFrequencyActiveChange: ((active: boolean) => void) | undefined;
-}
-
-export function ensureWaterfallScratchRow(current: Uint8Array | null, width: number): Uint8Array {
-  if (!current || current.length !== width) {
-    return new Uint8Array(Math.max(0, width));
-  }
-  return current;
 }
 
 export function getWaterfallFrequencyPositionPercent(
@@ -786,14 +778,11 @@ type WaterfallMarkerProps = React.HTMLAttributes<HTMLDivElement> & {
 };
 
 export interface WaterfallTextureMemoryRefs {
-  scratchRowRef: MutableRef<Uint8Array | null>;
-  lastDataLengthRef: MutableRef<number>;
   textureHeightRef: MutableRef<number>;
   rowCountRef: MutableRef<number>;
   headRowRef: MutableRef<number>;
-  uploadBufferRef?: MutableRef<Uint8Array | null>;
-  supplementScratchRowRef?: MutableRef<Uint8Array | null>;
-  supplementUploadBufferRef?: MutableRef<Uint8Array | null>;
+  uploadBufferRef: MutableRef<Uint8Array | null>;
+  supplementUploadBufferRef: MutableRef<Uint8Array | null>;
   textureAllocatedWidthRef?: MutableRef<number>;
   textureAllocatedHeightRef?: MutableRef<number>;
   supplementAllocatedWidthRef?: MutableRef<number>;
@@ -802,17 +791,8 @@ export interface WaterfallTextureMemoryRefs {
 }
 
 export function releaseWaterfallTextureMemoryRefs(refs: WaterfallTextureMemoryRefs): void {
-  refs.scratchRowRef.current = null;
-  if (refs.uploadBufferRef) {
-    refs.uploadBufferRef.current = null;
-  }
-  if (refs.supplementScratchRowRef) {
-    refs.supplementScratchRowRef.current = null;
-  }
-  if (refs.supplementUploadBufferRef) {
-    refs.supplementUploadBufferRef.current = null;
-  }
-  refs.lastDataLengthRef.current = 0;
+  refs.uploadBufferRef.current = null;
+  refs.supplementUploadBufferRef.current = null;
   refs.textureHeightRef.current = 1;
   refs.rowCountRef.current = 0;
   refs.headRowRef.current = 0;
@@ -932,12 +912,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   minDb = -35,
   maxDb = 10,
   autoRange = true,
-  autoRangeConfig = {
-    updateInterval: 10,
-    minPercentile: 15,
-    maxPercentile: 99,
-    rangeExpansionFactor: 4.0,
-  },
+  autoRangeConfig = DEFAULT_AUTO_RANGE,
   rxFrequencies = [],
   txFrequencies = [],
   txBandOverlays = [],
@@ -977,7 +952,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   markerAxis = null,
   markerOnly = false,
   totalRows,
-  isTransmitting = false,
   themeId = DEFAULT_SPECTRUM_THEME_ID,
   sharpPixels = false,
   showCycleMarkers = false,
@@ -1143,12 +1117,8 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   const positionBufferRef = useRef<WebGLBuffer | null>(null);
   const texCoordBufferRef = useRef<WebGLBuffer | null>(null);
   const colorMapTextureRef = useRef<WebGLTexture | null>(null);
-  const lastDataLengthRef = useRef<number>(0);
-  const rangeUpdateCounterRef = useRef<number>(0);
-  const cachedRangeRef = useRef<{min: number, max: number} | null>(null);
-  const scratchRowRef = useRef<Uint8Array | null>(null);
+  const autoRangeRef = useRef<SpectrumAutoRange | null>(null);
   const uploadBufferRef = useRef<Uint8Array | null>(null);
-  const supplementScratchRowRef = useRef<Uint8Array | null>(null);
   const supplementUploadBufferRef = useRef<Uint8Array | null>(null);
   // Rows render below an optional header surface; `height` stays the total.
   const rowsHeight = Math.max(1, height - Math.max(0, headerHeight));
@@ -1156,19 +1126,17 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   const heightRef = useRef(rowsHeight);
   useEffect(() => { heightRef.current = rowsHeight; }, [rowsHeight]);
   const minDbRef = useRef(minDb);
-  const maxDbRef = useRef(maxDb);
   const sharpPixelsRef = useRef(sharpPixels);
   useEffect(() => { minDbRef.current = minDb; }, [minDb]);
-  useEffect(() => { maxDbRef.current = maxDb; }, [maxDb]);
   useEffect(() => { sharpPixelsRef.current = sharpPixels; }, [sharpPixels]);
-  const actualRangeRef = useRef<{min: number, max: number} | null>(null);
-  const colorMapRef = useRef<Uint8Array>(buildSpectrumThemeColorLut(DEFAULT_SPECTRUM_THEME_ID));
-  const themeCurveRef = useRef(getSafeSpectrumThemeCurve(DEFAULT_SPECTRUM_THEME_ID));
-  // TX/RX 自动范围分离：多段冻结机制
-  // 每个冻结段记录一段历史行的行数和对应的范围
-  const frozenSegmentsRef = useRef<Array<{ rowCount: number; range: { min: number; max: number } }>>([]);
-  const activeRowCountRef = useRef<number>(0); // 当前状态已累积的行数
-  const prevTransmittingRef = useRef<boolean | undefined>(undefined);
+  // Audio calibration is baked into the LUT for both auto and manual mode.
+  const audioPalette = frequencyRangeMode === 'baseband';
+  const colorMap = useMemo(() => buildSpectrumThemeColorLut(themeId, audioPalette), [themeId, audioPalette]);
+  const themeCurve = useMemo(() => audioPalette ? NEUTRAL_CURVE : getSafeSpectrumThemeCurve(themeId), [audioPalette, themeId]);
+  const colorMapRef = useRef(colorMap);
+  const themeCurveRef = useRef(themeCurve);
+  colorMapRef.current = colorMap;
+  themeCurveRef.current = themeCurve;
   const displayRowsRef = useRef<ArrayLike<number>[]>([]);
   const displayRowTimestampsRef = useRef<number[]>([]);
   // Wide-envelope supplement rows parallel to displayRowsRef, kept at their
@@ -1191,8 +1159,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   const textureHeightLocationRef = useRef<WebGLUniformLocation | null>(null);
   const scrollRowsLocationRef = useRef<WebGLUniformLocation | null>(null);
   const resolutionLocationRef = useRef<WebGLUniformLocation | null>(null);
-  const minDbLocationRef = useRef<WebGLUniformLocation | null>(null);
-  const maxDbLocationRef = useRef<WebGLUniformLocation | null>(null);
   const axisTransitionActiveLocationRef = useRef<WebGLUniformLocation | null>(null);
   const axisTransitionProgressLocationRef = useRef<WebGLUniformLocation | null>(null);
   const currentAxisLocationRef = useRef<WebGLUniformLocation | null>(null);
@@ -1216,7 +1182,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   const textureHeightRef = useRef<number>(Math.max(totalRows ?? 0, 1));
   const renderRef = useRef<() => void>(() => {});
   const handleResizeRef = useRef<() => void>(() => {});
-  const rebuildTextureRef = useRef<(rows: ArrayLike<number>[], axis: SpectrumAxis | null) => void>(() => {});
+  const rebuildTextureRef = useRef<(axis: SpectrumAxis | null) => void>(() => {});
   const processRenderBatchRef = useRef<(batch: SpectrumRenderBatch | null) => void>(() => {});
   const axis = viewState.axis ?? markerAxis;
   const clearCommittedViewAxisOverride = useCallback(() => {
@@ -1433,92 +1399,10 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   }, [cycleSlotMs, renderCycleMarkers, showCycleMarkers]);
 
   const resetAutoRangeState = useCallback(() => {
-    rangeUpdateCounterRef.current = 0;
-    cachedRangeRef.current = null;
-    actualRangeRef.current = null;
-    frozenSegmentsRef.current = [];
-    activeRowCountRef.current = 0;
+    if (!autoRangeRef.current) return;
+    autoRangeRef.current = null;
     onActualRangeChange?.(null);
   }, [onActualRangeChange]);
-
-  // 优化后的数据范围计算 - 使用采样和缓存
-  // 当存在冻结段时，只从活跃行（当前状态）采样
-  const calculateDataRange = useCallback((spectrumData: ArrayLike<number>[]) => {
-    const calculateInternal = () => {
-    if (spectrumData.length === 0) return { min: minDb, max: maxDb };
-
-    // 每N帧更新一次范围，减少计算频率
-    rangeUpdateCounterRef.current++;
-    if (rangeUpdateCounterRef.current % autoRangeConfig.updateInterval !== 0 && cachedRangeRef.current) {
-      return cachedRangeRef.current;
-    }
-
-    let min = Infinity;
-    let max = -Infinity;
-    const values: number[] = [];
-
-    // 确定采样范围：如果存在冻结段且活跃行数足够，只采样活跃行
-    const activeRows = activeRowCountRef.current;
-    const sampleEndRow = (frozenSegmentsRef.current.length > 0 && activeRows > 0 && activeRows < spectrumData.length)
-      ? activeRows
-      : spectrumData.length;
-
-    // 采样策略：对于大数据集，只采样部分数据
-    const sampleRate = sampleEndRow > 50 ? 2 : 1;
-    const maxSamples = 5000; // 最多采样5000个点
-    let sampleCount = 0;
-
-    for (let i = 0; i < sampleEndRow && sampleCount < maxSamples; i += sampleRate) {
-      const row = spectrumData[i];
-      const rowSampleRate = row.length > 100 ? Math.ceil(row.length / 100) : 1;
-
-      for (let j = 0; j < row.length; j += rowSampleRate) {
-        const value = row[j];
-        if (isFinite(value)) {
-          min = Math.min(min, value);
-          max = Math.max(max, value);
-          values.push(value);
-          sampleCount++;
-        }
-      }
-    }
-
-    // 如果没有有效数据，使用默认范围
-    if (!isFinite(min) || !isFinite(max)) {
-      return { min: minDb, max: maxDb };
-    }
-
-    // 快速百分位数计算（使用部分排序）
-    values.sort((a, b) => a - b);
-    const pMin = values[Math.floor(values.length * (autoRangeConfig.minPercentile / 100))];
-    const p25 = values[Math.floor(values.length * 0.25)];
-    const median = values[Math.floor(values.length * 0.5)];
-    const p75 = values[Math.floor(values.length * 0.75)];
-    const pMax = values[Math.floor(values.length * (autoRangeConfig.maxPercentile / 100))];
-
-    // 使用优化的动态范围策略
-    const medianRange = p75 - p25;
-    const dynamicMin = Math.max(pMin, median - medianRange);
-    const dynamicMax = Math.max(pMax, median + medianRange * autoRangeConfig.rangeExpansionFactor);
-
-    const result = {
-      min: dynamicMin,
-      max: dynamicMax
-    };
-
-    // 缓存结果
-    cachedRangeRef.current = result;
-
-    return result;
-    };
-
-    return calculateInternal();
-  }, [minDb, maxDb, autoRangeConfig]);
-
-  const colorMap = useMemo(() => buildSpectrumThemeColorLut(themeId), [themeId]);
-  const themeCurve = useMemo(() => getSafeSpectrumThemeCurve(themeId), [themeId]);
-  colorMapRef.current = colorMap;
-  themeCurveRef.current = themeCurve;
 
   // 顶点着色器源码
   const vertexShaderSource = `
@@ -1544,9 +1428,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     uniform sampler2D u_transitionTexture;
     uniform sampler2D u_colorMap;
     uniform sampler2D u_supplementTexture;
-    uniform float u_minDb;
-    uniform float u_maxDb;
-    uniform bool u_useFloatTexture;
     uniform float u_headRow;
     uniform float u_textureHeight;
     uniform float u_scrollRows;
@@ -1644,24 +1525,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
         value = mix(previousValue, value, clamp(u_axisTransitionProgress, 0.0, 1.0));
       }
 
-      float normalized;
-      
-      if (u_useFloatTexture) {
-        // 对于Float纹理，直接归一化dB值
-        float range = u_maxDb - u_minDb;
-        if (range > 0.0) {
-          normalized = (value - u_minDb) / range;
-        } else {
-          normalized = 0.5;
-        }
-      } else {
-        // 对于UNSIGNED_BYTE纹理，值已经归一化了
-        normalized = value;
-      }
-      
-      // 确保值在有效范围内
-      normalized = clamp(normalized, 0.0, 1.0);
-      
+      float normalized = clamp(value, 0.0, 1.0);
       // Apply the selected theme tone curve without touching the source spectrum data.
       normalized = clamp((normalized - 0.5) * max(u_themeContrast, 0.01) + 0.5 + u_themeBias, 0.0, 1.0);
       normalized = pow(normalized, max(u_themeGamma, 0.01));
@@ -1891,15 +1755,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       resolutionLocationRef.current = gl.getUniformLocation(program, 'u_resolution');
       gl.uniform2f(resolutionLocationRef.current, canvas.width, canvas.height);
 
-      minDbLocationRef.current = gl.getUniformLocation(program, 'u_minDb');
-      gl.uniform1f(minDbLocationRef.current, minDbRef.current);
-
-      maxDbLocationRef.current = gl.getUniformLocation(program, 'u_maxDb');
-      gl.uniform1f(maxDbLocationRef.current, maxDbRef.current);
-
-      const useFloatTextureLocation = gl.getUniformLocation(program, 'u_useFloatTexture');
-      gl.uniform1i(useFloatTextureLocation, 0);
-
       headRowLocationRef.current = gl.getUniformLocation(program, 'u_headRow');
       textureHeightLocationRef.current = gl.getUniformLocation(program, 'u_textureHeight');
       scrollRowsLocationRef.current = gl.getUniformLocation(program, 'u_scrollRows');
@@ -2047,27 +1902,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     setViewState(nextViewState);
   }, []);
 
-  const updateActualRangeState = useCallback((range: { min: number; max: number } | null) => {
-    if (range === null) {
-      if (actualRangeRef.current !== null) {
-        actualRangeRef.current = null;
-        onActualRangeChange?.(null);
-      }
-      return;
-    }
-
-    if (
-      actualRangeRef.current
-      && Math.abs(actualRangeRef.current.min - range.min) <= 0.5
-      && Math.abs(actualRangeRef.current.max - range.max) <= 0.5
-    ) {
-      return;
-    }
-
-    actualRangeRef.current = range;
-    onActualRangeChange?.(range);
-  }, [onActualRangeChange]);
-
   const writeNormalizedRow = useCallback((
     target: Uint8Array,
     rowIndex: number,
@@ -2097,6 +1931,35 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       target[start + x] = Math.max(0, Math.min(255, Math.floor(normalizedValue)));
     }
   }, []);
+
+  // Main and supplement rows share the main row's reference. Never apply a
+  // new frame's gain to an older row, even when rebuilding the entire texture.
+  const packRows = useCallback((
+    target: Uint8Array,
+    width: number,
+    count: number,
+    axis: SpectrumAxis | null,
+    supplement = false,
+  ) => {
+    const tracker = autoRange && axis
+      ? (autoRangeRef.current ??= new SpectrumAutoRange(axis.maxHz - axis.minHz))
+      : null;
+    const manualScale = maxDb > minDb ? 255 / (maxDb - minDb) : 1;
+    const autoScale = 255 / autoRangeConfig.dynamicRangeDb;
+    for (let y = 0; y < count; y++) {
+      const main = displayRowsRef.current[y];
+      const source = supplement ? displaySupplementRowsRef.current[y] : main;
+      if (!source) {
+        target.fill(0, y * width, (y + 1) * width);
+        continue;
+      }
+      const min = tracker?.minimum(main, autoRangeConfig) ?? null;
+      if (tracker && !supplement && y === 0) {
+        onActualRangeChange?.(min === null ? null : { min, max: min + autoRangeConfig.dynamicRangeDb });
+      }
+      writeNormalizedRow(target, y, source, width, min ?? minDb, min === null ? manualScale : autoScale);
+    }
+  }, [autoRange, autoRangeConfig, minDb, maxDb, onActualRangeChange, writeNormalizedRow]);
 
   const updateTextureMetadata = useCallback((textureHeight: number, headRow: number) => {
     const gl = glRef.current;
@@ -2273,50 +2136,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     axisTransitionAnimRef.current = requestAnimationFrame(animate);
   }, [ensureProgramBound, prepareAxisTransitionTexture, renderNow, stopAxisTransition, updateCurrentAxisUniform]);
 
-  const buildSegments = useCallback((actualHeight: number, currentMin: number, currentMax: number) => {
-    const segments: Array<{ rowCount: number; rangeMin: number; rangeScale: number }> = [];
-    const frozen = frozenSegmentsRef.current;
-    const activeRows = Math.min(activeRowCountRef.current, actualHeight);
-    const activeRange = currentMax - currentMin;
-
-    segments.push({
-      rowCount: activeRows,
-      rangeMin: currentMin,
-      rangeScale: activeRange > 0 ? 255 / activeRange : 1,
-    });
-
-    if (autoRange) {
-      for (const segment of frozen) {
-        const frozenRange = segment.range.max - segment.range.min;
-        segments.push({
-          rowCount: segment.rowCount,
-          rangeMin: segment.range.min,
-          rangeScale: frozenRange > 0 ? 255 / frozenRange : 1,
-        });
-      }
-    }
-
-    if (frozen.length > 0) {
-      const totalFrozenRows = frozen.reduce((sum, segment) => sum + segment.rowCount, 0);
-      if (activeRows + totalFrozenRows > actualHeight) {
-        let remaining = actualHeight - activeRows;
-        let keepCount = 0;
-        for (const segment of frozen) {
-          if (remaining <= 0) {
-            break;
-          }
-          remaining -= segment.rowCount;
-          keepCount += 1;
-        }
-        if (keepCount < frozen.length) {
-          frozenSegmentsRef.current = frozen.slice(0, keepCount);
-        }
-      }
-    }
-
-    return segments;
-  }, [autoRange]);
-
   const updateSupplementTextureMetadata = useCallback((textureHeight: number, headRow: number) => {
     const gl = glRef.current;
     const program = programRef.current;
@@ -2348,7 +2167,8 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     }
   }, [ensureProgramBound]);
 
-  const rebuildTexture = useCallback((spectrumData: ArrayLike<number>[], nextAxis: SpectrumAxis | null) => {
+  const rebuildTexture = useCallback((nextAxis: SpectrumAxis | null) => {
+    const spectrumData = displayRowsRef.current;
     const gl = glRef.current;
     const texture = textureRef.current;
     const program = programRef.current;
@@ -2361,8 +2181,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
 
     const canvasHeight = canvasRef.current?.height ?? 0;
     const textureHeight = Math.max(1, totalRows ?? canvasHeight ?? 1);
-    const visibleSpectrumData = spectrumData.slice(0, textureHeight);
-    const actualHeight = visibleSpectrumData.length;
+    const actualHeight = Math.min(spectrumData.length, textureHeight);
     const width = Math.min(sourceWidth, maxTextureSizeRef.current);
     const dataSize = width * textureHeight;
     const textureData = ensureWaterfallUploadBuffer(uploadBufferRef.current, width, textureHeight);
@@ -2370,38 +2189,9 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     // The persistent buffer may contain rows from a previous, taller batch.
     // Clear only the upload rectangle; otherwise stale history can leak into
     // the newly allocated texture when the stream is re-primed.
-    textureData.fill(0, 0, dataSize);
+    textureData.fill(0, actualHeight * width, dataSize);
 
-    let currentMin = minDb;
-    let currentMax = maxDb;
-
-    if (autoRange && actualHeight > 0) {
-      const range = calculateDataRange(visibleSpectrumData);
-      currentMin = range.min;
-      currentMax = range.max;
-      updateActualRangeState(range);
-    } else if (!autoRange) {
-      updateActualRangeState(null);
-    }
-
-    const segments = buildSegments(actualHeight, currentMin, currentMax);
-    const fallbackScale = currentMax > currentMin ? 255 / (currentMax - currentMin) : 1;
-
-    let rowOffset = 0;
-    for (const segment of segments) {
-      const segmentEnd = Math.min(rowOffset + segment.rowCount, actualHeight);
-      for (let y = rowOffset; y < segmentEnd; y += 1) {
-        writeNormalizedRow(textureData, y, visibleSpectrumData[y], width, segment.rangeMin, segment.rangeScale);
-      }
-      rowOffset = segmentEnd;
-      if (rowOffset >= actualHeight) {
-        break;
-      }
-    }
-
-    for (let y = rowOffset; y < actualHeight; y += 1) {
-      writeNormalizedRow(textureData, y, visibleSpectrumData[y], width, currentMin, fallbackScale);
-    }
+    packRows(textureData, width, actualHeight, nextAxis);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -2427,7 +2217,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       textureAllocatedWidthRef.current = width;
       textureAllocatedHeightRef.current = textureHeight;
     }
-    lastDataLengthRef.current = dataSize;
     textureWidthRef.current = width;
     // Keep the semantic axis metadata (including the source bin count) for
     // equality checks; the physical upload width is tracked independently by
@@ -2437,41 +2226,18 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     rowCountRef.current = actualHeight;
     updateTextureMetadata(textureHeight, 0);
 
-    // Rebuild the supplement ring texture from the retained wide-envelope
-    // rows, reusing the same normalization segments so both textures share
-    // one color scale. Rows have already been projected to the retained
-    // supplement axis by processRenderBatch when the DDS center moves.
+    // The wide-envelope supplement follows the same row order and scale.
     const supplementTexture = supplementTextureRef.current;
     const supplementAxis = supplementAxisRef.current;
-    const supplementRows = displaySupplementRowsRef.current.slice(0, textureHeight);
     const supplementWidth = supplementAxis ? Math.min(supplementAxis.binCount, maxTextureSizeRef.current) : 0;
-    if (supplementTexture && supplementAxis && supplementWidth > 0 && supplementRows.length > 0) {
+    if (supplementTexture && supplementAxis && supplementWidth > 0 && displaySupplementRowsRef.current.length > 0) {
+      const supplementCount = Math.min(actualHeight, displaySupplementRowsRef.current.length);
       const supplementData = ensureWaterfallUploadBuffer(supplementUploadBufferRef.current, supplementWidth, textureHeight);
       supplementUploadBufferRef.current = supplementData;
       // Missing rows and frames without a supplement render as the
       // colormap minimum.
-      supplementData.fill(0, 0, supplementWidth * textureHeight);
-
-      let supplementRowOffset = 0;
-      for (const segment of segments) {
-        const segmentEnd = Math.min(supplementRowOffset + segment.rowCount, supplementRows.length);
-        for (let y = supplementRowOffset; y < segmentEnd; y += 1) {
-          const row = supplementRows[y];
-          if (row) {
-            writeNormalizedRow(supplementData, y, row, supplementWidth, segment.rangeMin, segment.rangeScale);
-          }
-        }
-        supplementRowOffset = segmentEnd;
-        if (supplementRowOffset >= supplementRows.length) {
-          break;
-        }
-      }
-      for (let y = supplementRowOffset; y < supplementRows.length; y += 1) {
-        const row = supplementRows[y];
-        if (row) {
-          writeNormalizedRow(supplementData, y, row, supplementWidth, currentMin, fallbackScale);
-        }
-      }
+      supplementData.fill(0, supplementWidth * supplementCount, supplementWidth * textureHeight);
+      packRows(supplementData, supplementWidth, supplementCount, nextAxis, true);
 
       gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, supplementTexture);
@@ -2498,7 +2264,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
         supplementAllocatedHeightRef.current = textureHeight;
       }
       gl.activeTexture(gl.TEXTURE0);
-      supplementRowCountRef.current = supplementRows.length;
+      supplementRowCountRef.current = supplementCount;
       supplementHeadRowRef.current = 0;
       updateSupplementTextureMetadata(textureHeight, 0);
       updateSupplementAxisUniform(supplementAxis);
@@ -2508,18 +2274,12 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       updateSupplementAxisUniform(null);
     }
   }, [
-    autoRange,
-    buildSegments,
-    calculateDataRange,
-    minDb,
-    maxDb,
+    packRows,
     totalRows,
     updateCurrentAxisUniform,
-    updateActualRangeState,
     updateSupplementAxisUniform,
     updateSupplementTextureMetadata,
     updateTextureMetadata,
-    writeNormalizedRow,
   ]);
 
   useEffect(() => {
@@ -2533,16 +2293,13 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     const supplementTexture = supplementTextureRef.current;
     const program = programRef.current;
     releaseWaterfallTextureMemoryRefs({
-      scratchRowRef,
       uploadBufferRef,
-      supplementScratchRowRef,
       supplementUploadBufferRef,
       textureAllocatedWidthRef,
       textureAllocatedHeightRef,
       supplementAllocatedWidthRef,
       supplementAllocatedHeightRef,
       textureAxisRef,
-      lastDataLengthRef,
       textureHeightRef,
       rowCountRef,
       headRowRef,
@@ -2605,87 +2362,45 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   }, [ensureProgramBound, scheduleRender]);
 
   const appendRowsToTexture = useCallback((
-    rowsToAppend: ArrayLike<number>[],
-    nextAxis: SpectrumAxis | null,
-    supplementRowsToAppend: (Float32Array | null)[] = [],
-    supplementAxisChanged = false,
+    added: number,
+    nextAxis: SpectrumAxis,
+    supplementAxisChanged: boolean,
   ) => {
     const gl = glRef.current;
     const texture = textureRef.current;
     const program = programRef.current;
-    const sourceWidth = nextAxis?.binCount ?? rowsToAppend[rowsToAppend.length - 1]?.length ?? 0;
+    const sourceWidth = nextAxis.binCount;
 
-    if (!gl || !texture || !program || gl.isContextLost() || sourceWidth <= 0 || rowsToAppend.length === 0) {
+    if (!gl || !texture || !program || gl.isContextLost() || sourceWidth <= 0 || !added) {
       return;
     }
     updateCurrentAxisUniform(nextAxis);
 
-    const spectrumData = displayRowsRef.current;
-    const actualHeight = spectrumData.length;
     const previousTextureHeight = textureHeightRef.current;
     const textureHeight = Math.max(1, totalRows ?? canvasRef.current?.height ?? 1);
     const width = Math.min(sourceWidth, maxTextureSizeRef.current);
     const previousTextureWidth = textureWidthRef.current;
     const textureAxisChanged = !areAxesEqual(textureAxisRef.current, nextAxis);
 
-    let txModeChanged = false;
-    if (autoRange && isTransmitting !== prevTransmittingRef.current && prevTransmittingRef.current !== undefined) {
-      if (cachedRangeRef.current && activeRowCountRef.current > 0) {
-        frozenSegmentsRef.current.unshift({
-          rowCount: activeRowCountRef.current,
-          range: { ...cachedRangeRef.current },
-        });
-      }
-      cachedRangeRef.current = null;
-      rangeUpdateCounterRef.current = 0;
-      activeRowCountRef.current = 0;
-      txModeChanged = true;
-    }
-    prevTransmittingRef.current = isTransmitting;
-    activeRowCountRef.current = Math.min(actualHeight, activeRowCountRef.current + rowsToAppend.length);
-
-    let currentMin = minDb;
-    let currentMax = maxDb;
-    let rangeChanged = false;
-
-    if (autoRange) {
-      const range = calculateDataRange(spectrumData);
-      currentMin = range.min;
-      currentMax = range.max;
-      rangeChanged = !actualRangeRef.current
-        || Math.abs(actualRangeRef.current.min - currentMin) > 0.5
-        || Math.abs(actualRangeRef.current.max - currentMax) > 0.5;
-      updateActualRangeState(range);
-    } else {
-      updateActualRangeState(null);
-    }
-
     if (
-      txModeChanged
-      || rangeChanged
-      || previousTextureHeight !== textureHeight
+      previousTextureHeight !== textureHeight
       || previousTextureWidth !== width
       || rowCountRef.current === 0
       || textureAxisChanged
       || supplementAxisChanged
     ) {
-      rebuildTexture(spectrumData, nextAxis);
+      rebuildTexture(nextAxis);
       return;
     }
 
-    const rangeScale = currentMax > currentMin ? 255 / (currentMax - currentMin) : 1;
     // Pack a batch in newest-to-oldest order and upload at most two
     // contiguous ring segments. The previous implementation issued one
     // texSubImage2D call per row, which is disproportionately expensive when
     // the controller catches up after a dropped frame.
-    const rowCount = Math.min(rowsToAppend.length, textureHeight);
-    const sourceOffset = rowsToAppend.length - rowCount;
+    const rowCount = Math.min(added, textureHeight);
     const packed = ensureWaterfallUploadBuffer(uploadBufferRef.current, width, rowCount);
     uploadBufferRef.current = packed;
-    for (let packedRow = 0; packedRow < rowCount; packedRow += 1) {
-      const sourceRow = rowsToAppend[sourceOffset + rowCount - 1 - packedRow];
-      writeNormalizedRow(packed, packedRow, sourceRow, width, currentMin, rangeScale);
-    }
+    packRows(packed, width, rowCount, nextAxis);
 
     const previousHeadRow = headRowRef.current;
     const headRow = (previousHeadRow - rowCount + textureHeight) % textureHeight;
@@ -2719,7 +2434,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       );
     }
 
-    rowCountRef.current = Math.min(textureHeight, rowCountRef.current + rowsToAppend.length);
+    rowCountRef.current = Math.min(textureHeight, rowCountRef.current + rowCount);
     updateTextureMetadata(textureHeight, headRow);
 
     // Mirror the append into the supplement ring texture so both stay
@@ -2728,26 +2443,18 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     const supplementTexture = supplementTextureRef.current;
     const supplementAxis = supplementAxisRef.current;
     const supplementWidth = supplementAxis ? Math.min(supplementAxis.binCount, maxTextureSizeRef.current) : 0;
-    if (supplementTexture && supplementAxis && supplementWidth > 0 && supplementRowsToAppend.length > 0) {
+    if (supplementTexture && supplementAxis && supplementWidth > 0) {
       gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, supplementTexture);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      const supplementRowCount = Math.min(supplementRowsToAppend.length, textureHeight);
-      const supplementSourceOffset = supplementRowsToAppend.length - supplementRowCount;
+      const supplementRowCount = rowCount;
       const supplementPacked = ensureWaterfallUploadBuffer(
         supplementUploadBufferRef.current,
         supplementWidth,
         supplementRowCount,
       );
       supplementUploadBufferRef.current = supplementPacked;
-      for (let packedRow = 0; packedRow < supplementRowCount; packedRow += 1) {
-        const sourceRow = supplementRowsToAppend[supplementSourceOffset + supplementRowCount - 1 - packedRow];
-        if (sourceRow) {
-          writeNormalizedRow(supplementPacked, packedRow, sourceRow, supplementWidth, currentMin, rangeScale);
-        } else {
-          supplementPacked.fill(0, packedRow * supplementWidth, (packedRow + 1) * supplementWidth);
-        }
-      }
+      packRows(supplementPacked, supplementWidth, supplementRowCount, nextAxis, true);
       const previousSupplementHead = supplementHeadRowRef.current;
       const supplementHeadRow = (previousSupplementHead - supplementRowCount + textureHeight) % textureHeight;
       const firstSupplementRows = Math.min(supplementRowCount, textureHeight - supplementHeadRow);
@@ -2783,19 +2490,13 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       updateSupplementAxisUniform(supplementAxis);
     }
   }, [
-    autoRange,
-    calculateDataRange,
-    isTransmitting,
-    minDb,
-    maxDb,
+    packRows,
     rebuildTexture,
     totalRows,
     updateCurrentAxisUniform,
-    updateActualRangeState,
     updateSupplementAxisUniform,
     updateSupplementTextureMetadata,
     updateTextureMetadata,
-    writeNormalizedRow,
   ]);
 
   // 处理canvas尺寸变化
@@ -2867,7 +2568,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       }
 
       if (displayRowsRef.current.length > 0 && currentAxisRef.current) {
-        rebuildTextureRef.current(displayRowsRef.current, currentAxisRef.current);
+        rebuildTextureRef.current(currentAxisRef.current);
       }
       
       // 立即重新渲染
@@ -2898,7 +2599,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
         handleResizeRef.current();
         // 恢复后重新上传已有的纹理数据，避免显示黑屏
         if (displayRowsRef.current.length > 0) {
-          rebuildTextureRef.current(displayRowsRef.current, currentAxisRef.current);
+          rebuildTextureRef.current(currentAxisRef.current);
           renderRef.current();
         }
       }
@@ -3017,6 +2718,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     }
 
     const nextAxis = batch.axis;
+    if (autoRange && !areAxesEqual(currentAxisRef.current, nextAxis)) resetAutoRangeState();
     const maxRows = totalRows ?? WATERFALL_MAX_HISTORY_ROWS;
     if (batch.mode === 'replace') {
       const previousAxis = currentAxisRef.current;
@@ -3049,7 +2751,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       headRowRef.current = 0;
       lastAnimatedFrameTokenRef.current = batch.frameToken;
       refreshCycleMarkers(displayRowTimestampsRef.current);
-      rebuildTexture(displayRowsRef.current, nextAxis);
+      rebuildTexture(nextAxis);
       updateViewState(nextAxis, true);
       // The texture now matches the committed axis and React re-renders the
       // overlays in the same batch, so the gesture overlays are released
@@ -3117,24 +2819,14 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       }
     }
 
-    // The controller caps a catch-up batch at eight rows. Prepending the
-    // batch in one operation avoids repeatedly shifting the retained history
-    // array for each row.
-    displayRowsRef.current.unshift(...batch.rows);
-    displayRowTimestampsRef.current.unshift(...batch.rowTimestamps);
-    displaySupplementRowsRef.current.unshift(...supplementRowsForAppend);
-    if (displayRowsRef.current.length > maxRows) {
-      displayRowsRef.current.length = maxRows;
-    }
-    if (displayRowTimestampsRef.current.length > maxRows) {
-      displayRowTimestampsRef.current.length = maxRows;
-    }
-    if (displaySupplementRowsRef.current.length > maxRows) {
-      displaySupplementRowsRef.current.length = maxRows;
-    }
+    // Append batches arrive oldest first; texture, timestamps and statistics
+    // must all read the same newest-first order, including after a rebuild.
+    prependWaterfallRows(displayRowsRef.current, batch.rows, maxRows);
+    prependWaterfallRows(displayRowTimestampsRef.current, batch.rowTimestamps, maxRows);
+    prependWaterfallRows(displaySupplementRowsRef.current, supplementRowsForAppend, maxRows);
     refreshCycleMarkers(displayRowTimestampsRef.current);
 
-    appendRowsToTexture(batch.rows, nextAxis, supplementRowsForAppend, supplementAxisChanged);
+    appendRowsToTexture(batch.rows.length, nextAxis, supplementAxisChanged);
     updateViewState(nextAxis, true);
 
     const shouldAnimateScroll = batch.frameToken !== null && batch.frameToken !== lastAnimatedFrameTokenRef.current;
@@ -3191,6 +2883,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     verticalScrollAnimRef.current = requestAnimationFrame(animate);
   }, [
     appendRowsToTexture,
+    autoRange,
     applyCycleMarkerScrollOffset,
     clearGestureOverlays,
     clearCycleMarkers,
@@ -3241,12 +2934,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   }, [controller, totalRows]);
 
   useEffect(() => {
-    if (!viewState.hasData) {
-      resetAutoRangeState();
-    }
-  }, [viewState.hasData, resetAutoRangeState]);
-
-  useEffect(() => {
     if (hoveredRxMarkerId === null) {
       return;
     }
@@ -3254,28 +2941,6 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
       setHoveredRxMarkerId(null);
     }
   }, [hoveredRxMarkerId, rxFrequencies]);
-
-  useEffect(() => {
-    resetAutoRangeState();
-  }, [
-    autoRange,
-    axis?.binCount,
-    axis?.minHz,
-    axis?.maxHz,
-    resetAutoRangeState,
-  ]);
-
-  useEffect(() => {
-    if (!autoRange) return;
-    resetAutoRangeState();
-  }, [
-    autoRange,
-    autoRangeConfig.updateInterval,
-    autoRangeConfig.minPercentile,
-    autoRangeConfig.maxPercentile,
-    autoRangeConfig.rangeExpansionFactor,
-    resetAutoRangeState,
-  ]);
 
   // height属性变化时重新调整尺寸
   useEffect(() => {
@@ -3286,42 +2951,21 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
     return () => clearTimeout(timer);
   }, [rowsHeight, handleResize]);
 
-  // 参数变化只重建纹理/重绘，不重建 WebGL context
+  // Explicit display settings may recolor retained rows; incoming audio cannot.
+  const previousSettingsRef = useRef({ autoRange, autoRangeConfig, minDb, maxDb });
   useEffect(() => {
-    const gl = glRef.current;
-    const program = programRef.current;
-    if (!gl || !program) return;
-
-    ensureProgramBound(gl, program);
-    if (minDbLocationRef.current) {
-      gl.uniform1f(minDbLocationRef.current, minDb);
-    }
-    if (maxDbLocationRef.current) {
-      gl.uniform1f(maxDbLocationRef.current, maxDb);
-    }
-
-    if (displayRowsRef.current.length > 0 && currentAxisRef.current) {
-      rebuildTexture(displayRowsRef.current, currentAxisRef.current);
-    }
+    const prev = previousSettingsRef.current;
+    previousSettingsRef.current = { autoRange, autoRangeConfig, minDb, maxDb };
+    if (prev.autoRange === autoRange && (autoRange
+      ? prev.autoRangeConfig.brightnessDb === autoRangeConfig.brightnessDb
+        && prev.autoRangeConfig.dynamicRangeDb === autoRangeConfig.dynamicRangeDb
+      : prev.minDb === minDb && prev.maxDb === maxDb)) return;
+    if (!autoRange) resetAutoRangeState();
+    const currentAxis = currentAxisRef.current;
+    if (!currentAxis || !displayRowsRef.current.length) return;
+    rebuildTextureRef.current(currentAxis);
     scheduleRender();
-  }, [ensureProgramBound, minDb, maxDb, rebuildTexture, scheduleRender]);
-
-  useEffect(() => {
-    if (!displayRowsRef.current.length || !currentAxisRef.current) {
-      return;
-    }
-    rebuildTexture(displayRowsRef.current, currentAxisRef.current);
-    scheduleRender();
-  }, [
-    autoRange,
-    autoRangeConfig.updateInterval,
-    autoRangeConfig.minPercentile,
-    autoRangeConfig.maxPercentile,
-    autoRangeConfig.rangeExpansionFactor,
-    rebuildTexture,
-    scheduleRender,
-  ]);
-
+  }, [autoRange, autoRangeConfig, minDb, maxDb, resetAutoRangeState, scheduleRender]);
 
   if (!webglSupported || error) {
     const errorMessage = error === 'NOT_SUPPORTED' ? t('webgl.notSupported')

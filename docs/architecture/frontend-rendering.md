@@ -38,6 +38,15 @@ Transcript updates do not invalidate the spectrum. Image paper rows continue to
 use `ImagePaperRowStore`; frequency-domain frames continue to use the spectrum
 controller's bounded render batches, outside React state.
 
+The audio waterfall estimates a noise reference per immutable spectrum row.
+`SpectrumAutoRange` weakly caches one scalar per row on the current axis.
+An incoming row must not recolor history when receiver gain or TX/RX changes.
+Incremental uploads and full rebuilds use the same per-row mapping, including
+after resize or context restoration. Manual mode uses one fixed scale for all
+rows. Brightness and dynamic range are local
+display preferences; the server's spectrum analysis preset and optional
+baseline flattening remain shared, administrator-controlled settings.
+
 ## Plugin projection
 
 Each authenticated `RadioProvider` contains one `PluginSnapshotProvider`.

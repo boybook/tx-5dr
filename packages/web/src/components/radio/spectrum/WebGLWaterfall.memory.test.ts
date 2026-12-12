@@ -1,30 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createWaterfallUploadBuffer,
-  ensureWaterfallScratchRow,
   ensureWaterfallUploadBuffer,
   getWaterfallCanvasPixelRatio,
+  prependWaterfallRows,
   releaseWaterfallTextureMemoryRefs,
 } from './WebGLWaterfall';
 
 describe('WebGLWaterfall texture memory release', () => {
-  it('drops the CPU scratch row and resets texture metadata', () => {
-    const scratchRowRef = { current: new Uint8Array(1024) as Uint8Array | null };
-    const lastDataLengthRef = { current: 1024 * 512 };
+  it('keeps catch-up rows newest-first without mutating input or growing history', () => {
+    const history = [2, 1];
+    const batch = Object.freeze([3, 4, 5]);
+    prependWaterfallRows(history, batch, 4);
+    expect(history).toEqual([5, 4, 3, 2]);
+    prependWaterfallRows(history, [6], 4);
+    expect(history).toEqual([6, 5, 4, 3]);
+  });
+
+  it('drops both CPU upload buffers and resets texture metadata', () => {
+    const uploadBufferRef = { current: new Uint8Array(1024) };
+    const supplementUploadBufferRef = { current: new Uint8Array(512) };
     const textureHeightRef = { current: 512 };
     const rowCountRef = { current: 120 };
     const headRowRef = { current: 42 };
 
     releaseWaterfallTextureMemoryRefs({
-      scratchRowRef,
-      lastDataLengthRef,
+      uploadBufferRef,
+      supplementUploadBufferRef,
       textureHeightRef,
       rowCountRef,
       headRowRef,
     });
 
-    expect(scratchRowRef.current).toBeNull();
-    expect(lastDataLengthRef.current).toBe(0);
+    expect(uploadBufferRef.current).toBeNull();
+    expect(supplementUploadBufferRef.current).toBeNull();
     expect(textureHeightRef.current).toBe(1);
     expect(rowCountRef.current).toBe(0);
     expect(headRowRef.current).toBe(0);
@@ -35,16 +43,6 @@ describe('WebGLWaterfall texture memory release', () => {
     expect(getWaterfallCanvasPixelRatio(0.75)).toBe(1);
     expect(getWaterfallCanvasPixelRatio(1.25)).toBe(1.25);
     expect(getWaterfallCanvasPixelRatio(3)).toBe(1.5);
-  });
-
-  it('allocates transient full upload buffers and reusable scratch rows separately', () => {
-    const fullUpload = createWaterfallUploadBuffer(1024, 120);
-    const scratch = ensureWaterfallScratchRow(null, 1024);
-
-    expect(fullUpload).toHaveLength(1024 * 120);
-    expect(scratch).toHaveLength(1024);
-    expect(ensureWaterfallScratchRow(scratch, 1024)).toBe(scratch);
-    expect(ensureWaterfallScratchRow(scratch, 512)).toHaveLength(512);
   });
 
   it('reuses the persistent upload buffer and only grows it', () => {
@@ -64,8 +62,8 @@ describe('WebGLWaterfall texture memory release', () => {
 
   it('resets persistent texture allocation metadata when storage is released', () => {
     const refs = {
-      scratchRowRef: { current: new Uint8Array(8) as Uint8Array | null },
-      lastDataLengthRef: { current: 32 },
+      uploadBufferRef: { current: null },
+      supplementUploadBufferRef: { current: null },
       textureHeightRef: { current: 8 },
       rowCountRef: { current: 8 },
       headRowRef: { current: 3 },

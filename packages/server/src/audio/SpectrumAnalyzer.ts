@@ -1,6 +1,8 @@
 import { SpectrumAnalyzer as NativeSpectrumAnalyzer } from 'rubato-fft-node';
 import type { SpectrumFrame } from '@tx5dr/contracts';
 
+const FLOOR_BLOCK_SIZE = 64;
+
 export interface SpectrumConfig {
   sampleRate: number;
   fftSize: number;
@@ -25,6 +27,7 @@ export class SpectrumAnalyzer {
   private rollingTarget: Float32Array;
   private rollingWrite = 0;
   private rollingCount = 0;
+  private readonly floorScratch = new Float32Array(FLOOR_BLOCK_SIZE);
 
   constructor(config: SpectrumConfig) {
     this.config = {
@@ -145,23 +148,21 @@ export class SpectrumAnalyzer {
       db[i] = int16[i] * scale + offset;
     }
 
-    // 1) Robust local noise floor per block. A low percentile ignores the few signal
-    //    bins in each block; blockSize (~64 bins) is far wider than one FT8 signal
-    //    (~17 bins), so genuine signals never define their own baseline.
-    const blockSize = 64;
+    // 1) Estimate the local floor with a low percentile. The signal occupancy
+    //    of each block depends on the FFT resolution.
+    const blockSize = FLOOR_BLOCK_SIZE;
     const floorPercentile = 0.3;
     const numBlocks = Math.ceil(n / blockSize);
     const blockFloor = new Float32Array(numBlocks);
     const blockCenter = new Float32Array(numBlocks);
-    const scratch: number[] = [];
     for (let b = 0; b < numBlocks; b++) {
       const start = b * blockSize;
       const end = Math.min(start + blockSize, n);
-      scratch.length = 0;
+      const scratch = end - start === blockSize ? this.floorScratch : this.floorScratch.subarray(0, end - start);
       for (let i = start; i < end; i++) {
-        scratch.push(db[i]);
+        scratch[i - start] = db[i];
       }
-      scratch.sort((a, c) => a - c);
+      scratch.sort();
       const idx = Math.min(scratch.length - 1, Math.floor(scratch.length * floorPercentile));
       blockFloor[b] = scratch[idx];
       blockCenter[b] = (start + end - 1) / 2;
@@ -169,7 +170,7 @@ export class SpectrumAnalyzer {
 
     // 2) One representative flat floor: the median block floor is stable even if a
     //    few blocks are dominated by strong signals.
-    const sortedFloors = Array.from(blockFloor).sort((a, c) => a - c);
+    const sortedFloors = blockFloor.slice().sort();
     const flatFloor = sortedFloors[Math.floor(sortedFloors.length / 2)];
 
     // 3) Flatten: out = flatFloor + (db - baseline), where baseline is the block-floor
@@ -192,8 +193,10 @@ export class SpectrumAnalyzer {
         const t = (i - c0) / (c1 - c0);
         baseline = blockFloor[b] + (blockFloor[b + 1] - blockFloor[b]) * t;
       }
-      const residual = db[i] - baseline;
-      db[i] = flatFloor + Math.max(residual, -2);
+      // Preserve small variations (including weak traces) and only correct
+      // the part of the deviation beyond 1.5 dB, in either direction.
+      const flat = flatFloor + Math.max(db[i] - baseline, -2);
+      db[i] = flat + Math.max(-1.5, Math.min(1.5, db[i] - flat));
     }
 
     for (let i = 0; i < n; i++) {
