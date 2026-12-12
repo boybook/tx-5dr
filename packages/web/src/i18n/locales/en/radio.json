@@ -1443,7 +1443,7 @@
         },
         "cuda": {
           "label": "CUDA",
-          "description": "Requires the NVIDIA driver and CUDA 12; on deb/rpm, run sudo tx5dr cuda install."
+          "description": "Requires the NVIDIA driver and CUDA 13; on deb/rpm, run sudo tx5dr cuda install."
         },
         "webgpu": {
           "label": "WebGPU",

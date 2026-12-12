@@ -40,7 +40,7 @@ export function getCWDecoderRuntimeLabel(runtime: string): string {
 export function getCWDecoderRuntimeDescription(runtime: string): string | null {
   switch (runtime) {
     case 'cuda':
-      return 'Requires the NVIDIA driver and CUDA 12; on deb/rpm, run sudo tx5dr cuda install.';
+      return 'Requires the NVIDIA driver and CUDA 13; on deb/rpm, run sudo tx5dr cuda install.';
     case 'webgpu':
       return 'Experimental ONNX Runtime WebGPU execution provider.';
     case 'coreml':

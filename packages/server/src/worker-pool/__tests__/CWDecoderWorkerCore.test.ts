@@ -57,7 +57,7 @@ describe('DeepCW runtime provider selection', () => {
   it('keeps dependency guidance when the installed CUDA provider fails to initialize', () => {
     const message = describeDeepCWRuntimeInitializationFailure('cuda', new Error('driver error'), () => true);
 
-    expect(message).toContain('CUDA v12');
+    expect(message).toContain('CUDA 13');
     expect(message).toContain('switch the CW decoder runtime to CPU');
     expect(message).toContain('driver error');
     expect(message).not.toContain('sudo tx5dr cuda install');

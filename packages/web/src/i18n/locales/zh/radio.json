@@ -1443,7 +1443,7 @@
         },
         "cuda": {
           "label": "CUDA",
-          "description": "需要 NVIDIA 驱动和 CUDA 12，使用 deb/rpm 安装时还需运行 sudo tx5dr cuda install。"
+          "description": "需要 NVIDIA 驱动和 CUDA 13，使用 deb/rpm 安装时还需运行 sudo tx5dr cuda install。"
         },
         "webgpu": {
           "label": "WebGPU",

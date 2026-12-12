@@ -101,7 +101,7 @@ sudo bash /usr/share/tx5dr/install.sh
 | `tx5dr status` | Status dashboard (server, nginx, ports, SSL) |
 | `tx5dr token` | Show admin token and login URL |
 | `tx5dr update` | Download and install latest nightly |
-| `tx5dr cuda <install\|remove\|status>` | Manage optional DeepCW CUDA components on Linux x64 (requires the NVIDIA driver and CUDA 12) |
+| `tx5dr cuda <install\|remove\|status>` | Manage optional DeepCW CUDA components on Linux x64 (requires the NVIDIA driver and CUDA 13) |
 | `tx5dr doctor` | Full environment diagnostics |
 | `tx5dr logs` | Follow server logs (`--nginx` for nginx) |
 | `tx5dr doctor --fix` | Run diagnostics and apply safe environment fixes |

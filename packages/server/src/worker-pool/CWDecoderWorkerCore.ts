@@ -179,7 +179,7 @@ export function describeDeepCWRuntimeInitializationFailure(
     if (!cudaProviderExists()) {
       return `DeepCW CUDA components are not installed. On Linux x64 deb/rpm systems, run "sudo tx5dr cuda install". The Desktop App and Docker builds do not support CUDA. Original error: ${original}`;
     }
-    return `Selected DeepCW runtime "cuda" failed to initialize. Install and configure the NVIDIA driver and CUDA v12 runtime required by onnxruntime-node, or switch the CW decoder runtime to CPU. Original error: ${original}`;
+    return `Selected DeepCW runtime "cuda" failed to initialize. Install and configure the NVIDIA driver and CUDA 13 runtime required by onnxruntime-node, or switch the CW decoder runtime to CPU. Original error: ${original}`;
   }
   if (backend === 'webgpu') {
     return `Selected DeepCW runtime "webgpu" failed to initialize. WebGPU support is experimental in onnxruntime-node; configure the platform GPU stack or switch the CW decoder runtime to CPU. Original error: ${original}`;
