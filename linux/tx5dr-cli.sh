@@ -184,6 +184,71 @@ cmd_ssl() {
     esac
 }
 
+install_cuda() (
+    local version tmp url file name
+    if [[ ! -f "$CUDA_DIR/libonnxruntime.so.1" ]] || ! version=$(onnxruntime_version); then
+        log_error "$(msg CUDA_RUNTIME)" >&2
+        return 1
+    fi
+
+    # Stage beside the runtime so each file lands by rename, never as a partial copy.
+    # The marker is written last: status reports "installed" only once all three exist.
+    umask 022
+    tmp=$(mktemp -d "$CUDA_DIR/.tx5dr-cuda.XXXXXXXX")
+    trap 'rm -rf -- "$tmp"' EXIT
+
+    url="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.gpu.linux/$version/microsoft.ml.onnxruntime.gpu.linux.$version.nupkg"
+    log_info "$(msg CUDA_DOWNLOAD "$version")"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL -o "$tmp/ort.nupkg" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$tmp/ort.nupkg" "$url"
+    else
+        log_error "$(msg CUDA_DOWNLOADER)" >&2
+        return 1
+    fi
+
+    for file in "${CUDA_LIBS[@]}"; do
+        name=${file##*/}
+        if ! unzip -p "$tmp/ort.nupkg" "runtimes/linux-x64/native/$name" > "$tmp/$name" || [[ ! -s "$tmp/$name" ]]; then
+            log_error "$(msg CUDA_EXTRACT "$name")" >&2
+            return 1
+        fi
+    done
+    for file in "${CUDA_LIBS[@]}"; do
+        mv -f -- "$tmp/${file##*/}" "$file"
+    done
+    printf '%s\n' "$version" > "$CUDA_MARKER"
+    systemctl try-restart tx5dr || true
+    log_ok "$(msg CUDA_INSTALLED "$version")"
+)
+
+cmd_cuda() {
+    local file version=""
+    case "${1:-status}" in
+        status)
+            if [[ -s "$CUDA_MARKER" ]]; then version=$(<"$CUDA_MARKER"); fi
+            for file in "${CUDA_LIBS[@]}"; do
+                if [[ ! -s "$file" ]]; then version=""; fi
+            done
+            if [[ -n "$version" ]]; then echo "$(msg CUDA_INSTALLED "$version")"; else echo "$(msg CUDA_MISSING)"; fi
+            if command -v nvidia-smi >/dev/null 2>&1; then echo "$(msg NVIDIA_SMI_FOUND)"; else echo "$(msg NVIDIA_SMI_MISSING)"; fi
+            ;;
+        install|remove)
+            if [[ $EUID -ne 0 ]]; then exec sudo "$0" cuda "$1"; fi
+            if [[ "$1" == install ]]; then
+                install_cuda
+            else
+                remove_cuda_files
+                systemctl try-restart tx5dr || true
+                log_ok "$(msg CUDA_MISSING)"
+            fi
+            ;;
+        --help|-h|help) echo "tx5dr cuda <install|remove|status>" ;;
+        *) echo "tx5dr cuda <install|remove|status>" >&2; return 1 ;;
+    esac
+}
+
 cmd_logs() {
     case "${1:-}" in
         --nginx) sudo tail -f /var/log/nginx/error.log ;;
@@ -213,6 +278,7 @@ cmd_help() {
     echo "  update   Update selected channel (--channel release|nightly, --version VERSION, --yes, --allow-downgrade, --force)"
     echo "  doctor   Run full environment diagnostics (--fix to auto-repair)"
     echo "  ssl      Show SSL certificate status (renew to regenerate)"
+    echo "  cuda     $(msg CUDA_HELP)"
     echo "  enable   Enable auto-start on boot"
     echo "  disable  Disable auto-start on boot"
     echo "  version  Show version"
@@ -228,6 +294,7 @@ case "${1:-help}" in
     update) shift; cmd_update "$@" ;;
     doctor) cmd_doctor "${2:-}" ;;
     ssl) cmd_ssl "${2:-}" ;;
+    cuda) cmd_cuda "${2:-}" ;;
     logs) cmd_logs "${2:-}" ;;
     __doctor_fix) cmd_doctor_fix_internal ;;
     __ssl_renew) renew_self_signed_cert; systemctl reload nginx 2>/dev/null || true ;;

@@ -84,6 +84,7 @@ export function getGridBounds(grid?: string | null): GridBounds | null {
   }
 
   if (normalized.length >= 8) {
+    // Extended square: 10 × 10 digits inside a subsquare (30″ × 15″).
     const lonExt = Number.parseInt(normalized[6], 10);
     const latExt = Number.parseInt(normalized[7], 10);
     if (!Number.isFinite(lonExt) || !Number.isFinite(latExt)) {

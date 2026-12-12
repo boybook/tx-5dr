@@ -65,149 +65,17 @@ VERSION="$(node -e 'const info=require(process.argv[1]); if(!info.version) throw
 SAFE_VERSION="$(printf '%s' "$VERSION" | sed 's/[^A-Za-z0-9._-]/./g')"
 ARTIFACT_NAME="TX-5DR-${SAFE_VERSION}-android-runtime-linux-arm64.tar.gz"
 
+# The Android app starts packages/server/dist/scripts/server-launcher.js and
+# packages/client-tools/src/proxy.js with STATIC_DIR=packages/web/dist from the
+# extracted release root; the shared runtime app provides all three. Native
+# modules come from the installed node_modules, so build on linux-arm64 (CI does).
 APP_ROOT="$WORK_DIR/tx5dr"
-mkdir -p "$APP_ROOT/packages" "$APP_ROOT/resources"
-for pkg in builtin-plugins client-tools contracts core plugin-api rigctld-server server web; do
-  mkdir -p "$APP_ROOT/packages/$pkg"
-  cp "$PROJECT_ROOT/packages/$pkg/package.json" "$APP_ROOT/packages/$pkg/package.json"
-  [[ -d "$PROJECT_ROOT/packages/$pkg/dist" ]] && cp -R "$PROJECT_ROOT/packages/$pkg/dist" "$APP_ROOT/packages/$pkg/dist"
-  if [[ "$pkg" == "client-tools" ]]; then
-    mkdir -p "$APP_ROOT/packages/client-tools/src"
-    cp "$PROJECT_ROOT/packages/client-tools/src/"*.js "$APP_ROOT/packages/client-tools/src/"
-  fi
-done
-cp -R "$PROJECT_ROOT/resources/models" "$APP_ROOT/resources/models"
-cp -R "$PROJECT_ROOT/resources/licenses" "$APP_ROOT/resources/licenses"
-cp "$PROJECT_ROOT/resources/README.txt" "$APP_ROOT/resources/README.txt"
-cp "$PROJECT_ROOT/package.json" "$APP_ROOT/package.json"
-cp "$PROJECT_ROOT/yarn.lock" "$APP_ROOT/yarn.lock"
-
-mkdir -p "$APP_ROOT/node_modules"
-rsync -a --delete \
-  --exclude='.cache' \
-  --exclude='*/test' \
-  --exclude='*/tests' \
-  "$PROJECT_ROOT/node_modules/" "$APP_ROOT/node_modules/"
-rm -rf "$APP_ROOT/node_modules/@tx5dr"
-mkdir -p "$APP_ROOT/node_modules/@tx5dr"
-for pkg in builtin-plugins client-tools contracts core plugin-api rigctld-server server web; do
-  ln -s "../../packages/$pkg" "$APP_ROOT/node_modules/@tx5dr/$pkg"
-done
-
+node "$PROJECT_ROOT/scripts/stage-runtime-app.mjs" \
+  --artifact android \
+  --platform linux \
+  --arch arm64 \
+  --out "$APP_ROOT"
 NM="$APP_ROOT/node_modules"
-
-echo "Cleaning Android runtime node_modules..."
-REMOVE_PACKAGES=(
-  electron @electron electron-builder @electron-builder electron-squirrel-startup
-  electron-installer-common electron-installer-debian electron-installer-redhat
-  rollup @rollup vite @vitejs esbuild @esbuild postject sucrase
-  appdmg jiti @swc webpack
-  typescript @types eslint @eslint @eslint-community @typescript-eslint prettier
-  @heroui @heroicons @fortawesome caniuse-lite
-  tailwindcss tailwind-merge tailwind-variants
-  @react-aria @react-stately @react-types @formatjs
-  react react-dom framer-motion motion-dom motion-utils
-  @internationalized
-  react-aria react-aria-components react-stately aria-hidden client-only
-  tw-animate-css unified markdown-table
-  postcss autoprefixer lilconfig postcss-load-config
-  @tailwindcss @emnapi @napi-rs @tybys enhanced-resolve tapable
-  react-refresh react-is scheduler csstype
-  @jridgewell yaml source-map bluebird rxjs
-  vitest @vitest chai @statelyai autocannon clinic tsx
-  esquery graphemer espree esrecurse estraverse estree-walker esutils
-  acorn acorn-jsx acorn-walk doctrine optionator
-  resedit pe-library dir-compare flora-colossus galactus
-  got global-agent global-dirs roarr serialize-error
-  listr2 ora log-symbols log-update
-  sudo-prompt cross-zip sumchecker
-  @malept @gar @hapi @jest
-  superjson lodash axios png-to-ico node-gyp segfault-handler
-  inquirer @inquirer
-  @tensorflow
-  flag-icons showdown i18next i18next-browser-languagedetector react-i18next
-  @tanstack recharts d3-array d3-color d3-format d3-interpolate d3-path
-  d3-scale d3-shape d3-time d3-time-format victory-vendor
-  clsx date-fns
-  cmake-js @clinic
-  turbo turbo-darwin-arm64 turbo-darwin-x64 turbo-linux-64 turbo-linux-arm64
-)
-for pkg in "${REMOVE_PACKAGES[@]}"; do
-  rm -rf "$NM/$pkg" 2>/dev/null || true
-done
-# Package families by name prefix: platform builds and the web-only Markdown renderer.
-REMOVE_PACKAGE_PREFIXES=(
-  lightningcss remark- rehype- mdast-util- micromark hast-util- unist-util- vfile
-)
-for prefix in "${REMOVE_PACKAGE_PREFIXES[@]}"; do
-  find "$NM" -mindepth 1 -maxdepth 1 -name "${prefix}*" -exec rm -rf {} + 2>/dev/null || true
-done
-# @babel is build tooling except @babel/runtime, a helper library that
-# production dependencies load at run time (mqtt -> worker-timers).
-find "$NM/@babel" -mindepth 1 -maxdepth 1 ! -name runtime -exec rm -rf {} + 2>/dev/null || true
-find "$NM" -maxdepth 1 -name "turbo*" -exec rm -rf {} + 2>/dev/null || true
-
-# Keep compiled native payloads but remove source/build/test/documentation bulk.
-rm -rf "$NM/audify/vendor" "$NM/audify/src" "$NM/audify/binding.gyp" 2>/dev/null || true
-rm -rf "$NM/naudiodon2/src" "$NM/naudiodon2/binding.gyp" 2>/dev/null || true
-rm -rf "$NM/node-datachannel/src" \
-       "$NM/node-datachannel/CMakeLists.txt" \
-       "$NM/node-datachannel/BULDING.md" \
-       "$NM/node-datachannel/rollup.config.mjs" 2>/dev/null || true
-find "$NM" -type d -name ".npm" -exec rm -rf {} + 2>/dev/null || true
-for dirName in test tests __tests__ docs doc example examples .github; do
-  find "$NM" -type d -name "$dirName" -exec rm -rf {} + 2>/dev/null || true
-done
-find "$NM" -name "*.map" -delete 2>/dev/null || true
-find "$NM" -name "*.d.ts" -delete 2>/dev/null || true
-find "$NM" -name "*.d.ts.map" -delete 2>/dev/null || true
-find "$NM" -name "*.d.cts" -delete 2>/dev/null || true
-find "$NM" -name "*.d.mts" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -iname "README*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -iname "CHANGELOG*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -iname "HISTORY*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -name ".eslintrc*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -name "tsconfig*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -name ".prettierrc*" -delete 2>/dev/null || true
-find "$NM" -name ".cache" -type d -exec rm -rf {} + 2>/dev/null || true
-
-# Keep only Linux arm64 native prebuilds for the Android PRoot Debian runtime.
-for prebuilds_dir in \
-  "$NM/wsjtx-lib/prebuilds" \
-  "$NM/hamlib/prebuilds" \
-  "$NM/@serialport/bindings-cpp/prebuilds"; do
-  if [[ -d "$prebuilds_dir" ]]; then
-    for subdir in "$prebuilds_dir"/*/; do
-      [[ -d "$subdir" ]] || continue
-      if [[ "$(basename "$subdir")" != "linux-arm64" ]]; then
-        rm -rf "$subdir"
-      fi
-    done
-  fi
-done
-find "$NM" -path '*/prebuilds/darwin-*' -type d -prune -exec rm -rf {} + 2>/dev/null || true
-find "$NM" -path '*/prebuilds/win32-*' -type d -prune -exec rm -rf {} + 2>/dev/null || true
-find "$NM" -path '*/prebuilds/android-*' -type d -prune -exec rm -rf {} + 2>/dev/null || true
-find "$NM" -path '*/prebuilds/linux-x64' -type d -prune -exec rm -rf {} + 2>/dev/null || true
-for pkg_dir in "$NM"/rasterwave-node-*; do
-  [[ -d "$pkg_dir" ]] || continue
-  [[ "$(basename "$pkg_dir")" == "rasterwave-node-linux-arm64-gnu" ]] || rm -rf "$pkg_dir"
-done
-for package_name in pngjs rasterwave-node rasterwave-node-linux-arm64-gnu; do
-  if [[ ! -d "$NM/$package_name" ]]; then
-    echo "Missing packaged Image Radio dependency: $package_name" >&2
-    exit 1
-  fi
-done
-if ! find "$NM/rasterwave-node-linux-arm64-gnu" -maxdepth 1 -type f -name '*.node' | grep -q .; then
-  echo "Missing packaged rasterwave native binding: rasterwave-node-linux-arm64-gnu" >&2
-  exit 1
-fi
-if [[ -d "$NM/onnxruntime-node/bin/napi-v6" ]]; then
-  rm -rf "$NM/onnxruntime-node/bin/napi-v6/linux/x64" \
-         "$NM/onnxruntime-node/bin/napi-v6/darwin" \
-         "$NM/onnxruntime-node/bin/napi-v6/win32" || true
-fi
 
 # wsjtx-lib 2.1.1+ no longer requires an executable stack. Keep the Android
 # runtime strict: fail packaging if a stale prebuild regresses to PT_GNU_STACK X.

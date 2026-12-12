@@ -9,7 +9,15 @@
 # Usage:
 #   scripts/package-linux.sh [deb|rpm|both]        # default: both
 #   scripts/package-linux.sh deb --no-build         # skip yarn build
-#   scripts/package-linux.sh deb --target-arch arm64 # cross-build arch label
+#   scripts/package-linux.sh deb --target-arch arm64 # package arch label
+#
+# The application directory (/usr/share/tx5dr) is the shared runtime app staged
+# by scripts/stage-runtime-app.mjs --artifact linux (server, Host contracts,
+# builtin plugins, web/, resources/ and an allowlisted native node_modules for
+# linux-<arch>). This script only adds the system integration files and runs fpm.
+# Native modules come from the installed node_modules, so build each
+# architecture on a Linux host of that architecture (CI does); --target-arch
+# must match it.
 
 set -euo pipefail
 
@@ -99,21 +107,15 @@ if [[ ! -d "$PROJECT_ROOT/packages/web/dist" ]]; then
     exit 1
 fi
 
-# Determine runtime workspace packages required by the server package.
-SERVER_RUNTIME_WORKSPACES=()
-while IFS= read -r pkg; do
-    [[ -n "$pkg" ]] && SERVER_RUNTIME_WORKSPACES+=("$pkg")
-done < <(
-    node -e "
-        const pkg = require('$PROJECT_ROOT/packages/server/package.json');
-        const deps = { ...(pkg.dependencies || {}), ...(pkg.optionalDependencies || {}) };
-        for (const [name, version] of Object.entries(deps)) {
-            if (name.startsWith('@tx5dr/') && typeof version === 'string' && version.startsWith('workspace:')) {
-                console.log(name.slice('@tx5dr/'.length));
-            }
-        }
-    "
-)
+# Node.js architecture of the native prebuilds to keep.
+case "$ARCH" in
+    amd64) NODE_ARCH="x64" ;;
+    arm64) NODE_ARCH="arm64" ;;
+    *)
+        err "Unsupported package architecture: $ARCH (expected amd64 or arm64)"
+        exit 1
+        ;;
+esac
 
 # --- Stage files ---
 STAGING=$(mktemp -d)
@@ -121,261 +123,15 @@ trap 'rm -rf "$STAGING"' EXIT
 
 log "Staging package files..."
 
-# Application root
+# Application root: the shared runtime app. stage-runtime-app.mjs fails if any
+# bundled import cannot resolve inside it.
 APP_ROOT="$STAGING/usr/share/tx5dr"
-mkdir -p "$APP_ROOT"
-
-# --- Copy server dist + runtime workspace packages ---
-mkdir -p "$APP_ROOT/packages/server"
-cp -r "$PROJECT_ROOT/packages/server/dist" "$APP_ROOT/packages/server/"
-cp "$PROJECT_ROOT/packages/server/package.json" "$APP_ROOT/packages/server/"
-
-for pkg in "${SERVER_RUNTIME_WORKSPACES[@]}"; do
-    if [[ -d "$PROJECT_ROOT/packages/$pkg/dist" ]]; then
-        mkdir -p "$APP_ROOT/packages/$pkg"
-        cp -r "$PROJECT_ROOT/packages/$pkg/dist" "$APP_ROOT/packages/$pkg/"
-        cp "$PROJECT_ROOT/packages/$pkg/package.json" "$APP_ROOT/packages/$pkg/"
-    fi
-done
-
-# Root package.json for workspace resolution
-cp "$PROJECT_ROOT/package.json" "$APP_ROOT/"
-
-# --- Copy node_modules (skip symlinks, then aggressively clean) ---
-log "Copying node_modules (skipping workspace symlinks)..."
-mkdir -p "$APP_ROOT/node_modules"
-# Copy only real directories/files, skip symlinks (workspace packages like @tx5dr/*)
-for entry in "$PROJECT_ROOT/node_modules"/*; do
-    entry_name=$(basename "$entry")
-    if [[ -L "$entry" ]]; then
-        # Skip symlinks — workspace packages are handled separately
-        continue
-    fi
-    cp -r "$entry" "$APP_ROOT/node_modules/"
-done
-
-# Recreate @tx5dr workspace symlinks pointing to our packages/ directory.
-# The copied root node_modules/@tx5dr directory contains monorepo symlinks, some
-# of which do not exist in the server package. Replace it with a clean runtime set.
-rm -rf "$APP_ROOT/node_modules/@tx5dr"
-mkdir -p "$APP_ROOT/node_modules/@tx5dr"
-for pkg in "${SERVER_RUNTIME_WORKSPACES[@]}" server; do
-    if [[ -d "$APP_ROOT/packages/$pkg" ]]; then
-        ln -sf "../../packages/$pkg" "$APP_ROOT/node_modules/@tx5dr/$pkg"
-    fi
-done
-
-NM="$APP_ROOT/node_modules"
-
-# === Cleanup: aligned with Electron package hook cleanup ===
-log "Cleaning node_modules (removing dev/frontend/build dependencies)..."
-
-# 1. Remove exact-match packages (dev tools, frontend, build tools, Electron)
-REMOVE_PACKAGES=(
-    # Electron & related
-    electron @electron electron-builder @electron-builder electron-squirrel-startup
-    electron-installer-common electron-installer-debian electron-installer-redhat
-
-    # Build tools / bundlers
-    rollup @rollup vite @vitejs esbuild @esbuild postject sucrase
-    appdmg jiti @swc webpack
-
-    # Code quality / types
-    typescript @types eslint @eslint @eslint-community @typescript-eslint prettier
-
-    # Frontend UI libraries (runtime uses pre-built web/dist)
-    @heroui @heroicons @fortawesome caniuse-lite
-    tailwindcss tailwind-merge tailwind-variants
-    @react-aria @react-stately @react-types @formatjs
-    react react-dom framer-motion motion-dom motion-utils
-    @internationalized
-    react-aria react-aria-components react-stately aria-hidden client-only
-    tw-animate-css unified markdown-table
-
-    # Frontend build/CSS toolchain (Tailwind 4 brings @tailwindcss and its WASM fallback)
-    postcss autoprefixer lilconfig postcss-load-config
-    @tailwindcss @emnapi @napi-rs @tybys enhanced-resolve tapable
-    react-refresh react-is scheduler csstype
-
-    # Build helpers (@babel is pruned below, keeping its runtime helpers)
-    @jridgewell yaml source-map bluebird rxjs
-
-    # Testing / profiling
-    vitest @vitest chai @statelyai autocannon clinic tsx
-
-    # ESLint toolchain residuals
-    esquery graphemer espree esrecurse estraverse estree-walker esutils
-    acorn acorn-jsx acorn-walk doctrine optionator
-
-    # Electron packaging residuals
-    resedit pe-library dir-compare flora-colossus galactus
-    got global-agent global-dirs roarr serialize-error
-    listr2 ora log-symbols log-update
-    sudo-prompt cross-zip sumchecker
-    @malept @gar @hapi @jest
-
-    # Other unused
-    superjson lodash axios png-to-ico node-gyp segfault-handler
-    inquirer @inquirer
-
-    # ML/AI (not used by server)
-    @tensorflow
-
-    # Frontend-only packages
-    flag-icons showdown i18next i18next-browser-languagedetector react-i18next
-    @tanstack recharts d3-array d3-color d3-format d3-interpolate d3-path
-    d3-scale d3-shape d3-time d3-time-format victory-vendor
-    clsx date-fns
-
-    # Build tools
-    cmake-js @clinic insight
-
-    # Turbo
-    turbo turbo-darwin-arm64 turbo-darwin-x64 turbo-linux-64 turbo-linux-arm64
-)
-
-for pkg in "${REMOVE_PACKAGES[@]}"; do
-    rm -rf "$NM/$pkg" 2>/dev/null || true
-done
-
-# 2. Remove package families by name prefix: platform builds (lightningcss-linux-x64-gnu)
-#    and the Markdown renderer's unified ecosystem, which only the web build uses.
-REMOVE_PACKAGE_PREFIXES=(
-    lightningcss remark- rehype- mdast-util- micromark hast-util- unist-util- vfile
-)
-for prefix in "${REMOVE_PACKAGE_PREFIXES[@]}"; do
-    find "$NM" -mindepth 1 -maxdepth 1 -name "${prefix}*" -exec rm -rf {} + 2>/dev/null || true
-done
-
-# @babel is build tooling except @babel/runtime, a helper library that
-# production dependencies load at run time (mqtt -> worker-timers).
-find "$NM/@babel" -mindepth 1 -maxdepth 1 ! -name runtime -exec rm -rf {} + 2>/dev/null || true
-
-# Remove turbo* glob
-find "$NM" -maxdepth 1 -name "turbo*" -exec rm -rf {} + 2>/dev/null || true
-
-# 2. Clean native module source code (only need compiled binaries)
-log "Cleaning native module source code..."
-rm -rf "$NM/audify/vendor" "$NM/audify/src" "$NM/audify/binding.gyp" 2>/dev/null || true
-rm -rf "$NM/naudiodon2/src" "$NM/naudiodon2/binding.gyp" 2>/dev/null || true
-# node-datachannel runtime needs dist/ plus build/Release/node_datachannel.node.
-# Keep the compiled addon and remove only source/build metadata.
-rm -rf "$NM/node-datachannel/src" \
-    "$NM/node-datachannel/CMakeLists.txt" \
-    "$NM/node-datachannel/BULDING.md" \
-    "$NM/node-datachannel/rollup.config.mjs" 2>/dev/null || true
-
-# 3. Clean .npm cache dirs
-find "$NM" -type d -name ".npm" -exec rm -rf {} + 2>/dev/null || true
-
-# 4. Clean non-runtime files (tests, docs, sourcemaps, type defs)
-log "Cleaning non-runtime files..."
-for dirName in test tests __tests__ docs doc example examples .github; do
-    find "$NM" -type d -name "$dirName" -exec rm -rf {} + 2>/dev/null || true
-done
-find "$NM" -name "*.map" -delete 2>/dev/null || true
-find "$NM" -name "*.d.ts" -delete 2>/dev/null || true
-find "$NM" -name "*.d.ts.map" -delete 2>/dev/null || true
-find "$NM" -name "*.d.cts" -delete 2>/dev/null || true
-find "$NM" -name "*.d.mts" -delete 2>/dev/null || true
-# Docs and config files
-find "$NM" -maxdepth 2 -iname "README*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -iname "CHANGELOG*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -iname "HISTORY*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -name ".eslintrc*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -name "tsconfig*" -delete 2>/dev/null || true
-find "$NM" -maxdepth 2 -name ".prettierrc*" -delete 2>/dev/null || true
-find "$NM" -name ".cache" -type d -exec rm -rf {} + 2>/dev/null || true
-
-# 5. Clean cross-platform prebuilds (keep only linux-$ARCH)
-log "Cleaning cross-platform prebuilds (keeping linux-${ARCH})..."
-KEEP_PREBUILD=""
-case "$ARCH" in
-    amd64) KEEP_PREBUILD="linux-x64" ;;
-    arm64) KEEP_PREBUILD="linux-arm64" ;;
-esac
-for prebuilds_dir in \
-    "$NM/wsjtx-lib/prebuilds" \
-    "$NM/hamlib/prebuilds" \
-    "$NM/@serialport/bindings-cpp/prebuilds"; do
-    if [[ -d "$prebuilds_dir" ]]; then
-        for subdir in "$prebuilds_dir"/*/; do
-            [[ -d "$subdir" ]] || continue
-            dir_name=$(basename "$subdir")
-            if [[ "$dir_name" != "$KEEP_PREBUILD" ]]; then
-                rm -rf "$subdir"
-            fi
-        done
-    fi
-done
-
-# Also clean any darwin-*/win32-* prebuilds elsewhere
-find "$NM" -path "*/prebuilds/darwin-*" -type d -exec rm -rf {} + 2>/dev/null || true
-find "$NM" -path "*/prebuilds/win32-*" -type d -exec rm -rf {} + 2>/dev/null || true
-find "$NM" -path "*/prebuilds/android-*" -type d -exec rm -rf {} + 2>/dev/null || true
-# Remove the other linux arch
-if [[ "$ARCH" == "amd64" ]]; then
-    find "$NM" -path "*/prebuilds/linux-arm64" -type d -exec rm -rf {} + 2>/dev/null || true
-elif [[ "$ARCH" == "arm64" ]]; then
-    find "$NM" -path "*/prebuilds/linux-x64" -type d -exec rm -rf {} + 2>/dev/null || true
-fi
-
-# napi-rs platform packages: retain only the target Linux glibc binding.
-RASTERWAVE_KEEP="rasterwave-node-linux-${KEEP_PREBUILD#linux-}-gnu"
-for pkg_dir in "$NM"/rasterwave-node-*; do
-    [[ -d "$pkg_dir" ]] || continue
-    [[ "$(basename "$pkg_dir")" == "$RASTERWAVE_KEEP" ]] || rm -rf "$pkg_dir"
-done
-
-for package_name in pngjs rasterwave-node "$RASTERWAVE_KEEP"; do
-    if [[ ! -d "$NM/$package_name" ]]; then
-        err "Missing packaged Image Radio dependency: $package_name"
-        exit 1
-    fi
-done
-if ! find "$NM/$RASTERWAVE_KEEP" -maxdepth 1 -type f -name '*.node' | grep -q .; then
-    err "Missing packaged rasterwave native binding: $RASTERWAVE_KEEP"
-    exit 1
-fi
-
-# onnxruntime-node stores native binaries as bin/napi-v6/<platform>/<arch>.
-# Keep only the current Linux architecture to avoid packaging foreign .node files
-# and to keep server packages smaller.
-ONNX_NAPI_DIR="$NM/onnxruntime-node/bin/napi-v6"
-if [[ -d "$ONNX_NAPI_DIR" ]]; then
-    rm -rf "$ONNX_NAPI_DIR/darwin" "$ONNX_NAPI_DIR/win32" 2>/dev/null || true
-    case "$ARCH" in
-        amd64)
-            rm -rf "$ONNX_NAPI_DIR/linux/arm64" 2>/dev/null || true
-            ;;
-        arm64)
-            rm -rf "$ONNX_NAPI_DIR/linux/x64" 2>/dev/null || true
-            ;;
-    esac
-fi
-# --- Copy web static files ---
-mkdir -p "$APP_ROOT/web"
-cp -r "$PROJECT_ROOT/packages/web/dist/." "$APP_ROOT/web/"
-
-# --- Copy packaged resources used by the server runtime ---
-# CW decoding resolves bundled DeepCW models relative to the app root
-# (/usr/share/tx5dr/resources/...) when running as a Linux service.
-mkdir -p "$APP_ROOT/resources"
-if [[ -d "$PROJECT_ROOT/resources/models" ]]; then
-    cp -r "$PROJECT_ROOT/resources/models" "$APP_ROOT/resources/"
-fi
-if [[ -d "$PROJECT_ROOT/resources/licenses" ]]; then
-    cp -r "$PROJECT_ROOT/resources/licenses" "$APP_ROOT/resources/"
-fi
-if [[ -f "$PROJECT_ROOT/resources/README.txt" ]]; then
-    cp "$PROJECT_ROOT/resources/README.txt" "$APP_ROOT/resources/"
-fi
-for model in model.onnx model.onnx.json; do
-    if [[ ! -f "$APP_ROOT/resources/models/deepcw/$model" ]]; then
-        err "DeepCW model missing from package resources: resources/models/deepcw/$model"
-        exit 1
-    fi
-done
+log "Staging runtime app for linux-${NODE_ARCH}..."
+node "$PROJECT_ROOT/scripts/stage-runtime-app.mjs" \
+    --artifact linux \
+    --platform linux \
+    --arch "$NODE_ARCH" \
+    --out "$APP_ROOT"
 
 # --- Copy nginx template (for postinstall) ---
 cp "$PROJECT_ROOT/linux/nginx-site.conf" "$APP_ROOT/nginx-site.conf"

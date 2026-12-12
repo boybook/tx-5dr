@@ -1,3 +1,5 @@
+import { CWDecoderErrorCodeSchema } from '@tx5dr/contracts';
+
 const DEFAULT_RUNTIME_BACKENDS = ['cpu'] as const;
 
 export function normalizeCWDecoderRuntimeBackends(
@@ -40,7 +42,7 @@ export function getCWDecoderRuntimeLabel(runtime: string): string {
 export function getCWDecoderRuntimeDescription(runtime: string): string | null {
   switch (runtime) {
     case 'cuda':
-      return 'Linux x64 NVIDIA GPU; requires externally installed CUDA v12 runtime.';
+      return 'Requires the NVIDIA driver and CUDA 13; on deb/rpm, run sudo tx5dr cuda install.';
     case 'webgpu':
       return 'Experimental ONNX Runtime WebGPU execution provider.';
     case 'coreml':
@@ -50,4 +52,10 @@ export function getCWDecoderRuntimeDescription(runtime: string): string | null {
     default:
       return null;
   }
+}
+
+/** i18n key for a decoder error code the server marks as user-explainable, else null. */
+export function getCWDecoderErrorMessageKey(code: unknown): string | null {
+  const parsed = CWDecoderErrorCodeSchema.safeParse(code);
+  return parsed.success ? `cw.decoder.errors.${parsed.data}` : null;
 }

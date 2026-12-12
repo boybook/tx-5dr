@@ -203,6 +203,26 @@ MSG_ZH_FIX_SSL_NGINX="修补 nginx HTTPS 配置: sudo tx5dr doctor --fix"
 MSG_EN_REQUIRE_ROOT="This command must be run as root (sudo)."
 MSG_ZH_REQUIRE_ROOT="此命令需要 root 权限 (sudo)。"
 
+# Optional DeepCW CUDA providers
+MSG_EN_CUDA_HELP="Manage DeepCW CUDA components (install|remove|status)"
+MSG_ZH_CUDA_HELP="管理 DeepCW CUDA 组件 (install|remove|status)"
+MSG_EN_CUDA_RUNTIME="Cannot find a valid Linux x64 onnxruntime-node installation."
+MSG_ZH_CUDA_RUNTIME="未找到有效的 Linux x64 版 onnxruntime-node。"
+MSG_EN_CUDA_DOWNLOAD="Downloading ONNX Runtime %s CUDA components. The NVIDIA driver and CUDA 13 are required separately."
+MSG_ZH_CUDA_DOWNLOAD="正在下载 ONNX Runtime %s 的 CUDA 组件。需另行安装 NVIDIA 驱动和 CUDA 13。"
+MSG_EN_CUDA_DOWNLOADER="Install curl or wget to download CUDA components."
+MSG_ZH_CUDA_DOWNLOADER="请安装 curl 或 wget 以下载 CUDA 组件。"
+MSG_EN_CUDA_EXTRACT="Could not extract %s from the CUDA package."
+MSG_ZH_CUDA_EXTRACT="无法从 CUDA 包中提取 %s。"
+MSG_EN_CUDA_INSTALLED="CUDA components: installed (%s)"
+MSG_ZH_CUDA_INSTALLED="CUDA 组件：已安装（%s）"
+MSG_EN_CUDA_MISSING="CUDA components: not installed"
+MSG_ZH_CUDA_MISSING="CUDA 组件：未安装"
+MSG_EN_NVIDIA_SMI_FOUND="nvidia-smi: present"
+MSG_ZH_NVIDIA_SMI_FOUND="nvidia-smi：已找到"
+MSG_EN_NVIDIA_SMI_MISSING="nvidia-smi: not found"
+MSG_ZH_NVIDIA_SMI_MISSING="nvidia-smi：未找到"
+
 # ── Colored logging ──────────────────────────────────────────────────────────
 
 if [[ -z "${NO_COLOR:-}" && -t 1 ]]; then
@@ -266,6 +286,23 @@ os_family() {
 }
 
 # ── Utilities ────────────────────────────────────────────────────────────────
+
+# The CLI and package hooks own only these optional files, never the base runtime.
+ORT_DIR="/usr/share/tx5dr/node_modules/onnxruntime-node"
+CUDA_DIR="$ORT_DIR/bin/napi-v6/linux/x64"
+CUDA_LIBS=("$CUDA_DIR"/libonnxruntime_providers_{shared,tensorrt,cuda}.so)
+CUDA_MARKER="$CUDA_DIR/.tx5dr-cuda-version"
+
+onnxruntime_version() {
+    local version
+    version=$(node -p 'require(process.argv[1]).version' "$ORT_DIR/package.json") || return 1
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || return 1
+    printf '%s' "$version"
+}
+
+remove_cuda_files() {
+    rm -f -- "${CUDA_LIBS[@]}" "$CUDA_MARKER"
+}
 
 require_root() {
     if [[ $EUID -ne 0 ]]; then

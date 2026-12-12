@@ -10,7 +10,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   auditPackagedApp,
+  copyAppRootToIsolatedTempDir,
   copyResourcesToIsolatedTempDir,
+  readBundleManifest,
 } from './app-packaging-audit.mjs';
 
 const inputRoot = path.resolve(process.argv[2]);
@@ -23,8 +25,18 @@ if (process.env.SOURCE_SHA && identity.commit !== process.env.SOURCE_SHA) {
 const hasPackagedSupervisor = fsSync.existsSync(
   path.join(inputRoot, 'packages/desktop-supervisor/dist/nativeRuntime.js'),
 );
-const isDesktopApp = identity.distribution === 'app'
-  || (!identity.distribution && hasPackagedSupervisor);
+// Every product staged by `stage-runtime-app.mjs` carries bundle-manifest.json
+// naming its artifact (tauri, linux, android, docker) and components.
+const bundleManifest = readBundleManifest(inputRoot);
+const isDesktopApp = bundleManifest
+  ? bundleManifest.artifact === 'tauri'
+  : identity.distribution === 'app' || (!identity.distribution && hasPackagedSupervisor);
+const isBundled = Boolean(bundleManifest) || isDesktopApp;
+// Bundled app roots other than Tauri resources (Linux, Android, Docker).
+const isBundledAppRoot = isBundled && !isDesktopApp;
+const hasClientTools = bundleManifest
+  ? bundleManifest.components.includes('client-tools')
+  : isDesktopApp;
 
 /**
  * Verify no ancestor directory above `dir` contains a `node_modules` directory,
@@ -219,9 +231,109 @@ async function smokeClientTools(appRoot, nodeBin) {
   process.stdout.write('Packaged client-tools syntax verified: proxy.js, remote-gateway.js\n');
 }
 
-// For desktop app packages, copy the entire resources tree into an isolated
-// temp directory outside the git workspace so Node CANNOT accidentally resolve
-// missing modules from the monorepo root `node_modules`.
+/**
+ * Starts the packaged client-tools proxy as the Android app does
+ * (tx5dr-android-bridge RuntimeProcessSupport.kt): cwd = app root, a relative
+ * `packages/client-tools/src/proxy.js` path, a minimal environment without
+ * NODE_PATH, STATIC_DIR = the packaged web bundle and TARGET = the running
+ * packaged server. Checks the ready file, the web index, an /api request and
+ * a /api/ws WebSocket upgrade through the proxy.
+ */
+async function smokeClientToolsProxy(appRoot, nodeBin, serverPort) {
+  const webDir = bundleManifest?.webDir || 'packages/web/dist';
+  const staticDir = path.join(appRoot, ...webDir.split('/'));
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'tx5dr-client-tools-smoke-'));
+  const readyFile = path.join(temporary, 'client-tools-ready.json');
+  const proxyPort = await allocateLoopbackPort();
+  let output = '';
+  const child = spawn(nodeBin, ['packages/client-tools/src/proxy.js'], {
+    cwd: appRoot,
+    env: {
+      PATH: process.env.PATH || '/usr/bin:/bin',
+      HOME: temporary,
+      NODE_ENV: 'production',
+      PORT: String(proxyPort),
+      HOST: '127.0.0.1',
+      TARGET: `http://127.0.0.1:${serverPort}`,
+      STATIC_DIR: staticDir,
+      TX5DR_PORT_SCAN_STEPS: '0',
+      TX5DR_CLIENT_TOOLS_READY_FILE: readyFile,
+      TX5DR_CLIENT_TOOLS_LOG_FILE: path.join(temporary, 'client-tools.log'),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const exited = once(child, 'exit');
+  child.stdout.on('data', (data) => { output = (output + data).slice(-8000); });
+  child.stderr.on('data', (data) => { output = (output + data).slice(-8000); });
+  try {
+    let ready = null;
+    for (let i = 0; i < 40 && !ready; i += 1) {
+      if (child.exitCode !== null) throw new Error(`Packaged client-tools proxy exited: ${child.exitCode}\n${output}`);
+      try {
+        const state = JSON.parse(await fs.readFile(readyFile, 'utf8'));
+        if (state.httpOk || state.error) ready = state;
+      } catch { /* starting */ }
+      if (!ready) await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    if (!ready) throw new Error(`Packaged client-tools proxy wrote no ready file\n${output}`);
+    if (!ready.httpOk || ready.httpPort !== proxyPort) {
+      throw new Error(`Packaged client-tools proxy not ready: ${JSON.stringify(ready)}\n${output}`);
+    }
+    if (!ready.staticDirExists) throw new Error(`Packaged client-tools STATIC_DIR missing: ${staticDir}`);
+
+    const base = `http://127.0.0.1:${proxyPort}`;
+    const index = await fetch(`${base}/`, { signal: AbortSignal.timeout(5000) });
+    const indexHtml = await index.text();
+    if (!index.ok || !indexHtml.toLowerCase().includes('<html')) {
+      throw new Error(`Packaged client-tools did not serve the web index: ${index.status}`);
+    }
+    const hello = await fetch(`${base}/api/hello`, { signal: AbortSignal.timeout(5000) });
+    if (!hello.ok) throw new Error(`Packaged client-tools /api proxy failed: ${hello.status} ${await hello.text()}`);
+
+    if (typeof WebSocket === 'function') {
+      await new Promise((resolve, reject) => {
+        const socket = new WebSocket(`ws://127.0.0.1:${proxyPort}/api/ws`);
+        const timer = setTimeout(() => { socket.close(); reject(new Error('Packaged client-tools /api/ws upgrade timed out')); }, 5000);
+        socket.addEventListener('open', () => { clearTimeout(timer); socket.close(); resolve(); });
+        socket.addEventListener('error', () => { clearTimeout(timer); reject(new Error(`Packaged client-tools /api/ws upgrade failed\n${output}`)); });
+      });
+    }
+    process.stdout.write(`Packaged client-tools proxy verified: web index, /api and /api/ws via ${webDir}\n`);
+  } finally {
+    child.kill('SIGTERM');
+    let timer;
+    await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 5000); })]);
+    clearTimeout(timer);
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await fs.rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
+  }
+}
+
+/**
+ * Loads the bundled `tx5dr update` script (linux/tx5dr-cli.sh) without touching
+ * the network: an unknown option is rejected only after every import resolved.
+ */
+function smokeUpdateCli(appRoot, nodeBin) {
+  const script = path.join(appRoot, 'packages/server/dist/scripts/update-cli.js');
+  let stderr = '';
+  try {
+    execFileSync(nodeBin, [script, '--tx5dr-smoke-unknown-option'], {
+      cwd: appRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (error) {
+    stderr = String(error.stderr ?? '');
+  }
+  if (!stderr.includes('Unknown option: --tx5dr-smoke-unknown-option')) {
+    throw new Error(`Packaged update-cli.js failed to load:\n${stderr}`);
+  }
+  process.stdout.write('Packaged update-cli.js loaded\n');
+}
+
+// For bundled packages, copy the app (desktop: the entire resources tree) into an
+// isolated temp directory outside the git workspace so Node CANNOT accidentally
+// resolve missing modules from the monorepo root `node_modules`.
 let isolatedResourcesDir = null;
 let root = inputRoot;
 let node = inputNode;
@@ -243,12 +355,20 @@ try {
     }
 
     process.stdout.write(`Running isolated desktop app smoke test in ${isolatedResourcesDir} (zero ancestor node_modules)\n`);
+  } else if (isBundledAppRoot) {
+    const isolated = copyAppRootToIsolatedTempDir(inputRoot, 'tx5dr-isolated-smoke-');
+    isolatedResourcesDir = isolated.tempRoot;
+    assertNoAncestorNodeModules(isolatedResourcesDir);
+    root = isolated.appRoot;
+    process.stdout.write(`Running isolated ${bundleManifest.artifact} runtime app smoke test in ${root} (zero ancestor node_modules)\n`);
+  }
 
+  if (isBundled) {
     // 1. AST-based static dependency audit strictly inside isolated appRoot
     const audit = await auditPackagedApp(root);
     process.stdout.write(
-      `Isolated AST dependency audit passed (${audit.checkedFiles} JS files, ${audit.checkedSpecifiers} specifiers, `
-      + `${audit.verifiedWorkers.length} workers)\n`,
+      `Isolated AST dependency audit passed (artifact ${audit.artifact}, ${audit.checkedFiles} JS files, `
+      + `${audit.checkedSpecifiers} specifiers, ${audit.verifiedWorkers.length} workers)\n`,
     );
   }
 
@@ -263,7 +383,12 @@ try {
   const port = await allocateLoopbackPort();
   const token = crypto.randomBytes(32).toString('hex');
   let output = '';
-  const serverArgs = [path.join(root, 'packages/server/dist/index.js')];
+  const serverEntry = path.join(root, 'packages/server/dist/index.js');
+  // Linux, Android and Docker start through server-launcher.js (systemd, the
+  // Android app, supervisord); the Desktop supervisor starts index.js directly.
+  const serverArgs = isBundledAppRoot
+    ? [path.join(root, 'packages/server/dist/scripts/server-launcher.js'), serverEntry]
+    : [serverEntry];
   const debuggerPath = process.env.TX5DR_SMOKE_DEBUGGER;
   const child = spawn(debuggerPath || node, debuggerPath
     ? ['-accepteula', '-e', '-x', process.env.TX5DR_SMOKE_DUMPS, node, ...serverArgs]
@@ -300,7 +425,7 @@ try {
     }
     if (!ready) throw new Error(`Packaged server startup timeout\n${output}`);
 
-    if (isDesktopApp) {
+    if (isBundled) {
       // Verify plugin UI stylesheet resolved via @tx5dr/plugin-api/ui.css
       const cssResp = await fetch(`http://127.0.0.1:${port}/api/plugins/_bridge/ui.css`);
       if (!cssResp.ok) throw new Error(`Plugin UI stylesheet endpoint failed: ${cssResp.status}`);
@@ -347,6 +472,12 @@ try {
       process.stdout.write(`Packaged builtin plugins (${pluginsList.length}) & UI static assets verified\n`);
     }
 
+    // Android starts client-tools itself; the Desktop App starts it through the
+    // supervisor, which smokeIsolatedSupervisor covers.
+    if (isBundledAppRoot && hasClientTools) {
+      await smokeClientToolsProxy(root, node, port);
+    }
+
     const response = await fetch(`http://127.0.0.1:${port}/api/system/internal/prepare-shutdown`, {
       method: 'POST',
       headers: { 'x-tx5dr-internal-token': token },
@@ -363,7 +494,7 @@ try {
     await fs.rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
   }
 
-  if (isDesktopApp) {
+  if (isBundled) {
     // Run the packaged native module preflight script directly from the isolated bundle
     const preflightOut = execFileSync(node, [path.join(root, 'packages/server/dist/scripts/check-native-modules.js')], {
       cwd: root,
@@ -394,11 +525,16 @@ try {
     // Verify all forked server workers load cleanly in isolation
     await smokeServerWorkers(root, node, { ...process.env, ...runtimeEnv, NODE_PATH: path.join(root, 'node_modules') });
 
-    // Verify client-tools and desktop-supervisor from the isolated temp copy
-    await smokeClientTools(root, node);
-    await smokeIsolatedSupervisor(isolatedResourcesDir, node);
+    smokeUpdateCli(root, node);
+    if (hasClientTools) {
+      await smokeClientTools(root, node);
+    }
+    if (isDesktopApp) {
+      // Verify desktop-supervisor from the isolated temp copy
+      await smokeIsolatedSupervisor(isolatedResourcesDir, node);
+    }
   } else {
-    // Non-app distributions (Docker, Linux service, Android bridge) keep unbundled lazy imports
+    // Unbundled trees (a development checkout) keep unbundled lazy imports
     process.stdout.write(execFileSync(node, ['--input-type=module', '-e', `
       for (const name of ['mqtt', 'fast-jwt']) {
         await import(name);

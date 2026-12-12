@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getCWDecoderErrorMessageKey,
   getCWDecoderRuntimeDescription,
   getCWDecoderRuntimeLabel,
   normalizeCWDecoderRuntimeBackends,
@@ -23,7 +24,15 @@ describe('CW decoder runtime options', () => {
   it('labels GPU runtimes and provides dependency hints', () => {
     expect(getCWDecoderRuntimeLabel('cuda')).toBe('CUDA');
     expect(getCWDecoderRuntimeLabel('webgpu')).toBe('WebGPU');
-    expect(getCWDecoderRuntimeDescription('cuda')).toContain('CUDA v12');
+    expect(getCWDecoderRuntimeDescription('cuda')).toContain('NVIDIA driver and CUDA 13');
+    expect(getCWDecoderRuntimeDescription('cuda')).toContain('sudo tx5dr cuda install');
     expect(getCWDecoderRuntimeDescription('webgpu')).toContain('Experimental');
+  });
+
+  it('maps only known decoder error codes to i18n keys', () => {
+    expect(getCWDecoderErrorMessageKey('cuda_components_missing')).toBe('cw.decoder.errors.cuda_components_missing');
+    expect(getCWDecoderErrorMessageKey('cuda_init_failed')).toBe('cw.decoder.errors.cuda_init_failed');
+    expect(getCWDecoderErrorMessageKey('something_else')).toBeNull();
+    expect(getCWDecoderErrorMessageKey(null)).toBeNull();
   });
 });

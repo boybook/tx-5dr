@@ -19,7 +19,10 @@ permissions:
 jobs:
   build-android-runtime:
     name: Build Android Runtime (Linux arm64)
-    runs-on: ubuntu-24.04-arm
+    # Native modules compiled here need this system's glibc and libstdc++.
+    # Build on the same runner as the Linux server arm64 package so both
+    # linux-arm64 products share one baseline (Debian 12, checked below).
+    runs-on: ubuntu-22.04-arm
     timeout-minutes: 60
     env:
       OSS_ACCESS_KEY_ID: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
@@ -47,8 +50,7 @@ jobs:
             libasound2-dev libpulse-dev \
             libhamlib-dev libhamlib4 \
             libopus-dev libfftw3-dev libudev-dev libusb-1.0-0-dev \
-            build-essential python3-dev pkg-config gfortran cmake ninja-build \
-            rsync
+            build-essential python3-dev pkg-config gfortran cmake ninja-build
 
       - name: Install dependencies
         shell: bash
@@ -115,8 +117,13 @@ jobs:
           EXTRACT_DIR=$(mktemp -d)
           trap 'rm -rf "$EXTRACT_DIR"' EXIT
           tar -xzf "$ARCHIVE" -C "$EXTRACT_DIR"
-          export NODE_PATH="$EXTRACT_DIR/node_modules"
+          # No NODE_PATH: the Android app sets none, and the smoke checks the
+          # archive from an isolated copy with its own module resolution.
           SOURCE_SHA="${{ inputs.source_ref }}" node scripts/smoke-packaged-server.mjs "$EXTRACT_DIR"
+          # Every ELF file must run on Debian 12 (glibc 2.36, GLIBCXX_3.4.30),
+          # the same baseline and check as the Linux server packages. The
+          # Android rootfs is Debian 13, so this leaves headroom.
+          node scripts/check-linux-glibc.mjs "$EXTRACT_DIR"
 
       - name: Prepare release assets
         shell: bash

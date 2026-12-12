@@ -1425,12 +1425,16 @@
         },
         "cuda": {
           "label": "CUDA",
-          "description": "Linux x64 NVIDIA GPU; requires externally installed CUDA v12 runtime."
+          "description": "Requires the NVIDIA driver and CUDA 13; on deb/rpm, run sudo tx5dr cuda install."
         },
         "webgpu": {
           "label": "WebGPU",
           "description": "Experimental ONNX Runtime WebGPU execution provider."
         }
+      },
+      "errors": {
+        "cuda_components_missing": "CUDA components are not installed. On deb/rpm installs, run sudo tx5dr cuda install on the server, or switch the runtime mode to CPU. The Desktop App and Docker images do not support CUDA.",
+        "cuda_init_failed": "CUDA failed to initialize. Check the NVIDIA driver and CUDA 13 on the server, or switch the runtime mode to CPU."
       },
       "modelSizes": {
         "tiny": "Tiny",

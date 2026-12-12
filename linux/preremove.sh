@@ -13,7 +13,7 @@ _msg() { if [[ "$_LANG_ID" == "zh" ]]; then echo "$2"; else echo "$1"; fi; }
 
 NGINX_CONF="/etc/nginx/conf.d/tx5dr.conf"
 
-# dpkg passes $1 = "remove" for uninstall, "upgrade" for upgrade
+# dpkg passes "remove" for uninstall; rpm passes the number of remaining installs.
 ACTION="${1:-remove}"
 
 # --- Stop service (both remove and upgrade) ---
@@ -23,6 +23,12 @@ if systemctl is-active --quiet tx5dr 2>/dev/null; then
 fi
 
 # --- Only on full remove (not upgrade) ---
+if [[ ( "$ACTION" == "remove" || "$ACTION" == "0" ) && -f /usr/share/tx5dr/lib/common.sh ]]; then
+    # shellcheck source=lib/common.sh
+    source /usr/share/tx5dr/lib/common.sh
+    remove_cuda_files
+fi
+
 if [[ "$ACTION" == "remove" ]]; then
     systemctl disable tx5dr 2>/dev/null || true
     systemctl daemon-reload 2>/dev/null || true

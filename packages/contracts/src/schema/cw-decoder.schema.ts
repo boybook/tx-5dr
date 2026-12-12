@@ -79,6 +79,13 @@ export const CWDecoderStatusStateSchema = z.enum([
 ]);
 export type CWDecoderStatusState = z.infer<typeof CWDecoderStatusStateSchema>;
 
+/** Stable codes for decoder errors the web app explains in the user's language. */
+export const CWDecoderErrorCodeSchema = z.enum([
+  'cuda_components_missing',
+  'cuda_init_failed',
+]);
+export type CWDecoderErrorCode = z.infer<typeof CWDecoderErrorCodeSchema>;
+
 export const CWDecoderStatusSchema = z.object({
   enabled: z.boolean(),
   state: CWDecoderStatusStateSchema,
@@ -88,6 +95,7 @@ export const CWDecoderStatusSchema = z.object({
   active: z.boolean().default(false),
   lastDecodeAt: z.number().optional(),
   lastError: z.string().nullable().optional(),
+  lastErrorCode: CWDecoderErrorCodeSchema.nullable().optional(),
   running: z.boolean().optional(),
   backendId: CWDecoderBackendSchema.optional(),
   pendingText: z.string().optional(),
