@@ -497,6 +497,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';
 }
 
+function hasWorkerPool({ summary, workers }: Pick<GenericWorkerPoolTelemetry, 'summary' | 'workers'>): boolean {
+  if (workers.length || summary.workerCount || summary.readyCount) return true;
+  // A real pool can be waiting for its first process or recovering from a crash.
+  if (summary.status === 'stopped') return false;
+  return Boolean(summary.desiredWorkers) || summary.status === 'starting'
+    || summary.status === 'degraded' || summary.status === 'unavailable';
+}
+
+function isVisiblePool(pool: GenericWorkerPoolTelemetry): boolean {
+  return pool.id !== 'ft8rs-decode' && hasWorkerPool(pool);
+}
+
 function getWorkerPools(snapshot: ProcessSnapshot): GenericWorkerPoolTelemetry[] {
   const workerPools = (snapshot as ProcessSnapshotWithWorkerPools).workerPools;
   if (!workerPools) return [];
@@ -507,7 +519,7 @@ function getWorkerPools(snapshot: ProcessSnapshot): GenericWorkerPoolTelemetry[]
       id: pool.id ?? `pool-${index + 1}`,
       summary: pool.summary ?? {},
       workers: pool.workers ?? [],
-    }));
+    })).filter(isVisiblePool);
   }
 
   const workerPoolRecord = workerPools as Record<string, Omit<GenericWorkerPoolTelemetry, 'id'> | GenericWorkerPoolTelemetry>;
@@ -519,7 +531,7 @@ function getWorkerPools(snapshot: ProcessSnapshot): GenericWorkerPoolTelemetry[]
       summary: isRecord(poolRecord.summary) ? poolRecord.summary as GenericWorkerPoolTelemetry['summary'] : {},
       workers: Array.isArray(poolRecord.workers) ? poolRecord.workers as GenericWorkerPoolWorker[] : [],
     };
-  });
+  }).filter(isVisiblePool);
 }
 
 function workerPoolMachineCpuPercent(snapshot: ProcessSnapshot): number {
@@ -823,7 +835,7 @@ function DecodeWorkersCard({
 }) {
   const { t } = useTranslation('settings');
   const telemetry = snapshot.decodeWorkers;
-  if (!telemetry) {
+  if (!telemetry || !hasWorkerPool(telemetry)) {
     return null;
   }
 
@@ -1172,7 +1184,7 @@ export const ServerHealthModal: React.FC<ServerHealthModalProps> = ({
                   />
                 </div>
 
-                {getWorkerPools(latest).length > 0 ? (
+                {latest.workerPools != null ? (
                   <WorkerPoolsCard
                     snapshot={latest}
                     cpuPercentValues={workerPoolCpuPercentValues}
