@@ -736,6 +736,20 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   }, [bottomGroupSignature, scrollToBottomTrigger, cancelFollow, handleScrollToBottomClick, scheduleFollow]);
 
   const hasGroups = groups.length > 0;
+  const contentHeight = virtualizer.getTotalSize();
+  const previousHeightRef = useRef(contentHeight);
+  useLayoutEffect(() => {
+    const shrank = contentHeight < previousHeightRef.current;
+    previousHeightRef.current = contentHeight;
+    // WebKit can deliver the scroll event for a clamped offset after the next
+    // append. Record the new bottom now so that event won't cancel following.
+    const scroller = scrollRef.current;
+    if (shrank && followBottomRef.current && scroller) {
+      const position = readScrollPosition(scroller);
+      if (position.remaining <= 1) previousScrollRef.current = position;
+    }
+  }, [contentHeight]);
+
   useLayoutEffect(() => {
     const container = containerRef.current;
     const scroller = scrollRef.current;
@@ -853,7 +867,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
           <div
             ref={contentRef}
             style={{
-              height: `${virtualizer.getTotalSize()}px`,
+              height: `${contentHeight}px`,
               width: '100%',
               position: 'relative',
             }}

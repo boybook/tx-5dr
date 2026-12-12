@@ -185,7 +185,10 @@ const Meter: React.FC<MeterProps> = ({
         className="max-w-full"
       >
         <ProgressBar.Track className="bg-default-hover dark:bg-default">
-          <ProgressBar.Fill className={alert ? 'animate-pulse' : ''} />
+          <ProgressBar.Fill
+            className={`w-full! origin-left ${alert ? 'animate-pulse' : ''}`}
+            style={{ transform: `scaleX(${progressValue / 100})`, transitionProperty: 'transform' }}
+          />
         </ProgressBar.Track>
       </ProgressBar>
     </div>

@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CtyIndex, effectivePrefix, parseCTYDat, parseCTYCsv } from '../src/callsign/cty.js';
 import ctyCsvText from '../src/callsign/cty-data.js';
-import { COUNTRY_ZH_MAP } from '../src/callsign/callsign.js';
+import { COUNTRY_ZH_MAP, DXCC_RESOLVER_VERSION } from '../src/callsign/callsign.js';
+
+test('bundled resolver version agrees with the complete CTY parser', () => {
+  assert.equal(DXCC_RESOLVER_VERSION, parseCTYCsv(ctyCsvText).version ?? 'bigcty-runtime');
+});
 
 const csvFixture = [
   'K,United States,291,NA,5,8,37.60,91.87,5.0,K W =K1ABC(4)[7] K2A;',

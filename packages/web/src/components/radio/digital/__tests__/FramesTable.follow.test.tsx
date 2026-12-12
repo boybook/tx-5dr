@@ -48,6 +48,21 @@ afterEach(() => {
 });
 
 describe('FramesTable automatic following', () => {
+  it('keeps following when a scroll clamped by a shrink arrives after another append', () => {
+    const table = mountTable();
+    const groups = [table.initialGroup, group(15_000, ['CQ B'])];
+    table.update(groups);
+    advance(80);
+    table.resize(1276);
+    table.scroller.scrollTop = 876;
+    table.update([table.initialGroup]);
+    table.resize(1688);
+    table.update(groups);
+    fireEvent.scroll(table.scroller);
+    advance(80);
+    expect(table.scroller.scrollTop).toBe(1288);
+  });
+
   it('scrolls once to the latest extent when the bottom group grows during a burst', () => {
     const table = mountTable();
     table.resize(1600);

@@ -14,7 +14,8 @@ workspace. Operator selection is independent of operator runtime snapshots.
 Spectrum selection and split state have their own projections. The full-state
 hook remains available for consumers which actually need the complete snapshot.
 
-The existing meter coalescing interval in the WebSocket event map is independent
+Meter fills animate a horizontal scale over a fixed-width track to avoid
+relayout between readings. The meter coalescing interval in the WebSocket event map is independent
 of these render boundaries. PTT, tune tone, connection state and transmit
 permissions are never delayed to reduce render frequency. Meter samples retain
 their identity across the TX epoch guard: an equal numeric value can still be a

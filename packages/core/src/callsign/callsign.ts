@@ -512,9 +512,9 @@ export interface DXCCResolutionResult {
   dataSource: DXCCDataSource;
 }
 
-const CTY_PARSE_RESULT = parseCTYCsv(ctyCsvText);
-
-export const DXCC_RESOLVER_VERSION = CTY_PARSE_RESULT.version || 'bigcty-runtime';
+// The bundled BigCTY version is an exact alias. Read it without building the
+// full prefix index on pages that never look up a callsign.
+export const DXCC_RESOLVER_VERSION = ctyCsvText.match(/=(VER\d{8})\b/i)?.[1].toUpperCase() ?? 'bigcty-runtime';
 
 export interface CallsignInfo {
   callsign: string;
@@ -956,7 +956,12 @@ function ctyRecordToEntity(record: CtyLookupRecord): DXCCEntity {
 
 // DXCC 数据索引：直接按 BigCTY/CTY 官方 token 语义运行时解析。
 class DXCCIndex {
-  private readonly ctyIndex = new CtyIndex(CTY_PARSE_RESULT, 'bigcty-runtime');
+  private index?: CtyIndex;
+
+  private get ctyIndex(): CtyIndex {
+    return this.index ??= new CtyIndex(parseCTYCsv(ctyCsvText), 'bigcty-runtime');
+  }
+
   private readonly entityLRU = new LRU<string, DXCCResolutionResult>(5000);
 
   public resolveCallsign(callsign: string, _timestamp: number = Date.now()): DXCCResolutionResult {

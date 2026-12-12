@@ -224,7 +224,7 @@ def main() -> int:
             f" nameEn: '{escape_typescript(name_en)}'"
             " },"
         )
-    lines.extend(["] as const;", "", "export const MAIDENHEAD_GRID_REGIONS: Readonly<Record<string, MaidenheadGridRegionRef>> = {"])
+    lines.extend(["] as const;", "", "export const createMaidenheadGridRegions = (): Readonly<Record<string, MaidenheadGridRegionRef>> => ({"])
     for grid in sorted(rows):
         countries, special_codes = rows[grid]
         country_values = []
@@ -233,7 +233,7 @@ def main() -> int:
             country_values.append(f"[{country_ids[country_code]}, {coverage}, [{subdivision_values}]]")
         special_values = ", ".join(str(code) for code in special_codes)
         lines.append(f"  {grid}: [[{', '.join(country_values)}], [{special_values}]],")
-    lines.extend(["};", ""])
+    lines.extend(["});", ""])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text("\n".join(lines), encoding="utf-8")
     print(f"Wrote {args.output} with {len(rows)} populated grids.")

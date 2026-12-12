@@ -13,7 +13,7 @@ import { openSpectrumWindow } from '../../../utils/windowManager';
 import { setPreferredSpectrumKind } from '../../../utils/spectrumPreferences';
 import { useTargetRxFrequencies, type RxFrequency } from '../../../hooks/useTargetRxFrequencies';
 import { useTxFrequencies, type TxFrequency } from '../../../hooks/useTxFrequencies';
-import { getWaterfallCanvasPixelRatio, WebGLWaterfall, WATERFALL_LEGACY_FREQUENCY_POSITION_OFFSET_HZ, WATERFALL_MAX_HISTORY_ROWS } from './WebGLWaterfall';
+import { getWaterfallCanvasPixelRatio, WebGLWaterfall, WATERFALL_LEGACY_FREQUENCY_POSITION_OFFSET_HZ, WATERFALL_MAX_DEVICE_PIXEL_RATIO, WATERFALL_MAX_HISTORY_ROWS } from './WebGLWaterfall';
 import type { AutoRangeConfig, FrequencyBandOverlay, FrequencyBandOverlayChange, PresetMarker, TxBandOverlay } from './WebGLWaterfall';
 import { SpectrumStreamController, type RadioSdrCenterViewMode } from '../../../spectrum/SpectrumStreamController';
 import {
@@ -63,17 +63,18 @@ const TCI_DIGITAL_AUTO_ZOOM_MANUAL_INTENT_TTL_MS = 5_000;
 const TCI_DIGITAL_AUTO_ZOOM_FREQUENCY_TOLERANCE_HZ = 5_000;
 
 
-const AUDIO_WATERFALL_HISTORY_ROWS = 1024;
-const RADIO_SDR_WATERFALL_HISTORY_ROWS = WATERFALL_MAX_HISTORY_ROWS;
 const OPENWEBRX_WATERFALL_HISTORY_ROWS = 40;
-const SPECTRUM_HISTORY_LIMITS = {
-  audio: AUDIO_WATERFALL_HISTORY_ROWS,
-  'radio-sdr': RADIO_SDR_WATERFALL_HISTORY_ROWS,
-  'openwebrx-sdr': OPENWEBRX_WATERFALL_HISTORY_ROWS,
-} satisfies Partial<Record<SpectrumKind, number>>;
+// Cover all responsive inline heights, including a switch from mobile to desktop.
+const MAX_INLINE_HEIGHT = 128;
+
+export function getSpectrumHistoryLimits(presentation: SpectrumPresentation, height: number) {
+  const inlineRows = Math.ceil(Math.max(MAX_INLINE_HEIGHT, height) * WATERFALL_MAX_DEVICE_PIXEL_RATIO);
+  const rows = presentation === 'waterfall' ? Math.min(inlineRows, WATERFALL_MAX_HISTORY_ROWS) : WATERFALL_MAX_HISTORY_ROWS;
+  return { audio: rows, 'radio-sdr': rows, 'openwebrx-sdr': OPENWEBRX_WATERFALL_HISTORY_ROWS };
+}
 
 function resolveSpectrumHistoryRows(kind: SpectrumKind | null, height: number): number {
-  const capacity = kind ? SPECTRUM_HISTORY_LIMITS[kind] ?? WATERFALL_MAX_HISTORY_ROWS : WATERFALL_MAX_HISTORY_ROWS;
+  const capacity = kind === 'openwebrx-sdr' ? OPENWEBRX_WATERFALL_HISTORY_ROWS : WATERFALL_MAX_HISTORY_ROWS;
   const pixelRatio = typeof window === 'undefined' ? 1 : getWaterfallCanvasPixelRatio(window.devicePixelRatio);
   return Math.max(1, Math.min(capacity, Math.ceil(Math.max(1, height) * pixelRatio)));
 }
@@ -1098,7 +1099,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const { capabilities, selectedKind, subscribedKind, sessionState, setSelectedKind, setSubscribedKind } = useSpectrum();
   const controllerRef = useRef<SpectrumStreamController | null>(null);
   if (!controllerRef.current) {
-    controllerRef.current = new SpectrumStreamController(SPECTRUM_HISTORY_LIMITS);
+    controllerRef.current = new SpectrumStreamController(getSpectrumHistoryLimits(presentation, height));
   }
   const streamController = controllerRef.current;
   const spectrumRenderConfig = capabilities?.renderConfig ?? null;
@@ -2025,7 +2026,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   }, [canDragRadioSdrFrequency, handleRadioSdrFrequencyGesture, radioSdrDragFrequencyStepHz]);
 
   useEffect(() => {
+    const syncVisibility = () => streamController.setRenderingPaused(document.hidden);
+    document.addEventListener('visibilitychange', syncVisibility);
+    syncVisibility();
     return () => {
+      document.removeEventListener('visibilitychange', syncVisibility);
       if (radioSdrOptimisticDisplayTimerRef.current) {
         clearTimeout(radioSdrOptimisticDisplayTimerRef.current);
         radioSdrOptimisticDisplayTimerRef.current = null;
