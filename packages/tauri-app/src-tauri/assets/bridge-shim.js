@@ -167,6 +167,45 @@
     configurable: false,
   });
 
+  // Under page zoom, WebKit (macOS/Linux) lays out a subframe whose document
+  // loaded while the frame had no renderer (display:none on the iframe or an
+  // ancestor, as a loading placeholder does) at 1/zoom of its box: once shown,
+  // its right and bottom part stay blank. Re-applying the zoom re-propagates it
+  // to every subframe, so when an iframe starts rendering under a zoom other
+  // than 1, ask the shell to refresh it. Windows (WebView2) zooms natively and
+  // never pushes a factor, so this stays idle there.
+  if (typeof ResizeObserver === 'function' && typeof MutationObserver === 'function') {
+    const renderedFrames = new WeakMap();
+    let zoomRefreshQueued = false;
+    const queueZoomRefresh = () => {
+      if (zoomRefreshQueued || pageZoomFactor === 1) return;
+      zoomRefreshQueued = true;
+      setTimeout(() => {
+        zoomRefreshQueued = false;
+        if (pageZoomFactor !== 1) void invoke('bridge_window_zoom', { action: 'refresh' }).catch(() => {});
+      }, 50);
+    };
+    const frameObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const rendered = entry.contentRect.width > 0 && entry.contentRect.height > 0;
+        const wasRendered = renderedFrames.get(entry.target) === true;
+        renderedFrames.set(entry.target, rendered);
+        if (rendered && !wasRendered) queueZoomRefresh();
+      }
+    });
+    const forEachFrame = (node, fn) => {
+      if (node.nodeType !== 1) return;
+      if (node.tagName === 'IFRAME') fn(node);
+      node.querySelectorAll('iframe').forEach(fn);
+    };
+    new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach((node) => forEachFrame(node, (frame) => frameObserver.observe(frame)));
+        record.removedNodes.forEach((node) => forEachFrame(node, (frame) => frameObserver.unobserve(frame)));
+      }
+    }).observe(document, { childList: true, subtree: true });
+  }
+
   // Linux has no application menu, so the zoom accelerators live here. Keyboard
   // only: Ctrl+wheel is how a trackpad pinch arrives and belongs to the page.
   if (BOOT.zoomKeys) {
