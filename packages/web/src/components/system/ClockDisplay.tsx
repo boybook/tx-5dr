@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, InputGroup, Label, Popover, Spinner, Switch, TextField, Tooltip } from '@heroui/react';
+import { HEADER_CHIP_CLASS } from '../common/headerButton';
 import type { ClockStatusDetail, ClockStatusSummary } from '@tx5dr/contracts';
 import { UserRole } from '@tx5dr/contracts';
 import { ApiError, api } from '@tx5dr/core';
@@ -212,7 +213,7 @@ export const ClockDisplay: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="flex h-6 items-center bg-surface dark:bg-surface-secondary rounded-md px-2 md:px-3 cursor-default whitespace-nowrap">
+      <div className={`flex items-center rounded-3xl bg-default cursor-default whitespace-nowrap ${HEADER_CHIP_CLASS}`}>
         <div className="text-xs font-mono text-muted whitespace-nowrap">
           <span className="hidden md:inline">UTC </span>{currentTime}
         </div>
@@ -220,14 +221,6 @@ export const ClockDisplay: React.FC = () => {
     );
   }
 
-  const clockElement = (
-    <div className="bg-surface dark:bg-surface-secondary rounded-md h-6 px-2 md:px-3 flex items-center gap-1 md:gap-1.5 cursor-pointer whitespace-nowrap">
-      <div className="text-xs font-mono text-muted whitespace-nowrap">
-        <span className="hidden md:inline">UTC </span>{currentTime}
-      </div>
-      <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncDotColor}`} />
-    </div>
-  );
 
   const measuredOffsetLabel = detail && (detail.syncState === 'synced' || detail.syncState === 'stale')
     ? `${formatOffset(detail.measuredOffsetMs)}ms`
@@ -239,15 +232,17 @@ export const ClockDisplay: React.FC = () => {
 
   return (
     <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
-      {/*
-        The tooltip sits on a wrapper around the popover trigger instead of sharing
-        one element with it, and is off while the popover is open.
-      */}
+      {/* The tooltip and the popover share the button; the tooltip is off while the popover is open. */}
       <Tooltip delay={300} isDisabled={isOpen}>
-        {/* Flex, not the default block and inline-block: a line box would push the card down. */}
-        <Tooltip.Trigger role="presentation" tabIndex={-1} className="flex">
-          <Popover.Trigger tabIndex={0} className="flex">{clockElement}</Popover.Trigger>
-        </Tooltip.Trigger>
+        <Button
+          variant="tertiary"
+          size="sm"
+          className={`${HEADER_CHIP_CLASS} font-mono font-normal text-muted`}
+          aria-label={t('clock.title')}
+        >
+          <span><span className="hidden md:inline">UTC </span>{currentTime}</span>
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncDotColor}`} />
+        </Button>
         <Tooltip.Content placement="bottom">{tooltipContent}</Tooltip.Content>
       </Tooltip>
       <Popover.Content placement="bottom end" className="w-80">

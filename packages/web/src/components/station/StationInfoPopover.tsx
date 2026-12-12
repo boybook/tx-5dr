@@ -16,6 +16,7 @@ import { StationProfileModal } from './StationProfileModal';
 import { getStationMapPosition } from './stationMapPosition';
 import { RichContent } from '../content/RichContent';
 import { useAnnouncements } from '../announcements/AnnouncementsProvider';
+import { HEADER_CHIP_CLASS } from '../common/headerButton';
 
 /** The map picture fills the card's width: w-72 (288 px) less p-3 on both sides. */
 const MAP_WIDTH = 264;
@@ -61,12 +62,7 @@ const InfoRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label
   </div>
 );
 
-interface StationInfoPopoverProps {
-  /** Joined to a button on its right (see StationHeaderGroup): square right corners. */
-  joined?: boolean;
-}
-
-export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined = false }) => {
+export const StationInfoPopover: React.FC = () => {
   const { t } = useTranslation('stations');
   const stationInfo = useStationInfo();
   const isAdmin = useHasMinRole(UserRole.ADMIN);
@@ -116,15 +112,11 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
   return (
     <>
       <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
-        {/* Popover.Trigger supplies the button role and Enter/Space handling. */}
-        <Popover.Trigger
-          tabIndex={0}
+        <Button
+          variant="tertiary"
+          size="sm"
           aria-label={inDesktopShell ? `${kindLabel}: ${tagTitle}` : tagTitle ?? tagDetail ?? undefined}
-          className={`flex min-w-0 max-w-[16rem] items-center gap-1.5 bg-default px-2 py-1 text-xs
-                     ${joined ? 'rounded-l-md rounded-r-none' : 'rounded-md'}
-                     cursor-pointer select-none transition-[background-color,transform] duration-150
-                     hover:bg-default-hover active:scale-[0.97] outline-hidden
-                     data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-focus focus-visible:ring-2 focus-visible:ring-focus`}
+          className={`${HEADER_CHIP_CLASS} min-w-0 max-w-[16rem] justify-start font-normal select-none`}
         >
           <FontAwesomeIcon icon={kindIcon} className={`shrink-0 text-xs ${isRemote ? 'text-violet-500' : 'text-accent'}`} />
           {tagTitle && (
@@ -139,7 +131,7 @@ export const StationInfoPopover: React.FC<StationInfoPopoverProps> = ({ joined =
               className="size-1.5 shrink-0 rounded-full bg-accent"
             />
           )}
-        </Popover.Trigger>
+        </Button>
         <Popover.Content placement="bottom start">
           <Popover.Dialog aria-label={tagTitle ?? kindLabel} className="p-0">
             <div className="p-3 w-72 max-h-[min(40rem,calc(100vh-5rem))] overflow-y-auto">

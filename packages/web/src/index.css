@@ -41,6 +41,40 @@
   margin-top: 0;
 }
 
+/*
+ * HeroUI scales a pressed Button through data-pressed (React Aria prevents :active)
+ * and leaves out two kinds of button, which get the same feedback here:
+ * - Buttons in a ButtonGroup, which HeroUI keeps still.
+ * - Menu triggers (aria-haspopup="true"): a menu opens on press start, so the
+ *   trigger is already expanded while held and HeroUI skips the scale. They give
+ *   one press pulse as the menu opens instead.
+ */
+.button-group .button[data-pressed="true"]:not([aria-expanded="true"]) {
+  transform: scale(0.97);
+}
+
+.button-group .button--sm[data-pressed="true"]:not([aria-expanded="true"]) {
+  transform: scale(0.98);
+}
+
+.button[aria-haspopup="true"][aria-expanded="true"] {
+  animation: button-press-pulse 220ms var(--ease-smooth);
+}
+
+@keyframes button-press-pulse {
+  40% {
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button-group .button[data-pressed="true"],
+  .button[aria-haspopup="true"][aria-expanded="true"] {
+    transform: none;
+    animation: none;
+  }
+}
+
 /* A tab is width: 100% of a max-content list, which would let an icon + label wrap. */
 .tabs__tab {
   white-space: nowrap;
@@ -283,15 +317,6 @@ textarea.font-mono,
 /* FT8 表格行 hover 效果 */
 .ft8-row:hover {
   background-color: var(--hover-bg) !important;
-}
-
-/* Select组件自定义hover样式 - 使用HeroUI主题变量 */
-.select-auto-mode:hover {
-  background-color: var(--success-soft-hover) !important;
-}
-
-.select-manual-mode:hover {
-  background-color: var(--surface-tertiary) !important;
 }
 
 /* 应用根容器的背景色适配 */

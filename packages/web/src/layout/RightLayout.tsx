@@ -9,6 +9,7 @@ import { RadioOperatorList } from '../components/radio/operators/RadioOperatorLi
 import { MyRelatedFramesTable } from '../components/radio/digital/MyRelatedFramesTable';
 import { HorizontalPaneDivider } from '../components/common/HorizontalPaneDivider';
 import { ThemeToggle } from '../components/common/ThemeToggle';
+import { HEADER_CHIP_CLASS } from '../components/common/headerButton';
 import { ClientNotificationButton } from '../components/common/ClientNotificationButton';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronDown, faKey, faLock, faRightFromBracket, faUser } from '@fortawesome/free-solid-svg-icons';
@@ -30,6 +31,9 @@ import {
   shouldPersistRightLayoutSplit,
   shouldStartRightLayoutSplitPointerDrag,
 } from './rightLayoutSplitPreferences';
+
+/** The QSO workflow button in auto mode: tints the Button's own colours, so it keeps its hover. */
+const AUTO_MODE_BUTTON_CLASS = '[--button-bg:var(--success-soft)] [--button-bg-hover:var(--success-soft-hover)] [--button-bg-pressed:var(--success-soft-hover)]';
 
 export const RightLayout: React.FC = () => {
   const { t } = useTranslation('common');
@@ -281,9 +285,9 @@ export const RightLayout: React.FC = () => {
             {operators.length > 0 && automationOperatorId && (
               <Popover>
                   <Button
-                    variant="ghost"
+                    variant="tertiary"
                     size="sm"
-                    className={`${isAutoMode ? 'bg-success-soft select-auto-mode' : 'bg-surface-secondary select-manual-mode'} rounded-md px-3 h-6 text-xs font-mono text-muted leading-none`}
+                    className={`${isAutoMode ? AUTO_MODE_BUTTON_CLASS : ''} ${HEADER_CHIP_CLASS} font-mono text-muted`}
                   >
                     <div className="flex items-center gap-1">
                       <div className="w-2 h-2 bg-success rounded-full shrink-0"></div>
@@ -306,9 +310,9 @@ export const RightLayout: React.FC = () => {
                 // 已认证：显示用户信息 + 登出
                 <Popover>
                     <Button
-                      variant="ghost"
+                      variant="tertiary"
                       size="sm"
-                      className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none"
+                      className={`${HEADER_CHIP_CLASS} text-muted`}
                     >
                       <FontAwesomeIcon icon={faUser} className="text-muted/75 text-xs" />
                       {authState.role === 'admin' ? t('role.admin') : (authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user'))}
@@ -352,7 +356,7 @@ export const RightLayout: React.FC = () => {
                   isOpen={loginPopoverOpen}
                   onOpenChange={setLoginPopoverOpen}
                     >
-                      <Button variant="ghost" size="sm" className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none">
+                      <Button variant="tertiary" size="sm" className={`${HEADER_CHIP_CLASS} text-muted`}>
                       <FontAwesomeIcon icon={faKey} className="text-muted/75 text-xs" />
                       {t('auth.login')}
                     </Button>

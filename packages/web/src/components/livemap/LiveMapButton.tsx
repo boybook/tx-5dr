@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Tooltip } from '@heroui/react';
+import { Button, ButtonGroup, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { useHasMinRole } from '../../store/authStore';
 import { useOperators, useSlotPacks, useStationInfo } from '../../store/radioStore';
 import { openLiveMapWindow } from '../../utils/windowManager';
 import { LiveGlobeIcon } from './LiveGlobeIcon';
+import { HEADER_CHIP_CLASS } from '../common/headerButton';
 import { listQsosInProgress, summarizeLatestSlot } from './liveMapSummary';
 
 /** Operators and administrators only, as the map's feed is. */
@@ -103,7 +104,7 @@ const LiveMapCard: React.FC = () => {
 };
 
 interface LiveMapButtonProps {
-  /** Joined to the station tag on its left (see StationHeaderGroup): an icon, square left corners. */
+  /** Joined to the station tag on its left (see StationHeaderGroup): an icon after a separator. */
   joined?: boolean;
 }
 
@@ -127,10 +128,9 @@ export const LiveMapButton: React.FC<LiveMapButtonProps> = ({ joined = false }) 
         onHoverStart={() => setHovered(true)}
         onHoverEnd={() => setHovered(false)}
         aria-label={t('liveMap.open')}
-        className={`h-auto min-w-0 shrink-0 gap-1.5 bg-default px-1.5 py-1 text-xs text-foreground
-                   select-none hover:bg-default-hover
-                   ${joined ? 'rounded-l-none rounded-r-md' : 'rounded-md'}`}
+        className={`${HEADER_CHIP_CLASS} min-w-0 shrink-0 text-foreground select-none`}
       >
+        {joined && <ButtonGroup.Separator />}
         <LiveGlobeIcon size={12} active={hovered} intro className="text-accent" />
         {!joined && <span className="hidden font-medium sm:inline">{t('liveMap.open')}</span>}
       </Button>

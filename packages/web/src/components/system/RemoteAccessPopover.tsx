@@ -70,20 +70,25 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
       isOpen={isOpen}
       onOpenChange={setIsOpen}
     >
-      <Popover.Trigger
-        tabIndex={0}
-        className="bg-surface dark:bg-surface-secondary rounded-md px-1.5 h-6 flex shrink-0 items-center gap-1 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
-        aria-label={t('common:remoteAccess.title')}
-        title={t('common:remoteAccess.title')}
-      >
-        {/* A link: this page is what remote users open. The globe belongs to the live map. */}
-        <FontAwesomeIcon icon={faLink} className="text-muted/75 text-xs" />
-        {clientCount > 1 && (
-          <div className="text-xs font-mono text-muted">
-            {clientCount}
-          </div>
-        )}
-      </Popover.Trigger>
+      {/* The tooltip and the popover share the button; the tooltip is off while the popover is open. */}
+      <Tooltip delay={300} isDisabled={isOpen}>
+        <Button
+          variant="ghost"
+          size="sm"
+          isIconOnly={clientCount <= 1}
+          className={clientCount > 1 ? 'gap-1 px-2.5' : undefined}
+          aria-label={t('common:remoteAccess.title')}
+        >
+          {/* A link: this page is what remote users open. The globe belongs to the live map. */}
+          <FontAwesomeIcon icon={faLink} className="text-muted/75 text-sm" />
+          {clientCount > 1 && (
+            <span className="text-xs font-mono text-muted">
+              {clientCount}
+            </span>
+          )}
+        </Button>
+        <Tooltip.Content>{t('common:remoteAccess.title')}</Tooltip.Content>
+      </Tooltip>
       <Popover.Content placement="bottom end">
         <Popover.Dialog aria-label={t('common:remoteAccess.title')} className="p-0">
           <div className="w-72 p-3">

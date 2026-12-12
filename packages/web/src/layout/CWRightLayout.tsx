@@ -9,6 +9,7 @@ import { CWQSOLogCard } from '../components/cw/CWQSOLogCard';
 import { CWRecentQSOList } from '../components/cw/CWRecentQSOList';
 import { CWRightTopTabs } from '../components/cw/CWRightTopTabs';
 import { ThemeToggle } from '../components/common/ThemeToggle';
+import { HEADER_CHIP_CLASS } from '../components/common/headerButton';
 import { ClientNotificationButton } from '../components/common/ClientNotificationButton';
 import { ServerHealthButton } from '../components/system/ServerHealthButton';
 import { SettingsButton } from '../components/common/SettingsButton';
@@ -77,9 +78,9 @@ export const CWRightLayout: React.FC = () => {
                 {showAuthenticatedIdentity ? (
                     <Popover>
                         <Button
-                          variant="ghost"
+                          variant="tertiary"
                           size="sm"
-                          className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none"
+                          className={`${HEADER_CHIP_CLASS} text-muted`}
                         >
                           <FontAwesomeIcon icon={faUser} className="text-muted/75 text-xs" />
                           {authState.role === 'admin' ? t('role.admin') : (authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user'))}
@@ -122,7 +123,7 @@ export const CWRightLayout: React.FC = () => {
                       isOpen={loginPopoverOpen}
                       onOpenChange={setLoginPopoverOpen}
                     >
-                          <Button variant="ghost" size="sm" className="bg-surface-secondary rounded-md px-3 h-6 text-xs text-muted leading-none">
+                          <Button variant="tertiary" size="sm" className={`${HEADER_CHIP_CLASS} text-muted`}>
                           <FontAwesomeIcon icon={faKey} className="text-muted/75 text-xs" />
                           {t('auth.login')}
                         </Button>
