@@ -1,3 +1,5 @@
+import { CWDecoderErrorCodeSchema } from '@tx5dr/contracts';
+
 const DEFAULT_RUNTIME_BACKENDS = ['cpu'] as const;
 
 export function normalizeCWDecoderRuntimeBackends(
@@ -50,4 +52,10 @@ export function getCWDecoderRuntimeDescription(runtime: string): string | null {
     default:
       return null;
   }
+}
+
+/** i18n key for a decoder error code the server marks as user-explainable, else null. */
+export function getCWDecoderErrorMessageKey(code: unknown): string | null {
+  const parsed = CWDecoderErrorCodeSchema.safeParse(code);
+  return parsed.success ? `cw.decoder.errors.${parsed.data}` : null;
 }

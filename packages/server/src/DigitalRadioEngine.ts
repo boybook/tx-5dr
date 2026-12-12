@@ -116,6 +116,7 @@ import { RttyService, createRttyMessagePanels } from './rtty/index.js';
 import type { MessagePanelStore } from './keyboard/MessagePanelStore.js';
 import { normalizeKeyboardPlaceholderValues, replaceKeyboardPlaceholders } from './keyboard/placeholders.js';
 import { CWDecoderManager, DEFAULT_CW_DECODER_CONFIG, type CWDecoderStatus as ServerCWDecoderStatus, type CWDecoderConfig as ServerCWDecoderConfig } from './cw-decoder/index.js';
+import { getDeepCWErrorCode } from './worker-pool/CWDecoderWorkerCore.js';
 import { EngineState } from './state-machines/types.js';
 import { PluginManager } from './plugin/PluginManager.js';
 import { tx5drPaths } from './utils/app-paths.js';
@@ -3122,6 +3123,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       }),
       lastDecodeAt: status.lastDecodeAt ?? undefined,
       lastError: enabled ? status.backendError : null,
+      lastErrorCode: enabled ? getDeepCWErrorCode(status.backendError) : null,
       updatedAt: Date.now(),
       running: status.state === 'running',
       backendId: status.backend,

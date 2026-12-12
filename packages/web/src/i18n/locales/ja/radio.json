@@ -1447,6 +1447,10 @@
           "description": "実験的な ONNX ランタイム WebGPU 実行バックエンド。"
         }
       },
+      "errors": {
+        "cuda_components_missing": "CUDA コンポーネントがインストールされていません。deb/rpm 版ではサーバーで sudo tx5dr cuda install を実行するか、実行モードを CPU に切り替えてください。デスクトップ版と Docker 版は CUDA に対応していません。",
+        "cuda_init_failed": "CUDA の初期化に失敗しました。サーバーの NVIDIA ドライバーと CUDA 13 を確認するか、実行モードを CPU に切り替えてください。"
+      },
       "modelSizes": {
         "tiny": "Tiny",
         "small": "Small",

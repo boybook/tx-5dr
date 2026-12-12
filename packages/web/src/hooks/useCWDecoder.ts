@@ -39,6 +39,7 @@ export interface CWDecoderStatus {
   model?: string;
   runtime?: string;
   lastError?: string | null;
+  lastErrorCode?: string | null;
   updatedAt?: number;
   [key: string]: unknown;
 }
@@ -82,6 +83,7 @@ const DEFAULT_STATUS: CWDecoderStatus = {
   running: false,
   state: 'idle',
   lastError: null,
+  lastErrorCode: null,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -133,6 +135,12 @@ function normalizeStatus(payload: CWDecoderStatusPayload, previous: CWDecoderSta
       : hasError
         ? stringValue(payload.error) ?? null
         : previous.lastError ?? null;
+  // The server sends lastErrorCode together with lastError.
+  const lastErrorCode = state === 'idle'
+    ? null
+    : hasLastError
+      ? stringValue(payload.lastErrorCode) ?? null
+      : previous.lastErrorCode ?? null;
   return {
     ...previous,
     backend,
@@ -142,6 +150,7 @@ function normalizeStatus(payload: CWDecoderStatusPayload, previous: CWDecoderSta
     running,
     state,
     lastError,
+    lastErrorCode,
     updatedAt: typeof payload.updatedAt === 'number' ? payload.updatedAt : Date.now(),
   };
 }
@@ -340,7 +349,7 @@ function useCWDecoderController() {
       }
     } catch (err) {
       setError(String(err));
-      setStatus(prev => ({ ...prev, state: 'error', lastError: String(err) }));
+      setStatus(prev => ({ ...prev, state: 'error', lastError: String(err), lastErrorCode: null }));
     }
   }, [decoderApi, radioService]);
 
@@ -357,7 +366,7 @@ function useCWDecoderController() {
       setStatus(prev => ({ ...prev, enabled: false, running: false, state: 'idle' }));
     } catch (err) {
       setError(String(err));
-      setStatus(prev => ({ ...prev, state: 'error', lastError: String(err) }));
+      setStatus(prev => ({ ...prev, state: 'error', lastError: String(err), lastErrorCode: null }));
     }
   }, [decoderApi, radioService]);
 

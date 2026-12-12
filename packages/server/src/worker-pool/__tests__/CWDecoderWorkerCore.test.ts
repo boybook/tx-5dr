@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeDeepCWOutput,
   describeDeepCWRuntimeInitializationFailure,
+  getDeepCWErrorCode,
   getDeepCWExecutionProviders,
 } from '../CWDecoderWorkerCore.js';
 
@@ -61,5 +62,16 @@ describe('DeepCW runtime provider selection', () => {
     expect(message).toContain('switch the CW decoder runtime to CPU');
     expect(message).toContain('driver error');
     expect(message).not.toContain('sudo tx5dr cuda install');
+  });
+
+  it('maps CUDA failures to the stable codes the web app localizes', () => {
+    const missing = describeDeepCWRuntimeInitializationFailure('cuda', new Error('x'), () => false);
+    const initFailed = describeDeepCWRuntimeInitializationFailure('cuda', new Error('x'), () => true);
+
+    expect(getDeepCWErrorCode(missing)).toBe('cuda_components_missing');
+    expect(getDeepCWErrorCode(initFailed)).toBe('cuda_init_failed');
+    expect(getDeepCWErrorCode(`CW decoder worker 1 failed to start: ${missing}`)).toBe('cuda_components_missing');
+    expect(getDeepCWErrorCode(describeDeepCWRuntimeInitializationFailure('webgpu', new Error('x')))).toBeNull();
+    expect(getDeepCWErrorCode(null)).toBeNull();
   });
 });

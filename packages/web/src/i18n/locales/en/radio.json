@@ -1450,6 +1450,10 @@
           "description": "Experimental ONNX Runtime WebGPU execution provider."
         }
       },
+      "errors": {
+        "cuda_components_missing": "CUDA components are not installed. On deb/rpm installs, run sudo tx5dr cuda install on the server, or switch the runtime mode to CPU. The Desktop App and Docker images do not support CUDA.",
+        "cuda_init_failed": "CUDA failed to initialize. Check the NVIDIA driver and CUDA 13 on the server, or switch the runtime mode to CPU."
+      },
       "modelSizes": {
         "tiny": "Tiny",
         "small": "Small",
