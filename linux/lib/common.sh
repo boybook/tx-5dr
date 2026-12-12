@@ -76,8 +76,8 @@ MSG_ZH_TOKEN_RESET="令牌已重置。正在重启服务器..."
 # doctor / checks
 MSG_EN_CHECK_NODEJS="Node.js version"
 MSG_ZH_CHECK_NODEJS="Node.js 版本"
-MSG_EN_CHECK_GLIBCXX="GLIBCXX_3.4.32"
-MSG_ZH_CHECK_GLIBCXX="GLIBCXX_3.4.32"
+MSG_EN_CHECK_GLIBCXX="libstdc++ (GLIBCXX_3.4.30)"
+MSG_ZH_CHECK_GLIBCXX="libstdc++ (GLIBCXX_3.4.30)"
 MSG_EN_CHECK_GLIBC="glibc version"
 MSG_ZH_CHECK_GLIBC="glibc 版本"
 MSG_EN_CHECK_NGINX_INSTALLED="nginx installed"
@@ -109,8 +109,8 @@ MSG_ZH_CHECK_DISK="磁盘空间"
 
 MSG_EN_FIX_NODEJS="Install Node.js 22: curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -"
 MSG_ZH_FIX_NODEJS="安装 Node.js 22: curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -"
-MSG_EN_FIX_GLIBCXX="Run: sudo bash /usr/share/tx5dr/install.sh"
-MSG_ZH_FIX_GLIBCXX="运行: sudo bash /usr/share/tx5dr/install.sh"
+MSG_EN_FIX_GLIBCXX="The system libstdc++ is too old. TX-5DR requires Debian 12 / Ubuntu 22.04 or newer; upgrade the distribution."
+MSG_ZH_FIX_GLIBCXX="系统 libstdc++ 版本过低。TX-5DR 需要 Debian 12 / Ubuntu 22.04 或更新版本，请升级发行版。"
 MSG_EN_FIX_NGINX="Install nginx manually: sudo dnf install nginx  or  sudo apt install nginx"
 MSG_ZH_FIX_NGINX="请手动安装 nginx：sudo dnf install nginx  或  sudo apt install nginx"
 MSG_EN_FIX_NGINX_REALTIME_PROXY="Repair nginx realtime proxy routes: sudo tx5dr doctor --fix"
@@ -118,10 +118,6 @@ MSG_ZH_FIX_NGINX_REALTIME_PROXY="修复 nginx 的实时语音代理路由: sudo 
 
 MSG_EN_INSTALLING_NODEJS="Installing Node.js 22..."
 MSG_ZH_INSTALLING_NODEJS="正在安装 Node.js 22..."
-MSG_EN_UPGRADING_GLIBCXX="Upgrading libstdc++6 for GLIBCXX_3.4.32..."
-MSG_ZH_UPGRADING_GLIBCXX="正在升级 libstdc++6 以支持 GLIBCXX_3.4.32..."
-MSG_EN_GLIBCXX_WARN="This may also upgrade libc6 (glibc)."
-MSG_ZH_GLIBCXX_WARN="此操作可能连带升级 libc6 (glibc)。"
 
 MSG_EN_INSTALLING_UNZIP="Installing unzip..."
 MSG_ZH_INSTALLING_UNZIP="正在安装 unzip..."
@@ -693,16 +689,5 @@ get_web_url() {
         echo "${base}?auth_token=${token}"
     else
         echo "$base"
-    fi
-}
-
-# Get glibc major.minor version as a comparable integer (e.g. 2.41 → 241)
-get_glibc_version_int() {
-    local ver
-    ver=$(ldd --version 2>&1 | grep -oP '\d+\.\d+' | head -1 || true)
-    if [[ -n "$ver" ]]; then
-        echo "$ver" | awk -F. '{printf "%d%02d", $1, $2}'
-    else
-        echo "0"
     fi
 }

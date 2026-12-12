@@ -4,6 +4,8 @@
 //! listener in the bridge shim; both land in [`change_zoom`], which applies one
 //! zoom factor to every window and persists it through the supervisor. Windows
 //! uses WebView2's native zoom (`zoom_hotkeys_enabled`) and never calls into here.
+//! The bridge shim asks for [`refresh_window`] when an iframe starts rendering,
+//! working around WebKit's layout of subframes that loaded while hidden.
 //!
 //! Tauri's own `zoom_hotkeys_enabled` polyfill on macOS/Linux is deliberately not
 //! used: it also zooms on Ctrl+wheel, which is how a trackpad pinch arrives, so it
@@ -31,6 +33,8 @@ pub enum ZoomAction {
     In,
     Out,
     Reset,
+    /// Re-apply the current factor to the sender's window (see [`refresh_window`]).
+    Refresh,
 }
 
 impl ZoomAction {
@@ -39,6 +43,7 @@ impl ZoomAction {
             "in" => Some(Self::In),
             "out" => Some(Self::Out),
             "reset" => Some(Self::Reset),
+            "refresh" => Some(Self::Refresh),
             _ => None,
         }
     }
@@ -57,6 +62,7 @@ pub fn next_zoom(current: f64, action: ZoomAction) -> f64 {
     let current = sanitize_zoom(current);
     match action {
         ZoomAction::Reset => 1.0,
+        ZoomAction::Refresh => current,
         ZoomAction::In => ZOOM_LEVELS
             .iter()
             .copied()
@@ -92,6 +98,27 @@ pub fn sync_factor_to_page(window: &WebviewWindow, factor: f64) {
     let _ = window.eval(format!(
         "window.__TX5DR_SET_PAGE_ZOOM__ && window.__TX5DR_SET_PAGE_ZOOM__({factor});"
     ));
+}
+
+/// Offset used to step a window off its zoom factor and back.
+#[cfg(not(target_os = "windows"))]
+const REFRESH_NUDGE: f64 = 0.001;
+
+/// Re-applies the current zoom factor to one window.
+///
+/// WebKit gives a subframe whose document loaded while the frame was not
+/// rendered (display:none) a layout at 1/zoom of its box. Setting the same
+/// factor again is a no-op, so the window is stepped off the factor and back,
+/// which re-propagates the zoom to every subframe. The bridge shim asks for this
+/// when an iframe starts rendering; at 1.0 there is nothing to correct.
+#[cfg(not(target_os = "windows"))]
+pub fn refresh_window(app: &AppHandle, window: &WebviewWindow) {
+    let factor = current_zoom(app);
+    if (factor - 1.0).abs() < EPSILON {
+        return;
+    }
+    let _ = window.set_zoom(factor - REFRESH_NUDGE);
+    let _ = window.set_zoom(factor);
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -152,6 +179,7 @@ mod tests {
         assert_eq!(next_zoom(1.0, ZoomAction::Out), 0.9);
         assert_eq!(next_zoom(0.9, ZoomAction::Out), 0.8);
         assert_eq!(next_zoom(1.75, ZoomAction::Reset), 1.0);
+        assert_eq!(next_zoom(1.25, ZoomAction::Refresh), 1.25);
     }
 
     #[test]
@@ -179,6 +207,7 @@ mod tests {
         assert_eq!(ZoomAction::parse("in"), Some(ZoomAction::In));
         assert_eq!(ZoomAction::parse("out"), Some(ZoomAction::Out));
         assert_eq!(ZoomAction::parse("reset"), Some(ZoomAction::Reset));
+        assert_eq!(ZoomAction::parse("refresh"), Some(ZoomAction::Refresh));
         assert_eq!(ZoomAction::parse("bogus"), None);
     }
 }

@@ -120,9 +120,12 @@ pub fn bridge_window_zoom(
         .ok_or_else(|| "bridge_call_denied:untrusted_sender".to_string())?;
     let action = crate::zoom::ZoomAction::parse(&action).ok_or_else(|| "invalid_zoom_action".to_string())?;
     #[cfg(not(target_os = "windows"))]
-    crate::zoom::change_zoom(&app, action);
+    match action {
+        crate::zoom::ZoomAction::Refresh => crate::zoom::refresh_window(&app, &window),
+        _ => crate::zoom::change_zoom(&app, action),
+    }
     #[cfg(target_os = "windows")]
-    let _ = (app, action);
+    let _ = (app, window, action);
     Ok(())
 }
 

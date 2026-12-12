@@ -144,6 +144,7 @@ impl SupervisorHandle {
             .env("TX5DR_PROJECT_ROOT", &project_root)
             .env("TX5DR_SUPERVISOR_PARENT_PID", std::process::id().to_string())
             .env("TX5DR_LOCALE", locale)
+            .env("TX5DR_BUNDLE_TYPE", bundle_type_name())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
@@ -344,4 +345,20 @@ async fn parse_rpc_response(resp: reqwest::Response) -> Result<Value, String> {
         return Err(msg);
     }
     Ok(parsed)
+}
+
+/// How this binary was installed, as tauri-plugin-updater sees it. The
+/// supervisor offers automatic updates only for the package type that can
+/// replace this installation (NSIS, macOS app, AppImage).
+fn bundle_type_name() -> &'static str {
+    use tauri::utils::config::BundleType;
+    match tauri::utils::platform::bundle_type() {
+        Some(BundleType::Deb) => "deb",
+        Some(BundleType::Rpm) => "rpm",
+        Some(BundleType::AppImage) => "appimage",
+        Some(BundleType::Msi) => "msi",
+        Some(BundleType::Nsis) => "nsis",
+        Some(BundleType::App) | Some(BundleType::Dmg) => "app",
+        _ => "unknown",
+    }
 }
