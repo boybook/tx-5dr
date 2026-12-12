@@ -84,16 +84,13 @@ fi
 
 STEP_N=3
 [[ "$MODE" == "docker" ]] && STEP_N=2
-step_header $STEP_N "GLIBCXX_3.4.32"
+step_header $STEP_N "$(msg CHECK_GLIBCXX)"
 if check_glibcxx; then
-    log_ok "GLIBCXX_3.4.32 found"
-elif [[ "$MODE" == "check" ]]; then
-    log_fail "GLIBCXX_3.4.32 not found"
+    log_ok "$(msg CHECK_GLIBCXX) found"
+else
+    log_fail "$(msg CHECK_GLIBCXX) not found"
     echo "      $(msg FIX_GLIBCXX)"
     ISSUES=$((ISSUES + 1))
-else
-    require_root
-    if fix_glibcxx; then log_ok "GLIBCXX_3.4.32 (fixed)"; else log_fail "GLIBCXX_3.4.32 (fix failed)"; ISSUES=$((ISSUES + 1)); fi
 fi
 
 if ! check_rtc_data_audio_udp_config; then

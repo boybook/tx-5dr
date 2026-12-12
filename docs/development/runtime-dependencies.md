@@ -39,7 +39,9 @@ Android runtime must run on Debian 12 (glibc 2.36, GLIBCXX_3.4.30);
 during the build pick up the runner's glibc and libstdc++, so these products
 build on Ubuntu 22.04 (`ubuntu-22.04` / `ubuntu-22.04-arm`). Android PRoot and
 Docker run on Debian 13. Linux hosts must meet these runtime-library
-requirements before starting the app. The
+requirements before starting the app; `install.sh`, the package postinstall and
+`tx5dr doctor` check the system libstdc++ for `GLIBCXX_3.4.30` and report an
+older one without trying to fix it. The
 installer does not add a newer Debian repository to upgrade system libraries
 across distribution versions. Windows audify retains its source-build
 policy for the existing WASAPI patch.

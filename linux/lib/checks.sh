@@ -5,6 +5,11 @@
 # ── Check functions (return 0=pass, 1=fail) ──────────────────────────────────
 
 TX5DR_MIN_NODE_MAJOR="${TX5DR_MIN_NODE_MAJOR:-22}"
+# Newest libstdc++ symbol version the packaged native modules may require.
+# Matches the Debian 12 / Ubuntu 22.04 baseline that scripts/check-linux-glibc.mjs
+# enforces on the built packages. The installer only checks it: system
+# libraries are never upgraded across distribution versions.
+TX5DR_MIN_GLIBCXX="3.4.30"
 
 get_nodejs_version() {
     command -v node &>/dev/null || return 1
@@ -51,6 +56,7 @@ check_nodejs() {
 }
 
 check_glibcxx() {
+    # A libstdc++ that provides GLIBCXX_<N> also provides every older version string.
     # Find libstdc++.so.6 via ldconfig cache (works on any distro/arch),
     # then fall back to well-known paths if ldconfig is unavailable.
     local libpath=""
@@ -70,7 +76,7 @@ check_glibcxx() {
     # Use grep -a (text mode) directly on the binary to avoid SIGPIPE under pipefail:
     # strings ... | grep -q exits grep early, causing strings to get SIGPIPE (141),
     # which pipefail would treat as failure even when the string is actually found.
-    grep -qa "GLIBCXX_3.4.32" "$libpath" 2>/dev/null
+    grep -qa "GLIBCXX_${TX5DR_MIN_GLIBCXX}" "$libpath" 2>/dev/null
 }
 
 NGINX_BIN=""
@@ -564,36 +570,6 @@ fix_nodejs() {
             ;;
     esac
     check_nodejs
-}
-
-fix_glibcxx() {
-    log_info "$(msg UPGRADING_GLIBCXX)"
-    log_warn "$(msg GLIBCXX_WARN)"
-    detect_os
-    case "$(os_family)" in
-        debian)
-            case "$OS_ID" in
-                *)
-                    # Ubuntu 22.04 may need PPA or manual install
-                    # Ubuntu 24.04+ already has GLIBCXX_3.4.32
-                    if check_glibcxx; then
-                        return 0
-                    fi
-                    log_warn "$(msg FIX_GLIBCXX)"
-                    return 1
-                    ;;
-            esac
-            ;;
-        rhel)
-            # Install/upgrade the libstdc++ runtime library only (not the full compiler)
-            dnf install -y libstdc++ 2>&1 || yum install -y libstdc++ 2>&1 || true
-            ;;
-        *)
-            log_warn "$(msg FIX_GLIBCXX)"
-            return 1
-            ;;
-    esac
-    check_glibcxx
 }
 
 fix_nginx() {
