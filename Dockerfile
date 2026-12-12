@@ -86,15 +86,6 @@ RUN echo "Installing dependencies for $(uname -m)..." && \
     fi && \
     YARN_HTTP_TIMEOUT=300000 yarn install --immutable
 
-FROM builder-base AS build-production
-
-RUN echo "Removing development dependencies ..." && \
-    yarn workspaces focus --production @tx5dr/server
-
-RUN node -e "const a=require('audify'); const e=new a.OpusEncoder(48000,1,a.OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY); const d=new a.OpusDecoder(48000,1); const p=e.encode(Buffer.alloc(960*2),960); d.decode(p,960); console.log('audify Opus runtime ok');" \
-    && node -e "import('wsjtx-lib').then(()=>console.log('wsjtx-lib runtime ok'))" \
-    && node scripts/smoke-image-radio.cjs
-
 FROM builder-base AS builder
 
 # 复制源代码
@@ -117,10 +108,21 @@ RUN node scripts/check-version-consistency.mjs && \
 # 构建应用
 RUN echo "Building application for $(uname -m)..." && \
     TX5DR_CLUBLOG_API_KEY="$TX5DR_CLUBLOG_API_KEY" yarn exec turbo run build \
-    --filter=@tx5dr/server --filter=@tx5dr/web --filter=@tx5dr/client-tools
+    --filter=@tx5dr/server --filter=@tx5dr/web
 
-RUN test -f resources/models/deepcw/model.onnx \
-    && test -f resources/models/deepcw/model.onnx.json
+# Stage the shared runtime app (same implementation as the desktop, Linux and
+# Android packages): bundled server + web + resources + allowlisted native
+# node_modules for this build platform, audited so every import resolves inside
+# it. It lives outside /app so no ancestor node_modules can mask a missing module.
+RUN node scripts/stage-runtime-app.mjs --artifact docker --out /tx5dr-runtime
+
+# Load the staged native modules from the staged tree itself.
+WORKDIR /tx5dr-runtime
+RUN node packages/server/dist/scripts/check-native-modules.js \
+    && node -e "const a=require('audify'); const e=new a.OpusEncoder(48000,1,a.OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY); const d=new a.OpusDecoder(48000,1); const p=e.encode(Buffer.alloc(960*2),960); d.decode(p,960); console.log('audify Opus runtime ok');" \
+    && node -e "import('wsjtx-lib').then(()=>console.log('wsjtx-lib runtime ok'))" \
+    && node -e "$(cat /app/scripts/smoke-image-radio.cjs)"
+WORKDIR /app
 
 # 运行时镜像
 FROM node:22-trixie-slim
@@ -165,25 +167,9 @@ RUN apt-get update && apt-get install -y \
 # 创建应用目录
 WORKDIR /app
 
-# 从构建阶段复制构建产物和必要文件
-COPY --from=builder --parents \
-    --exclude=packages/desktop-supervisor \
-    --exclude=packages/tauri-app \
-    --exclude=packages/create-tx5dr-plugin \
-    --exclude=packages/*/src \
-    --exclude=packages/*/test \
-    --exclude=packages/*/node_modules \
-    /app/./packages \
-    /app/./resources/models \
-    /app/./resources/licenses \
-    /app/./resources/README.txt \
-    /app/./package.json \
-    /app/./yarn.lock \
-    /app/./turbo.json \
-    ./
-COPY --from=build-production --parents \
-    /app/./node_modules \
-    ./
+# 运行时只包含暂存好的应用目录（packages/server、packages/web/dist、
+# resources、node_modules）
+COPY --from=builder /tx5dr-runtime/ ./
 
 # Copy the following configuration and scripts for runtime setup
 # - Nginx configuration: shared template + Docker-specific wrapper

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Button,
-  Chip,
   Modal,
   ModalBody,
   ModalContent,
@@ -19,6 +18,7 @@ import { setCWQSOHisCallsign } from '../../store/cwQsoDraftStore';
 import { useCan } from '../../store/authStore';
 import { openExternal } from '../../utils/openExternal';
 import {
+  getCWDecoderErrorMessageKey,
   getCWDecoderRuntimeDescription,
   getCWDecoderRuntimeLabel,
   normalizeCWDecoderRuntimeBackends,
@@ -116,6 +116,8 @@ export function CWDecoderPanel() {
   const runtime = getCWDecoderRuntimeLabel((status.runtime ?? runtimeBackend) || t('cw.decoder.runtimeUnknown', 'auto'));
   const isEnabled = status.enabled || status.running || status.state === 'starting';
   const showDecoderDetails = isEnabled || status.state === 'stopping';
+  const decoderErrorKey = error ? null : getCWDecoderErrorMessageKey(status.lastErrorCode);
+  const decoderErrorText = error ?? (decoderErrorKey ? t(decoderErrorKey) : status.lastError);
   const statusColor = status.state === 'error'
     ? 'danger'
     : status.running
@@ -297,10 +299,13 @@ export function CWDecoderPanel() {
           )}
         />
 
-        {showDecoderDetails && (error || status.lastError) && (
-          <Chip size="sm" variant="flat" color="danger" className="mt-3 max-w-full text-[11px]">
-            <span className="truncate">{error ?? status.lastError}</span>
-          </Chip>
+        {showDecoderDetails && decoderErrorText && (
+          <div
+            className="mt-3 break-words rounded-medium bg-danger-50 px-3 py-2 text-xs leading-5 text-danger-600"
+            title={decoderErrorKey ? status.lastError ?? undefined : undefined}
+          >
+            {decoderErrorText}
+          </div>
         )}
 
         <DecoderTranscriptView

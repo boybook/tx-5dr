@@ -108,7 +108,7 @@ jobs:
           trap 'rm -rf "$EXTRACT_DIR"' EXIT
           dpkg-deb -x "$DEB_FILE" "$EXTRACT_DIR"
           APP_ROOT="$EXTRACT_DIR/usr/share/tx5dr"
-          export NODE_PATH="$APP_ROOT/node_modules"
+          # systemd sets no NODE_PATH; the smoke resolves from the extracted tree.
           SOURCE_SHA="${{ inputs.source_ref }}" node scripts/smoke-packaged-server.mjs "$APP_ROOT"
           # Every ELF file must run on Debian 12 (glibc 2.36, GCC 12).
           node scripts/check-linux-glibc.mjs "$EXTRACT_DIR"

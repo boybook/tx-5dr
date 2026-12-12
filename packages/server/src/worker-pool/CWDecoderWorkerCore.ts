@@ -1,6 +1,7 @@
 import { createRequire } from 'module';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import type { CWDecoderErrorCode } from '@tx5dr/contracts';
 import { audioToDeepCWSpectrogramTensor, DEEP_CW_SAMPLE_RATE, type DeepCWInputType } from './DeepCWFeatureExtractor.js';
 import type { CWDecoderCharacterSpan, CWDecoderWordSpaceSpan } from '../cw-decoder/types.js';
 
@@ -163,13 +164,34 @@ export function getDeepCWExecutionProviders(
   return [normalizeExecutionProvider(backend)];
 }
 
+function hasDeepCWCudaProvider(): boolean {
+  const require = createRequire(import.meta.url);
+  const ortDir = path.dirname(require.resolve('onnxruntime-node/package.json'));
+  return existsSync(path.join(ortDir, 'bin/napi-v6/linux/x64/libonnxruntime_providers_cuda.so'));
+}
+
+const CUDA_COMPONENTS_MISSING = 'DeepCW CUDA components are not installed.';
+const CUDA_INIT_FAILED = 'Selected DeepCW runtime "cuda" failed to initialize.';
+
+/** Maps a DeepCW error message to the stable code the web app localizes. */
+export function getDeepCWErrorCode(message: string | null | undefined): CWDecoderErrorCode | null {
+  if (!message) return null;
+  if (message.includes(CUDA_COMPONENTS_MISSING)) return 'cuda_components_missing';
+  if (message.includes(CUDA_INIT_FAILED)) return 'cuda_init_failed';
+  return null;
+}
+
 export function describeDeepCWRuntimeInitializationFailure(
   backend: NonNullable<CWDecoderWorkerRequest['runtimeBackend']>,
   error: unknown,
+  cudaProviderExists = hasDeepCWCudaProvider,
 ): string {
   const original = error instanceof Error ? error.message : String(error);
   if (backend === 'cuda') {
-    return `Selected DeepCW runtime "cuda" failed to initialize. Install and configure the NVIDIA driver and CUDA v12 runtime required by onnxruntime-node, or switch the CW decoder runtime to CPU. Original error: ${original}`;
+    if (!cudaProviderExists()) {
+      return `${CUDA_COMPONENTS_MISSING} On Linux x64 deb/rpm systems, run "sudo tx5dr cuda install". The Desktop App and Docker builds do not support CUDA. Original error: ${original}`;
+    }
+    return `${CUDA_INIT_FAILED} Install and configure the NVIDIA driver and CUDA 13 runtime required by onnxruntime-node, or switch the CW decoder runtime to CPU. Original error: ${original}`;
   }
   if (backend === 'webgpu') {
     return `Selected DeepCW runtime "webgpu" failed to initialize. WebGPU support is experimental in onnxruntime-node; configure the platform GPU stack or switch the CW decoder runtime to CPU. Original error: ${original}`;

@@ -187,6 +187,19 @@ if [[ ! -f "$CONFIG_ENV" ]]; then
     fi
 fi
 
+# Optional providers must match the packaged runtime before the service starts.
+# Older packages shipped them, so an upgrade on a GPU host also says how to get them back.
+if [[ "$SHARED_LIB_READY" == "1" ]]; then
+    if [[ -f "$CUDA_MARKER" ]] && ort_version=$(onnxruntime_version) && [[ "$(<"$CUDA_MARKER")" != "$ort_version" ]]; then
+        remove_cuda_files
+        _msg "ONNX Runtime changed. To reinstall CUDA components, run: sudo tx5dr cuda install" \
+             "ONNX Runtime 版本已更改。如需重新安装 CUDA 组件，请运行：sudo tx5dr cuda install"
+    elif [[ ! -f "$CUDA_MARKER" && -f "$CUDA_DIR/libonnxruntime.so.1" ]] && command -v nvidia-smi >/dev/null 2>&1; then
+        _msg "NVIDIA GPU detected. CW decoder CUDA components are optional: sudo tx5dr cuda install" \
+             "检测到 NVIDIA GPU。CW 解码器的 CUDA 组件需单独安装：sudo tx5dr cuda install"
+    fi
+fi
+
 systemctl daemon-reload 2>/dev/null || true
 systemctl enable tx5dr 2>/dev/null || true
 

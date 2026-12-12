@@ -22,7 +22,7 @@ Read only the relevant contract and nearby implementation/tests:
 | Server startup, resource lifetime, mode changes | [Server lifecycle](../../../docs/architecture/server-startup.md) |
 | Settings, logbook, plugin data, recovery | [Persistence durability](../../../docs/architecture/persistence-durability.md); successful writes must survive restart |
 | Desktop child processes and readiness | [Desktop startup](../../../docs/architecture/desktop-startup.md) |
-| Runtime dependencies, workers, and desktop bundling | [Runtime dependencies](../../../docs/development/runtime-dependencies.md); `scripts/prepare-app-resources.mjs`, `scripts/app-packaging-audit.mjs`, `scripts/smoke-packaged-server.mjs` |
+| Runtime dependencies, workers, and product bundling | [Runtime dependencies](../../../docs/development/runtime-dependencies.md); `scripts/stage-runtime-app.mjs`, `scripts/lib/runtime-artifacts.mjs`, `scripts/prepare-app-resources.mjs`, `scripts/app-packaging-audit.mjs`, `scripts/smoke-packaged-server.mjs` |
 | Updating an installed application | [Update ownership](../../../docs/architecture/release-updates.md); installed identity and selected channel are distinct |
 | Built-in plugin behavior and QSO automation | Plugin runtime owns policy; Host owns guarded execution; [plugin guide](../../../docs/plugin-system.md) and [assisted queue](../../../docs/architecture/assisted-qso-queue.md) |
 | Radio protocol, PTT, audio, spectrum | [Radio boundaries and guard tests](references/radio-boundaries-and-tests.md), then only the relevant architecture document |
@@ -66,13 +66,13 @@ production pipeline shared and inject faults only at external boundaries.
      (never `devDependencies` or rely on root hoisting).
    - Native/binary packages (`.node`, `.dylib`, `.dll`, `.so*`, `.wasm`,
      `.onnx`, `prebuilds/`, `binding.gyp`) and their wrapper packages are
-     auto-externalized from the dependency graph by `prepare-app-resources.mjs`.
+     auto-externalized from the dependency graph by `stage-runtime-app.mjs`.
      If a module is loaded via variable `import(name)` (such as in
      `check-native-modules.ts`), include it in `NATIVE_MODULES` so the packager
      auto-externalizes it, and add foreign-platform prebuild pruning if needed.
    - Name every forked server worker `*-worker-entry.ts` and resolve it as a
      sibling of `import.meta.url` (`path.join(path.dirname(fileURLToPath(import.meta.url)), '<name>-worker-entry.js')`);
-     `prepare-app-resources.mjs` auto-discovers and emits all `*-worker-entry.js`
+     `stage-runtime-app.mjs` auto-discovers and emits all `*-worker-entry.js`
      bundles flat in `packages/server/dist/` alongside `index.js` and shared chunks.
    - Prefer static JSON imports (`with { type: 'json' }`) over runtime
      `fs.readFile` relative to `import.meta.url`; if a file must stay on disk

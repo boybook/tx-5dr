@@ -28,5 +28,6 @@ execution providers when the host GPU stack is already installed.
 
 Linux GPU acceleration is intentionally self-managed: TX-5DR packages do not
 install NVIDIA drivers, CUDA, cuDNN, or other system GPU libraries. For CUDA,
-install the NVIDIA driver and CUDA v12 runtime required by `onnxruntime-node`;
+install the NVIDIA driver and CUDA 13 runtime required by `onnxruntime-node`,
+then on deb/rpm add the ONNX Runtime CUDA components with `sudo tx5dr cuda install`;
 if provider initialization fails, switch the CW decoder runtime back to CPU.

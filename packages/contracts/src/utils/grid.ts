@@ -83,6 +83,20 @@ export function getGridBounds(grid?: string | null): GridBounds | null {
     latMax = latMin + (1 / 24);
   }
 
+  if (normalized.length >= 8) {
+    // Extended square: 10 × 10 digits inside a subsquare (30″ × 15″).
+    const lonExt = Number.parseInt(normalized[6], 10);
+    const latExt = Number.parseInt(normalized[7], 10);
+    if (!Number.isFinite(lonExt) || !Number.isFinite(latExt)) {
+      return null;
+    }
+
+    lonMin += lonExt * (2 / 240);
+    lonMax = lonMin + (2 / 240);
+    latMin += latExt * (1 / 240);
+    latMax = latMin + (1 / 240);
+  }
+
   return {
     lonMin,
     lonMax,

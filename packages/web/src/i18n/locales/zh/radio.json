@@ -1443,12 +1443,16 @@
         },
         "cuda": {
           "label": "CUDA",
-          "description": "Linux x64 NVIDIA GPU；需要外部安装 CUDA v12 运行时。"
+          "description": "需要 NVIDIA 驱动和 CUDA 13，使用 deb/rpm 安装时还需运行 sudo tx5dr cuda install。"
         },
         "webgpu": {
           "label": "WebGPU",
           "description": "实验性的 ONNX Runtime WebGPU 执行后端。"
         }
+      },
+      "errors": {
+        "cuda_components_missing": "未安装 CUDA 组件。deb/rpm 安装请在服务器上运行 sudo tx5dr cuda install，或将运行模式切换为 CPU。桌面版和 Docker 版不支持 CUDA。",
+        "cuda_init_failed": "CUDA 初始化失败。请检查服务器上的 NVIDIA 驱动和 CUDA 13，或将运行模式切换为 CPU。"
       },
       "modelSizes": {
         "tiny": "Tiny",
