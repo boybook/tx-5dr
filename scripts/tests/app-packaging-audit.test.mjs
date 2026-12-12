@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  RUNTIME_ARTIFACTS,
   auditPackagedApp,
   resolveSpecifierStrictlyInApp,
 } from '../app-packaging-audit.mjs';
@@ -16,10 +17,13 @@ function makeMinimalAppTree(baseDir) {
     fs.writeFileSync(abs, content, 'utf8');
   };
 
+  write('package.json', JSON.stringify({ name: 'tx5dr', private: true }));
   write('packages/server/package.json', JSON.stringify({ name: '@tx5dr/server', type: 'module' }));
   write('packages/server/dist/index.js', "import 'node:fs';\nimport 'present-pkg';\nexport const ok = true;\n");
   write('packages/server/dist/generated/buildInfo.json', JSON.stringify({ version: '1.0.3' }));
   write('packages/server/dist/scripts/check-native-modules.js', 'export const NATIVE_MODULES = [];\n');
+  write('packages/server/dist/scripts/server-launcher.js', "import 'node:child_process';\n");
+  write('packages/server/dist/scripts/update-cli.js', "import '@tx5dr/core';\n");
   write('packages/desktop-supervisor/package.json', JSON.stringify({ name: '@tx5dr/desktop-supervisor', type: 'commonjs' }));
   write('packages/desktop-supervisor/dist/index.js', "const path = require('node:path');\nmodule.exports = { path };\n");
   write('packages/desktop-supervisor/dist/nativeRuntime.js', 'module.exports = {};\n');
@@ -91,6 +95,75 @@ test('auditPackagedApp fails when server bundle imports a missing package or ref
         return true;
       },
     );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+/** Rearranges the Tauri-shaped minimal tree into another artifact's layout. */
+function makeArtifactAppTree(baseDir, artifact) {
+  const appRoot = makeMinimalAppTree(baseDir);
+  const layout = RUNTIME_ARTIFACTS[artifact];
+  for (const component of ['client-tools', 'desktop-supervisor']) {
+    if (!layout.components.includes(component)) {
+      fs.rmSync(path.join(appRoot, 'packages', component), { recursive: true, force: true });
+    }
+  }
+  if (layout.webDir !== 'packages/web/dist') {
+    fs.renameSync(path.join(appRoot, 'packages/web/dist'), path.join(appRoot, layout.webDir));
+    fs.rmSync(path.join(appRoot, 'packages/web'), { recursive: true, force: true });
+  }
+  for (const model of ['model.onnx', 'model.onnx.json']) {
+    const abs = path.join(appRoot, layout.resourcesDir, 'models', 'deepcw', model);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, '');
+  }
+  fs.writeFileSync(
+    path.join(appRoot, 'bundle-manifest.json'),
+    JSON.stringify({ layout: 'bundled', artifact, ...layout }),
+  );
+  return appRoot;
+}
+
+for (const artifact of ['linux', 'android', 'docker']) {
+  test(`auditPackagedApp checks the ${artifact} layout named by bundle-manifest.json`, async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `tx5dr-audit-${artifact}-`));
+    try {
+      const appRoot = makeArtifactAppTree(tmp, artifact);
+      const result = await auditPackagedApp(appRoot);
+      assert.equal(result.artifact, artifact);
+
+      // The same tree is not valid Tauri resources: desktop-supervisor is required there.
+      await assert.rejects(
+        () => auditPackagedApp(appRoot, { layout: { artifact: 'tauri', ...RUNTIME_ARTIFACTS.tauri } }),
+        /packages\/desktop-supervisor\/dist\/index\.js/,
+      );
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+}
+
+test('auditPackagedApp requires the launcher, web bundle, models and components of the layout', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tx5dr-audit-missing-'));
+  try {
+    const linuxRoot = makeArtifactAppTree(path.join(tmp, 'linux'), 'linux');
+    fs.rmSync(path.join(linuxRoot, 'packages/server/dist/scripts/server-launcher.js'));
+    fs.rmSync(path.join(linuxRoot, 'web/index.html'));
+    fs.rmSync(path.join(linuxRoot, 'resources/models/deepcw/model.onnx'));
+    await assert.rejects(
+      () => auditPackagedApp(linuxRoot),
+      (error) => {
+        assert.match(error.message, /packages\/server\/dist\/scripts\/server-launcher\.js/);
+        assert.match(error.message, /web\/index\.html/);
+        assert.match(error.message, /resources\/models\/deepcw\/model\.onnx/);
+        return true;
+      },
+    );
+
+    const androidRoot = makeArtifactAppTree(path.join(tmp, 'android'), 'android');
+    fs.rmSync(path.join(androidRoot, 'packages/client-tools/src/proxy.js'));
+    await assert.rejects(() => auditPackagedApp(androidRoot), /packages\/client-tools\/src\/proxy\.js/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

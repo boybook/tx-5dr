@@ -71,28 +71,61 @@ they write standard `.cpuprofile` and `.heapprofile` files on process exit for
 inspection in developer tools. They do not reproduce Clinic's HTML reports or
 Bubbleprof's async graph.
 
-## Desktop app bundling and isolated dependency audit
+## Runtime app staging and isolated dependency audit
 
-Desktop App builds (`scripts/prepare-app-resources.mjs`) bundle pure-JS runtime
-code with `esbuild` and stage `app/node_modules` via a strict dependency-graph
-allowlist rather than copying and pruning the monorepo `node_modules` tree. This
-eliminates duplicate workspace copies and keeps the packaged file count low for
-cross-platform installers (especially Windows NSIS extraction and antivirus scans).
+Every product that ships the server — Desktop App (Tauri), Linux deb/rpm,
+Android runtime archive and Docker image — is staged by one implementation,
+`scripts/stage-runtime-app.mjs`. It bundles pure-JS runtime code with
+`esbuild` and stages `node_modules` via a strict dependency-graph allowlist
+rather than copying and pruning the monorepo `node_modules` tree, so there are
+no package-name blocklists to keep current and the packaged file count stays
+low (especially for Windows NSIS extraction and antivirus scans).
+
+```sh
+node scripts/stage-runtime-app.mjs --artifact <tauri|linux|android|docker> --out <app-root> \
+  [--platform <linux|darwin|win32>] [--arch <x64|arm64>]
+```
+
+- **One layout table**: artifacts differ only through
+  `scripts/lib/runtime-artifacts.mjs` (optional `components`, `webDir`,
+  `resourcesDir`, and whether to strip AppImage-incompatible libraries):
+
+  | Artifact | Thin product layer | Components | Web | Resources |
+  |---|---|---|---|---|
+  | `tauri` | `prepare-app-resources.mjs`: portable Node, macOS rpath/signing | client-tools, desktop-supervisor | `packages/web/dist` | beside `app/` |
+  | `linux` | `package-linux.sh`: CLI, systemd, nginx template, config, fpm | — | `web/` (nginx root) | `resources/` |
+  | `android` | `package-android-runtime.sh`: exec-stack check, tar.gz, manifest | client-tools | `packages/web/dist` | `resources/` |
+  | `docker` | `Dockerfile`: stages in the builder, runtime image copies it to `/app` | — | `packages/web/dist` | `resources/` |
+
+- **Target platform**: `--platform`/`--arch` (default: the build host) select
+  which native prebuilds and napi-rs platform packages are kept. Native
+  packages come from the installed `node_modules`, so stage on a host or
+  container of the target platform/arch (CI builds each natively; Docker
+  stages inside the per-arch builder).
+- **Manifest**: each app root carries `bundle-manifest.json` (artifact, target,
+  components, web/resources locations, external packages). The audit and
+  `smoke-packaged-server.mjs` read the layout from it.
+- **AppImage-only stripping**: only Tauri on Linux drops the `libstdc++.so.6`
+  shipped by wsjtx-lib and the onnxruntime CUDA/TensorRT providers (linuxdeploy
+  cannot bundle them); the other Linux products keep them.
 
 - **Bundled runtime entrypoints**:
   - `@tx5dr/server` (`packages/server/dist/index.js`, all auto-discovered
     `*-worker-entry.js` files emitted flat in `packages/server/dist/` alongside
-    shared `chunk-*.js` files, standalone `scripts/check-native-modules.js`, and
-    copied `generated/buildInfo.json`).
-  - `@tx5dr/desktop-supervisor` (`dist/index.js` and `dist/nativeRuntime.js`, CJS).
-  - `@tx5dr/client-tools` (`src/proxy.js` and `src/remote-gateway.js`, ESM).
+    shared `chunk-*.js` files, standalone `scripts/check-native-modules.js`,
+    `scripts/server-launcher.js` and `scripts/update-cli.js`, and copied
+    `generated/buildInfo.json`).
+  - `@tx5dr/desktop-supervisor` (`dist/index.js` and `dist/nativeRuntime.js`,
+    CJS; Tauri only).
+  - `@tx5dr/client-tools` (`src/proxy.js` and `src/remote-gateway.js`, ESM;
+    Tauri and Android).
   - Host plugin contracts live only in `app/node_modules/@tx5dr/{contracts,core,plugin-api,builtin-plugins}`
     (single canonical copy; no duplicates under `app/packages/`). Each active
     built-in plugin is bundled at `dist/<plugin>/index.js` with its `ui/`
     directory preserved so `path.dirname(fileURLToPath(import.meta.url))` always
     locates its own static UI assets.
 - **Automatic externalization**:
-  - `prepare-app-resources.mjs` walks `dependencies` and `optionalDependencies`
+  - `stage-runtime-app.mjs` walks `dependencies` and `optionalDependencies`
     across the runtime workspaces and automatically marks any package external if
     it (or any transitive dependency) contains native/binary files (`.node`,
     `.dylib`, `.dll`, `.so*`, `.wasm`, `.onnx`, `prebuilds/`, or `binding.gyp`).
@@ -103,7 +136,7 @@ cross-platform installers (especially Windows NSIS extraction and antivirus scan
     shared test contracts such as `pngjs`) is copied into `app/node_modules`, with
     foreign-platform prebuilds removed.
 - **Zero-ancestor-leakage verification**:
-  - `scripts/app-packaging-audit.mjs` runs at the end of `prepare-app-resources.mjs`
+  - `scripts/app-packaging-audit.mjs` runs at the end of `stage-runtime-app.mjs`
     and again inside `scripts/smoke-packaged-server.mjs`. It parses emitted JS
     bundles via `esbuild` AST scanning and asserts every non-builtin, non-optional
     specifier resolves strictly inside `app/node_modules` (never escaping to an
@@ -115,6 +148,12 @@ cross-platform installers (especially Windows NSIS extraction and antivirus scan
     UI routes, executes `check-native-modules.js`, checks Host contract ESM
     imports, forks every `*-worker-entry.js`, verifies `client-tools` and
     `desktop-supervisor` handshake/health, and runs `smoke-image-radio.cjs`.
+  - For Linux, Android and Docker app roots (the extracted deb and Android
+    archive in CI), it copies the app root into an isolated temp directory and
+    runs the same checks, booting the server through `server-launcher.js` and
+    loading `update-cli.js` (and client-tools for Android) in place of the
+    desktop-supervisor check. The Docker image is checked by its builder stage
+    (native preflight from the staged tree) and by CI starting the image.
 - **Adding new modules, workers, or disk assets**:
   - Always declare new runtime dependencies in the owning workspace's
     `dependencies` (never rely on hoisted transitive packages).
@@ -129,4 +168,12 @@ node scripts/smoke-packaged-server.mjs \
   packages/tauri-app/src-tauri/staged-resources/app \
   packages/tauri-app/src-tauri/staged-resources/bin/<platform>-<arch>/node
 node --test scripts/tests/app-packaging-audit.test.mjs
+```
+
+Other artifacts can be checked the same way on the build host's own platform
+(deb/rpm, Android and Docker natives are produced for Linux in CI):
+
+```sh
+node scripts/stage-runtime-app.mjs --artifact linux --out /tmp/tx5dr-linux-app
+node scripts/smoke-packaged-server.mjs /tmp/tx5dr-linux-app
 ```

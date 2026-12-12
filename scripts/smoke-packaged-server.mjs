@@ -10,7 +10,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   auditPackagedApp,
+  copyAppRootToIsolatedTempDir,
   copyResourcesToIsolatedTempDir,
+  readBundleManifest,
 } from './app-packaging-audit.mjs';
 
 const inputRoot = path.resolve(process.argv[2]);
@@ -23,8 +25,18 @@ if (process.env.SOURCE_SHA && identity.commit !== process.env.SOURCE_SHA) {
 const hasPackagedSupervisor = fsSync.existsSync(
   path.join(inputRoot, 'packages/desktop-supervisor/dist/nativeRuntime.js'),
 );
-const isDesktopApp = identity.distribution === 'app'
-  || (!identity.distribution && hasPackagedSupervisor);
+// Every product staged by `stage-runtime-app.mjs` carries bundle-manifest.json
+// naming its artifact (tauri, linux, android, docker) and components.
+const bundleManifest = readBundleManifest(inputRoot);
+const isDesktopApp = bundleManifest
+  ? bundleManifest.artifact === 'tauri'
+  : identity.distribution === 'app' || (!identity.distribution && hasPackagedSupervisor);
+const isBundled = Boolean(bundleManifest) || isDesktopApp;
+// Bundled app roots other than Tauri resources (Linux, Android, Docker).
+const isBundledAppRoot = isBundled && !isDesktopApp;
+const hasClientTools = bundleManifest
+  ? bundleManifest.components.includes('client-tools')
+  : isDesktopApp;
 
 /**
  * Verify no ancestor directory above `dir` contains a `node_modules` directory,
@@ -219,9 +231,31 @@ async function smokeClientTools(appRoot, nodeBin) {
   process.stdout.write('Packaged client-tools syntax verified: proxy.js, remote-gateway.js\n');
 }
 
-// For desktop app packages, copy the entire resources tree into an isolated
-// temp directory outside the git workspace so Node CANNOT accidentally resolve
-// missing modules from the monorepo root `node_modules`.
+/**
+ * Loads the bundled `tx5dr update` script (linux/tx5dr-cli.sh) without touching
+ * the network: an unknown option is rejected only after every import resolved.
+ */
+function smokeUpdateCli(appRoot, nodeBin) {
+  const script = path.join(appRoot, 'packages/server/dist/scripts/update-cli.js');
+  let stderr = '';
+  try {
+    execFileSync(nodeBin, [script, '--tx5dr-smoke-unknown-option'], {
+      cwd: appRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (error) {
+    stderr = String(error.stderr ?? '');
+  }
+  if (!stderr.includes('Unknown option: --tx5dr-smoke-unknown-option')) {
+    throw new Error(`Packaged update-cli.js failed to load:\n${stderr}`);
+  }
+  process.stdout.write('Packaged update-cli.js loaded\n');
+}
+
+// For bundled packages, copy the app (desktop: the entire resources tree) into an
+// isolated temp directory outside the git workspace so Node CANNOT accidentally
+// resolve missing modules from the monorepo root `node_modules`.
 let isolatedResourcesDir = null;
 let root = inputRoot;
 let node = inputNode;
@@ -243,12 +277,20 @@ try {
     }
 
     process.stdout.write(`Running isolated desktop app smoke test in ${isolatedResourcesDir} (zero ancestor node_modules)\n`);
+  } else if (isBundledAppRoot) {
+    const isolated = copyAppRootToIsolatedTempDir(inputRoot, 'tx5dr-isolated-smoke-');
+    isolatedResourcesDir = isolated.tempRoot;
+    assertNoAncestorNodeModules(isolatedResourcesDir);
+    root = isolated.appRoot;
+    process.stdout.write(`Running isolated ${bundleManifest.artifact} runtime app smoke test in ${root} (zero ancestor node_modules)\n`);
+  }
 
+  if (isBundled) {
     // 1. AST-based static dependency audit strictly inside isolated appRoot
     const audit = await auditPackagedApp(root);
     process.stdout.write(
-      `Isolated AST dependency audit passed (${audit.checkedFiles} JS files, ${audit.checkedSpecifiers} specifiers, `
-      + `${audit.verifiedWorkers.length} workers)\n`,
+      `Isolated AST dependency audit passed (artifact ${audit.artifact}, ${audit.checkedFiles} JS files, `
+      + `${audit.checkedSpecifiers} specifiers, ${audit.verifiedWorkers.length} workers)\n`,
     );
   }
 
@@ -263,7 +305,12 @@ try {
   const port = await allocateLoopbackPort();
   const token = crypto.randomBytes(32).toString('hex');
   let output = '';
-  const serverArgs = [path.join(root, 'packages/server/dist/index.js')];
+  const serverEntry = path.join(root, 'packages/server/dist/index.js');
+  // Linux, Android and Docker start through server-launcher.js (systemd, the
+  // Android app, supervisord); the Desktop supervisor starts index.js directly.
+  const serverArgs = isBundledAppRoot
+    ? [path.join(root, 'packages/server/dist/scripts/server-launcher.js'), serverEntry]
+    : [serverEntry];
   const debuggerPath = process.env.TX5DR_SMOKE_DEBUGGER;
   const child = spawn(debuggerPath || node, debuggerPath
     ? ['-accepteula', '-e', '-x', process.env.TX5DR_SMOKE_DUMPS, node, ...serverArgs]
@@ -300,7 +347,7 @@ try {
     }
     if (!ready) throw new Error(`Packaged server startup timeout\n${output}`);
 
-    if (isDesktopApp) {
+    if (isBundled) {
       // Verify plugin UI stylesheet resolved via @tx5dr/plugin-api/ui.css
       const cssResp = await fetch(`http://127.0.0.1:${port}/api/plugins/_bridge/ui.css`);
       if (!cssResp.ok) throw new Error(`Plugin UI stylesheet endpoint failed: ${cssResp.status}`);
@@ -363,7 +410,7 @@ try {
     await fs.rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
   }
 
-  if (isDesktopApp) {
+  if (isBundled) {
     // Run the packaged native module preflight script directly from the isolated bundle
     const preflightOut = execFileSync(node, [path.join(root, 'packages/server/dist/scripts/check-native-modules.js')], {
       cwd: root,
@@ -394,11 +441,16 @@ try {
     // Verify all forked server workers load cleanly in isolation
     await smokeServerWorkers(root, node, { ...process.env, ...runtimeEnv, NODE_PATH: path.join(root, 'node_modules') });
 
-    // Verify client-tools and desktop-supervisor from the isolated temp copy
-    await smokeClientTools(root, node);
-    await smokeIsolatedSupervisor(isolatedResourcesDir, node);
+    smokeUpdateCli(root, node);
+    if (hasClientTools) {
+      await smokeClientTools(root, node);
+    }
+    if (isDesktopApp) {
+      // Verify desktop-supervisor from the isolated temp copy
+      await smokeIsolatedSupervisor(isolatedResourcesDir, node);
+    }
   } else {
-    // Non-app distributions (Docker, Linux service, Android bridge) keep unbundled lazy imports
+    // Unbundled trees (a development checkout) keep unbundled lazy imports
     process.stdout.write(execFileSync(node, ['--input-type=module', '-e', `
       for (const name of ['mqtt', 'fast-jwt']) {
         await import(name);

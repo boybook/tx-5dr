@@ -2,7 +2,7 @@
 // (SSTV/Radiofax) and the RTTY modem.
 // Modules resolve from the working directory, so the caller selects the product:
 // smoke-packaged-server.mjs evaluates this source inside the packaged server
-// directory, and the Docker build runs it against the production node_modules.
+// directory, and the Docker build runs it inside the staged runtime app.
 const { PNG } = require('pngjs');
 if (typeof PNG.sync.read !== 'function') throw new Error('pngjs unavailable');
 const rasterwave = require('rasterwave-node');

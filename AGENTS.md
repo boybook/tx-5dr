@@ -129,12 +129,14 @@ runtime consume the same server and contracts.
     grow with data size to records that repeat.
 - Preserve authentication, authorization, HTTPS/origin policy, secret redaction,
   and persistence durability unless the requested change explicitly owns them.
-- Desktop App packaging (`scripts/prepare-app-resources.mjs`) bundles pure-JS
-  runtime code with `esbuild` and stages external `node_modules` by
-  dependency-graph allowlist (auto-detecting native/binary packages and Host
-  contracts). New forked server workers must end in `-worker-entry.ts` and
-  resolve relative to `import.meta.url`; new runtime dependencies, dynamic
-  `import()`, or relative disk asset reads must pass `prepare-app-resources.mjs`
+- Every server product (Desktop App, Linux deb/rpm, Android runtime, Docker) is
+  staged by `scripts/stage-runtime-app.mjs`, which bundles pure-JS runtime code
+  with `esbuild` and stages external `node_modules` by dependency-graph
+  allowlist (auto-detecting native/binary packages and Host contracts).
+  Products differ only through `scripts/lib/runtime-artifacts.mjs`, never
+  through package-name blocklists. New forked server workers must end in
+  `-worker-entry.ts` and resolve relative to `import.meta.url`; new runtime dependencies, dynamic
+  `import()`, or relative disk asset reads must pass `stage-runtime-app.mjs`
   (AST audit) and the isolated temp-dir `scripts/smoke-packaged-server.mjs`
   check so ancestor monorepo `node_modules` can never mask a missing package.
 

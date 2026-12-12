@@ -5,6 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire, isBuiltin } from 'node:module';
 import esbuild from 'esbuild';
+import {
+  RUNTIME_ARTIFACTS,
+  readBundleManifest,
+  requiredRuntimeFiles,
+} from './lib/runtime-artifacts.mjs';
 
 export const DEV_ONLY_OPTIONAL_EXTERNALS = new Set([
   '@statelyai/inspect',
@@ -20,6 +25,12 @@ export const KNOWN_OPTIONAL_EXTERNALS = new Set([
   'bufferutil',      // ws optional native accelerator inside try/catch
   'utf-8-validate',  // ws optional native validator inside try/catch
 ]);
+
+export {
+  BUNDLE_MANIFEST_FILE,
+  RUNTIME_ARTIFACTS,
+  readBundleManifest,
+} from './lib/runtime-artifacts.mjs';
 
 function walkFiles(dir, predicate, results = []) {
   if (!fs.existsSync(dir)) return results;
@@ -281,6 +292,9 @@ export async function scanJsFilesAst(jsFiles) {
  */
 export async function auditPackagedApp(appRoot, options = {}) {
   const { metafiles = [], expectedServerWorkers = [] } = options;
+  // The manifest written by stage-runtime-app.mjs describes the layout; app
+  // roots without one are checked as Desktop App resources.
+  const layout = options.layout ?? readBundleManifest(appRoot) ?? { artifact: 'tauri', ...RUNTIME_ARTIFACTS.tauri };
   const errors = [];
   let checkedFiles = 0;
   let checkedSpecifiers = 0;
@@ -345,28 +359,7 @@ export async function auditPackagedApp(appRoot, options = {}) {
   }
 
   // 3. Verify required runtime files & worker entries exist
-  const requiredFiles = [
-    'packages/server/package.json',
-    'packages/server/dist/index.js',
-    'packages/server/dist/generated/buildInfo.json',
-    'packages/server/dist/scripts/check-native-modules.js',
-    'packages/desktop-supervisor/package.json',
-    'packages/desktop-supervisor/dist/index.js',
-    'packages/desktop-supervisor/dist/nativeRuntime.js',
-    'packages/client-tools/package.json',
-    'packages/client-tools/src/proxy.js',
-    'packages/client-tools/src/remote-gateway.js',
-    'packages/web/dist/index.html',
-    'node_modules/@tx5dr/contracts/package.json',
-    'node_modules/@tx5dr/contracts/dist/index.js',
-    'node_modules/@tx5dr/core/package.json',
-    'node_modules/@tx5dr/core/dist/index.js',
-    'node_modules/@tx5dr/plugin-api/package.json',
-    'node_modules/@tx5dr/plugin-api/dist/index.js',
-    'node_modules/@tx5dr/plugin-api/dist/ui.css',
-    'node_modules/@tx5dr/builtin-plugins/package.json',
-    'node_modules/@tx5dr/builtin-plugins/dist/index.js',
-  ];
+  const requiredFiles = requiredRuntimeFiles(layout);
 
   for (const workerFile of expectedServerWorkers) {
     requiredFiles.push(`packages/server/dist/${workerFile}`);
@@ -407,6 +400,7 @@ export async function auditPackagedApp(appRoot, options = {}) {
   }
 
   return {
+    artifact: layout.artifact,
     checkedFiles,
     checkedSpecifiers,
     verifiedWorkers: [...referencedWorkers].sort(),
@@ -427,6 +421,18 @@ export function copyResourcesToIsolatedTempDir(resourcesDir, prefix = 'tx5dr-iso
     }
   }
   return tempRoot;
+}
+
+/**
+ * Copies a whole bundled app directory (Linux `/usr/share/tx5dr`, Android or
+ * Docker app root) into an isolated directory under `os.tmpdir()`, returning
+ * the copied app root. Tauri resources use `copyResourcesToIsolatedTempDir`.
+ */
+export function copyAppRootToIsolatedTempDir(appRoot, prefix = 'tx5dr-isolated-app-') {
+  const tempRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  const isolatedAppRoot = path.join(tempRoot, 'app');
+  fs.cpSync(appRoot, isolatedAppRoot, { recursive: true, verbatimSymlinks: false });
+  return { tempRoot, appRoot: isolatedAppRoot };
 }
 
 export function collectDirectoryStats(rootDir) {
