@@ -33,10 +33,13 @@ relying on source-level tests. CI uses immutable installs and Yarn 4 configurati
 such as `YARN_HTTP_TIMEOUT`; dependency errors must not trigger lockfile rewrites
 or obsolete dependency repair scripts.
 
-Packaged startup checks must use an environment meeting the distributed native
-libraries' requirements (currently GLIBC 2.38 and GLIBCXX 3.4.32). Linux build
-runners use Ubuntu 24.04; Android PRoot and Docker use Debian 13. Linux hosts
-must meet these runtime-library requirements before starting the app. The
+Every Linux ELF file shipped in the desktop app, the server packages and the
+Android runtime must run on Debian 12 (glibc 2.36, GLIBCXX_3.4.30);
+`scripts/check-linux-glibc.mjs` enforces this in CI. Native modules compiled
+during the build pick up the runner's glibc and libstdc++, so these products
+build on Ubuntu 22.04 (`ubuntu-22.04` / `ubuntu-22.04-arm`). Android PRoot and
+Docker run on Debian 13. Linux hosts must meet these runtime-library
+requirements before starting the app. The
 installer does not add a newer Debian repository to upgrade system libraries
 across distribution versions. Windows audify retains its source-build
 policy for the existing WASAPI patch.
