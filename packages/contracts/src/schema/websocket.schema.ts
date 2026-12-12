@@ -476,10 +476,12 @@ export type TuneToneStartPayload = z.infer<typeof TuneToneStartPayloadSchema>;
 /**
  * How a tune carrier is produced:
  * - `audio-tone`: TX-5DR keys PTT and transmits a sine tone at the normal drive level.
+ * - `cw-key`: the configured CW key is held down without PTT or audio.
+ * - `cw-morse`: Hamlib sends repeated T characters, with gaps between dashes.
  * - `radio-tune`: the radio software's own TUNE function generates the carrier and
  *   applies its tune power; TX-5DR only switches it on and off.
  */
-export const TuneMethodSchema = z.enum(['audio-tone', 'radio-tune']);
+export const TuneMethodSchema = z.enum(['audio-tone', 'radio-tune', 'cw-key', 'cw-morse']);
 export type TuneMethod = z.infer<typeof TuneMethodSchema>;
 
 export const TuneToneStatusSchema = z.object({

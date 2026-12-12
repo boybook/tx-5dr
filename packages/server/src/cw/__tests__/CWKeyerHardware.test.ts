@@ -1,4 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ConfigManager } from '../../config/config-manager.js';
+import { PhysicalTxCoordinator } from '../../transmission/PhysicalTxCoordinator.js';
+import { TuneToneController } from '../../radio/TuneToneController.js';
+import { CWKeyerManager } from '../CWKeyerManager.js';
 import { CWKeyerHardware } from '../CWKeyerHardware.js';
 
 type SetSignals = { dtr?: boolean; rts?: boolean };
@@ -85,6 +92,66 @@ afterEach(() => {
 });
 
 describe('CWKeyerHardware', () => {
+  it('borrows the profile key for tune while CAT text still confirms the TX meter interval', async () => {
+    const rootDir = await mkdtemp(join(tmpdir(), 'tx5dr-cw-tune-'));
+    const config = ConfigManager.getInstance();
+    vi.spyOn(config, 'getRadioConfig').mockReturnValue({
+      ...config.getRadioConfig(), cwKeyPort: '/dev/cw', cwKeyMethod: 'rts', cwKeyActiveLevel: 'low',
+    });
+    const connection = { supportsCWMessageKeyer: () => true, sendCWMessage: vi.fn().mockResolvedValue(undefined) };
+    const radio = { isConnected: () => true, getActiveConnection: () => connection };
+    const setPTT = vi.fn();
+    const tx = new PhysicalTxCoordinator({ isRadioConnected: radio.isConnected, setPTT, playAudio: vi.fn(), stopCurrentPlayback: vi.fn() });
+    const manager = new CWKeyerManager(() => radio as never, tx);
+    Object.assign(manager, { rootDir });
+    const tune = new TuneToneController({
+      radioManager: radio as never, physicalTxCoordinator: tx, isTransmitBusy: () => false,
+      getOperatorToneHz: () => null, getRadioTune: () => null, getCWKeyer: () => manager, emitStatus: vi.fn(),
+    });
+    try {
+      await expect(manager.openTuneKey('stale')).rejects.toThrow('busy');
+      expect(serialPortMock.instances).toHaveLength(0);
+      await tune.start();
+      expect(tx.getSnapshot()).toMatchObject({ phase: 'active', source: 'tune-tone', pttConfirmed: true });
+      expect(manager.getConfig().backend).toBe('cat');
+      expect(connection.sendCWMessage).not.toHaveBeenCalled();
+      const port = serialPortMock.instances[0]!;
+      expect(port.path).toBe('/dev/cw');
+      expect(port.setCalls).toEqual([{ rts: true, dtr: true }, { rts: false }]);
+      await expect(manager.handleTextInput('operator', 'Operator', 'EE')).rejects.toThrow('busy');
+      expect(serialPortMock.instances).toHaveLength(1);
+      expect(port.closed).toBe(false);
+      await tune.stop();
+      expect(port.setCalls[2]).toEqual({ rts: true });
+      expect(port.closed).toBe(true);
+      expect(tx.getSnapshot().phase).toBe('idle');
+
+      vi.useFakeTimers();
+      const message = manager.handleTextInput('operator', 'Operator', 'EE');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connection.sendCWMessage).toHaveBeenCalledWith('EE', 20);
+      expect(tx.getSnapshot()).toMatchObject({ phase: 'active', source: 'cw', pttConfirmed: true });
+      await vi.advanceTimersByTimeAsync(400);
+      await message;
+      expect(tx.getSnapshot().phase).toBe('idle');
+      expect(setPTT).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      await tune.stop();
+      await manager.stop();
+      await rm(rootDir, { recursive: true, force: true });
+    }
+  });
+
+  it('permits an explicit key-up after an unconfirmed key-down', async () => {
+    const hardware = new CWKeyerHardware('/dev/cw', 'dtr');
+    await hardware.open();
+    serialPortMock.setErrors.push(new Error('unconfirmed'));
+    await expect(hardware.keyDown()).rejects.toThrow('unconfirmed');
+    await hardware.keyUp();
+    expect(serialPortMock.instances[0]!.setCalls.slice(-2)).toEqual([{ dtr: true }, { dtr: false }]);
+  });
+
   it('resets both DTR and RTS before marking an opened port ready', async () => {
     serialPortMock.autoFlushSet = false;
     const hardware = new CWKeyerHardware('/dev/ttyUSB-cw', 'dtr');

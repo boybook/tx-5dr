@@ -76,6 +76,7 @@ describe('RadioCatCWKeyerBackend', () => {
 
     await vi.advanceTimersByTimeAsync(0);
     expect(sendCWMessage).toHaveBeenCalledWith('EE', 20);
+    expect(signal.onKeyDown).toHaveBeenCalledTimes(1);
     expect(waitCWMessage).not.toHaveBeenCalled();
     expect(signal.wait).toHaveBeenCalledWith(400);
     expect(settled).toBe(false);
@@ -86,6 +87,17 @@ describe('RadioCatCWKeyerBackend', () => {
     await vi.advanceTimersByTimeAsync(1);
     await playback;
     expect(settled).toBe(true);
+  });
+
+  it('does not claim transmission for a failed or cancelled CAT send', async () => {
+    const { backend, sendCWMessage } = createBackend();
+    const signal = createSignal();
+    sendCWMessage.mockRejectedValueOnce(new Error('CAT timeout'));
+    await expect(backend.sendText('E', 20, signal)).rejects.toThrow('CAT timeout');
+    sendCWMessage.mockImplementationOnce(async () => { signal.isStopped = () => true; });
+    await backend.sendText('E', 20, signal);
+    expect(signal.onKeyDown).not.toHaveBeenCalled();
+    expect(signal.wait).not.toHaveBeenCalled();
   });
 
   it('applies a small minimum status duration for very short messages', async () => {

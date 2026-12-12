@@ -265,6 +265,7 @@ describe('CWKeyerManager', () => {
 
   it('aborts the physical lease when manual key-up fails', async () => {
     const physicalTxCoordinator = {
+      getSnapshot: vi.fn(() => ({ phase: 'idle' })),
       acquireLease: vi.fn().mockResolvedValue('cw-lease'),
       markSelfKeyedLeaseActive: vi.fn(),
       releaseLease: vi.fn(),

@@ -709,8 +709,10 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       isTransmitBusy: () => this.isTransmitBusyForTuneTone(),
       getOperatorToneHz: (operatorId) => this.resolveTuneToneFrequency(operatorId),
       getRadioTune: () => getRadioTunePort(this.radioManager.getActiveConnection()),
+      getCWKeyer: () => this.engineMode === 'cw' ? this.getCWKeyerManager() : null,
       emitStatus: (status) => this.emit('tuneToneStatusChanged', status),
     });
+    this.on('modeChanged', () => this.tuneToneController.refreshStatus());
     this.on('radioStatusChanged', () => {
       this.squelchStatusMonitor.reevaluate();
       this.physicalPttMonitor.reevaluate();

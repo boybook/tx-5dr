@@ -36,6 +36,9 @@ export class RadioCatCWKeyerBackend implements CWKeyerBackend {
     logger.debug('Sending CW text through radio CAT backend', { length: text.length, wpm });
     await connection.sendCWMessage!(text, wpm);
     if (signal.isStopped()) return;
+    // CAT accepts a whole message, so there are no per-element key events.
+    // Confirm the self-keyed lease for the same interval as message playback.
+    signal.onKeyDown?.();
 
     const messageDurationMs = estimateCWMessageDurationMs(text, wpm);
     const durationMs = Math.max(

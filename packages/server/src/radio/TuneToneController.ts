@@ -1,9 +1,12 @@
 import type { PhysicalRadioManager } from './PhysicalRadioManager.js';
+import type { CWKeyerManager } from '../cw/CWKeyerManager.js';
 import type { PhysicalTxCoordinator } from '../transmission/PhysicalTxCoordinator.js';
 import { createLogger } from '../utils/logger.js';
 import type { TuneMethod, TuneToneErrorStage, TuneToneStatus } from '@tx5dr/contracts';
 import {
   AudioToneCarrier,
+  CWKeyCarrier,
+  CWMorseCarrier,
   RadioTuneCarrier,
   type RadioTunePort,
   type TuneCarrier,
@@ -13,7 +16,7 @@ import {
 const logger = createLogger('TuneToneController');
 
 const DEFAULT_MAX_DURATION_MS = 15000;
-// Backstop after the carrier's own duration; every carrier ends by itself.
+// Give finite waveforms and native tune runs time to report completion.
 const WATCHDOG_GRACE_MS = 1000;
 const DEFAULT_TONE_HZ = 1500;
 const MIN_TONE_HZ = 100;
@@ -30,6 +33,7 @@ export interface TuneToneControllerDeps {
   getOperatorToneHz: (operatorId?: string | null) => number | null;
   /** The active radio's own tune function, when it provides one. */
   getRadioTune: () => RadioTunePort | null;
+  getCWKeyer: () => Pick<CWKeyerManager, 'getTuneMethod' | 'openTuneKey' | 'openMorseTune'> | null;
   emitStatus: (status: TuneToneStatus) => void;
 }
 
@@ -41,7 +45,7 @@ export interface StartTuneToneOptions {
 /**
  * Owns the manual tune transmission: one physical TX lease, a bounded duration,
  * and the status shown to operators. The carrier is the radio's own TUNE when
- * available, otherwise a PTT-keyed audio tone.
+ * available, otherwise CW keying or a PTT-keyed audio tone.
  */
 export class TuneToneController {
   private active = false;
@@ -57,7 +61,7 @@ export class TuneToneController {
   constructor(private readonly deps: TuneToneControllerDeps) {}
 
   getStatus(error?: string, errorStage?: TuneToneErrorStage): TuneToneStatus {
-    const carrier = this.active ? this.carrier : null;
+    const carrier = this.active || this.leaseId ? this.carrier : null;
     return {
       active: this.active,
       method: carrier?.method ?? this.resolveMethod(),
@@ -81,7 +85,7 @@ export class TuneToneController {
     if (!this.deps.radioManager.isConnected()) {
       throw new Error('radio not connected');
     }
-    if (this.deps.isTransmitBusy()) {
+    if (this.leaseId || this.deps.isTransmitBusy()) {
       throw new Error('transmitter is busy');
     }
 
@@ -110,7 +114,7 @@ export class TuneToneController {
         void this.stop('timeout').catch((error) => {
           logger.error('Failed to auto-stop tune', error);
         });
-      }, this.maxDurationMs + WATCHDOG_GRACE_MS);
+      }, this.maxDurationMs + (carrier.method === 'cw-morse' ? 0 : WATCHDOG_GRACE_MS));
 
       const run = await carrier.start(leaseId, this.maxDurationMs);
       if (!this.isCurrent(generation)) {
@@ -179,6 +183,9 @@ export class TuneToneController {
     }
     const snapshot = coordinator.getSnapshot();
     if (snapshot.leaseId === leaseId && snapshot.phase === 'unknown') {
+      if (this.carrier?.method === 'cw-key') return 'CW key release unconfirmed';
+      if (this.carrier?.method === 'cw-morse') return 'CW Morse stop unconfirmed';
+      if (this.carrier?.method === 'radio-tune' && releaseError) return releaseError;
       return 'PTT release unconfirmed';
     }
     this.leaseId = null;
@@ -187,13 +194,17 @@ export class TuneToneController {
 
   private createCarrier(options: StartTuneToneOptions): TuneCarrier {
     const radioTune = this.deps.getRadioTune();
-    return radioTune
-      ? new RadioTuneCarrier(this.deps.physicalTxCoordinator, radioTune)
-      : new AudioToneCarrier(this.deps.physicalTxCoordinator, this.resolveToneHz(options));
+    const coordinator = this.deps.physicalTxCoordinator;
+    if (radioTune) return new RadioTuneCarrier(coordinator, radioTune);
+    const keyer = this.deps.getCWKeyer();
+    if (keyer?.getTuneMethod() === 'cw-morse') return new CWMorseCarrier(coordinator, (id) => keyer.openMorseTune(id));
+    if (keyer) return new CWKeyCarrier(coordinator, (id) => keyer.openTuneKey(id));
+    return new AudioToneCarrier(coordinator, this.resolveToneHz(options));
   }
 
   private resolveMethod(): TuneMethod {
-    return this.deps.getRadioTune() ? 'radio-tune' : 'audio-tone';
+    if (this.deps.getRadioTune()) return 'radio-tune';
+    return this.deps.getCWKeyer()?.getTuneMethod() ?? 'audio-tone';
   }
 
   private resolveToneHz(options: StartTuneToneOptions): number {
