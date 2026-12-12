@@ -30,7 +30,8 @@
     "generate:dxcc": "node scripts/generate-dxcc-data.mjs",
     "sync:cty": "node scripts/sync-cty-data.mjs",
     "test:tci-controls-integration": "yarn workspace @tx5dr/server exec vitest run --root ../.. scripts/tests/tci-controls.integration.test.ts",
-    "test:station": "node scripts/station-test.mjs"
+    "test:station": "node scripts/station-test.mjs",
+    "test:decode-replay": "node scripts/decode-replay.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
