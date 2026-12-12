@@ -487,7 +487,7 @@ export function getSafeSpectrumThemeCurve(id: unknown): SpectrumThemeCurve {
   return safeCurve(getSpectrumTheme(id).curve);
 }
 
-// At the default 42 dB span, quiet audio clusters near 24/255, noise peaks
+// At the 42 dB calibration span, quiet audio clusters near 24/255, noise peaks
 // near 72 and weak traces around 80–112. Spread the floor across dark shades
 // before the steeper rise for traces. Values are positions in the source palette.
 const AUDIO_LEVELS = [0, 24, 56, 72, 88, 112, 160, 208, 255] as const;

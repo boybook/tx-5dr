@@ -3,7 +3,7 @@ export interface AutoRangeSettings {
   dynamicRangeDb: number;
 }
 
-export const DEFAULT_AUTO_RANGE: AutoRangeSettings = { brightnessDb: 0, dynamicRangeDb: 42 };
+export const DEFAULT_AUTO_RANGE: AutoRangeSettings = { brightnessDb: 0, dynamicRangeDb: 48 };
 export const AUDIO_RANGE_LIMITS = { min: -120, max: 40 };
 export const AUTO_RANGE_LIMITS = {
   brightnessDb: { min: -6, max: 6 },

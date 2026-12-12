@@ -6,7 +6,8 @@ const row = (db: number) => new Float32Array(120).fill(db);
 describe('audio waterfall range', () => {
   it('drops obsolete settings and constrains persisted values', () => {
     expect(normalizeAutoRange({ minPercentile: 15, maxPercentile: 100, updateInterval: 1, rangeExpansionFactor: 8 }))
-      .toEqual({ brightnessDb: 0, dynamicRangeDb: 42 });
+      .toEqual({ brightnessDb: 0, dynamicRangeDb: 48 });
+    expect(normalizeAutoRange({ brightnessDb: 1, dynamicRangeDb: 42 })).toEqual({ brightnessDb: 1, dynamicRangeDb: 42 });
     expect(normalizeAutoRange({ brightnessDb: -9, dynamicRangeDb: 999 })).toEqual({ brightnessDb: -6, dynamicRangeDb: 60 });
     expect(normalizeAutoRange({ brightnessDb: '6', dynamicRangeDb: NaN })).toEqual(DEFAULT_AUTO_RANGE);
   });
@@ -23,7 +24,7 @@ describe('audio waterfall range', () => {
   it('keeps the chosen width within manual limits at silence and overload', () => {
     const tracker = new SpectrumAutoRange(3000);
     expect(tracker.minimum(row(-200), DEFAULT_AUTO_RANGE)).toBe(-120);
-    expect(tracker.minimum(row(10), DEFAULT_AUTO_RANGE)).toBe(-2);
+    expect(tracker.minimum(row(10), DEFAULT_AUTO_RANGE)).toBe(-8);
   });
 
   it('limits the influence of dark filter skirts and ignores invalid values', () => {
