@@ -29,7 +29,8 @@
     "manage": "管理电台",
     "trustAndConnect": "信任此证书并连接",
     "trustNewAndConnect": "信任新证书并连接",
-    "more": "更多操作"
+    "more": "更多操作",
+    "dismiss": "关闭"
   },
   "empty": {
     "title": "还没有远程电台",
@@ -72,7 +73,8 @@
     "untrustedBody": "这个电台使用系统不信任的证书（例如自签名证书）。请与电台上显示的指纹核对，一致后再信任。之后证书发生变化时会阻止连接。",
     "changedTitle": "电台证书已变化",
     "changedBody": "电台出示的证书与之前信任的不一致，连接已阻止。如果你确认电台更换了证书，可以核对新指纹后重新信任；否则可能有人在拦截连接。",
-    "changedConfirm": "我已核对新指纹，确认是电台更换了证书"
+    "changedConfirm": "我已核对新指纹，确认是电台更换了证书",
+    "copy": "复制指纹"
   },
   "errors": {
     "unreachable": "无法访问这个地址（{{code}}）。请确认电台已启动、地址和端口正确，并且网络可达。",
@@ -99,6 +101,35 @@
     "connection": "连接",
     "address": "地址",
     "version": "版本",
-    "manage": "管理电台"
+    "manage": "管理电台",
+    "openMap": "查看电台位置地图",
+    "noPosition": "尚未设置电台位置"
+  },
+  "profile": {
+    "open": "查看电台主页",
+    "edit": "编辑",
+    "introduction": "{{station}} 的简介",
+    "noIntroduction": "这个电台还没有写简介。",
+    "resize": "调整电台信息与地球的比例",
+    "resizeHint": "拖动调整比例，双击恢复默认",
+    "panes": "显示内容",
+    "showInfo": "电台信息",
+    "showGlobe": "地球"
+  },
+  "announcements": {
+    "heading": "站内公告",
+    "preview": "预览",
+    "page": "{{current}} / {{total}}",
+    "important": "重要",
+    "acknowledge": "我已阅读并了解这条公告",
+    "previous": "上一条",
+    "next": "下一条",
+    "done": "知道了",
+    "newToast": "电台发布了新公告",
+    "view": "查看",
+    "unread": "未读",
+    "unreadCount_one": "{{count}} 条未读公告",
+    "unreadCount_other": "{{count}} 条未读公告",
+    "viewAll": "查看公告（{{count}}）"
   }
 }

@@ -29,7 +29,8 @@
     "manage": "Manage Stations",
     "trustAndConnect": "Trust Certificate and Connect",
     "trustNewAndConnect": "Trust New Certificate and Connect",
-    "more": "More actions"
+    "more": "More actions",
+    "dismiss": "Dismiss"
   },
   "empty": {
     "title": "No remote stations yet",
@@ -72,7 +73,8 @@
     "untrustedBody": "This station uses a certificate the system does not trust (for example a self-signed one). Compare the fingerprint with the one shown on the station before trusting it. Connections are blocked if the certificate changes later.",
     "changedTitle": "The station certificate changed",
     "changedBody": "The station presented a different certificate from the one you trusted, so the connection was blocked. If you know the station replaced its certificate, verify the new fingerprint and trust it again; otherwise someone may be intercepting the connection.",
-    "changedConfirm": "I verified the new fingerprint and the station replaced its certificate"
+    "changedConfirm": "I verified the new fingerprint and the station replaced its certificate",
+    "copy": "Copy fingerprint"
   },
   "errors": {
     "unreachable": "Cannot reach this address ({{code}}). Check that the station is running, the address and port are correct, and the network is reachable.",
@@ -99,6 +101,35 @@
     "connection": "Connection",
     "address": "Address",
     "version": "Version",
-    "manage": "Manage Stations"
+    "manage": "Manage Stations",
+    "openMap": "Open station map",
+    "noPosition": "No station position set"
+  },
+  "profile": {
+    "open": "Open station page",
+    "edit": "Edit",
+    "introduction": "Introduction of {{station}}",
+    "noIntroduction": "This station has no introduction yet.",
+    "resize": "Resize station info and globe",
+    "resizeHint": "Drag to resize; double-click to reset",
+    "panes": "Shown panes",
+    "showInfo": "Station info",
+    "showGlobe": "Globe"
+  },
+  "announcements": {
+    "heading": "Announcements",
+    "preview": "Preview",
+    "page": "{{current}} / {{total}}",
+    "important": "Important",
+    "acknowledge": "I have read this announcement",
+    "previous": "Previous",
+    "next": "Next",
+    "done": "Got it",
+    "newToast": "New announcement from the station",
+    "view": "View",
+    "unread": "Unread",
+    "unreadCount_one": "{{count}} unread announcement",
+    "unreadCount_other": "{{count}} unread announcements",
+    "viewAll": "Announcements ({{count}})"
   }
 }

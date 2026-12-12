@@ -143,14 +143,14 @@ export const VoiceRecentQSOList: React.FC<VoiceRecentQSOListProps> = ({
     <div className="flex flex-col h-full" onClick={() => onDeselectQSO?.()}>
       {recentQSOs.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center cursor-default select-none">
-          <div className="text-default-400 mb-2 text-4xl">🎙️</div>
-          <p className="text-default-500 mb-1">{t('recentQSO.empty')}</p>
-          <p className="text-default-400 text-sm">{t('recentQSO.emptyHint')}</p>
+          <div className="text-muted/75 mb-2 text-4xl">🎙️</div>
+          <p className="text-muted mb-1">{t('recentQSO.empty')}</p>
+          <p className="text-muted/75 text-sm">{t('recentQSO.emptyHint')}</p>
         </div>
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto">
           {/* Header row */}
-          <div className="flex text-xs text-default-400 font-semibold py-1 border-b border-divider gap-2 px-1 sticky top-0 bg-background z-10">
+          <div className="flex text-xs text-muted/75 font-semibold py-1 border-b border-separator gap-2 px-1 sticky top-0 bg-background z-10">
             <span className="w-12 shrink-0">{t('recentQSO.time')}</span>
             <span className="flex-1 md:flex-none md:w-20 md:shrink-0">{t('recentQSO.callsign')}</span>
             <span className="hidden md:block flex-1">{t('recentQSO.qth')}</span>
@@ -169,8 +169,8 @@ export const VoiceRecentQSOList: React.FC<VoiceRecentQSOListProps> = ({
             return (
               <React.Fragment key={qso.id}>
                 {showDateSep && (
-                  <div className="px-1 pt-1 pb-1 sticky top-6 z-[5] bg-background/80 backdrop-blur-sm border-b border-default-200 dark:border-white/10">
-                    <span className="text-xs text-default-400 font-medium">
+                  <div className="px-1 pt-1 pb-1 sticky top-6 z-[5] bg-background/80 backdrop-blur-xs border-b border-border dark:border-white/10">
+                    <span className="text-xs text-muted/75 font-medium">
                       {formatDateLabel(qso.startTime)}
                     </span>
                   </div>
@@ -183,11 +183,11 @@ export const VoiceRecentQSOList: React.FC<VoiceRecentQSOListProps> = ({
                 className={[
                   'flex text-sm py-1.5 border-b gap-2 items-center transition-colors px-1 cursor-pointer',
                   isSelected
-                    ? 'bg-primary-100 dark:bg-primary-950/60 border-primary-200 dark:border-white/15'
-                    : 'border-default-200 dark:border-white/10 hover:bg-default-100',
+                    ? 'bg-accent-soft dark:bg-accent-soft/60 border-accent/30 dark:border-white/15'
+                    : 'border-border dark:border-white/10 hover:bg-default',
                 ].join(' ')}
               >
-                <span className="w-12 font-mono text-xs text-default-400 shrink-0">
+                <span className="w-12 font-mono text-xs text-muted/75 shrink-0">
                   {formatTime(qso.startTime)}
                 </span>
                 <span className="flex-1 md:flex-none md:w-20 md:shrink-0 flex flex-col min-w-0">
@@ -199,30 +199,30 @@ export const VoiceRecentQSOList: React.FC<VoiceRecentQSOListProps> = ({
                   </span>
                   {/* QTH as sub-line on mobile only */}
                   {(qso.grid || qso.qth) && (
-                    <span className="md:hidden text-xs text-default-400 truncate">
+                    <span className="md:hidden text-xs text-muted/75 truncate">
                       {[qso.grid, qso.qth].filter(Boolean).join(' · ')}
                     </span>
                   )}
                 </span>
                 {/* QTH as separate column on desktop */}
-                <span className="hidden md:block flex-1 min-w-0 text-xs text-default-400 whitespace-normal break-words leading-tight">
+                <span className="hidden md:block flex-1 min-w-0 text-xs text-muted/75 whitespace-normal break-words leading-tight">
                   {[qso.grid, qso.qth].filter(Boolean).join(' · ')}
                 </span>
-                <span className="w-16 text-right font-mono text-xs text-default-500 shrink-0">
+                <span className="w-16 text-right font-mono text-xs text-muted shrink-0">
                   {formatFreq(qso.frequency)}
                 </span>
-                <span className="w-10 text-center text-xs text-default-400 shrink-0">
+                <span className="w-10 text-center text-xs text-muted/75 shrink-0">
                   {getDisplayMode(qso)}
                 </span>
                 {/* Mobile: merged RST */}
-                <span className="md:hidden w-16 text-center font-mono text-xs text-default-400 shrink-0">
+                <span className="md:hidden w-16 text-center font-mono text-xs text-muted/75 shrink-0">
                   {qso.reportSent ?? '?'}/{qso.reportReceived ?? '?'}
                 </span>
                 {/* Desktop: separate RST columns */}
-                <span className="hidden md:block w-10 text-center font-mono text-xs text-default-400 shrink-0">
+                <span className="hidden md:block w-10 text-center font-mono text-xs text-muted/75 shrink-0">
                   {qso.reportSent ?? '?'}
                 </span>
-                <span className="hidden md:block w-10 text-center font-mono text-xs text-default-400 shrink-0">
+                <span className="hidden md:block w-10 text-center font-mono text-xs text-muted/75 shrink-0">
                   {qso.reportReceived ?? '?'}
                 </span>
               </div>

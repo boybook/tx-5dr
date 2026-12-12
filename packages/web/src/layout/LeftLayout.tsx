@@ -1,13 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Button,
-  Card,
-  CardBody,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-} from '@heroui/react';
+import { Button, Card, Dropdown, Label, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faChevronDown,
@@ -21,8 +13,8 @@ import { SlotPacksMessageDisplay } from '../components/radio/digital/SlotPacksMe
 import { RadioMetersPanel } from '../components/radio/control/RadioMetersPanel';
 import { RemoteAccessPopover } from '../components/system/RemoteAccessPopover';
 import { ClockDisplay } from '../components/system/ClockDisplay';
-import { StationInfoPopover, useStationTagVisible } from '../components/station/StationInfoPopover';
-import { LiveMapButton } from '../components/livemap/LiveMapButton';
+import { useStationTagVisible } from '../components/station/StationInfoPopover';
+import { StationHeaderGroup } from '../components/station/StationHeaderGroup';
 import { AppBrandAboutLink } from '../components/common/AppBrandAboutLink';
 import { useRadioActions, useConnection } from '../store/radioStore';
 import { useHasMinRole } from '../store/authStore';
@@ -116,7 +108,7 @@ export const LeftLayout: React.FC = React.memo(() => {
     <div className="h-full flex flex-col">
       {/* 顶部空隙和UTC时间/清空按钮 */}
       <div
-        className="flex-shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none"
+        className="shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none @container"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
@@ -128,17 +120,19 @@ export const LeftLayout: React.FC = React.memo(() => {
           {!isElectron() && (
             <div className="text-lg font-bold text-foreground cursor-default select-none pl-1 md:pl-2 flex shrink-0 items-center gap-1 whitespace-nowrap">
               <AppBrandAboutLink />
-              <Button
-                onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
-                isIconOnly
-                variant="light"
-                size="sm"
-                title="Github"
-                aria-label="Github"
-                className="hidden md:inline-flex"
-              >
-                <FontAwesomeIcon icon={faGithub} className="text-default-400 text-sm" />
-              </Button>
+              <Tooltip delay={300}>
+                <Button
+                  onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Github"
+                  className="hidden @lg:inline-flex"
+                >
+                  <FontAwesomeIcon icon={faGithub} className="text-muted/75 text-sm" />
+                </Button>
+                <Tooltip.Content>Github</Tooltip.Content>
+              </Tooltip>
             </div>
           )}
           <div
@@ -146,56 +140,47 @@ export const LeftLayout: React.FC = React.memo(() => {
             data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <StationInfoPopover />
-              <LiveMapButton />
-            </div>
+            <StationHeaderGroup />
           </div>
         </div>
         <div
-          className="flex flex-shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap"
+          className="flex shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap"
           data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
-          <Dropdown
-            placement="bottom-end"
-            classNames={{
-              content: 'min-w-0 w-auto p-0',
-            }}
-          >
-            <DropdownTrigger>
+          <Dropdown>
+            <Tooltip delay={300}>
               <Button
-                title={t('action.clearData')}
                 aria-label={t('action.clearData')}
-                variant="light"
+                variant="ghost"
                 size="sm"
                 className="min-w-0 px-2"
-                startContent={<FontAwesomeIcon icon={faTrashCan} className="text-default-400" />}
-                endContent={<FontAwesomeIcon icon={faChevronDown} className="text-default-400 text-[10px]" />}
-              />
-            </DropdownTrigger>
-            <DropdownMenu
-              aria-label={t('action.clearData')}
-              onAction={handleClearMenuAction}
-              classNames={{
-                base: 'w-[120px]',
-                list: 'p-1',
-              }}
-              itemClasses={{
-                base: 'px-2 py-1.5 min-h-0 gap-2',
-                title: 'text-sm',
-              }}
-            >
-              <DropdownItem key="all" startContent={<FontAwesomeIcon icon={faTrashCan} className="w-4 text-center text-default-400" />}>
-                {t('action.clearAllData')}
-              </DropdownItem>
-              <DropdownItem key="left" startContent={<FontAwesomeIcon icon={faRectangleList} className="w-4 text-center text-default-400" />}>
-                {t('action.clearLeftData')}
-              </DropdownItem>
-              <DropdownItem key="right" startContent={<FontAwesomeIcon icon={faTableColumns} className="w-4 text-center text-default-400" />}>
-                {t('action.clearRightData')}
-              </DropdownItem>
-            </DropdownMenu>
+              >
+                <FontAwesomeIcon icon={faTrashCan} className="text-muted/75" />
+                <FontAwesomeIcon icon={faChevronDown} className="text-muted/75 text-[10px]" />
+              </Button>
+              <Tooltip.Content>{t('action.clearData')}</Tooltip.Content>
+            </Tooltip>
+            <Dropdown.Popover placement="bottom end" className="w-auto min-w-0 p-0">
+              <Dropdown.Menu
+                aria-label={t('action.clearData')}
+                onAction={handleClearMenuAction}
+                className="w-[120px] p-1"
+              >
+                <Dropdown.Item id="all" textValue={t('action.clearAllData')} className="min-h-0 gap-2 px-2 py-1.5">
+                  <FontAwesomeIcon icon={faTrashCan} className="w-4 text-center text-muted/75" />
+                  <Label className="text-sm">{t('action.clearAllData')}</Label>
+                </Dropdown.Item>
+                <Dropdown.Item id="left" textValue={t('action.clearLeftData')} className="min-h-0 gap-2 px-2 py-1.5">
+                  <FontAwesomeIcon icon={faRectangleList} className="w-4 text-center text-muted/75" />
+                  <Label className="text-sm">{t('action.clearLeftData')}</Label>
+                </Dropdown.Item>
+                <Dropdown.Item id="right" textValue={t('action.clearRightData')} className="min-h-0 gap-2 px-2 py-1.5">
+                  <FontAwesomeIcon icon={faTableColumns} className="w-4 text-center text-muted/75" />
+                  <Label className="text-sm">{t('action.clearRightData')}</Label>
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown.Popover>
           </Dropdown>
           {/* 网络访问入口（Admin 可点击查看远程访问信息） */}
           {isAdmin && (
@@ -218,14 +203,14 @@ export const LeftLayout: React.FC = React.memo(() => {
 
         {/* 频谱显示：弹出到独立窗口后整体隐藏 */}
         {!isSpectrumPopedOut && (
-          <Card shadow="sm" className="overflow-hidden">
-            <CardBody className="p-0 overflow-hidden">
+          <Card className="rounded-2xl gap-0 p-0 overflow-hidden">
+            <Card.Content className="p-0 overflow-hidden">
               <SpectrumDisplay
                 height={isMobile ? 80 : 128}
                 hoverFrequency={hoveredMessageFreq}
                 onPopOutChange={setIsSpectrumPopedOut}
               />
-            </CardBody>
+            </Card.Content>
           </Card>
         )}
 

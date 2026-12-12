@@ -128,9 +128,9 @@ export const MyRelatedFramesTable: React.FC<MyRelatedFT8TableProps> = ({ classNa
     <div className={className}>
       {groups.length === 0 ? (
         <div className="text-center py-12 cursor-default select-none">
-          <div className="text-default-400 mb-2 text-4xl">📞</div>
-          <p className="text-default-500 mb-1">{t('myFrames.noRecords')}</p>
-          <p className="text-default-400 text-sm">{t('myFrames.hint')}</p>
+          <div className="text-muted/75 mb-2 text-4xl">📞</div>
+          <p className="text-muted mb-1">{t('myFrames.noRecords')}</p>
+          <p className="text-muted/75 text-sm">{t('myFrames.hint')}</p>
         </div>
       ) : (
         <FramesTable

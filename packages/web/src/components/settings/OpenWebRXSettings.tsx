@@ -3,14 +3,17 @@ import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Button,
-  Input,
   Card,
-  CardBody,
   Chip,
+  Description,
+  Input,
+  Label,
+  ListBox,
   Select,
-  SelectItem,
   Spinner,
-  Textarea,
+  TextArea,
+  TextField,
+  Tooltip,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -30,7 +33,7 @@ import { createLogger } from '../../utils/logger';
 import {
   presentRealtimeConnectivityFailure,
 } from '../../realtime/realtimeConnectivity';
-import { SETTINGS_CARD_CLASS_NAMES, SETTINGS_CARD_PROPS } from './settingsCardStyles';
+import { SETTINGS_CARD_CLASS_NAME, SETTINGS_CARD_PROPS } from './settingsCardStyles';
 import { SettingsBlock, SettingsPage, SettingsSection } from './SettingsLayout';
 
 const logger = createLogger('OpenWebRXSettings');
@@ -311,20 +314,20 @@ export function OpenWebRXSettings() {
       {/* Station list: header styled like a SettingsSection label; stations are separate list cards */}
       <section className="flex flex-col gap-2">
         <div className="flex items-end justify-between gap-4 px-1">
-          <h4 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-default-900">
-            <FontAwesomeIcon icon={faSatelliteDish} className="text-default-500" />
+          <h4 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+            <FontAwesomeIcon icon={faSatelliteDish} className="text-muted" />
             {t('openwebrx.stationList')}
           </h4>
           {!isEditing && (
             <Button
-              color="primary"
+              variant="primary"
               size="sm"
-              startContent={<FontAwesomeIcon icon={faPlus} />}
               onPress={() => {
                 setIsEditing(true);
                 setEditingId(null);
               }}
             >
+              <FontAwesomeIcon icon={faPlus} />
               {t('openwebrx.addStation')}
             </Button>
           )}
@@ -333,10 +336,10 @@ export function OpenWebRXSettings() {
         <div className="flex flex-col gap-3">
           {/* Empty state */}
           {stations.length === 0 && !isEditing && (
-            <Card {...SETTINGS_CARD_PROPS} classNames={SETTINGS_CARD_CLASS_NAMES}>
-              <CardBody className="px-4 py-8 text-center text-sm text-default-500">
+            <Card {...SETTINGS_CARD_PROPS} className={`${SETTINGS_CARD_CLASS_NAME} gap-0 p-0`}>
+              <Card.Content className="px-4 py-8 text-center text-sm text-muted">
                 {t('openwebrx.noStations')}
-              </CardBody>
+              </Card.Content>
             </Card>
           )}
 
@@ -349,77 +352,96 @@ export function OpenWebRXSettings() {
             return (
               <div key={station.id} className="flex flex-col gap-2">
                 {/* Station card */}
-                <Card {...SETTINGS_CARD_PROPS} classNames={SETTINGS_CARD_CLASS_NAMES}>
-                  <CardBody className="flex flex-row items-center justify-between gap-4 px-4 py-3">
+                <Card {...SETTINGS_CARD_PROPS} className={`${SETTINGS_CARD_CLASS_NAME} gap-0 p-0`}>
+                  <Card.Content className="flex flex-row items-center justify-between gap-4 px-4 py-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-default-900">{station.name}</span>
-                        <Chip size="sm" variant="flat" color="primary">SDR</Chip>
+                        <span className="truncate text-sm font-medium text-foreground">{station.name}</span>
+                        <Chip size="sm" variant="soft" color="accent"><Chip.Label>SDR</Chip.Label></Chip>
                         {isListening && (
-                          <Chip size="sm" variant="dot" color="success">
-                            {t('openwebrx.listening')}
+                          <Chip size="sm" variant="soft" color="success"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                            <Chip.Label>{t('openwebrx.listening')}</Chip.Label>
                           </Chip>
                         )}
                       </div>
-                      <p className="mt-0.5 truncate text-xs leading-5 text-default-500">{station.url}</p>
+                      <p className="mt-0.5 truncate text-xs leading-5 text-muted">{station.url}</p>
                       {station.description && (
-                        <p className="mt-0.5 text-xs leading-5 text-default-500">{station.description}</p>
+                        <p className="mt-0.5 text-xs leading-5 text-muted">{station.description}</p>
                       )}
                     </div>
-                    <div className="flex gap-2 flex-shrink-0">
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        isIconOnly
-                        onPress={() => handleTestConnection(station.url, station.id)}
-                        isLoading={isTesting}
-                        title={t('openwebrx.testConnection')}
-                      >
-                        <FontAwesomeIcon icon={faWifi} />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        isIconOnly
-                        color={isListening ? 'danger' : 'success'}
-                        onPress={() => handleOpenListen(station.id)}
-                        isLoading={isStartingListen && listenStationId === station.id}
-                        title={isListening ? t('openwebrx.stopListen') : t('openwebrx.startListen')}
-                      >
-                        <FontAwesomeIcon icon={isListening ? faStop : faPlay} />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        isIconOnly
-                        onPress={() => startEdit(station)}
-                        title={t('openwebrx.editStation')}
-                      >
-                        <FontAwesomeIcon icon={faPen} />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        color="danger"
-                        isIconOnly
-                        onPress={() => handleDeleteStation(station.id)}
-                        title={t('common:button.delete')}
-                      >
-                        <FontAwesomeIcon icon={faTrash} />
-                      </Button>
+                    <div className="flex gap-2 shrink-0">
+                      <Tooltip delay={300}>
+                        <Button
+                          size="sm"
+                          variant="tertiary"
+                          isIconOnly
+                          onPress={() => handleTestConnection(station.url, station.id)}
+                          isPending={isTesting}
+                          aria-label={t('openwebrx.testConnection')}
+                        >
+                          {isTesting ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faWifi} />}
+                        </Button>
+                        <Tooltip.Content>{t('openwebrx.testConnection')}</Tooltip.Content>
+                      </Tooltip>
+                      <Tooltip delay={300}>
+                        <Button
+                          size="sm"
+                          variant={isListening ? 'danger-soft' : 'tertiary'}
+                          isIconOnly
+                          className={isListening ? undefined : 'text-success'}
+                          onPress={() => handleOpenListen(station.id)}
+                          isPending={isStartingListen && listenStationId === station.id}
+                          aria-label={isListening ? t('openwebrx.stopListen') : t('openwebrx.startListen')}
+                        >
+                          {isStartingListen && listenStationId === station.id
+                            ? <Spinner size="sm" color="current" />
+                            : <FontAwesomeIcon icon={isListening ? faStop : faPlay} />}
+                        </Button>
+                        <Tooltip.Content>{isListening ? t('openwebrx.stopListen') : t('openwebrx.startListen')}</Tooltip.Content>
+                      </Tooltip>
+                      <Tooltip delay={300}>
+                        <Button
+                          size="sm"
+                          variant="tertiary"
+                          isIconOnly
+                          onPress={() => startEdit(station)}
+                          aria-label={t('openwebrx.editStation')}
+                        >
+                          <FontAwesomeIcon icon={faPen} />
+                        </Button>
+                        <Tooltip.Content>{t('openwebrx.editStation')}</Tooltip.Content>
+                      </Tooltip>
+                      <Tooltip delay={300}>
+                        <Button
+                          size="sm"
+                          variant="danger-soft"
+                          isIconOnly
+                          onPress={() => handleDeleteStation(station.id)}
+                          aria-label={t('common:button.delete')}
+                        >
+                          <FontAwesomeIcon icon={faTrash} />
+                        </Button>
+                        <Tooltip.Content>{t('common:button.delete')}</Tooltip.Content>
+                      </Tooltip>
                     </div>
-                  </CardBody>
+                  </Card.Content>
                 </Card>
 
                 {/* Test result for this station */}
                 {stationTestResult && (
                   stationTestResult.success ? (
-                    <Alert color="success" variant="flat">
-                      {t('openwebrx.testSuccess', { version: stationTestResult.version, profiles: stationTestResult.profileCount })}
+                    <Alert status="success">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Description>{t('openwebrx.testSuccess', { version: stationTestResult.version, profiles: stationTestResult.profileCount })}</Alert.Description>
+                      </Alert.Content>
                     </Alert>
                   ) : (
-                    <Alert color="danger" variant="flat">
-                      {t('openwebrx.testFailed', { error: stationTestResult.error })}
+                    <Alert status="danger">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Description>{t('openwebrx.testFailed', { error: stationTestResult.error })}</Alert.Description>
+                      </Alert.Content>
                     </Alert>
                   )
                 )}
@@ -427,8 +449,8 @@ export function OpenWebRXSettings() {
                 {/* Inline listen panel for this station */}
                 {isListening && !listenStatus?.isListening && (
                   /* Pre-listen: select profile, frequency, then start */
-                  <Card {...SETTINGS_CARD_PROPS} className="border border-divider bg-default-50/50">
-                    <CardBody className="flex flex-col gap-3 px-4 py-3">
+                  <Card {...SETTINGS_CARD_PROPS} className="border border-separator bg-default-soft/50 gap-0 p-0 shadow-none">
+                    <Card.Content className="flex flex-col gap-3 px-4 py-3">
                       {isFetchingProfiles ? (
                         <div className="flex justify-center py-4">
                           <Spinner size="sm" />
@@ -437,85 +459,99 @@ export function OpenWebRXSettings() {
                         <>
                           {/* Profile selector (required) */}
                           <Select
-                            label={t('openwebrx.selectProfile')}
+                            fullWidth
                             placeholder={t('openwebrx.selectProfilePlaceholder')}
-                            selectedKeys={listenProfileId ? [listenProfileId] : []}
-                            onSelectionChange={(keys) => {
-                              const id = Array.from(keys)[0] as string;
+                            value={listenProfileId ? listenProfileId : null}
+                            onChange={(key) => {
+                              const id = key as string;
                               setListenProfileId(id || '');
                             }}
-                            size="sm"
                           >
-                            {listenProfiles.map((p: OpenWebRXProfile) => (
-                              <SelectItem key={p.id}>
-                                {p.name}
-                              </SelectItem>
-                            ))}
+                            <Label>{t('openwebrx.selectProfile')}</Label>
+                            <Select.Trigger>
+                              <Select.Value />
+                              <Select.Indicator />
+                            </Select.Trigger>
+                            <Select.Popover>
+                              <ListBox>
+                                {listenProfiles.map((p: OpenWebRXProfile) => (
+                                  <ListBox.Item key={p.id} id={p.id}>
+                                    {p.name}
+                                    <ListBox.ItemIndicator />
+                                  </ListBox.Item>
+                                ))}
+                              </ListBox>
+                            </Select.Popover>
                           </Select>
 
                           {/* Frequency + modulation */}
                           <div className="flex gap-3 items-end">
-                            <Input
-                              label={t('openwebrx.frequency')}
-                              placeholder="14074000"
+                            <TextField
+                              fullWidth
                               value={listenFrequency}
-                              onValueChange={setListenFrequency}
-                              description={listenFrequency ? `${(parseInt(listenFrequency) / 1000000).toFixed(3)} MHz` : ''}
+                              onChange={setListenFrequency}
                               className="flex-1"
-                              size="sm"
-                            />
-                            <Select
-                              label={t('openwebrx.modulation')}
-                              selectedKeys={[listenModulation]}
-                              onSelectionChange={(keys) => setListenModulation(Array.from(keys)[0] as string)}
-                              className="w-28"
-                              size="sm"
                             >
-                              <SelectItem key="usb">USB</SelectItem>
-                              <SelectItem key="lsb">LSB</SelectItem>
-                              <SelectItem key="am">AM</SelectItem>
-                              <SelectItem key="fm">FM</SelectItem>
-                              <SelectItem key="cw">CW</SelectItem>
+                              <Label>{t('openwebrx.frequency')}</Label>
+                              <Input placeholder="14074000" />
+                              {listenFrequency && <Description>{`${(parseInt(listenFrequency) / 1000000).toFixed(3)} MHz`}</Description>}
+                            </TextField>
+                            <Select
+                              fullWidth
+                              value={listenModulation}
+                              onChange={(key) => setListenModulation(key as string)}
+                              className="w-28"
+                            >
+                              <Label>{t('openwebrx.modulation')}</Label>
+                              <Select.Trigger>
+                                <Select.Value />
+                                <Select.Indicator />
+                              </Select.Trigger>
+                              <Select.Popover>
+                                <ListBox>
+                                  <ListBox.Item key="usb" id="usb">USB<ListBox.ItemIndicator /></ListBox.Item>
+                                  <ListBox.Item key="lsb" id="lsb">LSB<ListBox.ItemIndicator /></ListBox.Item>
+                                  <ListBox.Item key="am" id="am">AM<ListBox.ItemIndicator /></ListBox.Item>
+                                  <ListBox.Item key="fm" id="fm">FM<ListBox.ItemIndicator /></ListBox.Item>
+                                  <ListBox.Item key="cw" id="cw">CW<ListBox.ItemIndicator /></ListBox.Item>
+                                </ListBox>
+                              </Select.Popover>
                             </Select>
                           </div>
 
                           {/* Start button */}
                           <div className="flex justify-end">
                             <Button
-                              color="primary"
+                              variant="primary"
                               size="sm"
                               isDisabled={!listenProfileId}
-                              isLoading={isStartingListen}
-                              startContent={<FontAwesomeIcon icon={faPlay} />}
+                              isPending={isStartingListen}
                               onPress={handleStartListen}
                             >
+                              {isStartingListen ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faPlay} />}
                               {t('openwebrx.startListen')}
                             </Button>
                           </div>
                         </>
                       )}
-                    </CardBody>
+                    </Card.Content>
                   </Card>
                 )}
 
                 {/* Active listen panel */}
                 {isListening && listenStatus?.isListening && (
-                  <Card {...SETTINGS_CARD_PROPS} className="border border-success-200 bg-content1 dark:border-success-800">
-                    <CardBody className="flex flex-col gap-3 px-4 py-3">
+                  <Card {...SETTINGS_CARD_PROPS} className="border border-success/30 bg-surface gap-0 p-0 shadow-none">
+                    <Card.Content className="flex flex-col gap-3 px-4 py-3">
                       {/* Connection status */}
                       <div className="flex items-center gap-2">
-                        <Chip
-                          size="sm"
-                          color={listenStatus?.connected ? 'success' : 'danger'}
-                          variant="dot"
-                        >
-                          {listenStatus?.connected ? t('openwebrx.connected') : t('openwebrx.disconnected')}
+                        <Chip size="sm" color={listenStatus?.connected ? 'success' : 'danger'} variant="soft"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                          <Chip.Label>{listenStatus?.connected ? t('openwebrx.connected') : t('openwebrx.disconnected')}</Chip.Label>
                         </Chip>
                         {listenStatus?.serverVersion && (
-                          <span className="text-xs text-default-500">v{listenStatus.serverVersion}</span>
+                          <span className="text-xs text-muted">v{listenStatus.serverVersion}</span>
                         )}
                         {listenStatus?.smeterDb !== undefined && (
-                          <span className="ml-auto text-xs text-default-500">
+                          <span className="ml-auto text-xs text-muted">
                             S-Meter: {listenStatus.smeterDb.toFixed(1)} dBFS
                           </span>
                         )}
@@ -523,31 +559,40 @@ export function OpenWebRXSettings() {
 
                       {/* Frequency, modulation, tune controls */}
                       <div className="flex gap-3 items-end">
-                        <Input
-                          label={t('openwebrx.frequency')}
-                          placeholder="14074000"
+                        <TextField
+                          fullWidth
                           value={listenFrequency}
-                          onValueChange={setListenFrequency}
-                          description={listenFrequency ? `${(parseInt(listenFrequency) / 1000000).toFixed(3)} MHz` : ''}
+                          onChange={setListenFrequency}
                           className="flex-1"
-                          size="sm"
-                        />
-                        <Select
-                          label={t('openwebrx.modulation')}
-                          selectedKeys={[listenModulation]}
-                          onSelectionChange={(keys) => setListenModulation(Array.from(keys)[0] as string)}
-                          className="w-28"
-                          size="sm"
                         >
-                          <SelectItem key="usb">USB</SelectItem>
-                          <SelectItem key="lsb">LSB</SelectItem>
-                          <SelectItem key="am">AM</SelectItem>
-                          <SelectItem key="fm">FM</SelectItem>
-                          <SelectItem key="cw">CW</SelectItem>
+                          <Label>{t('openwebrx.frequency')}</Label>
+                          <Input placeholder="14074000" />
+                          {listenFrequency && <Description>{`${(parseInt(listenFrequency) / 1000000).toFixed(3)} MHz`}</Description>}
+                        </TextField>
+                        <Select
+                          fullWidth
+                          value={listenModulation}
+                          onChange={(key) => setListenModulation(key as string)}
+                          className="w-28"
+                        >
+                          <Label>{t('openwebrx.modulation')}</Label>
+                          <Select.Trigger>
+                            <Select.Value />
+                            <Select.Indicator />
+                          </Select.Trigger>
+                          <Select.Popover>
+                            <ListBox>
+                              <ListBox.Item key="usb" id="usb">USB<ListBox.ItemIndicator /></ListBox.Item>
+                              <ListBox.Item key="lsb" id="lsb">LSB<ListBox.ItemIndicator /></ListBox.Item>
+                              <ListBox.Item key="am" id="am">AM<ListBox.ItemIndicator /></ListBox.Item>
+                              <ListBox.Item key="fm" id="fm">FM<ListBox.ItemIndicator /></ListBox.Item>
+                              <ListBox.Item key="cw" id="cw">CW<ListBox.ItemIndicator /></ListBox.Item>
+                            </ListBox>
+                          </Select.Popover>
                         </Select>
                         <Button
                           size="sm"
-                          variant="flat"
+                          variant="tertiary"
                           onPress={handleTuneListen}
                         >
                           {t('openwebrx.applyTune')}
@@ -555,7 +600,7 @@ export function OpenWebRXSettings() {
                       </div>
 
                       {/* Stream info */}
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-default-500">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                         {listenStatus?.centerFreq && (
                           <span>
                             {t('openwebrx.centerFreq')}: {(listenStatus.centerFreq / 1000000).toFixed(3)} MHz
@@ -581,11 +626,14 @@ export function OpenWebRXSettings() {
 
                       {/* Error */}
                       {listenStatus?.error && (
-                        <Alert color="danger" variant="flat">
-                          {listenStatus.error}
+                        <Alert status="danger">
+                          <Alert.Indicator />
+                          <Alert.Content>
+                            <Alert.Description>{listenStatus.error}</Alert.Description>
+                          </Alert.Content>
                         </Alert>
                       )}
-                    </CardBody>
+                    </Card.Content>
                   </Card>
                 )}
               </div>
@@ -599,52 +647,65 @@ export function OpenWebRXSettings() {
         <SettingsSection title={editingId ? t('openwebrx.editStation') : t('openwebrx.addStation')}>
           <SettingsBlock>
             <div className="flex flex-col gap-3">
-              <Input
-                label={t('openwebrx.stationName')}
-                placeholder={t('openwebrx.stationNamePlaceholder')}
+              <TextField
+                fullWidth
                 value={formName}
-                onValueChange={setFormName}
-              />
-              <Input
-                label={t('openwebrx.stationUrl')}
-                placeholder="ws://host:8073"
+                onChange={setFormName}
+              >
+                <Label>{t('openwebrx.stationName')}</Label>
+                <Input placeholder={t('openwebrx.stationNamePlaceholder')} />
+              </TextField>
+              <TextField
+                fullWidth
                 value={formUrl}
-                onValueChange={setFormUrl}
-                description={t('openwebrx.urlDescription')}
-              />
-              <Textarea
-                label={t('openwebrx.stationDescription')}
-                placeholder={t('openwebrx.descriptionPlaceholder')}
+                onChange={setFormUrl}
+              >
+                <Label>{t('openwebrx.stationUrl')}</Label>
+                <Input placeholder="ws://host:8073" />
+                <Description>{t('openwebrx.urlDescription')}</Description>
+              </TextField>
+              <TextField
+                fullWidth
                 value={formDescription}
-                onValueChange={setFormDescription}
-              />
+                onChange={setFormDescription}
+              >
+                <Label>{t('openwebrx.stationDescription')}</Label>
+                <TextArea placeholder={t('openwebrx.descriptionPlaceholder')} />
+              </TextField>
               {/* Form test result */}
               {testResult && !testResult.stationId && (
                 testResult.success ? (
-                  <Alert color="success" variant="flat">
-                    {t('openwebrx.testSuccess', { version: testResult.version, profiles: testResult.profileCount })}
+                  <Alert status="success">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{t('openwebrx.testSuccess', { version: testResult.version, profiles: testResult.profileCount })}</Alert.Description>
+                    </Alert.Content>
                   </Alert>
                 ) : (
-                  <Alert color="danger" variant="flat">
-                    {t('openwebrx.testFailed', { error: testResult.error })}
+                  <Alert status="danger">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{t('openwebrx.testFailed', { error: testResult.error })}</Alert.Description>
+                    </Alert.Content>
                   </Alert>
                 )
               )}
               <div className="flex gap-2 justify-end">
-                <Button variant="flat" onPress={resetForm}>
+                <Button variant="tertiary" onPress={resetForm}>
                   {t('common:button.cancel')}
                 </Button>
                 <Button
-                  variant="flat"
+                  variant="tertiary"
                   onPress={() => handleTestConnection(formUrl)}
-                  isLoading={testingFormUrl}
+                  isPending={testingFormUrl}
                   isDisabled={!formUrl}
                 >
+                  {testingFormUrl && <Spinner size="sm" color="current" />}
                   <FontAwesomeIcon icon={faWifi} className="mr-2" />
                   {t('openwebrx.testConnection')}
                 </Button>
                 <Button
-                  color="primary"
+                  variant="primary"
                   onPress={editingId ? handleUpdateStation : handleAddStation}
                   isDisabled={!formName || !formUrl}
                 >

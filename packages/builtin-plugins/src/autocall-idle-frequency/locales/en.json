@@ -6,5 +6,9 @@
   "idleFrequencyMinHz": "Minimum transmit audio offset",
   "idleFrequencyMinHzDesc": "Lowest transmit audio offset, in Hz, that automatic idle-frequency selection may use. This is an FT8/FT4 audio offset range, not the radio RF frequency.",
   "idleFrequencyMaxHz": "Maximum transmit audio offset",
-  "idleFrequencyMaxHzDesc": "Highest transmit audio offset, in Hz, that automatic idle-frequency selection may use. FT8/FT4 offsets are limited to 0-3000 Hz; this is not the radio RF frequency."
+  "idleFrequencyMaxHzDesc": "Highest transmit audio offset, in Hz, that automatic idle-frequency selection may use. FT8/FT4 offsets are limited to 0-3000 Hz; this is not the radio RF frequency.",
+  "intro.scene": "For use with auto-call plugins: just before an automatic call starts, it picks a quieter transmit audio frequency for the operator so you overlap other signals less.",
+  "intro.limits": "It does not change the radio's RF frequency, only the FT8/FT4 audio offset, and it does nothing for calls you start yourself.",
+  "intro.steps": "Turn on \"Automatically select idle frequency\".\nAdjust the lowest and highest audio offsets it may use if needed.",
+  "intro.relations": "Acts only when an auto-call plugin, such as a watch or scheduled plugin, starts a call.\nUnder a target-queue workflow such as Assisted Queue no automatic call happens, so it has no effect."
 }

@@ -14,11 +14,6 @@ export function isTransmitControlPluginPaused(plugin: PluginStatus, operatorId: 
   return isTransmitControlPlugin(plugin)
     && (plugin.pausedOperatorIds?.includes(operatorId) ?? false);
 }
-
-export function getEligibleTransmitControlPlugins(plugins: PluginStatus[]): PluginStatus[] {
-  return plugins.filter(isTransmitControlPlugin);
-}
-
 export function getPausedTransmitControlPlugins(plugins: PluginStatus[], operatorId: string): PluginStatus[] {
   return plugins.filter((plugin) =>
     isTransmitControlPluginAutoCallEnabled(plugin, operatorId)

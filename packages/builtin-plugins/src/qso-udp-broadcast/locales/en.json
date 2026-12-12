@@ -44,5 +44,10 @@
   "lowConfidenceThreshold": "Low-confidence threshold",
   "lowConfidenceThresholdDesc": "Decode confidence below this value is marked low confidence in UDP Decode packets.",
   "maxHighlightRules": "Max highlight rules",
-  "maxHighlightRulesDesc": "Maximum active callsign highlight rules accepted from UDP."
+  "maxHighlightRulesDesc": "Maximum active callsign highlight rules accepted from UDP.",
+  "intro.scene": "You also run companion software that relies on WSJT-X broadcasts, such as GridTracker, JTAlert or N1MM: status, decodes and logged QSOs are sent in WSJT-X compatible UDP format.",
+  "intro.limits": "By default it only sends to this computer: WSJT-X packets to 127.0.0.1:2237 and raw ADIF QSO records to 127.0.0.1:2333. Remote control requests from other software are refused by default.",
+  "intro.steps": "It is on by default; software on this computer receives it with no setup.\nTo send to another computer or port, change the UDP targets in the settings.\nIf other software should reply to stations or stop transmitting, turn on those remote requests one by one.",
+  "intro.relations": "Set per operator: each operator has its own targets and client ID.",
+  "intro.activeSummary": "Broadcasting in WSJT-X format to {{targets}}"
 }

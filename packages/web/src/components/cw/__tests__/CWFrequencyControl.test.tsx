@@ -5,7 +5,6 @@
  */
 import React from 'react';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStorageStub } from './cwTestStorage';
 
@@ -41,7 +40,7 @@ vi.mock('../../radio/frequency/SplitSettingsPopover', () => ({ SplitSettingsPopo
 
 import { CWFrequencyControl } from '../CWFrequencyControl';
 
-const mount = () => render(<HeroUIProvider disableAnimation><CWFrequencyControl /></HeroUIProvider>);
+const mount = () => render(<><CWFrequencyControl /></>);
 
 function displayedFrequency(container: HTMLElement): string {
   return container.textContent?.replace(/[▲▼]/g, '').match(/\d{3}\.\d{3}\.\d{3}/)?.[0] ?? '';

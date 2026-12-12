@@ -97,18 +97,6 @@ export function hslToRgb(h: number, s: number, l: number): { r: number; g: numbe
     b: Math.round(b * 255),
   };
 }
-
-/**
- * 计算颜色的相对亮度（基于WCAG标准）
- */
-export function getLuminance(r: number, g: number, b: number): number {
-  const [rs, gs, bs] = [r, g, b].map(c => {
-    c = c / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
-}
-
 /**
  * 加深颜色，用于文字显示
  * @param hex 原始颜色

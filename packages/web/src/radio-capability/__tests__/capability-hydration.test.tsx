@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode, useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -48,7 +47,7 @@ function Views() {
 
 /** The real contexts and reducer supply both views; the edit environment is not mocked. */
 function Host({ state, service }: { state: RadioState; service: RadioService }) {
-  return <StrictMode><I18nextProvider i18n={i18n}><HeroUIProvider disableAnimation>
+  return <StrictMode><I18nextProvider i18n={i18n}><>
     <ConnectionContext.Provider value={{ state: { ...initialConnectionState, isConnected: true, radioService: service }, dispatch: () => {} }}>
       <ProfilesContext.Provider value={state}>
         <RadioConnectionContext.Provider value={state}>
@@ -62,7 +61,7 @@ function Host({ state, service }: { state: RadioState; service: RadioService }) 
         </RadioConnectionContext.Provider>
       </ProfilesContext.Provider>
     </ConnectionContext.Provider>
-  </HeroUIProvider></I18nextProvider></StrictMode>;
+  </></I18nextProvider></StrictMode>;
 }
 
 describe('capability views after initial Profile synchronization', () => {

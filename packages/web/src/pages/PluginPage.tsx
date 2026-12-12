@@ -110,7 +110,7 @@ const PluginPageContent: React.FC = () => {
   return (
     <>
       <header
-        className={`flex h-12 shrink-0 items-center justify-between border-b border-divider bg-content1 px-4 ${electronHeaderClass}`}
+        className={`flex h-12 shrink-0 items-center justify-between border-b border-separator bg-surface px-4 ${electronHeaderClass}`}
         data-tauri-drag-region={inElectron ? 'deep' : undefined}
         style={inElectron ? {
           WebkitAppRegion: 'drag',
@@ -119,7 +119,7 @@ const PluginPageContent: React.FC = () => {
       >
         <div className="min-w-0">
           <h1 className="truncate text-sm font-semibold text-foreground">{contextualTitle}</h1>
-          <p className="truncate text-xs text-default-400">
+          <p className="truncate text-xs text-muted/75">
             {resolvePluginName(resolved.plugin.name, resolved.plugin.name)}
           </p>
         </div>

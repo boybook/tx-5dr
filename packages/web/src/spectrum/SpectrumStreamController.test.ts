@@ -157,6 +157,66 @@ describe('SpectrumStreamController memory behavior', () => {
     expect(internals.histories['openwebrx-sdr'].map(entry => entry.frame.timestamp)).toEqual([5]);
   });
 
+  it('resumes with one current history after a hidden interval, including frames arriving before RAF', () => {
+    const controller = new SpectrumStreamController(4);
+    controller.updateContext({ selectedKind: 'audio' });
+    const listener = vi.fn();
+    controller.subscribeFrameTick(listener);
+    controller.pushFrame(makeFrame('audio', 1, [1]));
+    controller.setRenderingPaused(true);
+    for (let i = 2; i <= 12; i++) controller.pushFrame(makeFrame('audio', i, [i]));
+    expect(rafCallbacks.size).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+    expect(getInternals(controller).pendingByKind.audio).toHaveLength(0);
+    expect(getInternals(controller).histories.audio).toHaveLength(4);
+
+    controller.setRenderingPaused(false);
+    controller.setRenderingPaused(false);
+    controller.pushFrame(makeFrame('audio', 13, [13]));
+    while (rafCallbacks.size) flushNextAnimationFrame(3000);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(controller.consumeRenderBatch()).toMatchObject({
+      mode: 'replace', axisTransition: 'immediate', hasBacklog: false, rowTimestamps: [13, 12, 11, 10],
+    });
+    controller.pushFrame(makeFrame('audio', 14, [14]));
+    flushNextAnimationFrame(3200);
+    expect(controller.consumeRenderBatch()).toMatchObject({ mode: 'append', rowTimestamps: [14] });
+  });
+
+  it('restores the current source and viewport only, respecting resets and unmount', () => {
+    const controller = new SpectrumStreamController(10);
+    controller.updateContext({ selectedKind: 'audio' });
+    controller.pushFrame(makeFrame('audio', 1, [1]));
+    controller.setRenderingPaused(true);
+    controller.updateContext({ selectedKind: 'radio-sdr' });
+    controller.pushFrame(makeFrame('radio-sdr', 2, [1, 2, 3]));
+    controller.resetKind('radio-sdr');
+    controller.pushFrame(makeFrame('radio-sdr', 3, [10, 20, 30]));
+    controller.updateContext({ radioSdrViewport: { min: 0, max: 1500 } });
+    expect(rafCallbacks.size).toBe(0);
+    controller.setRenderingPaused(false);
+    flushNextAnimationFrame();
+    expect(controller.consumeRenderBatch()).toMatchObject({
+      mode: 'replace', rowTimestamps: [3], axis: { minHz: 0, maxHz: 1500 },
+    });
+    controller.setRenderingPaused(true);
+    controller.setRenderingPaused(false);
+    controller.destroy();
+    expect(rafCallbacks.size).toBe(0);
+  });
+
+  it('skips an animation backlog even if a suspended WebView never reported being hidden', () => {
+    const controller = new SpectrumStreamController(40);
+    controller.updateContext({ selectedKind: 'audio' });
+    controller.setRenderRowLimit(3, { schedule: false });
+    for (let i = 1; i <= 30; i++) controller.pushFrame(makeFrame('audio', i, [i]));
+    flushNextAnimationFrame();
+    expect(controller.consumeRenderBatch()).toMatchObject({
+      mode: 'replace', axisTransition: 'immediate', rowTimestamps: [30, 29, 28], hasBacklog: false,
+    });
+    expect(rafCallbacks.size).toBe(0);
+  });
+
   it('clears histories, pending queues and scheduled frames on reset', () => {
     const controller = new SpectrumStreamController(4);
     controller.updateContext({ selectedKind: 'audio' });

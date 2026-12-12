@@ -2,7 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import { readFileSync } from 'fs';
-import type { ProxyOptions } from 'vite';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import type { Plugin, ProxyOptions } from 'vite';
 
 // Keep CI/local builds quiet until we intentionally refresh the browserslist DB.
 process.env.BROWSERSLIST_IGNORE_OLD_DATA = 'true';
@@ -64,8 +67,42 @@ function createProxyOptions(target: string, options?: { rewrite?: (path: string)
   };
 }
 
+/**
+ * In dev, workspace packages (core, contracts, ...) run `tsc --watch` next to Vite, and tsc
+ * rewrites every file it emits when it starts, with the same content. Vite would take each
+ * rewrite as an edit and hot-update most of the app while the page is still starting up.
+ * That leaves old and new module instances mixed: authStore.ts re-runs and creates a new
+ * context while the mounted AuthProvider still provides the old one, so useAuth throws
+ * until the page is reloaded. A file whose content did not change needs no update.
+ */
+function skipUnchangedRewrites(): Plugin {
+  const served = new Map<string, string>();
+  const digest = (content: string) => createHash('sha1').update(content).digest('hex');
+  return {
+    name: 'tx5dr:skip-unchanged-rewrites',
+    apply: 'serve',
+    enforce: 'pre',
+    async transform(_code, id) {
+      const file = id.split('?')[0];
+      if (!path.isAbsolute(file) || file.includes('/node_modules/.vite/')) return;
+      try {
+        served.set(file, digest(await fs.readFile(file, 'utf8')));
+      } catch {
+        // A virtual module or a file that is gone: nothing to compare later.
+      }
+    },
+    async hotUpdate({ type, file, read }) {
+      if (type !== 'update') return;
+      const previous = served.get(file);
+      const current = digest(await read());
+      served.set(file, current);
+      if (previous === current) return [];
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [skipUnchangedRewrites(), react()],
   base: './', // 使用相对路径，支持 Electron 生产环境
   build: {
     // Known large chunks: the shared core (every UI locale, zod, React; ~1.58 MB, the

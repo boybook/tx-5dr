@@ -334,6 +334,12 @@ export function toPluginStatus(plugin: LoadedPlugin, instance?: PluginInstance):
   if (plugin.definition.hooks?.onConfigureAutoCallExecution) {
     capabilities.push('auto_call_execution');
   }
+  if (plugin.definition.hooks?.onFilterCandidates) {
+    capabilities.push('candidate_filter');
+  }
+  if (plugin.definition.hooks?.onScoreCandidates) {
+    capabilities.push('candidate_scoring');
+  }
 
   return {
     name: plugin.definition.name,

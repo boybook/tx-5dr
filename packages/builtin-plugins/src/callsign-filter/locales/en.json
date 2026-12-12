@@ -28,5 +28,9 @@
   "blockedDxccEntityCodes": "Blocked DXCC entities",
   "blockedDxccEntityCodesDesc": "DXCC entities blocked on all bands. Unrecognized DXCC callsigns are not blocked.",
   "bandBlockedDxccEntityCodes": "DXCC blocks by band",
-  "bandBlockedDxccEntityCodesDesc": "Choose DXCC entities to block for each band. Bands with no selection do not apply DXCC blocking."
+  "bandBlockedDxccEntityCodesDesc": "Choose DXCC entities to block for each band. Bands with no selection do not apply DXCC blocking.",
+  "intro.scene": "Keep certain stations, prefixes or DXCC entities out of automatic calling: automatic target selection leaves them out.",
+  "intro.limits": "By default it only affects automatic target selection and does not hide messages from the list; you can choose to filter the message panel as well.",
+  "intro.steps": "Enable the plugin.\nChoose the filter mode and put one callsign or prefix to filter out per line.\nTurn on DXCC blocking or per-band rules if needed.",
+  "intro.relations": "Works together with the SNR filter and no-reply memory: a station excluded by any of them is never picked automatically."
 }

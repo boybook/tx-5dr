@@ -286,11 +286,19 @@ export type PluginQuickSetting = z.infer<typeof PluginQuickSettingSchema>;
  *
  * These tags are computed from the plugin definition so the UI can reason
  * about plugin roles without hard-coding specific plugin names.
+ *
+ * - `auto_call_control`: implements `isAutoCallEnabled`.
+ * - `auto_call_candidate`: implements `hooks.onAutoCallCandidate`.
+ * - `auto_call_execution`: implements `hooks.onConfigureAutoCallExecution`.
+ * - `candidate_filter`: implements `hooks.onFilterCandidates`.
+ * - `candidate_scoring`: implements `hooks.onScoreCandidates`.
  */
 export const PluginCapabilitySchema = z.enum([
   'auto_call_control',
   'auto_call_candidate',
   'auto_call_execution',
+  'candidate_filter',
+  'candidate_scoring',
 ]);
 
 /**

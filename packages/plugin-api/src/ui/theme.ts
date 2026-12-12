@@ -1,4 +1,8 @@
-/** Shared Host theme CSS and the source for the SDK token reference. */
+/**
+ * Shared Host theme CSS and the source for the SDK token reference.
+ * The primary colors follow the Host accent (`--tx-accent` in the web app's
+ * src/styles/tokens.css); theme.test.ts keeps them equal.
+ */
 export function getPluginThemeCss(theme: 'dark' | 'light'): string {
   const dark = theme === 'dark';
   return `/* TX-5DR Plugin Design Tokens — auto-generated */
@@ -8,11 +12,11 @@ export function getPluginThemeCss(theme: 'dark' | 'light'): string {
   --tx5dr-bg-hover: ${dark ? '#3f3f46' : '#e4e4e7'};
   --tx5dr-text: ${dark ? '#fafafa' : '#18181b'};
   --tx5dr-text-secondary: ${dark ? '#a1a1aa' : '#71717a'};
-  --tx5dr-primary: #006FEE;
-  --tx5dr-primary-hover: #005bc4;
+  --tx5dr-primary: ${dark ? '#60a5fa' : '#3b82f6'};
+  --tx5dr-primary-hover: ${dark ? '#93c5fd' : '#2563eb'};
   --tx5dr-primary-soft: color-mix(in srgb, var(--tx5dr-primary) 14%, transparent);
   --tx5dr-primary-soft-hover: color-mix(in srgb, var(--tx5dr-primary) 22%, transparent);
-  --tx5dr-primary-foreground: #ffffff;
+  --tx5dr-primary-foreground: ${dark ? '#000000' : '#ffffff'};
   --tx5dr-success: #17c964;
   --tx5dr-success-hover: #12a150;
   --tx5dr-success-soft: color-mix(in srgb, var(--tx5dr-success) 14%, transparent);
@@ -29,7 +33,7 @@ export function getPluginThemeCss(theme: 'dark' | 'light'): string {
   --tx5dr-danger-soft-hover: color-mix(in srgb, var(--tx5dr-danger) 22%, transparent);
   --tx5dr-danger-foreground: #ffffff;
   --tx5dr-border: ${dark ? '#3f3f46' : '#d4d4d8'};
-  --tx5dr-focus-ring: rgba(0, 111, 238, 0.4);
+  --tx5dr-focus-ring: color-mix(in srgb, var(--tx5dr-primary) 40%, transparent);
   --tx5dr-radius-sm: 8px;
   --tx5dr-radius-md: 12px;
   --tx5dr-radius-lg: 16px;

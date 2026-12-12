@@ -1,29 +1,33 @@
-import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from 'react';
-import { Input, Textarea } from '@heroui/react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Button, Input, Switch, TextField } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
-import { sanitizeGridInput, type StationInfo } from '@tx5dr/contracts';
+import {
+  PUBLIC_STATION_GRID_LENGTH,
+  STATION_DESCRIPTION_MAX_LENGTH,
+  sanitizeCallsignInput,
+  type StationInfo,
+} from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
+import { formatCoordinates } from '../../utils/parseCoordinates';
 import { useRadioActions } from '../../store/radioStore';
-import { SettingsBlock, SettingsPage, SettingsSection } from './SettingsLayout';
+import { SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
+import { useSettingsDraft } from './settingsDraft';
+import { StationLocationModal, type StationPosition } from './StationLocationModal';
+import { StationDescriptionEditor } from './StationDescriptionEditor';
 
 const logger = createLogger('StationInfoSettings');
 
-export interface StationInfoSettingsRef {
-  hasUnsavedChanges: () => boolean;
-  save: () => Promise<void>;
-}
+const INPUT_CLASS = 'w-44 sm:w-64';
 
-interface StationInfoSettingsProps {
-  onUnsavedChanges?: (hasChanges: boolean) => void;
-}
-
-export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInfoSettingsProps>(({ onUnsavedChanges }, ref) => {
+export const StationInfoSettings: React.FC = () => {
   const { t } = useTranslation('settings');
   const { dispatch } = useRadioActions();
   const [localInfo, setLocalInfo] = useState<StationInfo>({});
   const [savedInfo, setSavedInfo] = useState<StationInfo>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [isLocationOpen, setIsLocationOpen] = useState(false);
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
 
   useEffect(() => {
     api.getStationInfo().then(resp => {
@@ -33,15 +37,6 @@ export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInf
       logger.error('Failed to load station info', err);
     });
   }, []);
-
-  const hasUnsavedChanges = useCallback(
-    () => JSON.stringify(localInfo) !== JSON.stringify(savedInfo),
-    [localInfo, savedInfo]
-  );
-
-  useEffect(() => {
-    onUnsavedChanges?.(hasUnsavedChanges());
-  }, [localInfo, savedInfo, hasUnsavedChanges, onUnsavedChanges]);
 
   const save = useCallback(async () => {
     setIsSaving(true);
@@ -59,102 +54,187 @@ export const StationInfoSettings = forwardRef<StationInfoSettingsRef, StationInf
     }
   }, [localInfo, dispatch]);
 
-  useImperativeHandle(ref, () => ({ hasUnsavedChanges, save }));
+  useSettingsDraft({
+    isDirty: JSON.stringify(localInfo) !== JSON.stringify(savedInfo),
+    save,
+    discard: () => setLocalInfo(savedInfo),
+  });
 
-  const updateQth = (field: 'grid' | 'location' | 'latitude' | 'longitude', value: string) => {
-    if (field === 'latitude' || field === 'longitude') {
-      const num = value === '' ? undefined : parseFloat(value);
-      setLocalInfo(prev => ({ ...prev, qth: { ...prev.qth, [field]: isNaN(num as number) ? undefined : num } }));
-    } else if (field === 'grid') {
-      setLocalInfo(prev => ({ ...prev, qth: { ...prev.qth, grid: sanitizeGridInput(value) } }));
-    } else {
-      setLocalInfo(prev => ({ ...prev, qth: { ...prev.qth, [field]: value } }));
-    }
+  const qth = localInfo.qth ?? {};
+  const hasCoordinates = qth.latitude != null && qth.longitude != null;
+  // Without coordinates the only detail visitors could miss is an 8-character grid.
+  const hasPrivateDetail = hasCoordinates || (qth.grid?.length ?? 0) > PUBLIC_STATION_GRID_LENGTH;
+
+  const setPosition = (position: StationPosition) => {
+    setLocalInfo(prev => ({
+      ...prev,
+      qth: {
+        location: prev.qth?.location,
+        publicPrecise: prev.qth?.publicPrecise,
+        ...position,
+      },
+    }));
   };
+
+  const sourceLabel = qth.source === 'device'
+    ? t('stationInfo.locationSourceDevice')
+    : qth.source === 'map'
+      ? t('stationInfo.locationSourceMap')
+      : t('stationInfo.locationSourceManual');
+
+  const positionSummary = hasCoordinates ? (
+    <>
+      <span className="font-mono text-foreground">{qth.grid}</span>
+      {' · '}
+      <span className="font-mono">{formatCoordinates(qth.latitude!, qth.longitude!)}</span>
+      {' · '}
+      {qth.accuracy != null
+        ? t('stationInfo.locationSourceWithAccuracy', { source: sourceLabel, meters: qth.accuracy })
+        : sourceLabel}
+    </>
+  ) : qth.grid ? (
+    <>
+      <span className="font-mono text-foreground">{qth.grid}</span>
+      {' · '}
+      {t('stationInfo.locationGridOnly')}
+    </>
+  ) : t('stationInfo.locationNotSet');
+
+  const description = localInfo.description ?? '';
+  const descriptionFormat = localInfo.descriptionFormat ?? 'markdown';
+
+  if (isEditingDescription) {
+    return (
+      <StationDescriptionEditor
+        description={description}
+        format={descriptionFormat}
+        callsign={localInfo.callsign || localInfo.name || ''}
+        isDisabled={isSaving}
+        onChange={(next, format) => setLocalInfo(prev => ({
+          ...prev,
+          // Written out even when empty or Markdown: the server merges updates, so a
+          // field left out would keep its old value.
+          description: next,
+          descriptionFormat: format,
+        }))}
+        onBack={() => setIsEditingDescription(false)}
+      />
+    );
+  }
+
+  const descriptionSummary = description.trim() === ''
+    ? t('stationInfo.descriptionEmpty')
+    : (
+      <span className={description.length > STATION_DESCRIPTION_MAX_LENGTH ? 'text-danger' : undefined}>
+        {t('stationInfo.descriptionSummary', {
+          format: descriptionFormat === 'html' ? 'HTML' : 'Markdown',
+          count: description.length.toLocaleString(),
+        })}
+      </span>
+    );
 
   return (
     <SettingsPage
       title={t('tab.stationInfo')}
       description={t('stationInfo.pageDescription', 'Callsign, location and introduction of this station.')}
     >
-      <SettingsSection>
-        <SettingsBlock>
-          <div className="flex flex-col gap-3">
-            <Input
-              label={t('stationInfo.callsign')}
-              placeholder={t('stationInfo.callsignPlaceholder')}
+      <SettingsSection title={t('stationInfo.identitySection')}>
+        <SettingsRow
+          label={t('stationInfo.callsign')}
+          control={(
+            <TextField
+              aria-label={t('stationInfo.callsign')}
               value={localInfo.callsign ?? ''}
-              onValueChange={v => setLocalInfo(prev => ({ ...prev, callsign: v }))}
+              onChange={v => setLocalInfo(prev => ({ ...prev, callsign: sanitizeCallsignInput(v) }))}
               isDisabled={isSaving}
-            />
-            <Input
-              label={t('stationInfo.name')}
-              placeholder={t('stationInfo.namePlaceholder')}
+              className={INPUT_CLASS}
+            >
+              <Input placeholder={t('stationInfo.callsignPlaceholder')} autoCapitalize="characters" className="font-mono" />
+            </TextField>
+          )}
+        />
+        <SettingsRow
+          label={t('stationInfo.name')}
+          control={(
+            <TextField
+              aria-label={t('stationInfo.name')}
               value={localInfo.name ?? ''}
-              onValueChange={v => setLocalInfo(prev => ({ ...prev, name: v }))}
+              onChange={v => setLocalInfo(prev => ({ ...prev, name: v }))}
               isDisabled={isSaving}
-            />
-          </div>
-        </SettingsBlock>
-        <SettingsBlock>
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label={t('stationInfo.qthGrid')}
-                placeholder="FN31"
-                value={localInfo.qth?.grid ?? ''}
-                onValueChange={v => updateQth('grid', v)}
-                isDisabled={isSaving}
-                description={t('stationInfo.qthGridDesc')}
-                maxLength={8}
-              />
-              <Input
-                label={t('stationInfo.qthLocation')}
-                placeholder={t('stationInfo.qthLocationPlaceholder')}
-                value={localInfo.qth?.location ?? ''}
-                onValueChange={v => updateQth('location', v)}
-                isDisabled={isSaving}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label={t('stationInfo.qthLatitude')}
-                placeholder="39.9042"
-                type="number"
-                step="any"
-                value={localInfo.qth?.latitude != null ? String(localInfo.qth.latitude) : ''}
-                onValueChange={v => updateQth('latitude', v)}
-                isDisabled={isSaving}
-                description={t('stationInfo.qthLatitudeDesc')}
-              />
-              <Input
-                label={t('stationInfo.qthLongitude')}
-                placeholder="116.4074"
-                type="number"
-                step="any"
-                value={localInfo.qth?.longitude != null ? String(localInfo.qth.longitude) : ''}
-                onValueChange={v => updateQth('longitude', v)}
-                isDisabled={isSaving}
-                description={t('stationInfo.qthLongitudeDesc')}
-              />
-            </div>
-          </div>
-        </SettingsBlock>
-        <SettingsBlock>
-          <Textarea
-            label={t('stationInfo.description')}
-            placeholder={t('stationInfo.descriptionPlaceholder')}
-            value={localInfo.description ?? ''}
-            onValueChange={v => setLocalInfo(prev => ({ ...prev, description: v }))}
-            isDisabled={isSaving}
-            minRows={4}
-            maxRows={10}
-            description={t('stationInfo.descriptionDesc')}
-          />
-        </SettingsBlock>
+              className={INPUT_CLASS}
+            >
+              <Input placeholder={t('stationInfo.namePlaceholder')} />
+            </TextField>
+          )}
+        />
       </SettingsSection>
+
+      <SettingsSection title={t('stationInfo.locationSection')} description={t('stationInfo.locationSectionDesc')}>
+        <SettingsRow
+          label={t('stationInfo.location')}
+          description={positionSummary}
+          control={(
+            <Button size="sm" variant="outline" onPress={() => setIsLocationOpen(true)} isDisabled={isSaving}>
+              {t('stationInfo.locationEdit')}
+            </Button>
+          )}
+        />
+        <SettingsRow
+          label={t('stationInfo.qthLocation')}
+          description={t('stationInfo.qthLocationDesc')}
+          control={(
+            <TextField
+              aria-label={t('stationInfo.qthLocation')}
+              value={qth.location ?? ''}
+              onChange={v => setLocalInfo(prev => ({ ...prev, qth: { ...prev.qth, location: v } }))}
+              isDisabled={isSaving}
+              className={INPUT_CLASS}
+            >
+              <Input placeholder={t('stationInfo.qthLocationPlaceholder')} />
+            </TextField>
+          )}
+        />
+        <SettingsRow
+          label={t('stationInfo.publicPrecise')}
+          description={t('stationInfo.publicPreciseDesc')}
+          control={(
+            <Switch
+              aria-label={t('stationInfo.publicPrecise')}
+              isSelected={qth.publicPrecise === true}
+              onChange={enabled => setLocalInfo(prev => ({
+                ...prev,
+                qth: { ...prev.qth, publicPrecise: enabled || undefined },
+              }))}
+              isDisabled={isSaving || (!hasPrivateDetail && qth.publicPrecise !== true)}
+            >
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
+          )}
+        />
+      </SettingsSection>
+
+      <SettingsSection title={t('stationInfo.descriptionSection')}>
+        <SettingsRow
+          label={t('stationInfo.description')}
+          description={descriptionSummary}
+          control={(
+            <Button size="sm" variant="outline" onPress={() => setIsEditingDescription(true)} isDisabled={isSaving}>
+              {t('stationInfo.descriptionEdit')}
+            </Button>
+          )}
+        />
+      </SettingsSection>
+
+      <StationLocationModal
+        isOpen={isLocationOpen}
+        position={qth}
+        onClose={() => setIsLocationOpen(false)}
+        onApply={setPosition}
+      />
     </SettingsPage>
   );
-});
-
-StationInfoSettings.displayName = 'StationInfoSettings';
+};

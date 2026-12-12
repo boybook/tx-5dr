@@ -11,7 +11,7 @@ export function ImagePersistenceNotice({ persistence }: { persistence?: ImagePer
     : recovered.some(store => store.reason === 'rebuilt') ? 'rebuilt'
       : recovered.some(store => store.reason === 'salvaged') ? 'salvaged' : 'restored';
   return (
-    <div role="status" className="m-2 rounded-lg bg-warning-50 p-3 text-sm text-warning-800 dark:text-warning-200">
+    <div role="status" className="m-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground dark:text-warning">
       {t(`persistence.${key}`)}
       <p className="mt-1">{t(persistence.available ? 'persistence.originalsPreserved' : 'persistence.restartAfterRepair')}</p>
     </div>

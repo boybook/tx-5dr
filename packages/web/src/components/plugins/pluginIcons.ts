@@ -40,7 +40,6 @@ export function loadPluginIconPacks(): Promise<void> {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  void loadPluginIconPacks().catch(() => {});
   return () => {
     listeners.delete(listener);
   };

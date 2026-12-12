@@ -1,4 +1,8 @@
 {
   "pluginName": "QRZ.com 日志同步",
-  "pluginDescription": "与 QRZ.com Logbook 同步 QSO 记录"
+  "pluginDescription": "与 QRZ.com Logbook 同步 QSO 记录",
+  "intro.scene": "用 QRZ.com 日志本管理通联：把通联同步到 QRZ.com Logbook。",
+  "intro.limits": "默认不会自动上传；需要在同步设置里为每个呼号打开“通联后自动上传”。",
+  "intro.steps": "点“配置同步”，填写 QRZ.com Logbook 的 API Key。\n上传或下载通联。\n按需打开“通联后自动上传”。",
+  "intro.relations": "同步设置按呼号（日志本）保存，与操作员的其他设置无关。"
 }

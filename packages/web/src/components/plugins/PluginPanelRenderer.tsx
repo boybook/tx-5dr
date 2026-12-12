@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardBody, CardHeader } from '@heroui/react';
+import { Card } from '@heroui/react';
 import type { DigitalRadioEngineEvents, PluginPanelMetaPayload } from '@tx5dr/contracts';
 import { useConnection } from '../../store/radioStore';
 import { useWSEvent } from '../../hooks/useWSEvent';
@@ -83,9 +83,9 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
     }
     if (variant === 'inline') {
       return (
-        <div className="rounded-md border border-default-200/70 bg-content1 overflow-hidden">
+        <div className="rounded-md border border-border/70 bg-surface overflow-hidden">
           {hasTitle && (
-            <div className="px-2.5 pt-2 pb-0 text-[11px] text-default-500">
+            <div className="px-2.5 pt-2 pb-0 text-[11px] text-muted">
               {effectiveTitle}
             </div>
           )}
@@ -102,13 +102,13 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
       );
     }
     return (
-      <Card>
+      <Card className="rounded-2xl gap-0 overflow-hidden p-0">
         {hasTitle && (
-          <CardHeader className="pb-0 pt-2 px-3">
-            <span className="text-xs font-medium text-default-600">{effectiveTitle}</span>
-          </CardHeader>
+          <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
+            <span className="text-xs font-medium text-muted">{effectiveTitle}</span>
+          </Card.Header>
         )}
-        <CardBody className="p-0 overflow-hidden">
+        <Card.Content className="gap-0 overflow-hidden p-0">
           <PluginIframeHost
             key={`${pluginName}:${pageId}:${pluginGeneration}`}
             pluginName={pluginName}
@@ -118,7 +118,7 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
             fillHeight={fillHeight}
             className={className}
           />
-        </CardBody>
+        </Card.Content>
       </Card>
     );
   }
@@ -128,7 +128,7 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
     return (
       <div className={className}>
         {data === null ? (
-          <div className="flex h-full min-h-[inherit] items-center justify-center text-xs text-default-400">
+          <div className="flex h-full min-h-[inherit] items-center justify-center text-xs text-muted/75">
             {t('plugins.noData', 'No data yet')}
           </div>
         ) : (
@@ -141,14 +141,14 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
   // --- structured panel: inline variant ---
   if (variant === 'inline') {
     return (
-      <div className="rounded-md border border-default-200/70 bg-content1 px-2.5 py-2">
+      <div className="rounded-md border border-border/70 bg-surface px-2.5 py-2">
         {hasTitle && (
-          <div className="mb-1 text-[11px] text-default-500">
+          <div className="mb-1 text-[11px] text-muted">
             {effectiveTitle}
           </div>
         )}
         {data === null ? (
-          <div className="text-xs text-default-400 text-center py-1">
+          <div className="text-xs text-muted/75 text-center py-1">
             {t('plugins.noData', 'No data yet')}
           </div>
         ) : (
@@ -160,21 +160,21 @@ export const PluginPanelRenderer: React.FC<PluginPanelRendererProps> = ({
 
   // --- structured panel: card variant (default) ---
   return (
-    <Card>
+    <Card className="rounded-2xl gap-0 overflow-hidden p-0">
       {hasTitle && (
-        <CardHeader className="pb-0 pt-2 px-3">
-          <span className="text-xs font-medium text-default-600">{effectiveTitle}</span>
-        </CardHeader>
+        <Card.Header className="flex-row items-center px-3 pb-0 pt-2">
+          <span className="text-xs font-medium text-muted">{effectiveTitle}</span>
+        </Card.Header>
       )}
-      <CardBody className="pt-2">
+      <Card.Content className="gap-0 px-3 pb-3 pt-2">
         {data === null ? (
-          <div className="text-xs text-default-400 text-center py-2">
+          <div className="text-xs text-muted/75 text-center py-2">
             {t('plugins.noData', 'No data yet')}
           </div>
         ) : (
           <PanelContent component={component} data={data} />
         )}
-      </CardBody>
+      </Card.Content>
     </Card>
   );
 };
@@ -190,7 +190,7 @@ export const PanelContent: React.FC<PanelContentProps> = ({ component, data }) =
       <div className="flex flex-col gap-1">
         {Object.entries(data as Record<string, unknown>).map(([key, value]) => (
           <div key={key} className="flex justify-between text-xs gap-3">
-            <span className="text-default-400">{key}</span>
+            <span className="text-muted/75">{key}</span>
             <span className="font-medium text-right">{String(value)}</span>
           </div>
         ))}
@@ -202,7 +202,7 @@ export const PanelContent: React.FC<PanelContentProps> = ({ component, data }) =
     return (
       <div className="flex flex-col gap-0.5 max-h-40 overflow-y-auto">
         {(data as string[]).map((entry, i) => (
-          <div key={i} className="text-xs text-default-500 font-mono">{entry}</div>
+          <div key={i} className="text-xs text-muted font-mono">{entry}</div>
         ))}
       </div>
     );
@@ -216,7 +216,7 @@ export const PanelContent: React.FC<PanelContentProps> = ({ component, data }) =
           <thead>
             <tr>
               {columns.map((col) => (
-                <th key={col} className="text-left text-default-400 pb-1 pr-2">{col}</th>
+                <th key={col} className="text-left text-muted/75 pb-1 pr-2">{col}</th>
               ))}
             </tr>
           </thead>
@@ -235,7 +235,7 @@ export const PanelContent: React.FC<PanelContentProps> = ({ component, data }) =
   }
 
   return (
-    <pre className="text-xs text-default-400 whitespace-pre-wrap">
+    <pre className="text-xs text-muted/75 whitespace-pre-wrap">
       {JSON.stringify(data, null, 2)}
     </pre>
   );

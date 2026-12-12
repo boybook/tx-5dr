@@ -33,30 +33,35 @@ export function DecoderHeader({
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
           <FontAwesomeIcon icon={icon} />
         </span>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-foreground">{title}</span>
-            <Chip size="sm" color={statusColor} variant="flat" className="h-5 text-[10px]">
-              {statusLabel}
+            <Chip size="sm" color={statusColor} variant="soft" className="h-5 text-[10px]">
+              <Chip.Label>{statusLabel}</Chip.Label>
             </Chip>
           </div>
           {details !== undefined && (
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-default-500">
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
               {details}
             </div>
           )}
         </div>
       </div>
       <Switch
-        size="sm"
         isSelected={enabled}
         isDisabled={switchDisabled}
-        onValueChange={onEnabledChange}
+        onChange={onEnabledChange}
         aria-label={switchAriaLabel}
-      />
+      >
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
+      </Switch>
     </div>
   );
 }

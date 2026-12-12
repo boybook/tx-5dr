@@ -14,9 +14,9 @@ import { FlagDisplay } from '../../common/FlagDisplay';
 import { ScrollToBottomButton } from '../../common/ScrollToBottomButton';
 import { CallsignInfoPopover } from './CallsignInfoPopover';
 import { getFrameGroupRenderRange } from './frameVirtualRange';
-import { BOTTOM_TOLERANCE_PX, TOP_TOLERANCE_PX, getBottomGroupSignature, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
+import { BOTTOM_TOLERANCE_PX, TOP_TOLERANCE_PX, getBottomGroupSignature, movedAwayFromBottom, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
 import { calculateGridDistance, extractBaseCallsign, FT8MessageParser, type GridLocation } from '@tx5dr/core';
-import { FT8MessageType, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
+import { FT8MessageType, type StrategyMessagePresentationBadge, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
 import { resolvePluginLabel } from '../../../utils/pluginLocales';
 import { resolveFrameCallsign } from './frameCallsign';
 import {
@@ -24,6 +24,28 @@ import {
   resolveStrategyPresentationClass,
   type FrameRowMessageFacts,
 } from './frameRowPresentation';
+
+type BadgeTone = StrategyMessagePresentationBadge['tone'];
+
+const skipSizeAdjustment = () => false;
+
+function readScrollPosition(scroller: HTMLDivElement) {
+  const top = Math.max(0, scroller.scrollTop);
+  const remaining = Math.max(0, scroller.scrollHeight - scroller.clientHeight - top);
+  return { top, remaining };
+}
+
+/** Chip colour for a badge tone: primary maps to accent; secondary has no own token. */
+function resolveBadgeChipColor(tone: BadgeTone): 'default' | 'accent' | 'success' | 'warning' | 'danger' {
+  switch (tone) {
+    case 'primary': return 'accent';
+    case 'success':
+    case 'warning':
+    case 'danger':
+      return tone;
+    default: return 'default';
+  }
+}
 
 export interface FrameDisplayMessage {
   utc: string;
@@ -430,7 +452,7 @@ const MessageRow = React.memo<MessageRowProps>(({
         <Chip
           key={`${badge.label}:${index}`}
           size="sm"
-          variant="flat"
+          variant="soft"
           className="h-4 font-medium"
           style={{
             backgroundColor: badgeColors.backgroundColor,
@@ -440,14 +462,13 @@ const MessageRow = React.memo<MessageRowProps>(({
             borderStyle: 'solid',
           }}
         >
-          {label}
+          <Chip.Label>{label}</Chip.Label>
         </Chip>
       );
     }
-    const color = badge.tone === 'neutral' ? 'default' : badge.tone;
     return (
-      <Chip key={`${badge.label}:${index}`} size="sm" variant="flat" color={color} className="h-4 font-medium">
-        {label}
+      <Chip key={`${badge.label}:${index}`} size="sm" variant="soft" color={resolveBadgeChipColor(badge.tone)} className="h-4 font-medium">
+        <Chip.Label>{label}</Chip.Label>
       </Chip>
     );
   }), [presentation.badges, strategyName]);
@@ -475,7 +496,7 @@ const MessageRow = React.memo<MessageRowProps>(({
         <div
           aria-hidden="true"
           data-queue-order={queuedOrder}
-          className={`pointer-events-none absolute -left-1 z-[1] flex w-3 items-center justify-center bg-primary pl-1 text-[7px] font-semibold leading-none tabular-nums text-primary-foreground ${
+          className={`pointer-events-none absolute -left-1 z-[1] flex w-3 items-center justify-center bg-accent pl-1 text-[7px] font-semibold leading-none tabular-nums text-accent-foreground ${
             isFirstInGroup ? '-top-1' : 'top-0'
           } ${isLastInGroup ? '-bottom-1' : 'bottom-0'}`}
         >
@@ -493,7 +514,7 @@ const MessageRow = React.memo<MessageRowProps>(({
       <div className="text-xs text-right font-mono">
         {message.db === 'TX' ? (
           <div className="flex justify-end">
-            <Chip size="sm" color="danger" variant="flat" className="h-4">TX</Chip>
+            <Chip size="sm" color="danger" variant="soft" className="h-4"><Chip.Label>TX</Chip.Label></Chip>
           </div>
         ) : (
           <span className="text-xs font-mono">{message.db}</span>
@@ -509,7 +530,7 @@ const MessageRow = React.memo<MessageRowProps>(({
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
           {isTarget && (
             <span
-              className="w-2 h-2 rounded-full bg-danger-500 flex-shrink-0 -ml-3"
+              className="w-2 h-2 rounded-full bg-danger shrink-0 -ml-3"
               style={{
                 animation: 'pulse-glow 2s ease-in-out infinite',
                 boxShadow: '0 0 0 1.5px rgba(244, 63, 94, 0.1)'
@@ -542,9 +563,12 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const followBottomRef = useRef(true);
+  const previousScrollRef = useRef({ top: 0, remaining: 0 });
   const previousBottomGroupSignatureRef = useRef('');
-  const [scrollRequestVersion, setScrollRequestVersion] = useState(0);
+  const previousScrollTriggerRef = useRef(0);
+  const followTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [wasAtBottom, setWasAtBottom] = useState(true);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isNarrow, setIsNarrow] = useState(false);
@@ -590,7 +614,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     return (
       <button
         type="button"
-        className={`${className} relative w-full cursor-pointer rounded-sm text-default-400 outline-none transition-colors hover:text-default-600 focus-visible:bg-default-100 focus-visible:text-default-700`}
+        className={`${className} relative w-full cursor-pointer rounded-xs text-muted/75 outline-hidden transition-colors hover:text-muted focus-visible:bg-default focus-visible:text-foreground`}
         title={sortLabel}
         aria-label={sortLabel}
         aria-pressed={isActive}
@@ -630,49 +654,60 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     virtualizer.measure();
   }, [shouldShowGroupHeader, virtualizer]);
 
-  // ─── 自动滚动到底部（与原始逻辑一致）─────
-  const checkIfAtBottom = useCallback(() => {
-    if (!scrollRef.current) return false;
-    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
-    return scrollTop + clientHeight >= scrollHeight - BOTTOM_TOLERANCE_PX;
-  }, []);
-
-  const checkIfAtTop = useCallback(() => {
-    if (!scrollRef.current) return true;
-    return scrollRef.current.scrollTop <= TOP_TOLERANCE_PX;
-  }, []);
-
-  const syncScrollPositionState = useCallback(() => {
-    const atBottom = checkIfAtBottom();
-    const atTop = checkIfAtTop();
-    followBottomRef.current = atBottom;
-    setWasAtBottom(atBottom);
-    setIsAtTop(atTop);
-    return atBottom;
-  }, [checkIfAtBottom, checkIfAtTop]);
-
-  const requestScrollToBottom = useCallback((forceFollow = false) => {
-    if (groups.length === 0) {
-      return;
+  const cancelFollow = useCallback(() => {
+    if (followTimerRef.current !== null) {
+      clearTimeout(followTimerRef.current);
+      followTimerRef.current = null;
     }
-    if (forceFollow) {
+  }, []);
+
+  const syncScrollPosition = useCallback(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const position = readScrollPosition(scroller);
+    const { top, remaining } = position;
+
+    if (remaining <= BOTTOM_TOLERANCE_PX) {
       followBottomRef.current = true;
+    } else if (movedAwayFromBottom(previousScrollRef.current, position)) {
+      followBottomRef.current = false;
+      cancelFollow();
     }
-    setScrollRequestVersion(prev => prev + 1);
-  }, [sortedGroups.length]);
+    // At the tail, the scheduled follow corrects for changes in row height.
+    // While reading history, let the virtualizer anchor the visible rows.
+    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = followBottomRef.current ? skipSizeAdjustment : undefined;
+    previousScrollRef.current = position;
+    setWasAtBottom(remaining <= BOTTOM_TOLERANCE_PX);
+    setIsAtTop(top <= TOP_TOLERANCE_PX);
+  }, [cancelFollow, virtualizer]);
 
-  const handleScroll = useCallback(() => {
-    syncScrollPositionState();
-  }, [syncScrollPositionState]);
+  const scrollToBottom = useCallback(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    // The virtualizer's spacer already represents the scroll extent. Follow its
+    // actual height, including measurements that arrive after the row mounts.
+    scroller.scrollTop = scroller.scrollHeight;
+    previousScrollRef.current = readScrollPosition(scroller);
+    syncScrollPosition();
+  }, [syncScrollPosition]);
+
+  const scheduleFollow = useCallback(() => {
+    if (!followBottomRef.current || followTimerRef.current !== null) return;
+    // Keep the first deadline during a burst so the tail keeps moving under
+    // sustained input. The scroll position and extent are read at execution.
+    followTimerRef.current = setTimeout(() => {
+      followTimerRef.current = null;
+      syncScrollPosition();
+      if (followBottomRef.current && previousScrollRef.current.remaining > 1) scrollToBottom();
+    }, 80);
+  }, [scrollToBottom, syncScrollPosition]);
 
   const handleScrollToBottomClick = useCallback(() => {
+    cancelFollow();
     followBottomRef.current = true;
-    setWasAtBottom(true);
-    setIsAtTop(false);
-    requestScrollToBottom(true);
-  }, [requestScrollToBottom]);
+    scrollToBottom();
+  }, [cancelFollow, scrollToBottom]);
 
-  // Manually control ScrollShadow visibility to work correctly with virtual scrolling
   const scrollShadowVisibility = useMemo(() => {
     if (isAtTop && wasAtBottom) return 'none' as const;
     if (isAtTop) return 'bottom' as const;
@@ -680,54 +715,62 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     return 'both' as const;
   }, [isAtTop, wasAtBottom]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const previousSignature = previousBottomGroupSignatureRef.current;
+    const trigger = scrollToBottomTrigger ?? 0;
+    const jumpRequested = trigger > 0 && trigger !== previousScrollTriggerRef.current;
+    previousBottomGroupSignatureRef.current = bottomGroupSignature;
+    previousScrollTriggerRef.current = trigger;
+
     if (!bottomGroupSignature) {
-      previousBottomGroupSignatureRef.current = '';
+      cancelFollow();
       followBottomRef.current = true;
+      previousScrollRef.current = { top: 0, remaining: 0 };
       setWasAtBottom(true);
       setIsAtTop(true);
-      return;
+    } else if (!previousSignature || jumpRequested) {
+      handleScrollToBottomClick();
+    } else if (previousSignature !== bottomGroupSignature) {
+      scheduleFollow();
     }
+  }, [bottomGroupSignature, scrollToBottomTrigger, cancelFollow, handleScrollToBottomClick, scheduleFollow]);
 
-    const previousSignature = previousBottomGroupSignatureRef.current;
-    previousBottomGroupSignatureRef.current = bottomGroupSignature;
-
-    if (!previousSignature) {
-      requestScrollToBottom(true);
-      return;
+  const hasGroups = groups.length > 0;
+  const contentHeight = virtualizer.getTotalSize();
+  const previousHeightRef = useRef(contentHeight);
+  useLayoutEffect(() => {
+    const shrank = contentHeight < previousHeightRef.current;
+    previousHeightRef.current = contentHeight;
+    // WebKit can deliver the scroll event for a clamped offset after the next
+    // append. Record the new bottom now so that event won't cancel following.
+    const scroller = scrollRef.current;
+    if (shrank && followBottomRef.current && scroller) {
+      const position = readScrollPosition(scroller);
+      if (position.remaining <= 1) previousScrollRef.current = position;
     }
-
-    if (previousSignature !== bottomGroupSignature && followBottomRef.current) {
-      requestScrollToBottom();
-    }
-  }, [bottomGroupSignature, requestScrollToBottom]);
-
-  // 外部触发（如 tab 切回时）滚动到底部
-  useEffect(() => {
-    if (scrollToBottomTrigger && scrollToBottomTrigger > 0) {
-      requestScrollToBottom(true);
-    }
-  }, [scrollToBottomTrigger, requestScrollToBottom]);
+  }, [contentHeight]);
 
   useLayoutEffect(() => {
-    if (scrollRequestVersion === 0 || sortedGroups.length === 0 || !followBottomRef.current) {
-      return;
-    }
+    const container = containerRef.current;
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (!container || !scroller || !content) return;
 
-    virtualizer.scrollToIndex(sortedGroups.length - 1, { align: 'end' });
-  }, [scrollRequestVersion, sortedGroups.length, virtualizer]);
-
-  // ─── 监听容器宽度变化 ─────────────────────
-  useEffect(() => {
-    if (!containerRef.current) return;
     const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setIsNarrow(entry.contentRect.width < 550);
-      }
+      const resizedContainer = entries.find(entry => entry.target === container);
+      if (resizedContainer) setIsNarrow(resizedContainer.contentRect.width < 550);
+
+      syncScrollPosition();
+      if (previousScrollRef.current.remaining > 1) scheduleFollow();
     });
-    resizeObserver.observe(containerRef.current);
-    return () => resizeObserver.disconnect();
-  }, []);
+    resizeObserver.observe(container);
+    resizeObserver.observe(scroller);
+    resizeObserver.observe(content);
+    return () => {
+      resizeObserver.disconnect();
+      cancelFollow();
+    };
+  }, [hasGroups, cancelFollow, scheduleFollow, syncScrollPosition]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -799,17 +842,17 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
         className={`${className} relative flex flex-col rounded-lg overflow-hidden cursor-default`}
       >
         {/* 固定表头 */}
-        <div className="flex-shrink-0 cursor-default select-none">
+        <div className="shrink-0 cursor-default select-none">
           <div className={`grid ${gridCols} gap-0 ${isNarrow ? 'px-2' : 'px-3'} py-1`}>
-            <div className={`text-left text-xs font-medium text-default-400 ${isNarrow ? '' : 'pl-1'}`}>UTC</div>
-            {renderSortableHeader('db', 'dB', 'text-right text-xs font-medium text-default-400')}
-            {!isNarrow && <div className="text-right text-xs font-medium text-default-400">DT</div>}
-            <div className="text-center text-xs font-medium text-default-400">{t('common:framesTable.freq')}</div>
-            <div className="text-left text-xs font-medium text-default-400">{t('common:framesTable.message')}</div>
+            <div className={`text-left text-xs font-medium text-muted/75 ${isNarrow ? '' : 'pl-1'}`}>UTC</div>
+            {renderSortableHeader('db', 'dB', 'text-right text-xs font-medium text-muted/75')}
+            {!isNarrow && <div className="text-right text-xs font-medium text-muted/75">DT</div>}
+            <div className="text-center text-xs font-medium text-muted/75">{t('common:framesTable.freq')}</div>
+            <div className="text-left text-xs font-medium text-muted/75">{t('common:framesTable.message')}</div>
             {renderSortableHeader(
               'distance',
               t('common:framesTable.location'),
-              `text-right text-xs font-medium text-default-400 ${isNarrow ? '' : 'pr-1'}`,
+              `text-right text-xs font-medium text-muted/75 ${isNarrow ? '' : 'pr-1'}`,
             )}
           </div>
         </div>
@@ -817,13 +860,14 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
         {/* 滚动内容区域 */}
         <ScrollShadow
           ref={scrollRef}
-          className="flex-1"
-          onScroll={handleScroll}
+          className="flex-1 [overflow-anchor:none]"
+          onScroll={syncScrollPosition}
           visibility={scrollShadowVisibility}
         >
           <div
+            ref={contentRef}
             style={{
-              height: `${virtualizer.getTotalSize()}px`,
+              height: `${contentHeight}px`,
               width: '100%',
               position: 'relative',
             }}
@@ -839,16 +883,15 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                   ref={virtualizer.measureElement}
                   style={{
                     position: 'absolute',
-                    top: 0,
+                    top: vItem.start,
                     left: 0,
                     width: '100%',
-                    transform: `translateY(${vItem.start}px)`,
                   }}
                 >
                   {/* 组间距（对应原始的 space-y-1 pt-1） */}
                   <div className="pt-1">
                     {shouldShowGroupHeader && (!shouldShowGroupHeaderPredicate || shouldShowGroupHeaderPredicate(group, vItem.index, sortedGroups)) && (
-                      <div className={`ml-1 truncate ${isNarrow ? 'px-2' : 'px-3'} pb-0.5 text-[10px] font-mono leading-4 tracking-[0.08em] text-default-400/80`}>
+                      <div className={`ml-1 truncate ${isNarrow ? 'px-2' : 'px-3'} pb-0.5 text-[10px] font-mono leading-4 tracking-[0.08em] text-muted/80`}>
                         {formatGroupHeaderLabel(group, t, groupHeaderBand, groupHeaderMode)}
                       </div>
                     )}
@@ -863,7 +906,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                     >
                       {/* 左侧装饰条：与原始完全一致 */}
                       <div
-                        className="absolute left-0 top-1 bottom-1 z-[2] w-1 rounded-sm"
+                        className="absolute left-0 top-1 bottom-1 z-[2] w-1 rounded-xs"
                         style={{
                           backgroundColor: getBorderColor(group.cycle, group.type)
                         }}

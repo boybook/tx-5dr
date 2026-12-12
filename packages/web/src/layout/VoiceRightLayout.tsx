@@ -1,12 +1,7 @@
 import { TxFaultPanel } from '../components/radio/control/TxFaultPanel';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import type { QSORecord } from '@tx5dr/contracts';
-import {
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@heroui/react';
+import { Button, Popover } from '@heroui/react';
 import { useAuth } from '../store/authStore';
 import { AuthLoginForm } from '../components/auth/AuthLoginForm';
 import { RadioControl } from '../components/radio/control/RadioControl';
@@ -16,6 +11,7 @@ import { VoicePTTButton } from '../components/voice/VoicePTTButton';
 import { VoiceKeyerCard } from '../components/voice/VoiceKeyerCard';
 import { VoiceRightTopTabs } from '../components/voice/VoiceRightTopTabs';
 import { ThemeToggle } from '../components/common/ThemeToggle';
+import { HEADER_CHIP_CLASS } from '../components/common/headerButton';
 import { ClientNotificationButton } from '../components/common/ClientNotificationButton';
 import { ServerHealthButton } from '../components/system/ServerHealthButton';
 import { SettingsButton } from '../components/common/SettingsButton';
@@ -181,65 +177,66 @@ export const VoiceRightLayout: React.FC = () => {
             <>
               <div className="flex items-center gap-1">
                 {showAuthenticatedIdentity ? (
-                    <Popover placement="bottom-end">
-                      <PopoverTrigger>
+                    <Popover>
                         <Button
-                          variant="light"
+                          variant="tertiary"
                           size="sm"
-                          className="bg-content2 rounded-md px-3 h-6 text-xs text-default-500 leading-none"
+                          className={`${HEADER_CHIP_CLASS} text-muted`}
                         >
-                          <FontAwesomeIcon icon={faUser} className="text-default-400 text-xs" />
+                          <FontAwesomeIcon icon={faUser} className="text-muted/75 text-xs" />
                           {authState.role === 'admin' ? t('role.admin') : (authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user'))}
                         </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="p-3 gap-2">
-                        <div className="text-sm font-medium">
-                          {authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
-                        </div>
-                        <div className="text-xs text-default-500">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
-                        {authState.authEnabled && authState.jwt && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="flat"
-                              startContent={<FontAwesomeIcon icon={faLock} />}
-                              onPress={handleOpenAccountSecurity}
-                            >
-                              {t('auth:accountSecurity.trigger')}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="flat"
-                              color="danger"
-                              startContent={<FontAwesomeIcon icon={faRightFromBracket} />}
-                              onPress={logout}
-                              className="mt-1"
-                            >
-                              {t('auth.logout')}
-                            </Button>
-                          </>
-                        )}
-                      </PopoverContent>
+                      <Popover.Content placement="bottom end">
+                        <Popover.Dialog
+                          aria-label={authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
+                          className="flex flex-col items-center p-3 gap-2"
+                        >
+                          <div className="text-sm font-medium">
+                            {authState.label || ROLE_LABELS[authState.role || ''] || t('auth.user')}
+                          </div>
+                          <div className="text-xs text-muted">{t('auth.role')}: {ROLE_LABELS[authState.role || ''] || authState.role}</div>
+                          {authState.authEnabled && authState.jwt && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="tertiary"
+                                onPress={handleOpenAccountSecurity}
+                              >
+                                <FontAwesomeIcon icon={faLock} />
+                                {t('auth:accountSecurity.trigger')}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="danger-soft"
+                                onPress={logout}
+                                className="mt-1"
+                              >
+                                <FontAwesomeIcon icon={faRightFromBracket} />
+                                {t('auth.logout')}
+                              </Button>
+                            </>
+                          )}
+                        </Popover.Dialog>
+                      </Popover.Content>
                     </Popover>
                   ) : showLoginEntry ? (
                     <Popover
-                      placement="bottom-end"
                       isOpen={loginPopoverOpen}
                       onOpenChange={setLoginPopoverOpen}
-                      >
-                        <PopoverTrigger>
-                          <Button variant="light" size="sm" className="bg-content2 rounded-md px-3 h-6 text-xs text-default-500 leading-none">
-                          <FontAwesomeIcon icon={faKey} className="text-default-400 text-xs" />
+                    >
+                          <Button variant="tertiary" size="sm" className={`${HEADER_CHIP_CLASS} text-muted`}>
+                          <FontAwesomeIcon icon={faKey} className="text-muted/75 text-xs" />
                           {t('auth.login')}
                         </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="p-3 w-80">
-                        <AuthLoginForm
-                          compact
-                          autoFocus
-                          onSuccess={() => setLoginPopoverOpen(false)}
-                        />
-                      </PopoverContent>
+                      <Popover.Content placement="bottom end" className="w-80">
+                        <Popover.Dialog aria-label={t('auth.login')} className="flex flex-col items-center p-3">
+                          <AuthLoginForm
+                            compact
+                            autoFocus
+                            onSuccess={() => setLoginPopoverOpen(false)}
+                          />
+                        </Popover.Dialog>
+                      </Popover.Content>
                     </Popover>
                   ) : null}
               </div>
@@ -262,7 +259,7 @@ export const VoiceRightLayout: React.FC = () => {
                   lastDeletedId={lastDeletedId}
                 />
               </div>
-              <div className="flex-shrink-0">
+              <div className="shrink-0">
                 <VoiceQSOLogCard
                   editingQSO={selectedQSO}
                   collapsed={collapseState.qsoCollapsed}
@@ -277,7 +274,7 @@ export const VoiceRightLayout: React.FC = () => {
         />
       </div>
 
-      <div ref={bottomControlsRef} className="flex-shrink-0 min-h-0 overflow-visible p-2 pt-0 md:px-5 md:pb-5 md:pt-0">
+      <div ref={bottomControlsRef} className="shrink-0 min-h-0 overflow-visible p-2 pt-0 md:px-5 md:pb-5 md:pt-0">
         <div className="mb-3 md:mb-4">
           <VoiceKeyerCard
             collapsed={collapseState.keyerCollapsed}
@@ -287,8 +284,8 @@ export const VoiceRightLayout: React.FC = () => {
         <TxFaultPanel className="mb-2 md:mb-3" />
         {/* PTT Button + Radio Control */}
         {/* Mobile: stacked vertically. Desktop: side-by-side */}
-        <div className="flex-shrink-0 flex flex-col md:flex-row gap-2 md:gap-3 md:items-stretch">
-          <div className="flex-shrink-0 md:order-none md:self-stretch md:flex">
+        <div className="shrink-0 flex flex-col md:flex-row gap-2 md:gap-3 md:items-stretch">
+          <div className="shrink-0 md:order-none md:self-stretch md:flex">
             <VoicePTTButton voiceCaptureController={voiceCaptureController} />
           </div>
           <div className="flex-1 min-w-0">

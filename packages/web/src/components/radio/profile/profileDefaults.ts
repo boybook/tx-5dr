@@ -73,7 +73,7 @@ export function looksLikeRedactedProfile(profile: RadioProfile): boolean {
 }
 
 /**
- * Determine whether a profile entry in ProfileModal is treated as redacted.
+ * Determine whether a profile entry on the radio profile list is treated as redacted.
  * Once an admin has fetched profiles from the authenticated admin endpoint,
  * incomplete radio sub-configs (e.g. a saved `network` profile missing `network`)
  * must remain editable so the user is never locked out of fixing or switching it back.

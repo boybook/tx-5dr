@@ -1,4 +1,8 @@
 {
   "pluginName": "Club Log Sync",
-  "pluginDescription": "Upload QSO records to Club Log"
+  "pluginDescription": "Upload QSO records to Club Log",
+  "intro.scene": "You use Club Log for DXCC tracking or OQRS: upload contacts to Club Log.",
+  "intro.limits": "Nothing is uploaded automatically until you turn on upload after each QSO for a callsign in the sync settings. Upload only; records are not downloaded.",
+  "intro.steps": "Press \"Configure sync\" and enter your Club Log account details.\nUpload contacts.\nTurn on upload after each QSO if you want it.",
+  "intro.relations": "Sync settings are kept per callsign (logbook), separately from other operator settings."
 }

@@ -25,7 +25,7 @@ const LiveMapConnectionNotice: React.FC = () => {
   const finalKey = FINAL_STATUS_KEYS[status];
   if (finalKey) {
     return (
-      <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.55)] px-6 backdrop-blur-sm">
+      <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.55)] px-6 backdrop-blur-xs">
         <div role="alert" className="max-w-sm rounded-2xl border border-white/10 bg-[rgba(15,23,42,0.85)] px-5 py-4 text-center text-sm text-[rgba(226,232,240,0.9)] shadow-xl">
           <p>{t(finalKey)}</p>
           <button

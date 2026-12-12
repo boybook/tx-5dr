@@ -1,4 +1,8 @@
 {
   "pluginName": "LoTW 日志同步",
-  "pluginDescription": "与 ARRL Logbook of The World 同步 QSO 记录"
+  "pluginDescription": "与 ARRL Logbook of The World 同步 QSO 记录",
+  "intro.scene": "需要 LoTW 确认来申请 DXCC、WAS 等奖状：把通联上传到 ARRL Logbook of The World，并下载确认记录。",
+  "intro.limits": "默认不会自动上传；需要在同步设置里为每个呼号打开“通联后自动上传”。",
+  "intro.steps": "点“配置同步”，为呼号导入 LoTW 证书。\n上传通联，或下载确认记录。\n按需打开“通联后自动上传”。",
+  "intro.relations": "同步设置按呼号（日志本）保存，与操作员的其他设置无关。"
 }

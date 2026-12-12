@@ -18,8 +18,8 @@ export const HorizontalPaneDivider: React.FC<HorizontalPaneDividerProps> = ({
   return (
     <div
       className={[
-        'group touch-none flex-shrink-0 cursor-row-resize transition-all duration-200',
-        isDragging ? 'bg-primary-400' : 'bg-transparent hover:bg-primary-200',
+        'group touch-none shrink-0 cursor-row-resize transition-all duration-200',
+        isDragging ? 'bg-accent' : 'bg-transparent hover:bg-accent-soft-hover',
       ].join(' ')}
       style={{ height: `${heightPx}px` }}
       onPointerDown={onPointerDown}
@@ -33,9 +33,9 @@ export const HorizontalPaneDivider: React.FC<HorizontalPaneDividerProps> = ({
             isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
           ].join(' ')}
         >
-          <div className="h-0.5 w-6 rounded-full bg-default-600"></div>
-          <div className="h-0.5 w-6 rounded-full bg-default-600"></div>
-          <div className="h-0.5 w-6 rounded-full bg-default-600"></div>
+          <div className="h-0.5 w-6 rounded-full bg-muted"></div>
+          <div className="h-0.5 w-6 rounded-full bg-muted"></div>
+          <div className="h-0.5 w-6 rounded-full bg-muted"></div>
         </div>
       </div>
     </div>

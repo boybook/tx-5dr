@@ -24,6 +24,7 @@ export const WS_MESSAGE_EVENT_MAP: Record<string, string> = {
   [WSMessageType.CLIENT_COUNT_CHANGED]: 'clientCountChanged',
   [WSMessageType.CLOCK_STATUS_CHANGED]: 'clockStatusChanged',
   [WSMessageType.RIGCTLD_STATUS]: 'rigctldStatus',
+  [WSMessageType.ANNOUNCEMENTS_CHANGED]: 'announcementsChanged',
 
   // Image radio events
   [WSMessageType.IMAGE_RADIO_STATUS]: 'imageRadioStatus',

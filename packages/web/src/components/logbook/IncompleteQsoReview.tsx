@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Button, Checkbox, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader,
-  Select, SelectItem, Spinner,
+  Alert, Button, Checkbox, Input, Label, ListBox, Modal, Select, Spinner, TextField, Tooltip,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight, faRotate, faList, faCloudArrowUp, faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
@@ -142,139 +141,200 @@ export default function IncompleteQsoReview({ logBookId, writable, onBack, onRec
     }
   };
 
+  const iconAction = (label: string, icon: React.ComponentProps<typeof FontAwesomeIcon>['icon'], onPress: () => void,
+    options: { variant?: 'ghost' | 'tertiary'; isDisabled?: boolean } = {}) => (
+    <Tooltip>
+      <Button size="sm" isIconOnly variant={options.variant ?? 'ghost'} aria-label={label}
+        isDisabled={options.isDisabled} onPress={onPress}><FontAwesomeIcon icon={icon} /></Button>
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
+  );
+
+  const selectField = <T extends string>(className: string, label: string, value: T, onChange: (value: T) => void,
+    options: Array<[T, string]>) => (
+    <Select className={className} value={value}
+      onChange={next => { if (next != null && !Array.isArray(next)) onChange(String(next) as T); }}>
+      <Label>{label}</Label>
+      <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {options.map(([id, text]) => <ListBox.Item key={id} id={id} textValue={text}>
+            {text}<ListBox.ItemIndicator />
+          </ListBox.Item>)}
+        </ListBox>
+      </Select.Popover>
+    </Select>
+  );
+
+  const rowCheckbox = (label: string, isSelected: boolean, onChange: (checked: boolean) => void, isDisabled?: boolean) => (
+    <Checkbox aria-label={label} isSelected={isSelected} isDisabled={isDisabled} onChange={onChange}>
+      <Checkbox.Content><Checkbox.Control><Checkbox.Indicator /></Checkbox.Control></Checkbox.Content>
+    </Checkbox>
+  );
+
   return (
     <section className={`mx-auto max-w-7xl space-y-4 px-3 pb-5 md:px-6 ${macElectron ? 'pt-11 md:pt-12' : 'pt-5'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="light" startContent={<FontAwesomeIcon icon={faArrowLeft} />}
-            onPress={onBack}>{t('review.qsoView')}</Button>
+          <Button size="sm" variant="ghost" onPress={onBack}>
+            <FontAwesomeIcon icon={faArrowLeft} />{t('review.qsoView')}
+          </Button>
           <h2 className="text-lg font-semibold">{t('review.title')}</h2>
         </div>
-        <Button size="sm" isIconOnly variant="light" title={t('review.refresh')} aria-label={t('review.refresh')}
-          onPress={() => { void refresh(); }}><FontAwesomeIcon icon={faRotate} /></Button>
+        {iconAction(t('review.refresh'), faRotate, () => { void refresh(); })}
       </div>
       {health && (health.state !== 'ready' || health.dropped > 0) && (
-        <Alert color="warning" title={t('review.captureWarning')} description={t('review.captureWarningDetail', { count: health.dropped })} />
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('review.captureWarning')}</Alert.Title>
+            <Alert.Description>{t('review.captureWarningDetail', { count: health.dropped })}</Alert.Description>
+          </Alert.Content>
+        </Alert>
       )}
-      {error && <Alert color="danger" title={t('review.error')} description={error} />}
+      {error && (
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t('review.error')}</Alert.Title>
+            <Alert.Description>{error}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
       <div className="flex flex-wrap gap-2 items-end">
-        <Select size="sm" className="w-40" label={t('review.status')} selectedKeys={[status]}
-          onSelectionChange={keys => { const value = [...keys][0] as Status; if (value) { setStatus(value); resetPage(); } }}>
-          <SelectItem key="pending">{t('review.pending')}</SelectItem>
-          <SelectItem key="recorded">{t('review.recorded')}</SelectItem>
-          <SelectItem key="dismissed">{t('review.dismissed')}</SelectItem>
-        </Select>
-        <Input size="sm" className="w-40" label={t('review.callsign')} value={callsignDraft}
-          onValueChange={value => setCallsignDraft(value.toUpperCase())} />
-        <Select size="sm" className="w-32" label={t('review.mode')} selectedKeys={[mode]}
-          onSelectionChange={keys => { const value = [...keys][0] as typeof mode; if (value) { setMode(value); resetPage(); } }}>
-          <SelectItem key="all">{t('review.all')}</SelectItem>
-          <SelectItem key="FT8">FT8</SelectItem>
-          <SelectItem key="FT4">FT4</SelectItem>
-        </Select>
-        <Input size="sm" type="date" className="w-40" label={t('review.from')} value={from}
-          onValueChange={value => { setFrom(value); resetPage(); }} />
-        <Input size="sm" type="date" className="w-40" label={t('review.until')} value={until}
-          onValueChange={value => { setUntil(value); resetPage(); }} />
+        {selectField<Status>('w-40', t('review.status'), status, value => { setStatus(value); resetPage(); }, [
+          ['pending', t('review.pending')], ['recorded', t('review.recorded')], ['dismissed', t('review.dismissed')],
+        ])}
+        <TextField className="w-40" value={callsignDraft} onChange={value => setCallsignDraft(value.toUpperCase())}>
+          <Label>{t('review.callsign')}</Label><Input />
+        </TextField>
+        {selectField<typeof mode>('w-32', t('review.mode'), mode, value => { setMode(value); resetPage(); }, [
+          ['all', t('review.all')], ['FT8', 'FT8'], ['FT4', 'FT4'],
+        ])}
+        <TextField className="w-40" type="date" value={from} onChange={value => { setFrom(value); resetPage(); }}>
+          <Label>{t('review.from')}</Label><Input />
+        </TextField>
+        <TextField className="w-40" type="date" value={until} onChange={value => { setUntil(value); resetPage(); }}>
+          <Label>{t('review.until')}</Label><Input />
+        </TextField>
       </div>
       {status === 'pending' && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-default-500">{t('review.selected', { count: selected.size })}</span>
-          <Button size="sm" color="primary" isDisabled={!writable || selected.size === 0 || busy}
+          <span className="text-sm text-muted">{t('review.selected', { count: selected.size })}</span>
+          <Button size="sm" variant="primary" isDisabled={!writable || selected.size === 0 || busy}
             onPress={() => { void openPreview(); }}>{t('review.preview')}</Button>
-          <Button size="sm" variant="flat" isDisabled={!writable || selected.size === 0 || busy}
+          <Button size="sm" variant="tertiary" isDisabled={!writable || selected.size === 0 || busy}
             onPress={() => { void dismiss(); }}>{t('review.dismiss')}</Button>
         </div>
       )}
-      <div className="overflow-x-auto border border-default-200 rounded-md">
+      <div className="overflow-x-auto border border-border rounded-md">
         <table className="w-full text-sm text-left min-w-[660px]">
-          <thead className="bg-default-100 text-default-600"><tr>
-            <th className="p-3 w-10">{status === 'pending' && <Checkbox aria-label={t('review.selectPage')}
-              isSelected={items.length > 0 && items.every(item => selected.has(item.id))}
-              onValueChange={checked => {
+          <thead className="bg-default text-muted"><tr>
+            <th className="p-3 w-10">{status === 'pending' && rowCheckbox(t('review.selectPage'),
+              items.length > 0 && items.every(item => selected.has(item.id)),
+              checked => {
                 const next = new Map(selected);
                 for (const item of items) {
                   if (checked && next.size < 100) next.set(item.id, item.revision);
                   if (!checked) next.delete(item.id);
                 }
                 setSelected(next);
-              }} />}</th>
+              })}</th>
             <th className="p-3">{t('review.time')}</th><th className="p-3">{t('review.callsign')}</th>
             <th className="p-3">{t('review.mode')}</th><th className="p-3">{t('review.frequency')}</th>
             <th className="p-3">{t('review.status')}</th><th className="p-3">{t('review.actions')}</th>
           </tr></thead>
           <tbody>
-            {items.map(item => <tr key={item.id} className="border-t border-default-200 hover:bg-default-50">
-              <td className="p-3">{status === 'pending' && <Checkbox aria-label={item.callsign}
-                isSelected={selected.has(item.id)} isDisabled={!selected.has(item.id) && selected.size >= 100}
-                onValueChange={checked => {
+            {items.map(item => <tr key={item.id} className="border-t border-border hover:bg-default-soft">
+              <td className="p-3">{status === 'pending' && rowCheckbox(item.callsign, selected.has(item.id),
+                checked => {
                   const next = new Map(selected);
                   if (checked) next.set(item.id, item.revision); else next.delete(item.id);
                   setSelected(next);
-                }} />}</td>
+                }, !selected.has(item.id) && selected.size >= 100)}</td>
               <td className="p-3 whitespace-nowrap font-mono">{new Date(item.startTime).toISOString().replace('T', ' ').slice(0, 16)}Z</td>
               <td className="p-3 font-mono font-medium">{item.callsign}</td>
               <td className="p-3">{item.mode}</td>
               <td className="p-3 font-mono">{(item.frequency / 1e6).toFixed(6)}</td>
               <td className="p-3">{t(`review.${item.status}`)}</td>
-              <td className="p-3 flex gap-1"><Button size="sm" variant="light" isIconOnly title={t('review.messages')}
-                aria-label={t('review.messages')} onPress={() => { void viewDetail(item.id); }}><FontAwesomeIcon icon={faList} /></Button>
-                {item.linkedQsoId && <Button size="sm" variant="light" isIconOnly
-                  title={t('review.openQso')} aria-label={t('review.openQso')}
-                  onPress={() => onOpenQso(item.callsign)}><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></Button>}
-                {item.status === 'recorded' && !item.syncQueued && <Button size="sm" variant="light" isIconOnly
-                  title={t('review.retrySync')} aria-label={t('review.retrySync')}
-                  onPress={() => { void api.retryIncompleteQsoSync(logBookId, item.id).then(refresh).catch(cause => setError(String(cause))); }}>
-                  <FontAwesomeIcon icon={faCloudArrowUp} /></Button>}</td>
+              <td className="p-3 flex gap-1">
+                {iconAction(t('review.messages'), faList, () => { void viewDetail(item.id); })}
+                {item.linkedQsoId && iconAction(t('review.openQso'), faArrowUpRightFromSquare, () => onOpenQso(item.callsign))}
+                {item.status === 'recorded' && !item.syncQueued && iconAction(t('review.retrySync'), faCloudArrowUp, () => {
+                  void api.retryIncompleteQsoSync(logBookId, item.id).then(refresh).catch(cause => setError(String(cause)));
+                })}
+              </td>
             </tr>)}
           </tbody>
         </table>
         {loading && <div className="p-6 flex justify-center"><Spinner size="sm" /></div>}
-        {!loading && items.length === 0 && <p className="p-6 text-center text-default-500">{t('review.empty')}</p>}
+        {!loading && items.length === 0 && <p className="p-6 text-center text-muted">{t('review.empty')}</p>}
       </div>
       <div className="flex items-center justify-end gap-2">
-        <Button size="sm" isIconOnly variant="flat" title={t('review.previous')} aria-label={t('review.previous')}
-          isDisabled={cursorStack.length === 0} onPress={() => {
-            const stack = [...cursorStack]; setCursor(stack.pop()); setCursorStack(stack);
-          }}><FontAwesomeIcon icon={faArrowLeft} /></Button>
-        <Button size="sm" isIconOnly variant="flat" title={t('review.next')} aria-label={t('review.next')}
-          isDisabled={!nextCursor} onPress={() => { setCursorStack([...cursorStack, cursor]); setCursor(nextCursor); }}>
-          <FontAwesomeIcon icon={faArrowRight} /></Button>
+        {iconAction(t('review.previous'), faArrowLeft, () => {
+          const stack = [...cursorStack]; setCursor(stack.pop()); setCursorStack(stack);
+        }, { variant: 'tertiary', isDisabled: cursorStack.length === 0 })}
+        {iconAction(t('review.next'), faArrowRight, () => { setCursorStack([...cursorStack, cursor]); setCursor(nextCursor); },
+          { variant: 'tertiary', isDisabled: !nextCursor })}
       </div>
-      {job && <Alert color={job.state === 'running' ? 'primary' : 'success'}
-        title={job.state === 'running' ? t('review.running') : t('review.finished')}
-        description={job.items.map(item => `${item.id.slice(0, 8)}: ${t(`review.result.${item.disposition}`)}${item.error ? ` (${item.error})` : ''}`).join(' | ')} />}
-      <Modal isOpen={!!detail} onClose={() => setDetail(null)} size="2xl" scrollBehavior="inside">
-        <ModalContent><ModalHeader>{detail?.callsign} | {t('review.messages')}</ModalHeader><ModalBody>
-          <div className="space-y-1 text-sm font-mono">
-            {detail?.messages.map((message, index) => <div key={`${message.slotStartMs}-${index}`}
-              className="grid grid-cols-[6rem_2rem_minmax(0,1fr)] gap-2 border-b border-default-100 py-2">
-              <span>{new Date(message.slotStartMs).toISOString().slice(11, 19)}</span>
-              <span className={message.direction === 'tx' ? 'text-primary' : 'text-success'}>{message.direction.toUpperCase()}</span>
-              <span className="min-w-0"><span className="break-all">{message.text}</span>
-                <span className="block text-xs text-default-500">{t('review.audioOffset')}: {message.audioOffsetHz} Hz
-                  {message.snr !== undefined ? ` | ${t('review.snr')}: ${message.snr} dB` : ''}</span>
-              </span>
-            </div>)}
-          </div>
-        </ModalBody></ModalContent>
-      </Modal>
-      <Modal isOpen={!!preview} onClose={() => setPreview(null)} size="3xl" scrollBehavior="inside">
-        <ModalContent><ModalHeader>{t('review.previewTitle')}</ModalHeader><ModalBody>
-          <div className="space-y-2 text-sm">
-            {preview?.map(item => <div key={item.id} className="grid grid-cols-[1fr_auto] gap-2 border-b border-default-100 py-2">
-              <div><span className="font-mono font-medium">{item.candidate?.callsign ?? item.id}</span>
-                {item.candidate && <span className="ml-2 text-default-500">{new Date(item.candidate.startTime).toISOString().slice(0, 16)}Z | {item.candidate.mode} | {(item.candidate.frequency / 1e6).toFixed(6)} MHz | {item.candidate.reportSent}/{item.candidate.reportReceived}</span>}
-              </div><span className={item.disposition === 'ready' ? 'text-success' : 'text-warning'}>
-                {t(`review.result.${item.disposition}`)}</span>
-            </div>)}
-          </div>
-        </ModalBody><ModalFooter>
-          <Button variant="flat" onPress={() => setPreview(null)}>{t('review.cancel')}</Button>
-          <Button color="primary" isLoading={busy} isDisabled={!preview?.some(item => item.disposition === 'ready')}
-            onPress={() => { void commit(); }}>{t('review.confirm')}</Button>
-        </ModalFooter></ModalContent>
-      </Modal>
+      {job && (
+        <Alert status={job.state === 'running' ? 'accent' : 'success'}>
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{job.state === 'running' ? t('review.running') : t('review.finished')}</Alert.Title>
+            <Alert.Description>
+              {job.items.map(item => `${item.id.slice(0, 8)}: ${t(`review.result.${item.disposition}`)}${item.error ? ` (${item.error})` : ''}`).join(' | ')}
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
+      <Modal.Backdrop isOpen={!!detail} onOpenChange={open => { if (!open) setDetail(null); }}>
+        <Modal.Container size="lg" scroll="inside">
+          <Modal.Dialog className="max-w-2xl">
+            <Modal.CloseTrigger />
+            <Modal.Header><Modal.Heading>{detail?.callsign} | {t('review.messages')}</Modal.Heading></Modal.Header>
+            <Modal.Body>
+              <div className="space-y-1 text-sm font-mono">
+                {detail?.messages.map((message, index) => <div key={`${message.slotStartMs}-${index}`}
+                  className="grid grid-cols-[6rem_2rem_minmax(0,1fr)] gap-2 border-b border-separator py-2">
+                  <span>{new Date(message.slotStartMs).toISOString().slice(11, 19)}</span>
+                  <span className={message.direction === 'tx' ? 'text-accent' : 'text-success'}>{message.direction.toUpperCase()}</span>
+                  <span className="min-w-0"><span className="break-all">{message.text}</span>
+                    <span className="block text-xs text-muted">{t('review.audioOffset')}: {message.audioOffsetHz} Hz
+                      {message.snr !== undefined ? ` | ${t('review.snr')}: ${message.snr} dB` : ''}</span>
+                  </span>
+                </div>)}
+              </div>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+      <Modal.Backdrop isOpen={!!preview} onOpenChange={open => { if (!open) setPreview(null); }}>
+        <Modal.Container size="lg" scroll="inside">
+          <Modal.Dialog className="max-w-3xl">
+            <Modal.CloseTrigger />
+            <Modal.Header><Modal.Heading>{t('review.previewTitle')}</Modal.Heading></Modal.Header>
+            <Modal.Body>
+              <div className="space-y-2 text-sm">
+                {preview?.map(item => <div key={item.id} className="grid grid-cols-[1fr_auto] gap-2 border-b border-separator py-2">
+                  <div><span className="font-mono font-medium">{item.candidate?.callsign ?? item.id}</span>
+                    {item.candidate && <span className="ml-2 text-muted">{new Date(item.candidate.startTime).toISOString().slice(0, 16)}Z | {item.candidate.mode} | {(item.candidate.frequency / 1e6).toFixed(6)} MHz | {item.candidate.reportSent}/{item.candidate.reportReceived}</span>}
+                  </div><span className={item.disposition === 'ready' ? 'text-success' : 'text-warning'}>
+                    {t(`review.result.${item.disposition}`)}</span>
+                </div>)}
+              </div>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => setPreview(null)}>{t('review.cancel')}</Button>
+              <Button variant="primary" isPending={busy} isDisabled={!preview?.some(item => item.disposition === 'ready')}
+                onPress={() => { void commit(); }}>
+                {busy && <Spinner size="sm" color="current" />}
+                {t('review.confirm')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Input, Select, SelectItem, Switch, Tab, Tabs } from '@heroui/react';
+import { InputGroup, Label, ListBox, Select, Switch, Tabs, TextField, type Key } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import type {
   SpectrumCustomSettings,
@@ -72,7 +72,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
     onCustomDraftChange({ ...customDraft, [key]: value });
   };
 
-  const handleSelectionChange = (key: React.Key) => {
+  const handleSelectionChange = (key: Key) => {
     if (key === 'custom') {
       onCustomEditingChange(true);
       return;
@@ -82,34 +82,39 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
   };
 
   return (
-    <section className="space-y-3 rounded-lg bg-default-100/50 px-2 py-2 dark:bg-default-50/10">
+    <section className="space-y-3 rounded-lg bg-default/50 px-2 py-2 dark:bg-default-soft/10">
       <div>
-        <div className="text-xs font-medium text-default-700">{t('spectrum.analysisPreset')}</div>
-        <div className="text-[11px] leading-tight text-default-400">
+        <div className="text-xs font-medium text-foreground">{t('spectrum.analysisPreset')}</div>
+        <div className="text-[11px] leading-tight text-muted/75">
           {t('spectrum.analysisPresetDescription')}
         </div>
       </div>
+      {/* Navigation only: the preset tabs have no panels. */}
       <Tabs
         selectedKey={selectedKey}
         isDisabled={!enabled || pending}
         onSelectionChange={handleSelectionChange}
-        fullWidth
-        size="sm"
-        classNames={{
-          base: 'w-full',
-          tabList: 'w-full',
-          cursor: 'w-full',
-          tab: 'w-full',
-        }}
+        className="w-full"
       >
-        <Tab key="responsive" title={t('spectrum.analysisPresetResponsive')} />
-        <Tab key="balanced" title={t('spectrum.analysisPresetBalanced')} />
-        <Tab key="block" title={t('spectrum.analysisPresetBlock')} />
-        <Tab key="fine" title={t('spectrum.analysisPresetFine')} />
-        <Tab key="custom" title={t('spectrum.analysisPresetCustom')} />
+        <Tabs.ListContainer className="w-full">
+          <Tabs.List aria-label={t('spectrum.analysisPreset')} className="w-full">
+            {([
+              ['responsive', t('spectrum.analysisPresetResponsive')],
+              ['balanced', t('spectrum.analysisPresetBalanced')],
+              ['block', t('spectrum.analysisPresetBlock')],
+              ['fine', t('spectrum.analysisPresetFine')],
+              ['custom', t('spectrum.analysisPresetCustom')],
+            ] as const).map(([id, title]) => (
+              <Tabs.Tab key={id} id={id} className="flex-1 text-xs">
+                {title}
+                <Tabs.Indicator />
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs.ListContainer>
       </Tabs>
 
-      <div className="text-[11px] tabular-nums text-default-500">
+      <div className="text-[11px] tabular-nums text-muted">
         {t('spectrum.analysisPresetSummary', {
           interval: customDraft.analysisIntervalMs,
           frameRate: derived.frameRateHz.toFixed(2),
@@ -119,71 +124,108 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
       </div>
 
       {customEditing && (
-        <div className="space-y-3 rounded-lg bg-default-50/40 px-2 py-2">
-          <Input
-            label={t('spectrum.customRefreshInterval')}
+        <div className="space-y-3 rounded-lg bg-default-soft/40 px-2 py-2">
+          <TextField
             type="number"
-            min={50}
-            max={1000}
-            step={10}
-            size="sm"
             value={String(customDraft.analysisIntervalMs)}
-            onValueChange={(value) => {
+            onChange={(value) => {
               const next = Math.max(50, Math.min(1000, Math.round(Number(value) || 50)));
-                updateDraft('analysisIntervalMs', next);
+              updateDraft('analysisIntervalMs', next);
             }}
-            endContent={<span className="text-xs text-default-400">ms</span>}
-          />
+          >
+            <Label>{t('spectrum.customRefreshInterval')}</Label>
+            <InputGroup>
+              <InputGroup.Input min={50} max={1000} step={10} />
+              <InputGroup.Suffix>
+                <span className="text-xs text-muted/75">ms</span>
+              </InputGroup.Suffix>
+            </InputGroup>
+          </TextField>
           <Select
-            label={t('spectrum.customFftSize')}
-            size="sm"
-            selectedKeys={[String(customDraft.fftSize)]}
-            onSelectionChange={(keys) => {
-              const next = Number(Array.from(keys)[0]);
+            value={String(customDraft.fftSize)}
+            onChange={(key) => {
+              const next = Number(key);
               if (FFT_SIZES.includes(next as typeof FFT_SIZES[number])) {
                 updateDraft('fftSize', next as SpectrumCustomSettings['fftSize']);
               }
             }}
           >
-            {FFT_SIZES.map((size) => <SelectItem key={String(size)}>{String(size)}</SelectItem>)}
+            <Label>{t('spectrum.customFftSize')}</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {FFT_SIZES.map((size) => (
+                  <ListBox.Item key={String(size)} id={String(size)} textValue={String(size)}>{String(size)}</ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
           </Select>
           <Select
-            label={t('spectrum.customSampleRate')}
-            size="sm"
-            selectedKeys={[String(customDraft.targetSampleRate)]}
-            onSelectionChange={(keys) => {
-              const next = Number(Array.from(keys)[0]);
+            value={String(customDraft.targetSampleRate)}
+            onChange={(key) => {
+              const next = Number(key);
               if (TARGET_SAMPLE_RATES.includes(next as typeof TARGET_SAMPLE_RATES[number])) {
                 updateDraft('targetSampleRate', next as SpectrumCustomSettings['targetSampleRate']);
               }
             }}
           >
-            {TARGET_SAMPLE_RATES.map((rate) => <SelectItem key={String(rate)}>{`${rate} Hz`}</SelectItem>)}
+            <Label>{t('spectrum.customSampleRate')}</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {TARGET_SAMPLE_RATES.map((rate) => (
+                  <ListBox.Item key={String(rate)} id={String(rate)} textValue={`${rate} Hz`}>{`${rate} Hz`}</ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
           </Select>
           <Select
-            label={t('spectrum.customWindowFunction')}
-            size="sm"
-            selectedKeys={[customDraft.windowFunction]}
-            onSelectionChange={(keys) => {
-              const next = String(Array.from(keys)[0]) as SpectrumWindowFunction;
+            value={customDraft.windowFunction}
+            onChange={(key) => {
+              const next = String(key) as SpectrumWindowFunction;
               if (WINDOW_FUNCTIONS.includes(next)) {
                 updateDraft('windowFunction', next);
               }
             }}
           >
-            {WINDOW_FUNCTIONS.map((windowFunction) => (
-              <SelectItem key={windowFunction}>{t(`spectrum.windowFunctions.${windowFunction}`)}</SelectItem>
-            ))}
+            <Label>{t('spectrum.customWindowFunction')}</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {WINDOW_FUNCTIONS.map((windowFunction) => (
+                  <ListBox.Item
+                    key={windowFunction}
+                    id={windowFunction}
+                    textValue={t(`spectrum.windowFunctions.${windowFunction}`)}
+                  >
+                    {t(`spectrum.windowFunctions.${windowFunction}`)}
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
           </Select>
           <Switch
-            size="sm"
             isSelected={customDraft.haloReduce}
-            onValueChange={(value) => updateDraft('haloReduce', value)}
+            onChange={(value) => updateDraft('haloReduce', value)}
           >
-            {t('spectrum.customBaselineFlatten')}
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              <Label>{t('spectrum.customBaselineFlatten')}</Label>
+            </Switch.Content>
           </Switch>
 
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-default-50/40 px-2 py-2 text-[11px] text-default-500">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-default-soft/40 px-2 py-2 text-[11px] text-muted">
             <span>{t('spectrum.customTimeWindow')}</span><span className="text-right tabular-nums">{derived.windowMs.toFixed(1)} ms</span>
             <span>{t('spectrum.customResolution')}</span><span className="text-right tabular-nums">{formatResolution(derived.resolutionHz)}</span>
             <span>{t('spectrum.customFrequencyRange')}</span><span className="text-right tabular-nums">0 - {derived.maxFrequencyHz} Hz</span>

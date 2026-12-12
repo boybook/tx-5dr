@@ -44,5 +44,10 @@
   "lowConfidenceThreshold": "信頼度の閾値が低い",
   "lowConfidenceThresholdDesc": "この信頼レベルを下回るデコードは、UDP デコード パケット内で低信頼としてマークされます。",
   "maxHighlightRules": "強調表示されたルールの最大数",
-  "maxHighlightRulesDesc": "UDP から受信できるアクティブなコールサイン ハイライト ルールの最大数。"
+  "maxHighlightRulesDesc": "UDP から受信できるアクティブなコールサイン ハイライト ルールの最大数。",
+  "intro.scene": "GridTracker、JTAlert、N1MM など WSJT-X のブロードキャストを使う連携ソフトと併用する場合に。状態、デコード、交信記録を WSJT-X 互換の UDP 形式で送信します。",
+  "intro.limits": "既定ではこのコンピューターにだけ送信します（WSJT-X 形式は 127.0.0.1:2237、生 ADIF の交信記録は 127.0.0.1:2333）。他のソフトからのリモート制御要求は既定で受け付けません。",
+  "intro.steps": "既定でオンになっており、このコンピューター上のソフトは設定なしで受信できます。\n別のコンピューターやポートに送るには、設定で UDP 送信先を変更します。\n他のソフトから応答や送信停止をさせたい場合は、対応するリモート要求を個別にオンにします。",
+  "intro.relations": "オペレーターごとに設定します。各オペレーターが独自の送信先とクライアント ID を持ちます。",
+  "intro.activeSummary": "WSJT-X 形式で {{targets}} にブロードキャスト中"
 }

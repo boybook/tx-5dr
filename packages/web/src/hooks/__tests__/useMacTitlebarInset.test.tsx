@@ -2,8 +2,10 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  MAC_TITLEBAR_ROW_PT,
   MAC_TRAFFIC_LIGHT_RESERVED_PT,
   useMacTitlebarLeftInset,
+  useMacTitlebarTopInset,
   windowPointsToCssPixels,
 } from '../useMacTitlebarInset';
 
@@ -54,5 +56,15 @@ describe('useMacTitlebarLeftInset', () => {
     stubEnvironment(MAC_ELECTRON_UA);
     const { result } = renderHook(() => useMacTitlebarLeftInset());
     expect(result.current).toBe(MAC_TRAFFIC_LIGHT_RESERVED_PT);
+  });
+});
+
+describe('useMacTitlebarTopInset', () => {
+  it('returns the toolbar row height on macOS and null elsewhere', () => {
+    stubEnvironment(MAC_ELECTRON_UA, () => 1);
+    expect(renderHook(() => useMacTitlebarTopInset()).result.current).toBe(MAC_TITLEBAR_ROW_PT);
+
+    stubEnvironment('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Electron/45.3.2', () => 1);
+    expect(renderHook(() => useMacTitlebarTopInset()).result.current).toBeNull();
   });
 });

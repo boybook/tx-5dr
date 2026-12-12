@@ -132,9 +132,9 @@ export const SlotPacksMessageDisplay: React.FC<SlotPacksMessageDisplayProps> = R
   if (frameGroups.length === 0) {
     return (
       <div className="text-center py-12 cursor-default select-none">
-        <div className="text-default-400 mb-2 text-4xl">📡</div>
-        <p className="text-default-500 mb-1">{t('slotPacks.noMessages')}</p>
-        <p className="text-default-400 text-sm">
+        <div className="text-muted/75 mb-2 text-4xl">📡</div>
+        <p className="text-muted mb-1">{t('slotPacks.noMessages')}</p>
+        <p className="text-muted/75 text-sm">
           {!connection.state.isConnected
             ? t('slotPacks.connectFirst')
             : !radio.isDecoding

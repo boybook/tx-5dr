@@ -207,12 +207,14 @@ export function RttyMacroPanel({ embedded = false }: RttyMacroPanelProps = {}) {
         i18n={RTTY_MACRO_I18N}
         icon={faKeyboard}
         statusChip={(isActive || waitingRepeat) && (
-          <Chip size="sm" variant="flat" color={onAir ? 'danger' : 'warning'} className="h-5 text-[10px]">
-            {onAir
-              ? 'TX'
-              : waitingRepeat
-                ? t('rtty.macro.repeatChip', 'Repeat')
-                : t(`rtty.tx.phase.${txStatus?.phase ?? 'idle'}`, txStatus?.phase ?? '')}
+          <Chip size="sm" variant="soft" color={onAir ? 'danger' : 'warning'} className="h-5 text-[10px]">
+            <Chip.Label>
+              {onAir
+                ? 'TX'
+                : waitingRepeat
+                  ? t('rtty.macro.repeatChip', 'Repeat')
+                  : t(`rtty.tx.phase.${txStatus?.phase ?? 'idle'}`, txStatus?.phase ?? '')}
+            </Chip.Label>
           </Chip>
         )}
         inputArea={(

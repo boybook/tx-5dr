@@ -4,13 +4,13 @@ import {
   Button,
   Checkbox,
   Chip,
+  Description,
   Input,
+  Label,
   Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Progress,
+  ProgressBar,
+  Spinner,
+  TextField,
 } from '@heroui/react';
 import type { LogbookBackupStatus, LogbookRestorePreflight } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
@@ -133,58 +133,63 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
   };
 
   return (
-    <Modal
+    <Modal.Backdrop
       isOpen={isOpen}
-      onClose={() => { if (!busy) onClose(); }}
+      onOpenChange={(open) => { if (!open && !busy) onClose(); }}
       isDismissable={!busy}
-      hideCloseButton={busy}
-      size="4xl"
-      placement="center"
-      scrollBehavior="inside"
-      classNames={{
-        base: 'm-0 h-[100dvh] max-h-[100dvh] rounded-none sm:m-4 sm:h-auto sm:max-h-[90dvh] sm:rounded-large',
-        body: 'min-h-0',
-      }}
+      isKeyboardDismissDisabled={busy}
     >
-      <ModalContent>
-        <ModalHeader className="flex flex-col gap-1 border-b border-default-200">
+      <Modal.Container placement="center" size="lg" scroll="inside" className="p-0 sm:p-4">
+        <Modal.Dialog className="h-[100dvh] max-h-[100dvh] max-w-4xl rounded-none sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl">
+        {!busy && <Modal.CloseTrigger />}
+        <Modal.Header className="flex flex-col items-start gap-1 border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span>{t('recovery.title')}</span>
-            <Chip size="sm" variant="flat" color={status?.mainHealth.writable ? 'success' : 'danger'}>
-              {status ? t(`health.state.${status.mainHealth.state}`) : t('recovery.loading')}
+            <Modal.Heading>{t('recovery.title')}</Modal.Heading>
+            <Chip size="sm" variant="soft" color={status?.mainHealth.writable ? 'success' : 'danger'}>
+              <Chip.Label>{status ? t(`health.state.${status.mainHealth.state}`) : t('recovery.loading')}</Chip.Label>
             </Chip>
           </div>
-          <span className="font-mono text-xs font-normal text-default-500">{logBookId}</span>
-        </ModalHeader>
+          <span className="font-mono text-xs font-normal text-muted">{logBookId}</span>
+        </Modal.Header>
 
-        <ModalBody className="gap-4 py-4">
+        <Modal.Body className="flex min-h-0 flex-col gap-4 py-4">
           {actionError && (
-            <Alert color="danger" variant="flat" title={t('recovery.actionFailed')} description={actionError} />
+            <Alert status="danger">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>{t('recovery.actionFailed')}</Alert.Title>
+                <Alert.Description>{actionError}</Alert.Description>
+              </Alert.Content>
+            </Alert>
           )}
 
           {status?.operation && (
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <div className="rounded-xl border border-accent/20 bg-accent/5 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold">{t(`recovery.operation.kind.${status.operation.kind}`)}</p>
-                  <p className="text-xs text-default-500">{t('recovery.operation.phase', { phase: status.operation.phase })}</p>
+                  <p className="text-xs text-muted">{t('recovery.operation.phase', { phase: status.operation.phase })}</p>
                 </div>
                 <Chip
                   size="sm"
-                  color={status.operation.state === 'failed' ? 'danger' : status.operation.state === 'succeeded' ? 'success' : 'primary'}
-                  variant="flat"
+                  color={status.operation.state === 'failed' ? 'danger' : status.operation.state === 'succeeded' ? 'success' : 'accent'}
+                  variant="soft"
                 >
-                  {t(`recovery.operation.state.${status.operation.state}`)}
+                  <Chip.Label>{t(`recovery.operation.state.${status.operation.state}`)}</Chip.Label>
                 </Chip>
               </div>
               {progress !== undefined && (
-                <Progress
+                <ProgressBar
                   className="mt-3"
                   aria-label={t('recovery.operation.progress')}
                   value={progress}
-                  showValueLabel
                   size="sm"
-                />
+                >
+                  <ProgressBar.Output />
+                  <ProgressBar.Track>
+                    <ProgressBar.Fill />
+                  </ProgressBar.Track>
+                </ProgressBar>
               )}
             </div>
           )}
@@ -192,34 +197,36 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
           {unsaved.length > 0 && (
             <section className="rounded-xl border border-danger/30 bg-danger/5 p-4">
               <h3 className="font-semibold text-danger">{t('recovery.unsaved.title', { count: unsaved.length })}</h3>
-              <p className="mt-1 text-sm text-default-600">{t('recovery.unsaved.description')}</p>
+              <p className="mt-1 text-sm text-muted">{t('recovery.unsaved.description')}</p>
               <div className="mt-3 space-y-2">
                 {unsaved.map((attempt) => (
-                  <div key={attempt.attemptId} className="flex flex-col gap-3 rounded-lg bg-content1 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div key={attempt.attemptId} className="flex flex-col gap-3 rounded-lg bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="font-mono text-sm font-semibold">{attempt.callsign}</p>
-                      <p className="text-xs text-default-500">
+                      <p className="text-xs text-muted">
                         {attempt.mode} · {formatDate(attempt.createdAt)}
                       </p>
                     </div>
                     <div className="flex gap-2">
                       <Button
                         size="sm"
-                        color="primary"
-                        isLoading={pendingAction === `retry-${attempt.attemptId}`}
+                        variant="primary"
+                        isPending={pendingAction === `retry-${attempt.attemptId}`}
                         isDisabled={busy || !status?.mainHealth.writable}
                         onPress={() => { void run(`retry-${attempt.attemptId}`, () => onRetryUnsaved(attempt.attemptId)); }}
                       >
+                        {pendingAction === `retry-${attempt.attemptId}` && <Spinner size="sm" color="current" />}
                         {t('recovery.unsaved.retry')}
                       </Button>
                       <Button
                         size="sm"
-                        color="danger"
-                        variant="light"
-                        isLoading={pendingAction === `discard-${attempt.attemptId}`}
+                        variant="ghost"
+                        className="text-danger"
+                        isPending={pendingAction === `discard-${attempt.attemptId}`}
                         isDisabled={busy}
                         onPress={() => { void discard(attempt.attemptId); }}
                       >
+                        {pendingAction === `discard-${attempt.attemptId}` && <Spinner size="sm" color="current" />}
                         {t('recovery.unsaved.discard')}
                       </Button>
                     </div>
@@ -230,51 +237,54 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
           )}
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-xl border border-default-200 p-4">
+            <section className="rounded-xl border border-border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-semibold">{t('recovery.current.title')}</h3>
-                  <p className="mt-1 text-xs text-default-500">{t('recovery.revision', { revision: status?.revision ?? '-' })}</p>
+                  <p className="mt-1 text-xs text-muted">{t('recovery.revision', { revision: status?.revision ?? '-' })}</p>
                 </div>
-                {status?.dirty && <Chip size="sm" color="warning" variant="flat">{t('recovery.current.dirty')}</Chip>}
+                {status?.dirty && <Chip size="sm" color="warning" variant="soft"><Chip.Label>{t('recovery.current.dirty')}</Chip.Label></Chip>}
               </div>
               <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div><dt className="text-default-500">{t('recovery.current.pending')}</dt><dd className="font-medium">{status?.pendingMutations ?? '-'}</dd></div>
-                <div><dt className="text-default-500">{t('recovery.current.state')}</dt><dd className="font-medium">{status ? t(`health.state.${status.mainHealth.state}`) : '-'}</dd></div>
+                <div><dt className="text-muted">{t('recovery.current.pending')}</dt><dd className="font-medium">{status?.pendingMutations ?? '-'}</dd></div>
+                <div><dt className="text-muted">{t('recovery.current.state')}</dt><dd className="font-medium">{status ? t(`health.state.${status.mainHealth.state}`) : '-'}</dd></div>
               </dl>
             </section>
 
-            <section className="rounded-xl border border-default-200 p-4">
+            <section className="rounded-xl border border-border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-semibold">{t('recovery.backup.title')}</h3>
-                  <p className="mt-1 text-xs text-default-500">{t('recovery.backup.description')}</p>
+                  <p className="mt-1 text-xs text-muted">{t('recovery.backup.description')}</p>
                 </div>
-                <Chip size="sm" color={status?.latest ? 'success' : 'default'} variant="flat">
-                  {status?.latest ? t('recovery.backup.available') : t('recovery.backup.missing')}
+                <Chip size="sm" color={status?.latest ? 'success' : 'default'} variant="soft">
+                  <Chip.Label>{status?.latest ? t('recovery.backup.available') : t('recovery.backup.missing')}</Chip.Label>
                 </Chip>
               </div>
               {status?.latest && (
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div><dt className="text-default-500">{t('recovery.backup.createdAt')}</dt><dd className="font-medium">{formatDate(status.latest.createdAt)}</dd></div>
-                  <div><dt className="text-default-500">{t('recovery.backup.size')}</dt><dd className="font-medium">{formatBytes(status.latest.size)}</dd></div>
-                  <div><dt className="text-default-500">{t('recovery.backup.records')}</dt><dd className="font-medium">{status.latest.recordCount ?? '-'}</dd></div>
-                  <div><dt className="text-default-500">{t('recovery.backup.opaque')}</dt><dd className="font-medium">{status.latest.opaqueRecordCount ?? '-'}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.createdAt')}</dt><dd className="font-medium">{formatDate(status.latest.createdAt)}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.size')}</dt><dd className="font-medium">{formatBytes(status.latest.size)}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.records')}</dt><dd className="font-medium">{status.latest.recordCount ?? '-'}</dd></div>
+                  <div><dt className="text-muted">{t('recovery.backup.opaque')}</dt><dd className="font-medium">{status.latest.opaqueRecordCount ?? '-'}</dd></div>
                 </dl>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
                 {capabilities?.canCreate && (
-                  <Button size="sm" color="primary" variant="flat" isDisabled={busy} isLoading={pendingAction === 'create'} onPress={() => { void run('create', onCreateBackup); }}>
+                  <Button size="sm" variant="secondary" isDisabled={busy} isPending={pendingAction === 'create'} onPress={() => { void run('create', onCreateBackup); }}>
+                    {pendingAction === 'create' && <Spinner size="sm" color="current" />}
                     {t('recovery.backup.create')}
                   </Button>
                 )}
                 {capabilities?.canDownload && (
-                  <Button size="sm" variant="flat" isDisabled={busy} isLoading={pendingAction === 'download-latest'} onPress={() => { void download('latest'); }}>
+                  <Button size="sm" variant="tertiary" isDisabled={busy} isPending={pendingAction === 'download-latest'} onPress={() => { void download('latest'); }}>
+                    {pendingAction === 'download-latest' && <Spinner size="sm" color="current" />}
                     {t('recovery.backup.download')}
                   </Button>
                 )}
                 {capabilities?.canDownloadPreRestore && (
-                  <Button size="sm" variant="flat" isDisabled={busy} isLoading={pendingAction === 'download-pre-restore'} onPress={() => { void download('pre-restore'); }}>
+                  <Button size="sm" variant="tertiary" isDisabled={busy} isPending={pendingAction === 'download-pre-restore'} onPress={() => { void download('pre-restore'); }}>
+                    {pendingAction === 'download-pre-restore' && <Spinner size="sm" color="current" />}
                     {t('recovery.preRestore.download')}
                   </Button>
                 )}
@@ -284,81 +294,93 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
 
           {capabilities?.canRestore && (
             <section className="rounded-xl border border-warning/30 bg-warning/5 p-4">
-              <h3 className="font-semibold text-warning-700 dark:text-warning">{t('recovery.restore.title')}</h3>
-              <p className="mt-1 text-sm text-default-600">{t('recovery.restore.description')}</p>
+              <h3 className="font-semibold text-warning-soft-foreground dark:text-warning">{t('recovery.restore.title')}</h3>
+              <p className="mt-1 text-sm text-muted">{t('recovery.restore.description')}</p>
 
               {!preflight ? (
                 <Button
-                  className="mt-4"
-                  color="warning"
-                  variant="flat"
+                  className="mt-4 bg-warning-soft text-warning-soft-foreground"
+                  variant="tertiary"
                   isDisabled={busy || !status}
-                  isLoading={pendingAction === 'prepare'}
+                  isPending={pendingAction === 'prepare'}
                   onPress={() => { void run('prepare', onPrepareRestore); }}
                 >
+                  {pendingAction === 'prepare' && <Spinner size="sm" color="current" />}
                   {t('recovery.restore.compare')}
                 </Button>
               ) : (
                 <div className="mt-4 space-y-4">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg bg-content1 p-3">
-                      <p className="text-xs font-medium text-default-500">{t('recovery.restore.currentFile')}</p>
+                    <div className="rounded-lg bg-surface p-3">
+                      <p className="text-xs font-medium text-muted">{t('recovery.restore.currentFile')}</p>
                       <p className="mt-1 text-sm">{t('recovery.restore.fileSummary', { records: preflight.main.recordCount, size: formatBytes(preflight.main.size) })}</p>
                     </div>
-                    <div className="rounded-lg bg-content1 p-3">
-                      <p className="text-xs font-medium text-default-500">{t('recovery.restore.backupFile')}</p>
+                    <div className="rounded-lg bg-surface p-3">
+                      <p className="text-xs font-medium text-muted">{t('recovery.restore.backupFile')}</p>
                       <p className="mt-1 text-sm">{t('recovery.restore.fileSummary', { records: preflight.backup.recordCount, size: formatBytes(preflight.backup.size) })}</p>
                     </div>
                   </div>
 
-                  <Alert
-                    color={preflight.highRisk ? 'danger' : 'warning'}
-                    variant="flat"
-                    title={preflight.highRisk ? t('recovery.restore.highRisk') : t('recovery.restore.previewReady')}
-                    description={t('recovery.restore.delta', {
-                      delta: preflight.recordDelta,
-                      loss: preflight.estimatedLoss,
-                      expiresAt: formatDate(preflight.expiresAt),
-                    })}
-                  />
+                  <Alert status={preflight.highRisk ? 'danger' : 'warning'}>
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Title>{preflight.highRisk ? t('recovery.restore.highRisk') : t('recovery.restore.previewReady')}</Alert.Title>
+                      <Alert.Description>
+                        {t('recovery.restore.delta', {
+                          delta: preflight.recordDelta,
+                          loss: preflight.estimatedLoss,
+                          expiresAt: formatDate(preflight.expiresAt),
+                        })}
+                      </Alert.Description>
+                    </Alert.Content>
+                  </Alert>
 
-                  <Checkbox isSelected={riskAccepted} onValueChange={setRiskAccepted} isDisabled={busy}>
-                    {t('recovery.restore.acceptRisk')}
+                  <Checkbox isSelected={riskAccepted} onChange={setRiskAccepted} isDisabled={busy}>
+                    <Checkbox.Content>
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                      {t('recovery.restore.acceptRisk')}
+                    </Checkbox.Content>
                   </Checkbox>
-                  <Input
-                    label={t('recovery.restore.confirmLabel')}
-                    description={t('recovery.restore.confirmDescription', { id: logBookId })}
+                  <TextField
+                    fullWidth
                     value={confirmation}
-                    onValueChange={setConfirmation}
+                    onChange={setConfirmation}
                     isDisabled={busy}
-                    autoComplete="off"
-                  />
+                  >
+                    <Label>{t('recovery.restore.confirmLabel')}</Label>
+                    <Input autoComplete="off" />
+                    <Description>{t('recovery.restore.confirmDescription', { id: logBookId })}</Description>
+                  </TextField>
                   <Button
-                    color="danger"
+                    variant="danger"
                     isDisabled={busy || !canRestore}
-                    isLoading={pendingAction === 'restore'}
+                    isPending={pendingAction === 'restore'}
                     onPress={() => {
                       void run('restore', () => onRestore(preflight.preflightToken, preflight.revision));
                     }}
                   >
+                    {pendingAction === 'restore' && <Spinner size="sm" color="current" />}
                     {t('recovery.restore.confirm')}
                   </Button>
                 </div>
               )}
             </section>
           )}
-        </ModalBody>
+        </Modal.Body>
 
-        <ModalFooter className="border-t border-default-200">
-          <Button variant="light" isDisabled={busy} onPress={() => { void run('refresh', onRefresh); }}>
+        <Modal.Footer className="border-t border-border pt-4">
+          <Button variant="ghost" isDisabled={busy} onPress={() => { void run('refresh', onRefresh); }}>
             {t('recovery.refresh')}
           </Button>
-          <Button variant="flat" isDisabled={busy} onPress={onClose}>
+          <Button variant="tertiary" isDisabled={busy} onPress={onClose}>
             {t('common:button.close')}
           </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 };
 

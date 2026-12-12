@@ -5,7 +5,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -27,7 +26,7 @@ afterEach(() => {
 
 describe('LoginPage', () => {
   it('shows the station profile inline without a desktop station footer in a browser', async () => {
-    await act(async () => { render(<HeroUIProvider disableAnimation><LoginPage /></HeroUIProvider>); });
+    await act(async () => { render(<><LoginPage /></>); });
 
     expect(screen.getByText('BG7XXX')).toBeTruthy();
     expect(screen.getByText('PM01')).toBeTruthy();
@@ -41,7 +40,7 @@ describe('LoginPage', () => {
       getCurrent: vi.fn(async () => ({ stationId: 's', kind: 'remote', label: 'Shack B', url: 'http://192.168.1.20:8076' })),
     };
     window.electronAPI = { bridge: { version: 1, kind: 'remote', capabilities: ['stations'] }, stations } as unknown as typeof window.electronAPI;
-    await act(async () => { render(<HeroUIProvider disableAnimation><LoginPage /></HeroUIProvider>); });
+    await act(async () => { render(<><LoginPage /></>); });
 
     expect(screen.getByText('Shack B')).toBeTruthy();
     expect(screen.getByText('192.168.1.20:8076')).toBeTruthy();

@@ -4,10 +4,27 @@ import { localizeHamlibConfigText } from '../../../utils/hamlibConfigTextMap';
 
 const logger = createLogger('RadioDeviceSettings');
 import { useTranslation } from 'react-i18next';
-import { Input, Select, SelectItem, Autocomplete, AutocompleteItem, Tabs, Tab, Card, CardBody, Divider, Button, Chip, Tooltip, Accordion, AccordionItem, Switch } from '@heroui/react';
+import {
+  Button,
+  ComboBox,
+  Description,
+  Input,
+  Label,
+  ListBox,
+  ListLayout,
+  Select,
+  Spinner,
+  Switch,
+  TextField,
+  Virtualizer,
+} from '@heroui/react';
 import { api, ApiError } from '@tx5dr/core';
 import type { CWKeyActiveLevel, DigitalModeRadioModePreference, HamlibConfig, HamlibConfigField, PttMethod, RigConfigSchemaResponse } from '@tx5dr/contracts';
-import { buildRadioTypeSelectionPatch } from './profileDefaults';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCircleCheck, faCircleExclamation, faRotateRight } from '@fortawesome/free-solid-svg-icons';
+import { buildRadioTypeSelectionPatch, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
+import { AdvancedItem, ConnectionTypePicker, ConnectionTypeSummary, PresetChips, TxCompensationField } from './RadioSettingsParts';
+import { SettingsBlock, SettingsSection } from '../../settings/SettingsLayout';
 
 interface RigInfo {
   rigModel: number;
@@ -229,10 +246,16 @@ interface RadioDeviceSettingsProps {
   initialConfig?: HamlibConfig;
   /** 受控模式：配置变更回调 */
   onChange?: (config: HamlibConfig) => void;
+  /** Inside a settings section that has its own title: drop the heading. */
+  embedded?: boolean;
+  /** The connection type was chosen before this form (the setup wizard): show it, do not offer it again. */
+  typeLocked?: boolean;
+  /** Rendered after transmit control and before the connection check, e.g. the audio devices. */
+  afterTransmit?: React.ReactNode;
 }
 
 export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDeviceSettingsProps>(
-  ({ onUnsavedChanges, initialConfig, onChange }, ref) => {
+  ({ onUnsavedChanges, initialConfig, onChange, embedded = false, typeLocked = false, afterTransmit }, ref) => {
   const { t, i18n } = useTranslation('settings');
   const isControlled = initialConfig !== undefined;
   const [config, setConfig] = useState<HamlibConfig>(initialConfig ?? { type: 'none' } as HamlibConfig);
@@ -265,7 +288,6 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
   const multicastRigConfigFields = visibleRigConfigFields.filter((field) => MULTICAST_FIELD_NAME_SET.has(field.name));
   const advancedRigConfigFields = visibleRigConfigFields.filter((field) => !CONNECTION_FIELD_NAME_SET.has(field.name) && !MULTICAST_FIELD_NAME_SET.has(field.name));
   const endpointKind = rigConfigSchema?.endpointKind;
-  const usesSerialPortEndpoint = endpointKind === 'serial-port';
   const usesNetworkEndpoint = endpointKind === 'network-address';
   const usesDevicePathEndpoint = endpointKind === 'device-path';
   const effectiveRigPath = config.serial?.backendConfig?.rig_pathname ?? config.serial?.path ?? '';
@@ -447,52 +469,6 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     setTestResult(null);
   };
 
-  const renderDigitalModeRadioModePreference = () => (
-    <Card shadow="none" radius="lg" classNames={{ base: 'border border-divider bg-content1' }}>
-      <CardBody className="space-y-3 p-4">
-        <div>
-          <h4 className="font-semibold text-default-900">{t('radio.digitalModeRadioModeTitle')}</h4>
-          <p className="text-sm text-default-600">{t('radio.digitalModeRadioModeDesc')}</p>
-        </div>
-        <Select
-          label={t('radio.digitalModeRadioModeLabel')}
-          selectedKeys={[config.digitalModeRadioMode ?? 'none']}
-          onSelectionChange={(keys) => {
-            const selected = Array.from(keys)[0] as DigitalModeRadioModePreference | undefined;
-            if (!selected) return;
-            updateConfig({ digitalModeRadioMode: selected });
-          }}
-          variant="flat"
-          size="md"
-        >
-          {DIGITAL_MODE_RADIO_MODE_OPTIONS.map((option) => (
-            <SelectItem key={option}>
-              {t(`radio.digitalModeRadioModeOptions.${option}`)}
-            </SelectItem>
-          ))}
-        </Select>
-      </CardBody>
-    </Card>
-  );
-
-  const renderFakeFrequencyToggle = () => (
-    <Card shadow="none" radius="lg" classNames={{ base: 'border border-divider bg-content1' }}>
-      <CardBody className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex-1">
-            <h4 className="font-semibold text-default-900">{t('radio.fakeFrequencyTitle')}</h4>
-            <p className="text-sm text-default-600">{t('radio.fakeFrequencyDesc')}</p>
-          </div>
-          <Switch
-            isSelected={!!config.fakeFrequency?.enabled}
-            onValueChange={(enabled) => updateConfig({ fakeFrequency: { enabled } })}
-            size="sm"
-          />
-        </div>
-      </CardBody>
-    </Card>
-  );
-
   // 更新 Hamlib backend 配置
   const updateBackendConfig = (name: string, value?: string) => {
     setConfig((prev) => {
@@ -549,10 +525,11 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
     if (field.name.endsWith('pathname')) {
       return (
-        <Autocomplete
+        // Device paths accept free text: ports are suggestions, not the only valid values.
+        <ComboBox
           key={field.name}
-          label={label}
-          description={description}
+          fullWidth
+          variant="secondary"
           allowsCustomValue
           inputValue={currentValue}
           selectedKey={currentValue || null}
@@ -562,17 +539,24 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
               updateBackendConfig(field.name, String(selectedKey) || undefined);
             }
           }}
-          variant="flat"
-          size="md"
-          placeholder={effectiveDefaultValue || undefined}
           defaultItems={ports}
         >
-          {(item: PortInfo) => (
-            <AutocompleteItem key={item.path} textValue={item.path}>
-              {item.path}
-            </AutocompleteItem>
-          )}
-        </Autocomplete>
+          <Label>{label}</Label>
+          <ComboBox.InputGroup>
+            <Input placeholder={effectiveDefaultValue || undefined} />
+            <ComboBox.Trigger />
+          </ComboBox.InputGroup>
+          {description && <Description>{description}</Description>}
+          <ComboBox.Popover>
+            <ListBox>
+              {(item: PortInfo) => (
+                <ListBox.Item id={item.path} textValue={item.path}>
+                  {item.path}
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </ComboBox.Popover>
+        </ComboBox>
       );
     }
 
@@ -584,23 +568,32 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       return (
         <Select
           key={field.name}
-          label={label}
-          description={description}
-          size="sm"
-          selectedKeys={currentValue ? [currentValue] : []}
-          onSelectionChange={keys => {
-            const value = Array.from(keys)[0] as string | undefined;
+          fullWidth
+          variant="secondary"
+          value={currentValue || null}
+          onChange={key => {
+            if (key == null || Array.isArray(key)) return;
+            const value = String(key);
             updateBackendConfig(field.name, value === '__default__' ? undefined : (value || undefined));
           }}
-          variant="flat"
           placeholder={defaultLabel}
-          items={items}
         >
-          {(item) => (
-            <SelectItem key={item.key} textValue={item.label}>
-              {item.label}
-            </SelectItem>
-          )}
+          <Label>{label}</Label>
+          <Select.Trigger>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          {description && <Description>{description}</Description>}
+          <Select.Popover>
+            <ListBox items={items}>
+              {(item) => (
+                <ListBox.Item id={item.key} textValue={item.label}>
+                  {item.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
         </Select>
       );
     }
@@ -614,27 +607,36 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       return (
         <Select
           key={field.name}
-          label={label}
-          description={description}
-          size="sm"
-          selectedKeys={currentValue ? [currentValue] : []}
-          onSelectionChange={keys => {
-            const value = Array.from(keys)[0] as string | undefined;
+          fullWidth
+          variant="secondary"
+          value={currentValue || null}
+          onChange={key => {
+            if (key == null || Array.isArray(key)) return;
+            const value = String(key);
             if (value === '__default__' || !value) {
               updateBackendConfig(field.name, undefined);
               return;
             }
             updateBackendConfig(field.name, value === '1' ? '1' : '0');
           }}
-          variant="flat"
           placeholder={defaultLabel}
-          items={items}
         >
-          {(item) => (
-            <SelectItem key={item.key} textValue={item.label}>
-              {item.label}
-            </SelectItem>
-          )}
+          <Label>{label}</Label>
+          <Select.Trigger>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          {description && <Description>{description}</Description>}
+          <Select.Popover>
+            <ListBox items={items}>
+              {(item) => (
+                <ListBox.Item id={item.key} textValue={item.label}>
+                  {item.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
         </Select>
       );
     }
@@ -642,20 +644,21 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     const isNumeric = field.type === 'numeric' || field.type === 'int';
 
     return (
-      <Input
+      <TextField
         key={field.name}
-        label={label}
-        description={description}
-        size="sm"
         type={isNumeric ? 'number' : field.name.toLowerCase().includes('password') ? 'password' : 'text'}
-        min={field.numeric?.min !== undefined ? String(field.numeric.min) : undefined}
-        max={field.numeric?.max !== undefined ? String(field.numeric.max) : undefined}
-        step={field.numeric?.step !== undefined ? String(field.numeric.step) : undefined}
         value={currentValue}
-        onChange={e => updateBackendConfig(field.name, e.target.value || undefined)}
-        variant="flat"
-        placeholder={effectiveDefaultValue || undefined}
-      />
+        onChange={value => updateBackendConfig(field.name, value || undefined)}
+      >
+        <Label>{label}</Label>
+        <Input
+          min={field.numeric?.min !== undefined ? String(field.numeric.min) : undefined}
+          max={field.numeric?.max !== undefined ? String(field.numeric.max) : undefined}
+          step={field.numeric?.step !== undefined ? String(field.numeric.step) : undefined}
+          placeholder={effectiveDefaultValue || undefined}
+        />
+        {description && <Description>{description}</Description>}
+      </TextField>
     );
   };
 
@@ -747,179 +750,818 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     }
   };
 
-    const renderHamlibExecutionMode = () => (
-      <Select
-        label={t('radio.hamlibExecutionMode')}
-        isDisabled={isTestingConnection || isTestingPTT || isTestingCW}
-        selectedKeys={[config.hamlibExecutionMode ?? 'process']}
-        onSelectionChange={keys => {
-          const mode = Array.from(keys)[0];
-          if (mode === 'process' || mode === 'in-process') updateConfig({ hamlibExecutionMode: mode });
+    const isBusy = isTestingConnection || isTestingPTT || isTestingCW;
+
+    /** A serial port picker that also accepts a typed path: the list only suggests ports. */
+    const renderPortComboBox = (props: {
+      label: string;
+      value: string | undefined;
+      placeholder: string;
+      description?: string;
+      onChange: (value: string | undefined) => void;
+    }) => (
+      <ComboBox
+        fullWidth
+        variant="secondary"
+        allowsCustomValue
+        inputValue={props.value || ''}
+        selectedKey={props.value || null}
+        onInputChange={value => props.onChange(value || undefined)}
+        onSelectionChange={key => {
+          if (key !== null) props.onChange(String(key) || undefined);
         }}
-        size="sm"
-        variant="flat"
+        defaultItems={ports}
       >
-        <SelectItem key="process">{t('radio.hamlibExecutionProcess')}</SelectItem>
-        <SelectItem key="in-process">{t('radio.hamlibExecutionInProcess')}</SelectItem>
-      </Select>
+        <Label>{props.label}</Label>
+        <ComboBox.InputGroup>
+          <Input placeholder={props.placeholder} />
+          <ComboBox.Trigger />
+        </ComboBox.InputGroup>
+        {props.description && <Description>{props.description}</Description>}
+        <ComboBox.Popover>
+          <ListBox>
+            {(item: PortInfo) => (
+              <ListBox.Item id={item.path} textValue={item.path}>
+                {item.path}
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </ComboBox.Popover>
+      </ComboBox>
     );
 
-    // 渲染 PTT 配置区块
+    const renderSwitchRow = (props: { label: string; description?: string; isSelected: boolean; isDisabled?: boolean; onChange: (value: boolean) => void }) => (
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground">{props.label}</p>
+          {props.description && <p className="mt-0.5 text-xs leading-5 text-muted">{props.description}</p>}
+        </div>
+        <Switch isSelected={props.isSelected} isDisabled={props.isDisabled} onChange={props.onChange} aria-label={props.label}>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch.Content>
+        </Switch>
+      </div>
+    );
+
+    const updateSerialPath = (path: string) => {
+      updateConfig({
+        serial: {
+          path,
+          serialNumber: ports.find((port) => port.path === path)?.serialNumber,
+          rigModel: config.serial?.rigModel ?? 0,
+          serialConfig: config.serial?.serialConfig,
+          backendConfig: {
+            ...(config.serial?.backendConfig || {}),
+            rig_pathname: path,
+          },
+        },
+      });
+    };
+
+    const updateIcomWlan = (updates: Partial<NonNullable<HamlibConfig['icomWlan']>>) => {
+      updateConfig({
+        icomWlan: {
+          ip: config.icomWlan?.ip ?? '',
+          port: config.icomWlan?.port ?? 50001,
+          dataMode: config.icomWlan?.dataMode ?? false,
+          userName: config.icomWlan?.userName,
+          password: config.icomWlan?.password,
+          ...updates,
+        },
+      });
+    };
+
+    // ---- Connection: the fields a connection type cannot do without ----
+
+    const renderRigModelField = () => (
+      <ComboBox
+        fullWidth
+        variant="secondary"
+        selectedKey={config.serial?.rigModel ? String(config.serial.rigModel) : null}
+        onSelectionChange={selectedKey => {
+          if (!selectedKey) return;
+          logger.debug('Radio model selected:', selectedKey);
+          const nextRigModel = Number(selectedKey);
+          const currentRigModel = config.serial?.rigModel;
+          const rigPath = config.serial?.backendConfig?.rig_pathname ?? config.serial?.path ?? '';
+
+          if (currentRigModel && currentRigModel !== nextRigModel) {
+            pendingEndpointKindResetRef.current = {
+              previousEndpointKind: endpointKind ?? null,
+              rigModel: nextRigModel,
+            };
+          }
+
+          updateConfig({
+            serial: {
+              path: rigPath,
+              serialNumber: ports.find((port) => port.path === rigPath)?.serialNumber,
+              rigModel: nextRigModel,
+              serialConfig: config.serial?.serialConfig,
+              backendConfig: rigPath ? { rig_pathname: rigPath } : {},
+            },
+          });
+        }}
+        defaultItems={rigs}
+      >
+        <Label>{t('radio.rigModel')}</Label>
+        <ComboBox.InputGroup>
+          <Input placeholder={t('radio.rigModelPlaceholder')} />
+          <ComboBox.Trigger />
+        </ComboBox.InputGroup>
+        <ComboBox.Popover>
+          {/* Hamlib lists hundreds of models: render only the visible rows. */}
+          <Virtualizer layout={ListLayout} layoutOptions={{ rowHeight: 36 }}>
+            <ListBox className="max-h-80 overflow-y-auto">
+              {(item: RigInfo) => (
+                <ListBox.Item id={String(item.rigModel)} textValue={`${item.mfgName} ${item.modelName}`}>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-sm">{item.mfgName} {item.modelName}</span>
+                    <span className="text-xs text-muted/75">ID: {item.rigModel}</span>
+                  </div>
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Virtualizer>
+        </ComboBox.Popover>
+      </ComboBox>
+    );
+
+    const renderSerialEndpointField = () => {
+      if (!config.serial?.rigModel || (isLoadingRigConfigSchema && !rigConfigSchema)) {
+        return (
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-muted">{t('radio.serialPort')}</span>
+            <p className="flex min-h-9 items-center rounded-xl bg-default-soft px-3 text-xs text-muted">
+              {config.serial?.rigModel ? t('radio.loadingRigConfigSchema') : t('radio.selectRigModelBeforeEndpoint')}
+            </p>
+          </div>
+        );
+      }
+
+      if (usesNetworkEndpoint || usesDevicePathEndpoint) {
+        return (
+          <TextField value={effectiveRigPath} onChange={updateSerialPath}>
+            <Label>{usesNetworkEndpoint ? t('radio.backendEndpoint') : t('radio.deviceEndpoint')}</Label>
+            <Input placeholder={usesNetworkEndpoint ? t('radio.backendEndpointPlaceholder') : t('radio.deviceEndpointPlaceholder')} />
+            <Description>
+              {usesNetworkEndpoint
+                ? (selectedRig ? t('radio.backendEndpointDesc', { model: `${selectedRig.mfgName} ${selectedRig.modelName}` }) : t('radio.backendEndpointDescGeneric'))
+                : t('radio.deviceEndpointDesc')}
+            </Description>
+          </TextField>
+        );
+      }
+
+      return (
+        <ComboBox
+          fullWidth
+          variant="secondary"
+          allowsCustomValue
+          inputValue={effectiveRigPath}
+          selectedKey={effectiveRigPath || null}
+          onInputChange={updateSerialPath}
+          onSelectionChange={selectedKey => {
+            if (selectedKey !== null) updateSerialPath(String(selectedKey));
+          }}
+          defaultItems={ports}
+          defaultFilter={(textValue, inputValue) => (
+            serialPortMatchesInput(ports.find((port) => port.path === textValue), textValue, inputValue)
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <Label>{t('radio.serialPort')}</Label>
+            {/* A plain button: inside the combo box a HeroUI Button would act as its trigger. */}
+            <button
+              type="button"
+              onClick={() => { void refreshPorts(); }}
+              disabled={isRefreshingPorts}
+              className="inline-flex items-center gap-1 rounded-md text-xs text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+            >
+              <FontAwesomeIcon icon={faRotateRight} className={isRefreshingPorts ? 'animate-spin' : undefined} aria-hidden="true" />
+              {t('radio.refreshPortsTooltip')}
+            </button>
+          </div>
+          <ComboBox.InputGroup>
+            <Input placeholder={t('radio.serialPortPlaceholder')} />
+            <ComboBox.Trigger />
+          </ComboBox.InputGroup>
+          {selectedSerialPortDisplay?.details && <Description className="truncate">{selectedSerialPortDisplay.details}</Description>}
+          <ComboBox.Popover>
+            <ListBox>
+              {(item: PortInfo) => {
+                const display = formatSerialPortDisplay(item);
+                return (
+                  <ListBox.Item id={item.path} textValue={item.path}>
+                    <div className="flex min-w-0 flex-col gap-0.5 py-0.5">
+                      <span className="truncate text-sm">{display.title}</span>
+                      {display.details && <span className="truncate text-xs text-muted/75">{display.details}</span>}
+                    </div>
+                  </ListBox.Item>
+                );
+              }}
+            </ListBox>
+          </ComboBox.Popover>
+        </ComboBox>
+      );
+    };
+
+    const renderRequiredFields = () => {
+      switch (config.type) {
+        case 'serial':
+          return (
+            <SettingsBlock>
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                {renderRigModelField()}
+                {renderSerialEndpointField()}
+              </div>
+            </SettingsBlock>
+          );
+        case 'network':
+          return (
+            <SettingsBlock>
+              <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
+                <TextField
+                  value={config.network?.host || ''}
+                  onChange={value => updateConfig({ network: { host: value, port: config.network?.port ?? 4532 } })}
+                >
+                  <Label>{t('radio.host')}</Label>
+                  <Input placeholder="localhost" />
+                </TextField>
+                <TextField
+                  type="number"
+                  value={String(config.network?.port ?? '')}
+                  onChange={value => updateConfig({ network: { host: config.network?.host ?? 'localhost', port: Number(value) } })}
+                >
+                  <Label>{t('radio.port')}</Label>
+                  <Input placeholder="4532" />
+                </TextField>
+              </div>
+            </SettingsBlock>
+          );
+        case 'icom-wlan':
+          return (
+            <SettingsBlock>
+              <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
+                <TextField value={config.icomWlan?.ip || ''} onChange={value => updateIcomWlan({ ip: value })}>
+                  <Label>{t('radio.ipAddress')}</Label>
+                  <Input placeholder="192.168.1.100" />
+                </TextField>
+                <TextField type="number" value={String(config.icomWlan?.port ?? '')} onChange={value => updateIcomWlan({ port: Number(value) })}>
+                  <Label>{t('radio.port')}</Label>
+                  <Input placeholder="50001" />
+                </TextField>
+                <TextField value={config.icomWlan?.userName || ''} onChange={value => updateIcomWlan({ userName: value })}>
+                  <Label>{t('radio.username')}</Label>
+                  <Input placeholder="admin" />
+                </TextField>
+                <TextField type="password" value={config.icomWlan?.password || ''} onChange={value => updateIcomWlan({ password: value })}>
+                  <Label>{t('radio.password')}</Label>
+                  <Input placeholder={t('radio.password')} />
+                </TextField>
+              </div>
+            </SettingsBlock>
+          );
+        case 'tci':
+          return (
+            <SettingsBlock>
+              <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
+                <TextField value={config.tci?.host || ''} onChange={value => updateTciConfig({ host: value })}>
+                  <Label>{t('radio.host')}</Label>
+                  <Input placeholder="127.0.0.1" />
+                </TextField>
+                <TextField type="number" value={String(config.tci?.port ?? '')} onChange={value => updateTciConfig({ port: Number(value) })}>
+                  <Label>{t('radio.port')}</Label>
+                  <Input placeholder="40001" />
+                </TextField>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-muted">{t('radio.tipTci')}</p>
+            </SettingsBlock>
+          );
+        case 'none':
+        default:
+          return null;
+      }
+    };
+
+    // ---- Connection: optional details, folded ----
+
+    const backendValueSummary = (fields: HamlibConfigField[]) => {
+      const set = fields.filter((field) => getBackendValue(field.name));
+      return set.length > 0
+        ? set.map((field) => getBackendValue(field.name)).join(' · ')
+        : t('radio.modelDefaults');
+    };
+
+    const renderHamlibConnectionParams = () => {
+      if (config.type !== 'serial' || !config.serial?.rigModel || connectionRigConfigFields.length === 0) return null;
+      return (
+        <AdvancedItem
+          title={t('radio.connectionParamsTitle')}
+          summary={backendValueSummary(connectionRigConfigFields)}
+          modified={connectionRigConfigFields.some((field) => getBackendValue(field.name))}
+        >
+          <p className="text-xs leading-5 text-muted">{t('radio.connectionParamsDesc')}</p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {connectionRigConfigFields.map((field) => renderHamlibConfigField(field))}
+          </div>
+        </AdvancedItem>
+      );
+    };
+
+    const TCI_DIALECTS: ReadonlyArray<readonly [string, string]> = [
+      ['auto', t('radio.tciDialectAuto')],
+      ['expertsdr-1.4', 'ExpertSDR / TCI 1.4'],
+      ['expertsdr-1.5-1.8', 'ExpertSDR / TCI 1.5-1.8'],
+      ['expertsdr3-1.9-2.0', 'ExpertSDR3 / TCI 1.9-2.0'],
+      ['aethersdr-1.5', 'AetherSDR'],
+      ['thetis-2.0', 'Thetis'],
+      ['generic-observed', 'Generic observed'],
+    ];
+
+    const renderTciOptions = () => {
+      if (config.type !== 'tci') return null;
+      const dialect = config.tci?.dialect === 'expertsdr-1.9-2.0' ? 'expertsdr3-1.9-2.0' : config.tci?.dialect ?? 'auto';
+      const dialectLabel = TCI_DIALECTS.find(([key]) => key === dialect)?.[1] ?? dialect;
+      const audioEnabled = config.tci?.audioEnabled ?? true;
+      const modified = dialect !== 'auto'
+        || Boolean(config.tci?.url)
+        || (config.tci?.autoDiscoverPorts ?? true) === false
+        || Boolean(config.tci?.receiver || config.tci?.trx || config.tci?.vfo)
+        || !audioEnabled
+        || (config.tci?.audioSampleRate ?? 12000) !== 12000;
+      return (
+        <AdvancedItem
+          title={t('radio.tciOptions')}
+          summary={`${dialectLabel} · ${audioEnabled ? t('radio.tciAudioOn') : t('radio.tciAudioOff')}`}
+          modified={modified}
+        >
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <Select
+              fullWidth
+              variant="secondary"
+              value={dialect}
+              onChange={key => {
+                if (key == null || Array.isArray(key)) return;
+                updateTciConfig({ dialect: String(key) as NonNullable<HamlibConfig['tci']>['dialect'] });
+              }}
+            >
+              <Label>{t('radio.tciDialect')}</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {TCI_DIALECTS.map(([key, label]) => (
+                    <ListBox.Item key={key} id={key} textValue={label}>{label}<ListBox.ItemIndicator /></ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+            <TextField value={config.tci?.url ?? ''} onChange={value => updateTciConfig({ url: value.trim() || undefined })}>
+              <Label>{t('radio.tciUrl')}</Label>
+              <Input placeholder="ws://127.0.0.1:50001/" />
+            </TextField>
+          </div>
+          {renderSwitchRow({
+            label: t('radio.tciAutoDiscoverPorts'),
+            description: t('radio.tciAutoDiscoverPortsDesc'),
+            isSelected: config.tci?.autoDiscoverPorts ?? true,
+            isDisabled: Boolean(config.tci?.url),
+            onChange: autoDiscoverPorts => updateTciConfig({ autoDiscoverPorts }),
+          })}
+          <div className="grid grid-cols-3 gap-3">
+            <TextField type="number" value={String(config.tci?.receiver ?? 0)} onChange={value => updateTciConfig({ receiver: Number(value) })}>
+              <Label>{t('radio.tciReceiver')}</Label>
+              <Input min="0" />
+            </TextField>
+            <TextField type="number" value={String(config.tci?.trx ?? 0)} onChange={value => updateTciConfig({ trx: Number(value) })}>
+              <Label>{t('radio.tciTrx')}</Label>
+              <Input min="0" />
+            </TextField>
+            <TextField type="number" value={String(config.tci?.vfo ?? 0)} onChange={value => updateTciConfig({ vfo: Number(value) })}>
+              <Label>{t('radio.tciVfo')}</Label>
+              <Input min="0" />
+            </TextField>
+          </div>
+          {renderSwitchRow({
+            label: t('radio.tciAudioEnabled'),
+            description: t('radio.tciAudioEnabledDesc'),
+            isSelected: audioEnabled,
+            onChange: enabled => updateTciConfig({ audioEnabled: enabled }),
+          })}
+          <Select
+            fullWidth
+            variant="secondary"
+            className="sm:max-w-xs"
+            value={String(config.tci?.audioSampleRate ?? 12000)}
+            onChange={key => {
+              if (key == null || Array.isArray(key)) return;
+              updateTciConfig({ audioSampleRate: Number(key) });
+            }}
+          >
+            <Label>{t('radio.tciAudioSampleRate')}</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {[8000, 12000, 24000, 48000].map(rate => (
+                  <ListBox.Item key={String(rate)} id={String(rate)} textValue={`${rate.toLocaleString()} Hz`}>
+                    {rate.toLocaleString()} Hz
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
+        </AdvancedItem>
+      );
+    };
+
+    // ---- Transmit control ----
+
+    const usesPtt = config.type === 'serial' || config.type === 'network' || config.type === 'none';
+
     const renderPttConfig = () => {
       const currentMethod = config.pttMethod || (config.type === 'none' ? 'none' : 'cat');
       const isNetwork = config.type === 'network';
       const isNoRadio = config.type === 'none';
+      const options: Array<{ id: PttMethod; label: string; description: string; disabled?: boolean }> = [
+        ...(isNoRadio ? [] : [{ id: 'cat' as const, label: t('radio.pttCat'), description: t('radio.pttCatDesc') }]),
+        { id: 'vox', label: t('radio.pttVox'), description: t('radio.pttVoxDesc') },
+        { id: 'dtr', label: isNetwork ? t('radio.pttDtrDisabled') : t('radio.pttDtr'), description: t('radio.pttDtrRtsDesc'), disabled: isNetwork },
+        { id: 'rts', label: isNetwork ? t('radio.pttRtsDisabled') : t('radio.pttRts'), description: t('radio.pttDtrRtsDesc'), disabled: isNetwork },
+        { id: 'none', label: t('radio.pttNone'), description: t('radio.pttNoneDesc') },
+      ];
 
       return (
-        <div className="space-y-3">
-          <h5 className="text-sm font-medium text-default-700">{t('radio.pttSection')}</h5>
-          <Select
-            label={t('radio.pttMethod')}
-            size="sm"
-            selectedKeys={[currentMethod]}
-            onSelectionChange={keys => {
-              const method = Array.from(keys)[0] as PttMethod;
-              if (method === 'none' || method === 'cat' || method === 'vox') {
-                updateConfig({ pttMethod: method, pttPort: undefined });
-              } else {
-                updateConfig({ pttMethod: method });
-              }
-            }}
-            variant="flat"
-          >
-            <SelectItem key="none" textValue={t('radio.pttNone')}>{t('radio.pttNone')}</SelectItem>
-            {/* A flat item list: HeroUI's Select rejects a bare `false` child. */}
-            {isNoRadio ? null : <SelectItem key="cat" textValue={t('radio.pttCat')}>{t('radio.pttCat')}</SelectItem>}
-            <SelectItem key="vox" textValue={t('radio.pttVox')}>{t('radio.pttVox')}</SelectItem>
-            {isNetwork ? (
-              <SelectItem key="dtr" textValue={t('radio.pttDtrDisabled')} isDisabled>{t('radio.pttDtrDisabled')}</SelectItem>
-            ) : (
-              <SelectItem key="dtr" textValue={t('radio.pttDtr')}>{t('radio.pttDtr')}</SelectItem>
-            )}
-            {isNetwork ? (
-              <SelectItem key="rts" textValue={t('radio.pttRtsDisabled')} isDisabled>{t('radio.pttRtsDisabled')}</SelectItem>
-            ) : (
-              <SelectItem key="rts" textValue={t('radio.pttRts')}>{t('radio.pttRts')}</SelectItem>
-            )}
-          </Select>
-
-          {/* 仅 DTR/RTS 时显示独立 PTT 串口选择（支持手动输入） */}
-          {(currentMethod === 'dtr' || currentMethod === 'rts') && (
-            <Autocomplete
-              label={t('radio.pttPort')}
-              size="sm"
-              allowsCustomValue
-              inputValue={config.pttPort || ''}
-              selectedKey={config.pttPort || null}
-              onInputChange={value => {
-                updateConfig({ pttPort: value || undefined });
-              }}
-              onSelectionChange={key => {
-                if (key !== null) {
-                  updateConfig({ pttPort: String(key) || undefined });
+        <SettingsBlock>
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            <Select
+              fullWidth
+              variant="secondary"
+              value={currentMethod}
+              onChange={key => {
+                if (key == null || Array.isArray(key)) return;
+                const method = key as PttMethod;
+                if (method === 'none' || method === 'cat' || method === 'vox') {
+                  updateConfig({ pttMethod: method, pttPort: undefined });
+                } else {
+                  updateConfig({ pttMethod: method });
                 }
               }}
-              variant="flat"
-              placeholder={t('radio.pttPortPlaceholder')}
-              description={t('radio.pttPortDesc')}
-              defaultItems={ports}
             >
-              {(item: PortInfo) => (
-                <AutocompleteItem key={item.path} textValue={item.path}>
-                  {item.path}
-                </AutocompleteItem>
-              )}
-            </Autocomplete>
-          )}
-
-          <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
-            <p className="font-medium">{t('radio.pttMethodNote')}</p>
-            <p>• <strong>{t('radio.pttNone')}</strong>：{t('radio.pttNoneDesc')}</p>
-            {!isNoRadio && <p>• <strong>CAT</strong>：{t('radio.pttCatDesc')}</p>}
-            <p>• <strong>VOX</strong>：{t('radio.pttVoxDesc')}</p>
-            <p>• <strong>DTR/RTS</strong>：{t('radio.pttDtrRtsDesc')}</p>
+              <Label>{t('radio.pttMethod')}</Label>
+              <Select.Trigger>
+                {/* The selected option's name only; its description is for the list. */}
+                <Select.Value>{({ selectedText }) => selectedText}</Select.Value>
+                <Select.Indicator />
+              </Select.Trigger>
+              <Description>{options.find((option) => option.id === currentMethod)?.description}</Description>
+              <Select.Popover>
+                <ListBox>
+                  {options.map((option) => (
+                    <ListBox.Item key={option.id} id={option.id} textValue={option.label} isDisabled={option.disabled}>
+                      <div className="flex min-w-0 flex-col py-0.5">
+                        <span className="text-sm">{option.label}</span>
+                        <span className="text-xs text-muted">{option.description}</span>
+                      </div>
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+            {(currentMethod === 'dtr' || currentMethod === 'rts') && renderPortComboBox({
+              label: t('radio.pttPort'),
+              value: config.pttPort,
+              placeholder: t('radio.pttPortPlaceholder'),
+              description: t('radio.pttPortDesc'),
+              onChange: value => updateConfig({ pttPort: value }),
+            })}
           </div>
-        </div>
+        </SettingsBlock>
       );
     };
 
-    // 渲染 CW 键控端口配置区块（串口、网络及无电台独立键控模式）
-    const renderCWKeyerPortConfig = () => {
-      const cwKeyMethod = config.cwKeyMethod || 'dtr';
-      const cwKeyActiveLevel: CWKeyActiveLevel = config.cwKeyActiveLevel || 'high';
+    // ---- Check: does this configuration reach the radio and key it? ----
+
+    const canTestConnection = (() => {
+      switch (config.type) {
+        case 'serial': return Boolean(effectiveRigPath && config.serial?.rigModel);
+        case 'network': return Boolean(config.network?.host && config.network?.port);
+        case 'icom-wlan': return Boolean(config.icomWlan?.ip && config.icomWlan?.port && config.icomWlan?.userName && config.icomWlan?.password);
+        case 'tci': return Boolean(config.tci?.host && config.tci?.port);
+        default: return false;
+      }
+    })();
+    const pttIsVox = (config.type === 'serial' || config.type === 'network') && config.pttMethod === 'vox';
+
+    const renderCheck = () => {
+      if (config.type === 'none') return null;
+      return (
+        <SettingsSection title={t('radio.checkSection')} description={t('radio.checkSectionDesc')}>
+          <SettingsBlock>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" onPress={handleTestConnection} isPending={isTestingConnection} isDisabled={!canTestConnection || isBusy}>
+                {isTestingConnection && <Spinner size="sm" color="current" />}
+                {isTestingConnection ? t('radio.testingConnection') : t('radio.testConnection')}
+              </Button>
+              <Button size="sm" variant="tertiary" onPress={handleTestPTT} isPending={isTestingPTT} isDisabled={!canTestConnection || pttIsVox || isBusy}>
+                {isTestingPTT && <Spinner size="sm" color="current" />}
+                {pttIsVox ? t('radio.voxNoTest') : isTestingPTT ? t('radio.testingPTT') : t('radio.testPTT')}
+              </Button>
+              {!canTestConnection && <span className="text-xs text-muted">{t('radio.checkNeedsFields')}</span>}
+            </div>
+            {testResult && (
+              <p className={`mt-3 flex items-start gap-2 text-sm ${testResult.type === 'success' ? 'text-success' : 'text-danger'}`}>
+                <FontAwesomeIcon icon={testResult.type === 'success' ? faCircleCheck : faCircleExclamation} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{testResult.message}</span>
+              </p>
+            )}
+          </SettingsBlock>
+        </SettingsSection>
+      );
+    };
+
+    // ---- Advanced: every item has a working default ----
+
+    const compensationPresets = (() => {
+      switch (config.type) {
+        case 'serial':
+          return [
+            { value: 0, label: '0 ms' },
+            { value: 10, label: `10 ms · ${t('radio.fast')}` },
+            { value: 20, label: `20 ms · ${t('radio.recommended')}` },
+            { value: 50, label: `50 ms · ${t('radio.legacy')}` },
+          ];
+        case 'network':
+        case 'icom-wlan':
+          return [
+            { value: 0, label: '0 ms' },
+            { value: 50, label: `50 ms · ${t('radio.wired')}` },
+            { value: 100, label: `100 ms · ${t('radio.recommended')}` },
+            { value: 200, label: `200 ms · ${t('radio.wireless')}` },
+          ];
+        default:
+          return [{ value: 0, label: '0 ms' }];
+      }
+    })();
+
+    const hamlibExecutionLabel = (config.hamlibExecutionMode ?? 'process') === 'process'
+      ? t('radio.hamlibExecutionProcess')
+      : t('radio.hamlibExecutionInProcess');
+    const hamlibExtraFields = [...advancedRigConfigFields, ...multicastRigConfigFields];
+
+    const renderAdvanced = () => {
+      const compensation = config.transmitCompensationMs || 0;
+      const digitalMode = config.digitalModeRadioMode ?? 'none';
+      const fakeFrequency = Boolean(config.fakeFrequency?.enabled);
+      const usesCompensation = config.type !== 'tci';
+      const usesHamlib = config.type === 'serial' || config.type === 'network';
 
       return (
-        <div className="space-y-3">
-          <h5 className="text-sm font-medium text-default-700">{t('radio.cwKeyerSection')}</h5>
-          <p className="text-xs text-default-500">{t('radio.cwKeyerSectionDesc')}</p>
+        <SettingsSection title={t('radio.advancedSection')} description={t('radio.advancedSectionDesc')}>
+          {usesCompensation && (
+            <AdvancedItem title={t('radio.txCompensation')} summary={`${compensation} ms`} modified={compensation !== 0}>
+              <TxCompensationField
+                value={compensation}
+                presets={compensationPresets}
+                onChange={ms => updateConfig({ transmitCompensationMs: ms })}
+              />
+            </AdvancedItem>
+          )}
 
-          <Autocomplete
-            label={t('radio.cwKeyPort')}
-            size="sm"
-            allowsCustomValue
-            inputValue={config.cwKeyPort || ''}
-            selectedKey={config.cwKeyPort || null}
-            onInputChange={value => {
-              updateConfig({ cwKeyPort: value || undefined });
-            }}
-            onSelectionChange={key => {
-              if (key !== null) {
-                updateConfig({ cwKeyPort: String(key) || undefined });
-              }
-            }}
-            variant="flat"
-            placeholder={t('radio.cwKeyPortPlaceholder')}
-            description={t('radio.cwKeyPortDesc')}
-            defaultItems={ports}
+          {config.type !== 'none' && (
+          <AdvancedItem
+            title={t('radio.digitalModeRadioModeTitle')}
+            summary={t(`radio.digitalModeRadioModeOptions.${digitalMode}`)}
+            modified={digitalMode !== (NEW_PROFILE_RADIO_DEFAULTS.digitalModeRadioMode ?? 'none')}
           >
-            {(item: PortInfo) => (
-              <AutocompleteItem key={item.path} textValue={item.path}>
-                {item.path}
-              </AutocompleteItem>
-            )}
-          </Autocomplete>
+            <Select
+              fullWidth
+              variant="secondary"
+              className="sm:max-w-xs"
+              value={digitalMode}
+              onChange={(key) => {
+                if (key == null || Array.isArray(key)) return;
+                updateConfig({ digitalModeRadioMode: key as DigitalModeRadioModePreference });
+              }}
+            >
+              <Label>{t('radio.digitalModeRadioModeLabel')}</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Description>{t('radio.digitalModeRadioModeDesc')}</Description>
+              <Select.Popover>
+                <ListBox>
+                  {DIGITAL_MODE_RADIO_MODE_OPTIONS.map((option) => (
+                    <ListBox.Item key={option} id={option} textValue={t(`radio.digitalModeRadioModeOptions.${option}`)}>
+                      {t(`radio.digitalModeRadioModeOptions.${option}`)}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          </AdvancedItem>
+          )}
 
-          <Select
-            label={t('radio.cwKeyMethod')}
-            size="sm"
-            selectedKeys={[cwKeyMethod]}
-            onSelectionChange={keys => {
-              const method = Array.from(keys)[0] as 'dtr' | 'rts';
-              updateConfig({ cwKeyMethod: method });
-            }}
-            variant="flat"
-            description={t('radio.cwKeyMethodDesc')}
-          >
-            <SelectItem key="dtr" textValue="DTR">DTR</SelectItem>
-            <SelectItem key="rts" textValue="RTS">RTS</SelectItem>
-          </Select>
+          {config.type !== 'none' && (
+            <AdvancedItem
+              title={t('radio.fakeFrequencyTitle')}
+              summary={fakeFrequency ? t('radio.toggleOn') : t('radio.toggleOff')}
+              modified={fakeFrequency}
+            >
+              {renderSwitchRow({
+                label: t('radio.fakeFrequencyTitle'),
+                description: t('radio.fakeFrequencyDesc'),
+                isSelected: fakeFrequency,
+                onChange: enabled => updateConfig({ fakeFrequency: { enabled } }),
+              })}
+            </AdvancedItem>
+          )}
 
-          <Select
-            label={t('radio.cwKeyActiveLevel')}
-            size="sm"
-            selectedKeys={[cwKeyActiveLevel]}
-            onSelectionChange={keys => {
-              const activeLevel = Array.from(keys)[0] as CWKeyActiveLevel;
-              updateConfig({ cwKeyActiveLevel: activeLevel });
-            }}
-            variant="flat"
-            description={t('radio.cwKeyActiveLevelDesc')}
-          >
-            <SelectItem key="high" textValue={t('radio.cwKeyActiveHigh')}>{t('radio.cwKeyActiveHigh')}</SelectItem>
-            <SelectItem key="low" textValue={t('radio.cwKeyActiveLow')}>{t('radio.cwKeyActiveLow')}</SelectItem>
-          </Select>
+          {usesPtt && (
+            <AdvancedItem
+              title={t('radio.cwKeyerSection')}
+              summary={config.cwKeyPort || t('radio.notSet')}
+              modified={Boolean(config.cwKeyPort)}
+            >
+              <p className="text-xs leading-5 text-muted">{t('radio.cwKeyerSectionDesc')}</p>
+              {renderPortComboBox({
+                label: t('radio.cwKeyPort'),
+                value: config.cwKeyPort,
+                placeholder: t('radio.cwKeyPortPlaceholder'),
+                description: t('radio.cwKeyPortDesc'),
+                onChange: value => updateConfig({ cwKeyPort: value }),
+              })}
+              <div className="grid items-start gap-4 sm:grid-cols-2">
+                <Select
+                  fullWidth
+                  variant="secondary"
+                  value={config.cwKeyMethod || 'dtr'}
+                  onChange={key => {
+                    if (key !== 'dtr' && key !== 'rts') return;
+                    updateConfig({ cwKeyMethod: key });
+                  }}
+                >
+                  <Label>{t('radio.cwKeyMethod')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Description>{t('radio.cwKeyMethodDesc')}</Description>
+                  <Select.Popover>
+                    <ListBox>
+                      <ListBox.Item id="dtr" textValue="DTR">DTR<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item id="rts" textValue="RTS">RTS<ListBox.ItemIndicator /></ListBox.Item>
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+                <Select
+                  fullWidth
+                  variant="secondary"
+                  value={config.cwKeyActiveLevel || 'high'}
+                  onChange={key => {
+                    if (key !== 'high' && key !== 'low') return;
+                    updateConfig({ cwKeyActiveLevel: key as CWKeyActiveLevel });
+                  }}
+                >
+                  <Label>{t('radio.cwKeyActiveLevel')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Description>{t('radio.cwKeyActiveLevelDesc')}</Description>
+                  <Select.Popover>
+                    <ListBox>
+                      <ListBox.Item id="high" textValue={t('radio.cwKeyActiveHigh')}>{t('radio.cwKeyActiveHigh')}<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item id="low" textValue={t('radio.cwKeyActiveLow')}>{t('radio.cwKeyActiveLow')}<ListBox.ItemIndicator /></ListBox.Item>
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+              </div>
+              <div>
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  onPress={handleTestCWKeyer}
+                  isPending={isTestingCW}
+                  isDisabled={!config.cwKeyPort?.trim() || isBusy}
+                >
+                  {isTestingCW && <Spinner size="sm" color="current" />}
+                  {isTestingCW ? t('radio.testingCW') : t('radio.testCW')}
+                </Button>
+              </div>
+            </AdvancedItem>
+          )}
 
-          <Button
-            size="sm"
-            variant="flat"
-            color="secondary"
-            onPress={handleTestCWKeyer}
-            isLoading={isTestingCW}
-            isDisabled={!config.cwKeyPort?.trim() || isTestingConnection || isTestingPTT}
-          >
-            {isTestingCW ? t('radio.testingCW') : t('radio.testCW')}
-          </Button>
-        </div>
+          {config.type === 'serial' && (
+            <AdvancedItem
+              title={t('radio.spectrumSpeed')}
+              summary={config.spectrum?.speed !== undefined ? String(config.spectrum.speed) : t('radio.defaultValueShort')}
+              modified={config.spectrum?.speed !== undefined}
+            >
+              <p className="text-xs leading-5 text-muted">{t('radio.spectrumSpeedHint', { value: 10 })}</p>
+              <TextField
+                type="number"
+                value={config.spectrum?.speed?.toString() ?? ''}
+                onChange={value => {
+                  const rawValue = value.trim();
+                  if (rawValue === '') {
+                    updateSpectrumConfig(undefined);
+                    return;
+                  }
+                  const speed = Number.parseInt(rawValue, 10);
+                  updateSpectrumConfig(Number.isFinite(speed) ? speed : undefined);
+                }}
+                className="w-40"
+              >
+                <Label>{t('radio.spectrumSpeedValue')}</Label>
+                <Input min="0" max="255" placeholder={t('radio.spectrumSpeedPlaceholder')} />
+              </TextField>
+              <PresetChips
+                presets={[
+                  { value: undefined, label: t('radio.spectrumSpeedUseDefault') },
+                  { value: 5, label: '5' },
+                  { value: 10, label: `10 · ${t('radio.recommended')}` },
+                  { value: 20, label: '20' },
+                ]}
+                current={config.spectrum?.speed}
+                onSelect={updateSpectrumConfig}
+              />
+            </AdvancedItem>
+          )}
+
+          {config.type === 'serial' && hamlibExtraFields.length > 0 && (
+            <AdvancedItem
+              title={t('radio.hamlibParamsTitle')}
+              summary={hamlibExtraFields.some((field) => getBackendValue(field.name)) ? backendValueSummary(hamlibExtraFields) : t('radio.modelDefaults')}
+              modified={hamlibExtraFields.some((field) => getBackendValue(field.name))}
+            >
+              <p className="text-xs leading-5 text-muted">{t('radio.backendAdvancedDesc')}</p>
+              {advancedRigConfigFields.length > 0 && (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {advancedRigConfigFields.map((field) => renderHamlibConfigField(field))}
+                </div>
+              )}
+              {multicastRigConfigFields.length > 0 && (
+                <>
+                  <p className="pt-2 text-xs font-medium text-foreground">{t('radio.multicastParamsTitle')}</p>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {multicastRigConfigFields.map((field) => renderHamlibConfigField(field))}
+                  </div>
+                </>
+              )}
+            </AdvancedItem>
+          )}
+
+          {usesHamlib && (
+            <AdvancedItem
+              title={t('radio.hamlibExecutionMode')}
+              summary={hamlibExecutionLabel}
+              modified={(config.hamlibExecutionMode ?? 'process') !== 'process'}
+            >
+              <Select
+                fullWidth
+                variant="secondary"
+                className="sm:max-w-xs"
+                isDisabled={isBusy}
+                value={config.hamlibExecutionMode ?? 'process'}
+                onChange={key => {
+                  if (key === 'process' || key === 'in-process') updateConfig({ hamlibExecutionMode: key });
+                }}
+                aria-label={t('radio.hamlibExecutionMode')}
+              >
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Description>{t('radio.hamlibExecutionModeDesc')}</Description>
+                <Select.Popover>
+                  <ListBox>
+                    <ListBox.Item id="process" textValue={t('radio.hamlibExecutionProcess')}>
+                      {t('radio.hamlibExecutionProcess')}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                    <ListBox.Item id="in-process" textValue={t('radio.hamlibExecutionInProcess')}>
+                      {t('radio.hamlibExecutionInProcess')}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+            </AdvancedItem>
+          )}
+        </SettingsSection>
       );
     };
 
@@ -927,1038 +1569,41 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       updateConfig(buildRadioTypeSelectionPatch(config, type));
     };
 
-    // 渲染配置内容
-    const renderConfigContent = () => {
-      switch (config.type) {
-        case 'network':
-          return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
-              <CardBody className="space-y-4 p-4">
-                {renderHamlibExecutionMode()}
-                <h4 className="font-semibold text-default-900">{t('radio.networkTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.networkDesc')}</p>
-                <Divider />
-                <div className="space-y-4">
-                  <Input
-                    label={t('radio.host')}
-                    placeholder="localhost"
-                    value={config.network?.host || ''}
-                    onChange={e => updateConfig({ network: { host: e.target.value, port: config.network?.port ?? 4532 } })}
-                  />
-                  <Input
-                    label={t('radio.port')}
-                    placeholder="4532"
-                    type="number"
-                    value={String(config.network?.port ?? '')}
-                    onChange={e => updateConfig({ network: { host: config.network?.host ?? 'localhost', port: Number(e.target.value) } })}
-                  />
-                  <Divider />
-                  {renderPttConfig()}
-                  <Divider />
-                  {renderCWKeyerPortConfig()}
-                  <Divider />
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      onPress={handleTestConnection}
-                      isLoading={isTestingConnection}
-                      isDisabled={!config.network?.host || !config.network?.port || isTestingPTT}
-                    >
-                      {isTestingConnection ? t('radio.testingConnection') : t('radio.testConnection')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="secondary"
-                      onPress={handleTestPTT}
-                      isLoading={isTestingPTT}
-                      isDisabled={!config.network?.host || !config.network?.port || config.pttMethod === 'vox' || isTestingConnection}
-                    >
-                      {config.pttMethod === 'vox' ? t('radio.voxNoTest') : isTestingPTT ? t('radio.testingPTT') : t('radio.testPTT')}
-                    </Button>
-                  </div>
-                  {testResult && (
-                    <Chip
-                      color={testResult.type === 'success' ? 'success' : 'danger'}
-                      variant="flat"
-                      className="w-full"
-                    >
-                      {testResult.message}
-                    </Chip>
-                  )}
-
-                <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
-                      ⏱️ {t('radio.txCompensation')}
-                    </h5>
-                    <p className="text-xs text-default-500">
-                      {t('radio.txCompensationNetworkDesc')}
-                    </p>
-
-                    <div className="flex items-center gap-3">
-                      <Input
-                        type="number"
-                        label={t('radio.compensationValue')}
-                        value={(config.transmitCompensationMs || 0).toString()}
-                        onChange={e => {
-                          const value = parseInt(e.target.value) || 0;
-                          updateConfig({ transmitCompensationMs: value });
-                        }}
-                        min="-1000"
-                        max="1000"
-                        endContent={<span className="text-small text-default-400">ms</span>}
-                        size="sm"
-                        className="w-40"
-                      />
-                    </div>
-
-                    <div className="flex gap-2 flex-wrap">
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="default"
-                        onClick={() => updateConfig({ transmitCompensationMs: 0 })}
-                        className="cursor-pointer hover:bg-default-200"
-                      >
-                        0ms
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        onClick={() => updateConfig({ transmitCompensationMs: 50 })}
-                        className="cursor-pointer hover:bg-primary-100"
-                      >
-                        50ms（{t('radio.wired')}）
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        onClick={() => updateConfig({ transmitCompensationMs: 100 })}
-                        className="cursor-pointer hover:bg-primary-100"
-                      >
-                        100ms（{t('radio.recommended')}）
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        onClick={() => updateConfig({ transmitCompensationMs: 200 })}
-                        className="cursor-pointer hover:bg-primary-100"
-                      >
-                        200ms（{t('radio.wireless')}）
-                      </Chip>
-                    </div>
-
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
-                      <p className="font-medium">💡 {t('radio.usageTips')}</p>
-                      <p>• {t('radio.tipWiredNetwork')}</p>
-                      <p>• {t('radio.tipWirelessNetwork')}</p>
-                      <p>• {t('radio.tipRemoteControl')}</p>
-                      <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
-                      <p>• {t('radio.tipAdjustByStats')}</p>
-                    </div>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          );
-        case 'serial':
-          return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
-              <CardBody className="space-y-4 p-4">
-                {renderHamlibExecutionMode()}
-                <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-default-900">{t('radio.serialTitle')}</h4>
-                  {usesSerialPortEndpoint && (
-                    <Tooltip content={t('radio.refreshPortsTooltip')} placement="left">
-                      <Button
-                        size="sm"
-                        variant="light"
-                        isIconOnly
-                        onPress={refreshPorts}
-                        isLoading={isRefreshingPorts}
-                      >
-                        {isRefreshingPorts ? '' : '↻'}
-                      </Button>
-                    </Tooltip>
-                  )}
-                </div>
-                <p className="text-sm text-default-600">
-                  {usesNetworkEndpoint
-                    ? t('radio.backendEndpointModeDesc')
-                    : usesDevicePathEndpoint
-                      ? t('radio.deviceEndpointModeDesc')
-                      : t('radio.serialDesc')}
-                </p>
-                <Divider />
-                <div className="space-y-4">
-                  <Autocomplete
-                    label={t('radio.rigModel')}
-                    placeholder={t('radio.rigModelPlaceholder')}
-                    selectedKey={config.serial?.rigModel ? String(config.serial.rigModel) : null}
-                    onSelectionChange={selectedKey => {
-                      if (selectedKey) {
-                        logger.debug('Radio model selected:', selectedKey);
-                        const nextRigModel = Number(selectedKey);
-                        const currentRigModel = config.serial?.rigModel;
-                        const rigPath = config.serial?.backendConfig?.rig_pathname ?? config.serial?.path ?? '';
-
-                        if (currentRigModel && currentRigModel !== nextRigModel) {
-                          pendingEndpointKindResetRef.current = {
-                            previousEndpointKind: endpointKind ?? null,
-                            rigModel: nextRigModel,
-                          };
-                        }
-
-                        updateConfig({
-                          serial: {
-                            path: rigPath,
-                            serialNumber: ports.find((port) => port.path === rigPath)?.serialNumber,
-                            rigModel: nextRigModel,
-                            serialConfig: config.serial?.serialConfig,
-                            backendConfig: rigPath ? { rig_pathname: rigPath } : {},
-                          }
-                        });
-                      }
-                    }}
-                    variant="flat"
-                    size="md"
-                    isVirtualized
-                    showScrollIndicators={false}
-                    defaultItems={rigs}
-                  >
-                    {(item: RigInfo) => (
-                      <AutocompleteItem 
-                        key={String(item.rigModel)}
-                        textValue={`${item.mfgName} ${item.modelName}`}
-                      >
-                        <div className="flex justify-between items-center">
-                          <span className="text-small">{item.mfgName} {item.modelName}</span>
-                          <span className="text-tiny text-default-400">ID: {item.rigModel}</span>
-                        </div>
-                      </AutocompleteItem>
-                    )}
-                  </Autocomplete>
-                  {!config.serial?.rigModel ? (
-                    <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
-                      {t('radio.selectRigModelBeforeEndpoint')}
-                    </div>
-                  ) : isLoadingRigConfigSchema && !rigConfigSchema ? (
-                    <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
-                      {t('radio.loadingRigConfigSchema')}
-                    </div>
-                  ) : usesNetworkEndpoint ? (
-                    <Input
-                      label={t('radio.backendEndpoint')}
-                      placeholder={t('radio.backendEndpointPlaceholder')}
-                      description={selectedRig ? t('radio.backendEndpointDesc', { model: `${selectedRig.mfgName} ${selectedRig.modelName}` }) : t('radio.backendEndpointDescGeneric')}
-                      value={effectiveRigPath}
-                      onChange={e => {
-                        const value = e.target.value;
-                        updateConfig({
-                          serial: {
-                            path: value,
-                            serialNumber: ports.find((port) => port.path === value)?.serialNumber,
-                            rigModel: config.serial?.rigModel ?? 0,
-                            serialConfig: config.serial?.serialConfig,
-                            backendConfig: {
-                              ...(config.serial?.backendConfig || {}),
-                              rig_pathname: value,
-                            },
-                          }
-                        });
-                      }}
-                      variant="flat"
-                      size="md"
-                    />
-                  ) : usesDevicePathEndpoint ? (
-                    <Input
-                      label={t('radio.deviceEndpoint')}
-                      placeholder={t('radio.deviceEndpointPlaceholder')}
-                      description={t('radio.deviceEndpointDesc')}
-                      value={effectiveRigPath}
-                      onChange={e => {
-                        const value = e.target.value;
-                        updateConfig({
-                          serial: {
-                            path: value,
-                            serialNumber: ports.find((port) => port.path === value)?.serialNumber,
-                            rigModel: config.serial?.rigModel ?? 0,
-                            serialConfig: config.serial?.serialConfig,
-                            backendConfig: {
-                              ...(config.serial?.backendConfig || {}),
-                              rig_pathname: value,
-                            },
-                          }
-                        });
-                      }}
-                      variant="flat"
-                      size="md"
-                    />
-                  ) : (
-                    <Autocomplete
-                      label={t('radio.serialPort')}
-                      placeholder={t('radio.serialPortPlaceholder')}
-                      description={t('radio.serialPortDesc')}
-                      allowsCustomValue
-                      inputValue={effectiveRigPath}
-                      selectedKey={effectiveRigPath || null}
-                      onInputChange={value => {
-                        updateConfig({
-                          serial: {
-                            path: value,
-                            serialNumber: ports.find((port) => port.path === value)?.serialNumber,
-                            rigModel: config.serial?.rigModel ?? 0,
-                            serialConfig: config.serial?.serialConfig,
-                            backendConfig: {
-                              ...(config.serial?.backendConfig || {}),
-                              rig_pathname: value,
-                            },
-                          }
-                        });
-                      }}
-                      onSelectionChange={selectedKey => {
-                        if (selectedKey !== null) {
-                          const selectedPath = String(selectedKey);
-                          const selectedPort = ports.find((port) => port.path === selectedPath);
-                          updateConfig({
-                            serial: {
-                              path: selectedPath,
-                              serialNumber: selectedPort?.serialNumber,
-                              rigModel: config.serial?.rigModel ?? 0,
-                              serialConfig: config.serial?.serialConfig,
-                              backendConfig: {
-                                ...(config.serial?.backendConfig || {}),
-                                rig_pathname: selectedPath,
-                              },
-                            }
-                          });
-                        }
-                      }}
-                      variant="flat"
-                      size="md"
-                      defaultItems={ports}
-                      defaultFilter={(textValue, inputValue) => (
-                        serialPortMatchesInput(
-                          ports.find((port) => port.path === textValue),
-                          textValue,
-                          inputValue
-                        )
-                      )}
-                      endContent={selectedSerialPortDisplay?.details ? (
-                        <span className="pointer-events-none hidden max-w-[min(42vw,32rem)] truncate whitespace-nowrap text-small text-default-400 md:inline">
-                          ({selectedSerialPortDisplay.details})
-                        </span>
-                      ) : undefined}
-                    >
-                      {(item: PortInfo) => {
-                        const display = formatSerialPortDisplay(item);
-                        return (
-                          <AutocompleteItem key={item.path} textValue={item.path}>
-                            <div className="flex flex-col gap-0.5 py-0.5">
-                              <span className="text-small truncate">{display.title}</span>
-                              {display.details && (
-                                <span className="text-tiny text-default-400 truncate">{display.details}</span>
-                              )}
-                            </div>
-                          </AutocompleteItem>
-                        );
-                      }}
-                    </Autocomplete>
-                  )}
-                  <Divider />
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      onPress={handleTestConnection}
-                      isLoading={isTestingConnection}
-                      isDisabled={!effectiveRigPath || !config.serial?.rigModel || isTestingPTT}
-                    >
-                      {isTestingConnection ? t('radio.testingConnection') : t('radio.testConnection')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="secondary"
-                      onPress={handleTestPTT}
-                      isLoading={isTestingPTT}
-                      isDisabled={!effectiveRigPath || !config.serial?.rigModel || config.pttMethod === 'vox' || isTestingConnection}
-                    >
-                      {config.pttMethod === 'vox' ? t('radio.voxNoTest') : isTestingPTT ? t('radio.testingPTT') : t('radio.testPTT')}
-                    </Button>
-                  </div>
-                  {testResult && (
-                    <Chip
-                      color={testResult.type === 'success' ? 'success' : 'danger'}
-                      variant="flat"
-                      className="w-full"
-                    >
-                      {testResult.message}
-                    </Chip>
-                  )}
-
-                  <Divider />
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h5 className="font-medium text-default-700">{t('radio.hamlibBackendConfigTitle')}</h5>
-                        <p className="text-xs text-default-500">{t('radio.hamlibBackendConfigDesc')}</p>
-                      </div>
-                      {isLoadingRigConfigSchema && (
-                        <Chip size="sm" variant="flat" color="primary">
-                          {t('radio.loadingRigConfigSchema')}
-                        </Chip>
-                      )}
-                    </div>
-
-                    {!config.serial?.rigModel ? (
-                      <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
-                        {t('radio.selectRigModelFirst')}
-                      </div>
-                    ) : visibleRigConfigFields.length === 0 ? (
-                      <div className="text-xs text-default-400 bg-default-50 p-3 rounded-lg">
-                        {t('radio.noRigConfigSchema')}
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        {connectionRigConfigFields.length > 0 && (
-                          <div className="space-y-3">
-                            <div>
-                              <h6 className="text-sm font-medium text-default-700">{t('radio.connectionParamsTitle')}</h6>
-                              <p className="text-xs text-default-500">{t('radio.connectionParamsDesc')}</p>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                              {connectionRigConfigFields.map((field) => renderHamlibConfigField(field))}
-                            </div>
-                          </div>
-                        )}
-
-                        {(advancedRigConfigFields.length > 0 || multicastRigConfigFields.length > 0) && (
-                          <div className="space-y-1">
-                            {advancedRigConfigFields.length > 0 && (
-                              <Accordion variant="light" className="px-0">
-                                <AccordionItem
-                                  key="advanced"
-                                  aria-label={t('radio.backendAdvancedTitle')}
-                                  className="px-0"
-                                  title={(
-                                    <div className="flex items-center justify-between gap-3">
-                                      <div>
-                                        <h6 className="text-sm font-medium text-default-700">{t('radio.backendAdvancedTitle')}</h6>
-                                        <p className="text-xs text-default-500">{t('radio.backendAdvancedDesc')}</p>
-                                      </div>
-                                      <Chip size="sm" variant="flat">
-                                        {advancedRigConfigFields.length}
-                                      </Chip>
-                                    </div>
-                                  )}
-                                >
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                                    {advancedRigConfigFields.map((field) => renderHamlibConfigField(field))}
-                                  </div>
-                                </AccordionItem>
-                              </Accordion>
-                            )}
-
-                            {multicastRigConfigFields.length > 0 && (
-                              <Accordion variant="light" className="px-0">
-                                <AccordionItem
-                                  key="multicast"
-                                  aria-label={t('radio.multicastParamsTitle')}
-                                  className="px-0"
-                                  title={(
-                                    <div className="flex items-center justify-between gap-3">
-                                      <div>
-                                        <h6 className="text-sm font-medium text-default-700">{t('radio.multicastParamsTitle')}</h6>
-                                        <p className="text-xs text-default-500">{t('radio.multicastParamsDesc')}</p>
-                                      </div>
-                                      <Chip size="sm" variant="flat">
-                                        {multicastRigConfigFields.length}
-                                      </Chip>
-                                    </div>
-                                  )}
-                                >
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                                    {multicastRigConfigFields.map((field) => renderHamlibConfigField(field))}
-                                  </div>
-                                </AccordionItem>
-                              </Accordion>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <Divider />
-                  {renderPttConfig()}
-                  <Divider />
-                  {renderCWKeyerPortConfig()}
-
-                  <Divider />
-
-                  <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
-                      ⏱️ {t('radio.txCompensation')}
-                    </h5>
-                    <p className="text-xs text-default-500">
-                      {t('radio.txCompensationSerialDesc')}
-                    </p>
-
-                    <div className="flex items-center gap-3">
-                      <Input
-                        type="number"
-                        label={t('radio.compensationValue')}
-                        value={(config.transmitCompensationMs || 0).toString()}
-                        onChange={e => {
-                          const value = parseInt(e.target.value) || 0;
-                          updateConfig({ transmitCompensationMs: value });
-                        }}
-                        min="-1000"
-                        max="1000"
-                        endContent={<span className="text-small text-default-400">ms</span>}
-                        size="sm"
-                        className="w-40"
-                      />
-                    </div>
-
-                    <div className="flex gap-2 flex-wrap">
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="default"
-                        onClick={() => updateConfig({ transmitCompensationMs: 0 })}
-                        className="cursor-pointer hover:bg-default-200"
-                      >
-                        0ms
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="success"
-                        onClick={() => updateConfig({ transmitCompensationMs: 10 })}
-                        className="cursor-pointer hover:bg-success-100"
-                      >
-                        10ms（{t('radio.fast')}）
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="success"
-                        onClick={() => updateConfig({ transmitCompensationMs: 20 })}
-                        className="cursor-pointer hover:bg-success-100"
-                      >
-                        20ms（{t('radio.recommended')}）
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="success"
-                        onClick={() => updateConfig({ transmitCompensationMs: 50 })}
-                        className="cursor-pointer hover:bg-success-100"
-                      >
-                        50ms（{t('radio.legacy')}）
-                      </Chip>
-                    </div>
-
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
-                      <p className="font-medium">💡 {t('radio.usageTips')}</p>
-                      <p>• {t('radio.tipModernSerialRadio')}</p>
-                      <p>• {t('radio.tipOldSerialRadio')}</p>
-                      <p>• {t('radio.tipUsbSerial')}</p>
-                      <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
-                      <p>• {t('radio.tipAdjustByStats')}</p>
-                    </div>
-                  </div>
-
-                  <Divider />
-
-                  <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
-                      📈 {t('radio.spectrumSpeed')}
-                    </h5>
-                    <p className="text-xs text-default-500">
-                      {t('radio.spectrumSpeedDesc')}
-                    </p>
-
-                    <div className="flex items-center gap-3">
-                      <Input
-                        type="number"
-                        label={t('radio.spectrumSpeedValue')}
-                        value={config.spectrum?.speed?.toString() ?? ''}
-                        onChange={e => {
-                          const rawValue = e.target.value.trim();
-                          if (rawValue === '') {
-                            updateSpectrumConfig(undefined);
-                            return;
-                          }
-
-                          const value = Number.parseInt(rawValue, 10);
-                          updateSpectrumConfig(Number.isFinite(value) ? value : undefined);
-                        }}
-                        min="0"
-                        max="255"
-                        placeholder={t('radio.spectrumSpeedPlaceholder')}
-                        size="sm"
-                        className="w-40"
-                      />
-                    </div>
-
-                    <div className="flex gap-2 flex-wrap">
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="default"
-                        onClick={() => updateSpectrumConfig(undefined)}
-                        className="cursor-pointer hover:bg-default-200"
-                      >
-                        {t('radio.spectrumSpeedUseDefault')}
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="success"
-                        onClick={() => updateSpectrumConfig(5)}
-                        className="cursor-pointer hover:bg-success-100"
-                      >
-                        5
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        onClick={() => updateSpectrumConfig(10)}
-                        className="cursor-pointer hover:bg-primary-100"
-                      >
-                        10（{t('radio.recommended')}）
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="warning"
-                        onClick={() => updateSpectrumConfig(20)}
-                        className="cursor-pointer hover:bg-warning-100"
-                      >
-                        20
-                      </Chip>
-                    </div>
-
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
-                      <p>{t('radio.spectrumSpeedDefaultDesc', { value: 10 })}</p>
-                      <p>{t('radio.spectrumSpeedSupportDesc')}</p>
-                      <p>{t('radio.spectrumSpeedHotUpdateDesc')}</p>
-                    </div>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          );
-        case 'tci':
-          return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
-              <CardBody className="space-y-4 p-4">
-                <h4 className="font-semibold text-default-900">{t('radio.tciTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.tciDesc')}</p>
-                <Divider />
-                <div className="space-y-4">
-                  <Input
-                    label={t('radio.host')}
-                    placeholder="127.0.0.1"
-                    value={config.tci?.host || ''}
-                    onChange={e => updateTciConfig({ host: e.target.value })}
-                  />
-                  <Input
-                    label={t('radio.port')}
-                    placeholder="40001"
-                    type="number"
-                    value={String(config.tci?.port ?? '')}
-                    onChange={e => updateTciConfig({ port: Number(e.target.value) })}
-                  />
-                  <Select
-                    label={t('radio.tciDialect')}
-                    selectedKeys={[config.tci?.dialect === 'expertsdr-1.9-2.0'
-                      ? 'expertsdr3-1.9-2.0'
-                      : config.tci?.dialect ?? 'auto']}
-                    onSelectionChange={keys => {
-                      const dialect = String(Array.from(keys)[0] ?? 'auto') as NonNullable<HamlibConfig['tci']>['dialect'];
-                      updateTciConfig({ dialect });
-                    }}
-                    variant="flat"
-                  >
-                    {[
-                      ['auto', 'Auto'],
-                      ['expertsdr-1.4', 'ExpertSDR / TCI 1.4'],
-                      ['expertsdr-1.5-1.8', 'ExpertSDR / TCI 1.5-1.8'],
-                      ['expertsdr3-1.9-2.0', 'ExpertSDR3 / TCI 1.9-2.0'],
-                      ['aethersdr-1.5', 'AetherSDR'],
-                      ['thetis-2.0', 'Thetis'],
-                      ['generic-observed', 'Generic observed'],
-                    ].map(([key, label]) => <SelectItem key={key} textValue={label}>{label}</SelectItem>)}
-                  </Select>
-                  <Input
-                    label={t('radio.tciUrl')}
-                    placeholder="ws://127.0.0.1:50001/"
-                    value={config.tci?.url ?? ''}
-                    onChange={e => updateTciConfig({ url: e.target.value.trim() || undefined })}
-                  />
-                  <div className="flex items-start justify-between gap-4 rounded-lg bg-default-50 p-3">
-                    <div>
-                      <p className="text-sm font-medium text-default-700">{t('radio.tciAutoDiscoverPorts')}</p>
-                      <p className="text-xs text-default-500">{t('radio.tciAutoDiscoverPortsDesc')}</p>
-                    </div>
-                    <Switch
-                      size="sm"
-                      isSelected={config.tci?.autoDiscoverPorts ?? true}
-                      onValueChange={autoDiscoverPorts => updateTciConfig({ autoDiscoverPorts })}
-                      isDisabled={Boolean(config.tci?.url)}
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <Input
-                      label={t('radio.tciReceiver')}
-                      type="number"
-                      min="0"
-                      value={String(config.tci?.receiver ?? 0)}
-                      onChange={e => updateTciConfig({ receiver: Number(e.target.value) })}
-                    />
-                    <Input
-                      label={t('radio.tciTrx')}
-                      type="number"
-                      min="0"
-                      value={String(config.tci?.trx ?? 0)}
-                      onChange={e => updateTciConfig({ trx: Number(e.target.value) })}
-                    />
-                    <Input
-                      label={t('radio.tciVfo')}
-                      type="number"
-                      min="0"
-                      value={String(config.tci?.vfo ?? 0)}
-                      onChange={e => updateTciConfig({ vfo: Number(e.target.value) })}
-                    />
-                  </div>
-                  <div className="flex items-start justify-between gap-4 rounded-lg bg-default-50 p-3">
-                    <div>
-                      <p className="text-sm font-medium text-default-700">{t('radio.tciAudioEnabled')}</p>
-                      <p className="text-xs text-default-500">{t('radio.tciAudioEnabledDesc')}</p>
-                    </div>
-                    <Switch
-                      size="sm"
-                      isSelected={config.tci?.audioEnabled ?? true}
-                      onValueChange={audioEnabled => updateTciConfig({ audioEnabled })}
-                    />
-                  </div>
-                  <Select
-                    label={t('radio.tciAudioSampleRate')}
-                    selectedKeys={[String(config.tci?.audioSampleRate ?? 12000)]}
-                    onSelectionChange={keys => {
-                      const value = Number(Array.from(keys)[0] ?? 12000);
-                      updateTciConfig({ audioSampleRate: value });
-                    }}
-                    variant="flat"
-                  >
-                    {[8000, 12000, 24000, 48000].map(rate => (
-                      <SelectItem key={String(rate)} textValue={`${rate} Hz`}>{rate.toLocaleString()} Hz</SelectItem>
-                    ))}
-                  </Select>
-                  <Divider />
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      onPress={handleTestConnection}
-                      isLoading={isTestingConnection}
-                      isDisabled={!config.tci?.host || !config.tci?.port || isTestingPTT}
-                    >
-                      {isTestingConnection ? t('radio.testingConnection') : t('radio.testConnection')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="secondary"
-                      onPress={handleTestPTT}
-                      isLoading={isTestingPTT}
-                      isDisabled={!config.tci?.host || !config.tci?.port || isTestingConnection}
-                    >
-                      {isTestingPTT ? t('radio.testingPTT') : t('radio.testPTT')}
-                    </Button>
-                  </div>
-                  {testResult && (
-                    <Chip
-                      color={testResult.type === 'success' ? 'success' : 'danger'}
-                      variant="flat"
-                      className="w-full"
-                    >
-                      {testResult.message}
-                    </Chip>
-                  )}
-                  <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
-                    <p className="font-medium">💡 {t('radio.usageTips')}</p>
-                    <p>• {t('radio.tipTci')}</p>
-                    <p>• {t('radio.tipTciAudio')}</p>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          );
-        case 'icom-wlan':
-          return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
-              <CardBody className="space-y-4 p-4">
-                <h4 className="font-semibold text-default-900">{t('radio.icomWlanTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.icomWlanDesc')}</p>
-                <Divider />
-                <div className="space-y-4">
-                  <Input
-                    label={t('radio.ipAddress')}
-                    placeholder="192.168.1.100"
-                    value={config.icomWlan?.ip || ''}
-                    onChange={e => updateConfig({ icomWlan: { ip: e.target.value, port: config.icomWlan?.port ?? 50001, dataMode: config.icomWlan?.dataMode ?? false, userName: config.icomWlan?.userName, password: config.icomWlan?.password } })}
-                  />
-                  <Input
-                    label={t('radio.port')}
-                    placeholder="50001"
-                    type="number"
-                    value={String(config.icomWlan?.port ?? '')}
-                    onChange={e => updateConfig({ icomWlan: { ip: config.icomWlan?.ip ?? '', port: Number(e.target.value), dataMode: config.icomWlan?.dataMode ?? false, userName: config.icomWlan?.userName, password: config.icomWlan?.password } })}
-                  />
-                  <Input
-                    label={t('radio.username')}
-                    placeholder="admin"
-                    value={config.icomWlan?.userName || ''}
-                    onChange={e => updateConfig({ icomWlan: { ip: config.icomWlan?.ip ?? '', port: config.icomWlan?.port ?? 50001, dataMode: config.icomWlan?.dataMode ?? false, userName: e.target.value, password: config.icomWlan?.password } })}
-                  />
-                  <Input
-                    label={t('radio.password')}
-                    placeholder={t('radio.password')}
-                    type="password"
-                    value={config.icomWlan?.password || ''}
-                    onChange={e => updateConfig({ icomWlan: { ip: config.icomWlan?.ip ?? '', port: config.icomWlan?.port ?? 50001, dataMode: config.icomWlan?.dataMode ?? false, userName: config.icomWlan?.userName, password: e.target.value } })}
-                  />
-                  <Divider />
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      onPress={handleTestConnection}
-                      isLoading={isTestingConnection}
-                      isDisabled={!config.icomWlan?.ip || !config.icomWlan?.port || !config.icomWlan?.userName || !config.icomWlan?.password || isTestingPTT}
-                    >
-                      {isTestingConnection ? t('radio.testingConnection') : t('radio.testConnection')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="secondary"
-                      onPress={handleTestPTT}
-                      isLoading={isTestingPTT}
-                      isDisabled={!config.icomWlan?.ip || !config.icomWlan?.port || isTestingConnection}
-                    >
-                      {isTestingPTT ? t('radio.testingPTT') : t('radio.testPTT')}
-                    </Button>
-                  </div>
-                  {testResult && (
-                    <Chip
-                      color={testResult.type === 'success' ? 'success' : 'danger'}
-                      variant="flat"
-                      className="w-full"
-                    >
-                      {testResult.message}
-                    </Chip>
-                  )}
-
-                  <Divider />
-
-                  <div className="space-y-3">
-                    <h5 className="text-sm font-medium text-default-700">
-                      ⏱️ {t('radio.txCompensation')}
-                    </h5>
-                    <p className="text-xs text-default-500">
-                      {t('radio.txCompensationNetworkDesc')}
-                    </p>
-
-                    <div className="flex items-center gap-3">
-                      <Input
-                        type="number"
-                        label={t('radio.compensationValue')}
-                        value={(config.transmitCompensationMs || 0).toString()}
-                        onChange={e => {
-                          const value = parseInt(e.target.value) || 0;
-                          updateConfig({ transmitCompensationMs: value });
-                        }}
-                        min="-1000"
-                        max="1000"
-                        endContent={<span className="text-small text-default-400">ms</span>}
-                        size="sm"
-                        className="w-40"
-                      />
-                    </div>
-
-                    <div className="flex gap-2 flex-wrap">
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="default"
-                        onClick={() => updateConfig({ transmitCompensationMs: 0 })}
-                        className="cursor-pointer hover:bg-default-200"
-                      >
-                        0ms
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        onClick={() => updateConfig({ transmitCompensationMs: 50 })}
-                        className="cursor-pointer hover:bg-primary-100"
-                      >
-                        50ms（{t('radio.wired')}）
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        onClick={() => updateConfig({ transmitCompensationMs: 100 })}
-                        className="cursor-pointer hover:bg-primary-100"
-                      >
-                        100ms（{t('radio.recommended')}）
-                      </Chip>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        onClick={() => updateConfig({ transmitCompensationMs: 200 })}
-                        className="cursor-pointer hover:bg-primary-100"
-                      >
-                        200ms（{t('radio.wireless')}）
-                      </Chip>
-                    </div>
-
-                    <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
-                      <p className="font-medium">💡 {t('radio.usageTips')}</p>
-                      <p>• {t('radio.tipIcomWlan')}</p>
-                      <p>• {t('radio.tipLocalNetwork')}</p>
-                      <p>• {t('radio.tipRemoteNetwork')}</p>
-                      <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
-                      <p>• {t('radio.tipIcomAudio')}</p>
-                    </div>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          );
-        case 'none':
-        default:
-          return (
-            <Card shadow="none" radius="lg" classNames={{ base: "border border-divider bg-content1" }}>
-              <CardBody className="space-y-4 p-4">
-                <h4 className="font-semibold text-default-900">{t('radio.noneTitle')}</h4>
-                <p className="text-sm text-default-600">{t('radio.noneDesc')}</p>
-
-                <Divider />
-                {renderPttConfig()}
-
-                <Divider />
-                {renderCWKeyerPortConfig()}
-
-                <Divider />
-
-                <div className="space-y-3">
-                  <h5 className="text-sm font-medium text-default-700">
-                    ⏱️ {t('radio.txCompensation')}
-                  </h5>
-                  <p className="text-xs text-default-500">
-                    {t('radio.txCompensationNoneDesc')}
-                  </p>
-
-                  <div className="flex items-center gap-3">
-                    <Input
-                      type="number"
-                      label={t('radio.compensationValue')}
-                      value={(config.transmitCompensationMs || 0).toString()}
-                      onChange={e => {
-                        const value = parseInt(e.target.value) || 0;
-                        updateConfig({ transmitCompensationMs: value });
-                      }}
-                      min="-1000"
-                      max="1000"
-                      endContent={<span className="text-small text-default-400">ms</span>}
-                      size="sm"
-                      className="w-40"
-                    />
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="default"
-                      onPress={() => updateConfig({ transmitCompensationMs: 0 })}
-                    >
-                      {t('radio.resetToZero')}
-                    </Button>
-                  </div>
-
-                  <div className="text-xs text-default-400 space-y-1 bg-default-50 p-3 rounded-lg">
-                    <p className="font-medium">💡 {t('radio.usageTips')}</p>
-                    <p>• {t('radio.tipNoneMode')}</p>
-                    <p className="text-danger-600 font-semibold">⚠️ {t('radio.tipLargeWarning')}</p>
-                    <p>• {t('radio.tipAdjustByStats')}</p>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          );
-      }
-    };
-
+    // Order follows the task: connect, then transmit, then sound, then check, then fine-tune.
     return (
-      <div className="space-y-6">
-        {/* 页面标题和描述 */}
-        <div>
-          <h3 className="text-xl font-bold text-default-900 mb-2">{t('radio.pageTitle')}</h3>
-          <p className="text-default-600">
-            {t('radio.pageDescription')}
-          </p>
-        </div>
-
-        {/* 模式选择 */}
-        <div className="inline-block max-w-full overflow-x-auto align-top sm:max-w-none sm:overflow-visible">
-          <Tabs
-            selectedKey={config.type}
-            onSelectionChange={(key) => selectRadioType(key as HamlibConfig['type'])}
-            size="lg"
-            classNames={{
-              tabList: 'w-auto flex-nowrap',
-              tab: 'w-auto min-w-max flex-none whitespace-nowrap',
-            }}
-          >
-            <Tab key="none" title={`📻 ${t('radio.modeNone')}`} />
-            <Tab key="serial" title={`🔌 ${t('radio.modeSerial')}`} />
-            <Tab key="network" title={`🌐 ${t('radio.modeNetwork')}`} />
-            <Tab key="icom-wlan" title={`📡 ${t('radio.modeIcomWlan')}`} />
-            <Tab key="tci" title={`🛰️ ${t('radio.modeTci')}`} />
-          </Tabs>
-        </div>
-
-        {/* 配置内容 */}
-        <div>
-          {renderConfigContent()}
-        </div>
-
-        {renderDigitalModeRadioModePreference()}
-
-        {config.type !== 'none' && renderFakeFrequencyToggle()}
-
-        {/* 状态提示 */}
-        <div className="flex justify-end">
-          <div className="text-sm text-default-500">
-            {hasUnsavedChanges() && t('unsavedChanges')}
+      <div className="flex flex-col gap-6">
+        {!embedded && (
+          <div>
+            <h3 className="mb-2 text-xl font-bold text-foreground">{t('radio.pageTitle')}</h3>
+            <p className="text-muted">{t('radio.pageDescription')}</p>
           </div>
-        </div>
+        )}
+
+        <SettingsSection title={t('radio.connectionSection')}>
+          <SettingsBlock>
+            {typeLocked
+              ? <ConnectionTypeSummary value={config.type} />
+              : <ConnectionTypePicker value={config.type} onChange={selectRadioType} />}
+          </SettingsBlock>
+          {renderRequiredFields()}
+          {renderHamlibConnectionParams()}
+          {renderTciOptions()}
+        </SettingsSection>
+
+        {usesPtt && (
+          <SettingsSection
+            title={t('radio.transmitSection')}
+            description={config.type === 'none' ? t('radio.noneDesc') : undefined}
+          >
+            {renderPttConfig()}
+          </SettingsSection>
+        )}
+
+        {afterTransmit}
+
+        {renderCheck()}
+
+        {renderAdvanced()}
       </div>
     );
   }

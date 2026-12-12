@@ -7,7 +7,12 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(), health: vi.fn(), preview: vi.fn(),
 }));
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+// A stable `t`, like the real hook: a new function on every render would re-create
+// `refresh` and keep the list in its loading state forever.
+vi.mock('react-i18next', () => {
+  const t = (key: string) => key;
+  return { useTranslation: () => ({ t }) };
+});
 vi.mock('@tx5dr/core', () => ({ api: {
   getIncompleteQsoCandidates: mocks.list,
   getIncompleteQsoHealth: mocks.health,

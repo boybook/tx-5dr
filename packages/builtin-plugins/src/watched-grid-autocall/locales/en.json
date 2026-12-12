@@ -22,5 +22,10 @@
   "workedGridSkipEnabledDesc": "When enabled, 4-character grids already present in the current logbook are skipped.",
   "removeExactMatchAfterQSO": "Remove exact grid after QSO",
   "removeExactMatchAfterQSODesc": "When enabled, an exact grid entry is removed from the watch list after a completed QSO.",
-  "gridWatchListInvalidRegexSyntax": "Regex syntax cannot be parsed on line {{line}}. Check brackets, escaping, or quantifiers."
+  "gridWatchListInvalidRegexSyntax": "Regex syntax cannot be parsed on line {{line}}. Check brackets, escaping, or quantifiers.",
+  "intro.scene": "Chase particular grids, DXpeditions or activity areas: when a station from one of these grids is decoded, it is called automatically. Usually a 4-character grid such as PM95 is enough.",
+  "intro.limits": "Works only while the operator is fully idle and never interrupts a contact. Grids already worked in the current logbook are skipped by default.",
+  "intro.steps": "Enable the plugin.\nPut one grid per line in the watched grid list.\nStay idle; it starts calling on a match, and you can pause it at any time.",
+  "intro.relations": "When several auto-call plugins match in the same slot, the order shown under \"Who is called first\" decides.\nHas no effect while the operator uses a target-queue workflow such as Assisted Queue.\nWith \"Auto-call Idle Frequency\" on, it moves to a quieter audio frequency before calling.",
+  "intro.pendingHint": "Enabled, but the watched grid list is empty, so it will not call anyone yet."
 }

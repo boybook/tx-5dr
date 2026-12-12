@@ -1,8 +1,7 @@
 import { ServerMessageKey } from '@tx5dr/contracts';
 import i18n from '../i18n/index';
 import { consumeLocallyLoggedQso, resetLocallyLoggedQsosForTests } from './localQsoLog';
-
-type ToastColor = 'default' | 'foreground' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger';
+import type { ToastColor } from './toast';
 
 export interface ServerTextToastMessage {
   title: string;

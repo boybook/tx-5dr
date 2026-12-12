@@ -7,6 +7,7 @@ import {
   clampCollapsedSpectrumFrequency,
   getCollapsedSpectrumPosition,
   getRadioSdrDragFrequencyStepHz,
+  getSpectrumHistoryLimits,
   isSpectrumEngineNotStarted,
   normalizeRadioSdrCenterViewMode,
   normalizeRadioSdrRangeSettings,
@@ -23,6 +24,20 @@ import {
   SPECTRUM_RECOVERY_IDLE_STATE,
   shouldPauseSpectrumNoFrameRecovery,
 } from './SpectrumDisplay';
+
+describe('waterfall history capacity', () => {
+  it('covers the tallest inline view even when initially mounted on mobile', () => {
+    const limits = getSpectrumHistoryLimits('waterfall', 80);
+    expect(limits).toEqual({ audio: 192, 'radio-sdr': 192, 'openwebrx-sdr': 40 });
+    expect(getSpectrumHistoryLimits('waterfall', 128)).toEqual(limits);
+  });
+
+  it('keeps the full history for a resizable spectrum window', () => {
+    expect(getSpectrumHistoryLimits('trace-waterfall', 128)).toEqual({
+      audio: 1024, 'radio-sdr': 1024, 'openwebrx-sdr': 40,
+    });
+  });
+});
 
 describe('spectrum recovery state helpers', () => {
   it('resets a wide viewport only after a normal frequency switch gets a new native range', () => {

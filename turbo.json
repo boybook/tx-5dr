@@ -39,6 +39,12 @@
         "dist/**"
       ]
     },
+    "@tx5dr/tauri-app#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
     "dev": {
       "cache": false,
       "persistent": true,

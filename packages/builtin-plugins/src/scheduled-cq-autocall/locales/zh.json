@@ -22,5 +22,10 @@
   "scheduledCqIntervalEnabled": "启用全波段固定间隔起呼",
   "scheduledCqIntervalEnabledDesc": "开启后会按固定间隔自动启动 CQ，可与上面的全波段固定时间任务同时使用。",
   "scheduledCqIntervalMinutes": "起呼间隔分钟",
-  "scheduledCqIntervalMinutesDesc": "每隔多少分钟尝试启动一次 CQ。启用后会先等待一个完整间隔。"
+  "scheduledCqIntervalMinutesDesc": "每隔多少分钟尝试启动一次 CQ。启用后会先等待一个完整间隔。",
+  "intro.scene": "每天固定时段呼 CQ，或挂机时每隔一段时间呼一轮：到点后自动开始当前操作员自己的 CQ。",
+  "intro.limits": "只有操作员完全空闲时才会开始 CQ，不会打断正在进行的通联；时间使用本机本地时间。",
+  "intro.steps": "开启插件。\n打开“启用定时 CQ”。\n添加固定时间任务，或打开固定间隔起呼并设置间隔分钟数；也可以按波段分别设置。",
+  "intro.relations": "CQ 开始后由当前通联机制接手，例如标准通联的“完成 QSO 后继续 CQ”。\n可以与守候类插件同时开启：空闲时守候，到点时呼 CQ。",
+  "intro.pendingHint": "已开启，但“启用定时 CQ”还没打开，目前不会开始 CQ。"
 }

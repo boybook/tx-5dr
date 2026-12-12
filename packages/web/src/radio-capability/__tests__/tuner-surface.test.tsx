@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   status: null as unknown as TuneToneStatus,
 }));
 
-vi.mock('@heroui/toast', () => ({ addToast: mocks.addToast }));
+vi.mock('../../utils/toast', () => ({ addToast: mocks.addToast }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../store/authStore', () => ({ useCan: () => true }));
 vi.mock('../../store/radioStore', () => ({

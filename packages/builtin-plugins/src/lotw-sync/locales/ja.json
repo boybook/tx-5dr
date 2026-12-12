@@ -1,4 +1,8 @@
 {
   "pluginName": "LoTWログ同期",
-  "pluginDescription": "QSO記録をARRL Logbook of The Worldと同期する"
+  "pluginDescription": "QSO記録をARRL Logbook of The Worldと同期する",
+  "intro.scene": "DXCC や WAS などのアワード申請に LoTW のコンファームが必要な場合に。交信を ARRL Logbook of The World にアップロードし、コンファームをダウンロードします。",
+  "intro.limits": "同期設定でコールサインごとに「交信後に自動アップロード」をオンにするまで、自動ではアップロードしません。",
+  "intro.steps": "「同期を設定」を押し、コールサインの LoTW 証明書をインポートします。\n交信をアップロードするか、コンファームをダウンロードします。\n必要なら「交信後に自動アップロード」をオンにします。",
+  "intro.relations": "同期設定はコールサイン（ログブック）ごとに保存され、ほかのオペレーター設定とは別です。"
 }

@@ -53,7 +53,7 @@
   cursor: pointer;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--tx5dr-primary); color: #fff; }
+.btn-primary { background: var(--tx5dr-primary); color: var(--tx5dr-primary-foreground); }
 .btn-secondary { background: var(--tx5dr-bg-hover); color: var(--tx5dr-text); }
 .btn-row {
   display: flex;

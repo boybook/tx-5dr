@@ -25,5 +25,10 @@
   "rotationFrequenciesMhz": "Rotation Frequencies MHz",
   "rotationFrequenciesMhzDesc": "One frequency per line, in MHz, for example 14.074.",
   "rotationIntervalMinutes": "Rotation Interval Minutes",
-  "rotationIntervalMinutesDesc": "How many minutes to wait before switching to the next frequency."
+  "rotationIntervalMinutesDesc": "How many minutes to wait before switching to the next frequency.",
+  "intro.scene": "Change bands with propagation on an unattended or remote station: the whole radio's RF frequency follows a schedule or a rotation list.",
+  "intro.limits": "It changes the frequency of the whole radio, which affects every operator on this station. Times use this computer's local time.",
+  "intro.steps": "Enable the plugin.\nTurn on \"Enable automatic switching\" and choose schedule or rotation.\nEnter time windows and frequencies (MHz), or rotation frequencies and an interval; turn on auto-tune after switching if needed.",
+  "intro.relations": "Its settings are set by an administrator.\nAfter a switch, watch and auto-call plugins carry on on the new frequency.",
+  "intro.pendingHint": "Enabled, but \"Enable automatic switching\" is off, so it will not change frequency yet."
 }

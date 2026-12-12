@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Popover, PopoverTrigger, PopoverContent, Button } from '@heroui/react';
+import { Popover, Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -780,6 +780,10 @@ export function calculateSpectrumAxisTransitionDuration(fromAxis: SpectrumAxis, 
 }
 
 type MutableRef<T> = { current: T };
+/** Props shared by a marker rendered as a plain div or as a Popover.Trigger. */
+type WaterfallMarkerProps = React.HTMLAttributes<HTMLDivElement> & {
+  'data-waterfall-marker-interactive': 'true';
+};
 
 export interface WaterfallTextureMemoryRefs {
   scratchRowRef: MutableRef<Uint8Array | null>;
@@ -1008,7 +1012,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   const textureRef = useRef<WebGLTexture | null>(null);
   const transitionTextureRef = useRef<WebGLTexture | null>(null);
   const supplementTextureRef = useRef<WebGLTexture | null>(null);
-  const animationRef = useRef<number>();
+  const animationRef = useRef<number | undefined>(undefined);
   const renderRequestRef = useRef<number | undefined>(undefined);
   const renderDirtyRef = useRef(false);
   const [webglSupported, setWebglSupported] = React.useState(true);
@@ -1200,8 +1204,8 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
   const transitionAxisLocationRef = useRef<WebGLUniformLocation | null>(null);
   const transitionHeadRowLocationRef = useRef<WebGLUniformLocation | null>(null);
   const transitionTextureHeightLocationRef = useRef<WebGLUniformLocation | null>(null);
-  const verticalScrollAnimRef = useRef<number>();
-  const axisTransitionAnimRef = useRef<number>();
+  const verticalScrollAnimRef = useRef<number | undefined>(undefined);
+  const axisTransitionAnimRef = useRef<number | undefined>(undefined);
   const lastAnimatedFrameTokenRef = useRef<string | number | null>(null);
   const currentAxisRef = useRef<SpectrumAxis | null>(null);
   // Axis represented by the bytes currently resident in the primary texture.
@@ -4897,7 +4901,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                     style={{ left: `${markerPosition}%` }}
                   >
                     <div className={`h-full w-px ${primary ? 'bg-amber-300/90' : 'bg-sky-300/80'}`} />
-                    <div className={`absolute top-1 left-1 whitespace-nowrap rounded bg-black/60 px-1 text-[9px] font-semibold select-none ${primary ? 'text-amber-200' : 'text-sky-200'}`}>
+                    <div className={`absolute top-1 left-1 whitespace-nowrap rounded-sm bg-black/60 px-1 text-[9px] font-semibold select-none ${primary ? 'text-amber-200' : 'text-sky-200'}`}>
                       {marker.label}
                     </div>
                   </div>
@@ -4937,7 +4941,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                 onPointerDown={canDragCenter ? (event) => handleFrequencyBandOverlayPointerDown(event, overlay, 'center') : undefined}
               >
                 <div className={`mx-auto h-full w-px bg-cyan-100 transition-opacity ${isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
-                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-sm select-none">
+                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-xs select-none">
                   {label}
                 </div>
               </div>
@@ -5017,7 +5021,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               >
                 <div className={`w-0.5 h-full ${lineClassName}`} />
                 {overlay.label && (
-                  <div className={`absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded select-none ${labelClassName}`}>
+                  <div className={`absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm select-none ${labelClassName}`}>
                     {overlay.label}
                   </div>
                 )}
@@ -5038,60 +5042,61 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
 
           const isInteractive = Boolean(marker.clickable && onPresetMarkerClick);
           const isHovered = hoveredPresetMarkerId === marker.id;
-          const markerElement = (
-            <div
-              key={`preset-${marker.id}`}
-              className={`absolute top-0 h-full pointer-events-auto touch-none transition-opacity ${
-                isInteractive ? 'cursor-pointer hover:opacity-80' : 'cursor-default'
-              }`}
-              style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
-              data-waterfall-marker-interactive="true"
-              onClick={isInteractive ? (event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onPresetMarkerClick?.(marker.frequency);
-              } : undefined}
-              onMouseEnter={() => setHoveredPresetMarkerId(marker.id)}
-              onMouseLeave={() => setHoveredPresetMarkerId(null)}
-            >
+          const markerProps: WaterfallMarkerProps = {
+            className: `absolute top-0 h-full pointer-events-auto touch-none transition-opacity ${
+              isInteractive ? 'cursor-pointer hover:opacity-80' : 'cursor-default'
+            }`,
+            style: { left: `${position}%`, transform: 'translateX(-50%)' },
+            'data-waterfall-marker-interactive': 'true',
+            onClick: isInteractive ? (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onPresetMarkerClick?.(marker.frequency);
+            } : undefined,
+            onMouseEnter: () => setHoveredPresetMarkerId(marker.id),
+            onMouseLeave: () => setHoveredPresetMarkerId(null),
+          };
+          const markerChildren = (
+            <>
               <div className="w-0.5 h-full bg-amber-400/55" />
               <div
-                className={`absolute bottom-1 left-1/2 -translate-x-1/2 max-w-[5rem] truncate px-1 text-xs font-semibold bg-black/60 rounded text-amber-300 select-none transition-opacity ${
+                className={`absolute bottom-1 left-1/2 -translate-x-1/2 max-w-[5rem] truncate px-1 text-xs font-semibold bg-black/60 rounded-sm text-amber-300 select-none transition-opacity ${
                   isHovered ? 'opacity-100' : 'opacity-0'
                 }`}
               >
                 {marker.label}
               </div>
-            </div>
+            </>
           );
 
           if (!marker.description) {
-            return markerElement;
+            return <div key={`preset-${marker.id}`} {...markerProps}>{markerChildren}</div>;
           }
 
           return (
             <Popover
               key={`preset-${marker.id}`}
-              placement="bottom"
               isOpen={isHovered}
               onOpenChange={(open) => {
                 if (!open) setHoveredPresetMarkerId(null);
               }}
             >
-              <PopoverTrigger>
-                {markerElement}
-              </PopoverTrigger>
-              <PopoverContent
+              <Popover.Trigger tabIndex={-1} {...markerProps}>
+                {markerChildren}
+              </Popover.Trigger>
+              <Popover.Content
+                placement="bottom"
+                isNonModal
                 onMouseEnter={() => setHoveredPresetMarkerId(marker.id)}
                 onMouseLeave={() => setHoveredPresetMarkerId(null)}
               >
-                <div className="px-2 py-1">
+                <Popover.Dialog aria-label={marker.description} className="px-2 py-1">
                   <div className="text-sm font-semibold">{marker.description}</div>
-                  <div className="text-xs text-default-400">
+                  <div className="text-xs text-muted/75">
                     {`${(marker.frequency / 1_000_000).toFixed(3)} MHz`}
                   </div>
-                </div>
-              </PopoverContent>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           );
         })}
@@ -5110,55 +5115,56 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
           const showPopover = txFrequencies.length > 1;
           const isHovered = hoveredTxOperatorId === operatorId;
 
-          const markerElement = (
-            <div
-              key={`tx-${operatorId}`}
-              className={`absolute top-0 h-full pointer-events-auto touch-none transition-opacity ${
-                isInteractive ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
-              } ${showPopover ? 'hover:opacity-80' : ''}`}
-              style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
-              data-waterfall-marker-interactive="true"
-              onPointerDown={isInteractive ? (event) => {
-                setHoveredTxOperatorId(null);
-                handleTxMarkerPointerDown(event, operatorId);
-              } : undefined}
-              onMouseEnter={showPopover ? () => setHoveredTxOperatorId(operatorId) : undefined}
-              onMouseLeave={showPopover ? () => setHoveredTxOperatorId(null) : undefined}
-            >
+          const markerProps: WaterfallMarkerProps = {
+            className: `absolute top-0 h-full pointer-events-auto touch-none transition-opacity ${
+              isInteractive ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
+            } ${showPopover ? 'hover:opacity-80' : ''}`,
+            style: { left: `${position}%`, transform: 'translateX(-50%)' },
+            'data-waterfall-marker-interactive': 'true',
+            onPointerDown: isInteractive ? (event) => {
+              setHoveredTxOperatorId(null);
+              handleTxMarkerPointerDown(event, operatorId);
+            } : undefined,
+            onMouseEnter: showPopover ? () => setHoveredTxOperatorId(operatorId) : undefined,
+            onMouseLeave: showPopover ? () => setHoveredTxOperatorId(null) : undefined,
+          };
+          const markerChildren = (
+            <>
               <div className={`w-0.5 h-full ${isDragging ? 'bg-red-500' : 'bg-red-500/50'}`} />
               <div
-                className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded text-red-500 select-none"
+                className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-red-500 select-none"
               >
                 TX
               </div>
-            </div>
+            </>
           );
 
-          if (!showPopover) return markerElement;
+          if (!showPopover) return <div key={`tx-${operatorId}`} {...markerProps}>{markerChildren}</div>;
 
           return (
             <Popover
               key={`tx-${operatorId}`}
-              placement="bottom"
               isOpen={isHovered && !isDragging}
               onOpenChange={(open) => {
                 if (!open) setHoveredTxOperatorId(null);
               }}
             >
-              <PopoverTrigger>
-                {markerElement}
-              </PopoverTrigger>
-              <PopoverContent
+              <Popover.Trigger tabIndex={-1} {...markerProps}>
+                {markerChildren}
+              </Popover.Trigger>
+              <Popover.Content
+                placement="bottom"
+                isNonModal
                 onMouseEnter={() => setHoveredTxOperatorId(operatorId)}
                 onMouseLeave={() => setHoveredTxOperatorId(null)}
               >
-                <div className="px-2 py-1">
+                <Popover.Dialog aria-label={callsign} className="px-2 py-1">
                   <div className="text-sm font-semibold">{callsign}</div>
-                  <div className="text-xs text-default-400">
+                  <div className="text-xs text-muted/75">
                     {frequency} Hz
                   </div>
-                </div>
-              </PopoverContent>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           );
         })}
@@ -5176,47 +5182,47 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
           return (
             <Popover
               key={`tx-warn-${operatorId}`}
-              placement="top"
               isOpen={isOpen}
               onOpenChange={(open) => { if (!open) setHoveredWarningOperatorId(null); }}
             >
-              <PopoverTrigger>
-                <div
-                  className="absolute z-10 pointer-events-auto cursor-help"
-                  style={{ left: `${position}%`, bottom: '1.5rem', transform: 'translateX(-50%)' }}
-                  onMouseEnter={() => setHoveredWarningOperatorId(operatorId)}
-                  onMouseLeave={() => setHoveredWarningOperatorId(null)}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  aria-label={tRadio('fakeFrequency.lowPowerTitle')}
-                >
-                  <FontAwesomeIcon icon={faTriangleExclamation} className="text-warning text-[10px] drop-shadow" />
-                </div>
-              </PopoverTrigger>
-              <PopoverContent
+              <Popover.Trigger
+                tabIndex={-1}
+                className="absolute z-10 pointer-events-auto cursor-help"
+                style={{ left: `${position}%`, bottom: '1.5rem', transform: 'translateX(-50%)' }}
+                onMouseEnter={() => setHoveredWarningOperatorId(operatorId)}
+                onMouseLeave={() => setHoveredWarningOperatorId(null)}
+                onPointerDown={(event) => event.stopPropagation()}
+                aria-label={tRadio('fakeFrequency.lowPowerTitle')}
+              >
+                <FontAwesomeIcon icon={faTriangleExclamation} className="text-warning text-[10px] drop-shadow-sm" />
+              </Popover.Trigger>
+              <Popover.Content
+                placement="top"
+                isNonModal
                 onMouseEnter={() => setHoveredWarningOperatorId(operatorId)}
                 onMouseLeave={() => setHoveredWarningOperatorId(null)}
               >
-                <div className="px-3 py-3 max-w-[240px] space-y-2">
-                  <div className="text-xs font-semibold text-default-900">{tRadio('fakeFrequency.lowPowerTitle')}</div>
-                  <div className="text-xs text-default-500">{tRadio('fakeFrequency.lowPowerHint')}</div>
+                <Popover.Dialog aria-label={tRadio('fakeFrequency.lowPowerTitle')} className="px-3 py-3 max-w-[240px] space-y-2">
+                  <div className="text-xs font-semibold text-foreground">{tRadio('fakeFrequency.lowPowerTitle')}</div>
+                  <div className="text-xs text-muted">{tRadio('fakeFrequency.lowPowerHint')}</div>
                   <div className="flex gap-2 justify-end">
                     <Button
                       size="sm"
-                      variant="light"
+                      variant="ghost"
                       onPress={() => { setHoveredWarningOperatorId(null); onDismissLowPowerWarning?.(); }}
                     >
                       {tRadio('fakeFrequency.dontRemind')}
                     </Button>
                     <Button
                       size="sm"
-                      color="primary"
+                      variant="primary"
                       onPress={() => { setHoveredWarningOperatorId(null); onEnableFakeFrequency?.(); }}
                     >
                       {tRadio('fakeFrequency.enableNow')}
                     </Button>
                   </div>
-                </div>
-              </PopoverContent>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           );
         })}
@@ -5231,39 +5237,39 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
           return (
             <Popover
               key={`rx-${operatorId}`}
-              placement="bottom"
               isOpen={isOpen}
               onOpenChange={(open) => {
                 if (!open) setHoveredRxMarkerId(null);
               }}
             >
-              <PopoverTrigger>
-                <div
-                  className="absolute top-0 h-full pointer-events-auto cursor-pointer hover:opacity-80 transition-opacity"
-                  style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
-                  data-waterfall-marker-interactive="true"
-                  onMouseEnter={() => setHoveredRxMarkerId(operatorId)}
-                  onMouseLeave={() => setHoveredRxMarkerId(null)}
-                >
-                  <div className="w-0.5 h-full bg-green-500/50" />
-                  <div
-                    className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded text-green-500 select-none"
-                  >
-                    RX
-                  </div>
-                </div>
-              </PopoverTrigger>
-              <PopoverContent
+              <Popover.Trigger
+                tabIndex={-1}
+                className="absolute top-0 h-full pointer-events-auto cursor-pointer hover:opacity-80 transition-opacity"
+                style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
+                data-waterfall-marker-interactive="true"
                 onMouseEnter={() => setHoveredRxMarkerId(operatorId)}
                 onMouseLeave={() => setHoveredRxMarkerId(null)}
               >
-                <div className="px-2 py-1">
+                <div className="w-0.5 h-full bg-green-500/50" />
+                <div
+                  className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-green-500 select-none"
+                >
+                  RX
+                </div>
+              </Popover.Trigger>
+              <Popover.Content
+                placement="bottom"
+                isNonModal
+                onMouseEnter={() => setHoveredRxMarkerId(operatorId)}
+                onMouseLeave={() => setHoveredRxMarkerId(null)}
+              >
+                <Popover.Dialog aria-label={callsign} className="px-2 py-1">
                   <div className="text-sm font-semibold">{callsign}</div>
-                  <div className="text-xs text-default-400">
+                  <div className="text-xs text-muted/75">
                     {frequency.toFixed(0)} Hz
                   </div>
-                </div>
-              </PopoverContent>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           );
         })}
@@ -5284,7 +5290,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
             className="absolute top-0 h-full pointer-events-none"
             style={{ left: `${getFrequencyPosition(localGestureFrequencyOverride.frequency)}%`, transform: 'translateX(-50%)' }}
           >
-            <div className="w-0.5 h-full bg-primary-400/80" />
+            <div className="w-0.5 h-full bg-accent/80" />
           </div>
         )}
       </div>

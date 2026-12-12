@@ -6,7 +6,6 @@ import {
   getPaneSplitHeights,
   hasStoredPaneSplit,
   isActivePaneSplitPointer,
-  normalizePaneSplitPercent,
   readStoredPaneSplitPercent,
   saveStoredPaneSplitPercent,
   shouldPersistPaneSplit,
@@ -17,14 +16,6 @@ export const DEFAULT_RIGHT_LAYOUT_SPLIT_PERCENT = 50;
 export const RIGHT_LAYOUT_SPLIT_DIVIDER_HEIGHT_PX = PANE_SPLIT_DIVIDER_HEIGHT_PX;
 export const RIGHT_LAYOUT_MIN_PANE_HEIGHT_PX = PANE_SPLIT_MIN_PANE_HEIGHT_PX;
 export const RIGHT_LAYOUT_SPLIT_STORAGE_KEY = 'tx5dr_right_layout_split_percent';
-
-export function normalizeRightLayoutSplitPercent(
-  value: unknown,
-  fallback = DEFAULT_RIGHT_LAYOUT_SPLIT_PERCENT,
-): number {
-  return normalizePaneSplitPercent(value, fallback);
-}
-
 export function hasStoredRightLayoutSplit(): boolean {
   return hasStoredPaneSplit(RIGHT_LAYOUT_SPLIT_STORAGE_KEY);
 }

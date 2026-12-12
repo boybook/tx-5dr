@@ -14,7 +14,8 @@ workspace. Operator selection is independent of operator runtime snapshots.
 Spectrum selection and split state have their own projections. The full-state
 hook remains available for consumers which actually need the complete snapshot.
 
-The existing meter coalescing interval in the WebSocket event map is independent
+Meter fills animate a horizontal scale over a fixed-width track to avoid
+relayout between readings. The meter coalescing interval in the WebSocket event map is independent
 of these render boundaries. PTT, tune tone, connection state and transmit
 permissions are never delayed to reduce render frequency. Meter samples retain
 their identity across the TX epoch guard: an equal numeric value can still be a
@@ -26,9 +27,10 @@ The reducer keeps the previous state reference when that payload is unchanged,
 so the mode and spectrum contexts do not re-render their consumers at the
 frame rate. A long-lived control must not re-render with every frame: each
 render of a HeroUI control used to leave a `FinalizationRegistry` entry behind
-until unmount. The `@react-aria/utils` patch in `.yarn/patches` registers each
-id once; when HeroUI changes its pinned version, carry the patch forward or
-confirm the new version contains the upstream fix (`react-aria` 3.51 and later).
+until unmount. The upstream fix (`react-aria` 3.51 and later) registers each id
+once. The web package pins `react-aria` and `react-aria-components` to releases
+that include it; `src/test/reactAriaUseId.test.tsx` renders HeroUI controls and
+fails if a dependency brings back an older release.
 
 The CW decoder owns its transcript and control state. Its spectrum tuning
 projection contains only the target, width, visibility and tuning actions.
@@ -79,8 +81,12 @@ current row and spectrum.
 Virtualization retains whole groups and always includes the visible range.
 Overscan stops after roughly 32 message rows on each side, with the existing
 five-group maximum. Dense slots therefore do not multiply the offscreen DOM by
-five; sparse histories retain their previous buffer. Group measurement and
-follow-to-bottom behavior continue to belong to the same virtualizer.
+five; sparse histories retain their previous buffer. The virtualizer measures
+the groups and supplies the scroll extent. Groups use their measured offset
+as an absolute top position. The frame table coalesces automatic
+tail scrolling while the reader is following the bottom. A manual jump uses
+the current extent immediately, and late measurements can schedule another
+follow. Scrolling away cancels a pending follow.
 
 Digital slot masks and voice/CW progress fills animate `transform: scaleX`,
 using a fixed width and the original time/phase calculations. They must not
@@ -98,6 +104,22 @@ state only when the displayed second changes. The logbook globe pauses drawing
 when its element is offscreen or the document is hidden, and resumes when both
 are visible. Pausing drawing does not stop data synchronization or discard
 camera state.
+
+## Styles and theme colors
+
+The web app uses HeroUI v3. `src/index.css` imports Tailwind, then
+`@heroui/styles`, then `src/styles/tokens.css`. The tokens file holds the
+brand colors (`--tx-*`) and maps them onto the HeroUI theme variables; HeroUI
+derives hover, soft and field colors from those. App code uses the semantic
+color names (`surface`, `muted`, `separator`, `accent`, `accent-soft`, the
+status colors and their `-soft` forms), not numbered shades.
+
+The `dark:` variant follows the `.dark` class that `hooks/useTheme.ts` writes,
+not the system setting, because the app has its own light/dark/system choice.
+
+The plugin theme that the Host injects into plugin pages
+(`packages/plugin-api/src/ui/theme.ts`) takes its primary colors from the
+accent tokens; `theme.test.ts` there checks it.
 
 ## Guard checks
 
@@ -119,7 +141,7 @@ camera state.
 - `store/__tests__/radioStore.spectrumSession.test.ts`: unchanged session state
   keeps its reference.
 - `test/reactAriaUseId.test.tsx`: react-aria ids register once across
-  re-renders (fails if the dependency patch is lost).
+  re-renders (fails if an older react-aria release comes back).
 
 All paths above are relative to `packages/web/src`. Browser performance records
 must identify the workload, source revision, viewport and development/production

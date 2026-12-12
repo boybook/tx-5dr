@@ -1,12 +1,13 @@
 import * as React from 'react';
-import { Input, Button, Switch, Selection, Tooltip, Popover, PopoverTrigger, PopoverContent } from "@heroui/react";
+import { Button, Input, InputGroup, Popover, Spinner, Switch, TextField, Tooltip, type Selection } from "@heroui/react";
+import { useOutsidePressDismiss } from "../digital/useOutsidePressDismiss";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronRight, faWandMagicSparkles, faRepeat, faBook, faRotateLeft, faPause, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { useConnection, useCurrentOperatorId, useOperators, useRadioModeState, useSlotPacks } from '../../../store/radioStore';
 import type { OperatorRuntimeSlot, OperatorStatus, PluginStatus, WSSetOperatorContextMessage } from '@tx5dr/contracts';
 import { CycleUtils } from '@tx5dr/core';
 import { openLogbookWindow, openPluginPageWindow } from '../../../utils/windowManager';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../../utils/logger';
 import { operatorColorCss, useOperatorColors } from '../../../utils/operatorColors';
@@ -69,6 +70,8 @@ const SLOT_CONTENT_DEBOUNCE_MS = 400;
 const SLOT_CONTENT_COOLDOWN_MS = 500;
 const AUTO_CALL_LONG_PRESS_MS = 450;
 const AUTO_CALL_POPOVER_CLOSE_DELAY_MS = 160;
+const OPERATOR_INPUT_GROUP_CLASS = 'h-8 min-h-8 w-full';
+const OPERATOR_INPUT_CLASS = 'min-w-0 py-0 text-sm sm:text-sm';
 
 function createRuntimeSlotContents(slots: OperatorStatus['slots']): RuntimeSlotContents {
   if (!slots) {
@@ -189,6 +192,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
   const [shortcutSelectHighlightToken, setShortcutSelectHighlightToken] = React.useState<number | null>(null);
   const shortcutHighlightTokenRef = React.useRef(0);
   const expandedContentRef = React.useRef<HTMLDivElement | null>(null);
+  const pttAnchorRef = React.useRef<HTMLDivElement | null>(null);
+  const pttPopoverDialogRef = React.useRef<HTMLElement | null>(null);
   const [expandedContentHeight, setExpandedContentHeight] = React.useState(0);
   
   // 本地发射周期状态（用于乐观更新）
@@ -859,23 +864,24 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     singleStateStream,
   ]);
   const resetToCqButton = (onReset: () => void) => (
-    <Tooltip content={t('operator.resetToCQ')} placement="top" offset={6}>
+    <Tooltip delay={0}>
       <Button
         size="sm"
-        variant="light"
+        variant="ghost"
         isIconOnly
         onPress={onReset}
         className="h-auto p-2 min-w-0 w-auto"
         aria-label={t('operator.resetToCQ')}
         isDisabled={!connection.state.isConnected}
       >
-        <FontAwesomeIcon icon={faRotateLeft} className="text-default-400" />
+        <FontAwesomeIcon icon={faRotateLeft} className="text-muted/75" />
       </Button>
+      <Tooltip.Content placement="top" offset={6}>{t('operator.resetToCQ')}</Tooltip.Content>
     </Tooltip>
   );
   const singleStreamDetailPanel = singleStateStream?.currentState
       && singleStateStream.qsoLifecycleEpoch !== undefined ? (
-    <div className="overflow-hidden rounded-lg bg-content2 text-xs">
+    <div className="overflow-hidden rounded-lg bg-surface-secondary text-xs">
       <OperatorStateList
         choices={streamStateChoices(singleStateStream)}
         currentState={singleStateStream.currentState}
@@ -915,7 +921,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         singleStateStream.attentions ?? [],
         singleStateStream.actions ?? [],
       ).length > 0 && (
-        <div className="border-t border-divider px-2 py-1.5">
+        <div className="border-t border-separator px-2 py-1.5">
           <OperatorStrategyActions
             actions={resolveStandaloneActions(
               singleStateStream.attentions ?? [],
@@ -1072,10 +1078,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     : t('operator.pauseAllAutoCall', 'Pause all auto-call');
   const isPttPopoverOpen = isForceStopPopoverOpen || isAutoCallPopoverOpen;
   const pttStatusWrapperClassName = 'inline-flex rounded-full';
-  const pttSwitchClassNames = hasAutoCallControlStatus
-    ? {
-      wrapper: isAutoCallControlActive ? 'auto-call-ptt-breath' : 'auto-call-ptt-paused',
-    }
+  const pttSwitchControlClassName = hasAutoCallControlStatus
+    ? (isAutoCallControlActive ? 'auto-call-ptt-breath' : 'auto-call-ptt-paused')
     : undefined;
 
   const handlePauseAllAutoCall = React.useCallback(async () => {
@@ -1120,6 +1124,13 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     setIsAutoCallPopoverExpanded(false);
   };
 
+  // The PTT popover is non-modal (hover-driven), so close it on an outside press here.
+  useOutsidePressDismiss(isPttPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], () => {
+    setIsForceStopPopoverOpen(false);
+    setIsAutoCallPopoverOpen(false);
+    setIsAutoCallPopoverExpanded(false);
+  });
+
   const handlePttPointerDown = (event: React.PointerEvent) => {
     if (event.pointerType === 'mouse' || !hasAutoCallControlStatus || shouldShowForceStopPopover()) {
       return;
@@ -1156,7 +1167,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
 
   return (
     <div 
-      className="radio-operator-card relative border border-default-200 dark:border-default-200/60 rounded-large overflow-hidden transition-all duration-300 ease-in-out cursor-default select-none"
+      className="radio-operator-card relative border border-border dark:border-border/60 rounded-2xl overflow-hidden transition-all duration-300 ease-in-out cursor-default select-none"
       style={{
         transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
         boxShadow: `0 0 0 2px ${operators.length > 1 && currentOperatorId === operatorStatus.id ? 'rgba(255, 166, 0, 0.5)' : 'transparent'}, var(--radio-operator-shadow)`
@@ -1192,7 +1203,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           {operatorColor && (
             <span
               aria-hidden="true"
-              className="mr-2 h-2.5 w-2.5 flex-shrink-0 rounded-full"
+              className="mr-2 h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: operatorColorCss(operatorColor) }}
             />
           )}
@@ -1249,7 +1260,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
           
           {/* 右侧 - 操作员页面入口和发射开关 */}
           {operatorStatus.qsoPersistence && operatorStatus.qsoPersistence.state !== 'idle' && (
-            <div role="status" className="max-w-64 text-xs text-warning-700 dark:text-warning-400">
+            <div role="status" className="max-w-64 text-xs text-warning-soft-foreground dark:text-warning">
               {t(`operator.qsoPersistence.${operatorStatus.qsoPersistence.state}`, {
                 count: operatorStatus.qsoPersistence.pendingCount,
               })}
@@ -1270,56 +1281,71 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 operatorId={operatorStatus.id}
               />
             </div>
-            <span className="text-sm text-default-600">{t('control.ptt')}</span>
+            <span className="text-sm text-muted">{t('control.ptt')}</span>
+          {/*
+            The PTT wrapper only anchors the popover below: it opens on hover,
+            long press or server state, never on a press. It stays outside the
+            Popover root so the Switch does not pick up the trigger's press
+            handlers, and is passed to Popover.Content as `triggerRef`.
+          */}
+            <div
+              ref={pttAnchorRef}
+              className={pttStatusWrapperClassName}
+              onMouseEnter={() => openAutoCallPopover(false)}
+              onMouseLeave={scheduleAutoCallPopoverClose}
+              onFocus={() => openAutoCallPopover(false)}
+              onPointerDown={handlePttPointerDown}
+              onPointerUp={handlePttPointerEnd}
+              onPointerCancel={handlePttPointerEnd}
+              onPointerLeave={handlePttPointerEnd}
+              onContextMenu={(event) => {
+                if (hasAutoCallControlStatus) {
+                  event.preventDefault();
+                }
+              }}
+              title={hasAutoCallControlStatus
+                ? (isAutoCallControlPaused
+                  ? t('operator.autoCallPausedTitle', 'Auto-call is paused')
+                  : t('operator.autoCallStatus', 'Auto-call enabled'))
+                : undefined}
+            >
+              <Switch
+                isSelected={operatorStatus.isTransmitting}
+                onChange={handlePttValueChange}
+                className="[--switch-control-bg-checked:var(--danger)] [--switch-control-bg-checked-hover:var(--danger-hover)]"
+                isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
+                aria-label={t('operator.toggleTx')}
+              >
+                <Switch.Content>
+                  <Switch.Control
+                    className={pttSwitchControlClassName}
+                    title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
+                  >
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
+              </Switch>
+            </div>
             <Popover
               isOpen={isPttPopoverOpen}
               onOpenChange={handlePttPopoverOpenChange}
-              placement="top"
-              offset={10}
             >
-              <PopoverTrigger>
-                <div
-                  className={pttStatusWrapperClassName}
-                  onMouseEnter={() => openAutoCallPopover(false)}
-                  onMouseLeave={scheduleAutoCallPopoverClose}
-                  onFocus={() => openAutoCallPopover(false)}
-                  onPointerDown={handlePttPointerDown}
-                  onPointerUp={handlePttPointerEnd}
-                  onPointerCancel={handlePttPointerEnd}
-                  onPointerLeave={handlePttPointerEnd}
-                  onContextMenu={(event) => {
-                    if (hasAutoCallControlStatus) {
-                      event.preventDefault();
-                    }
-                  }}
-                  title={hasAutoCallControlStatus
-                    ? (isAutoCallControlPaused
-                      ? t('operator.autoCallPausedTitle', 'Auto-call is paused')
-                      : t('operator.autoCallStatus', 'Auto-call enabled'))
-                    : undefined}
-                >
-                  <Switch
-                    isSelected={operatorStatus.isTransmitting}
-                    onValueChange={handlePttValueChange}
-                    size="sm"
-                    color="danger"
-                    classNames={pttSwitchClassNames}
-                    isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
-                    aria-label={t('operator.toggleTx')}
-                    title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
-                  />
-                </div>
-              </PopoverTrigger>
-              <PopoverContent
+              <Popover.Content
+                triggerRef={pttAnchorRef}
+                placement="top"
+                offset={10}
+                // Hover-driven: keep the page interactive and do not trap focus.
+                isNonModal
                 className="overflow-hidden p-0"
                 onMouseEnter={cancelAutoCallPopoverClose}
                 onMouseLeave={scheduleAutoCallPopoverClose}
               >
+                <Popover.Dialog ref={pttPopoverDialogRef} aria-label={t('operator.toggleTx')} className="p-0 outline-none">
                 {isForceStopPopoverOpen ? (
                   <div className="px-3 py-2">
                     <Button
                       size="sm"
-                      color="danger"
+                      variant="danger"
                       onPress={handleForceStop}
                       fullWidth
                     >
@@ -1329,28 +1355,33 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 ) : (
                   <div className="w-[260px] p-2">
                     <div className={isAutoCallControlPaused
-                      ? 'relative rounded-lg border border-warning-200/70 bg-warning-50/70 px-3 py-2 pr-11 text-warning-800 dark:border-[#f7b34d]/70 dark:bg-[#241b10] dark:text-[#ffe4b5]'
-                      : 'relative rounded-lg border border-danger-200/60 bg-danger-50/70 px-3 py-2 pr-11 text-danger-700 dark:border-[#ff6f9f]/70 dark:bg-[#21151b] dark:text-[#ffd6e2]'
+                      ? 'relative rounded-lg border border-warning/70 bg-warning-soft/70 px-3 py-2 pr-11 text-warning-soft-foreground dark:border-[#f7b34d]/70 dark:bg-[#241b10] dark:text-[#ffe4b5]'
+                      : 'relative rounded-lg border border-danger/60 bg-danger-soft/70 px-3 py-2 pr-11 text-danger-soft-foreground dark:border-[#ff6f9f]/70 dark:bg-[#21151b] dark:text-[#ffd6e2]'
                     }>
-                      <Tooltip content={autoCallPauseActionLabel} placement="left" offset={6}>
+                      <Tooltip delay={0}>
                         <Button
                           isIconOnly
                           size="sm"
-                          variant="flat"
-                          color={isAutoCallControlPaused ? 'warning' : 'danger'}
-                          className="absolute right-2 top-2 h-7 w-7 min-w-7 rounded-full"
-                          isLoading={isUpdatingAutoCallPause}
+                          variant={isAutoCallControlPaused ? 'tertiary' : 'danger-soft'}
+                          className={`absolute right-2 top-2 h-7 w-7 min-w-7 rounded-full ${
+                            isAutoCallControlPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
+                          }`}
+                          isPending={isUpdatingAutoCallPause}
                           aria-label={autoCallPauseActionLabel}
-                          title={autoCallPauseActionLabel}
                           onPress={() => {
                             void (isAutoCallControlPaused ? handleResumeAllAutoCall() : handlePauseAllAutoCall());
                           }}
                         >
-                          <FontAwesomeIcon
-                            icon={isAutoCallControlPaused ? faPlay : faPause}
-                            className="text-[11px]"
-                          />
+                          {isUpdatingAutoCallPause ? (
+                            <Spinner size="sm" color="current" />
+                          ) : (
+                            <FontAwesomeIcon
+                              icon={isAutoCallControlPaused ? faPlay : faPause}
+                              className="text-[11px]"
+                            />
+                          )}
                         </Button>
+                        <Tooltip.Content placement="left" offset={6}>{autoCallPauseActionLabel}</Tooltip.Content>
                       </Tooltip>
                       <div className={isAutoCallControlPaused
                         ? 'text-xs font-semibold dark:!text-[#ffbd59]'
@@ -1361,8 +1392,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                           : t('operator.autoCallEnabledTitle', 'Auto-call is enabled')}
                       </div>
                       <div className={isAutoCallControlPaused
-                        ? 'mt-1 whitespace-nowrap text-[11px] leading-4 text-warning-800/80 dark:!text-[#ffe4b5]'
-                        : 'mt-1 whitespace-nowrap text-[11px] leading-4 text-danger-700/80 dark:!text-[#ffd6e2]'
+                        ? 'mt-1 whitespace-nowrap text-[11px] leading-4 text-warning-soft-foreground/80 dark:!text-[#ffe4b5]'
+                        : 'mt-1 whitespace-nowrap text-[11px] leading-4 text-danger-soft-foreground/80 dark:!text-[#ffd6e2]'
                       }>
                         {isAutoCallControlPaused
                           ? t('operator.autoCallPausedDesc', {
@@ -1378,16 +1409,16 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {(isAutoCallControlPaused ? pausedAutoCallPluginNames : activeAutoCallPluginNames).map((name) => (
                             <span key={name} className={isAutoCallControlPaused
-                              ? 'rounded-full bg-warning-500/10 px-2 py-0.5 text-[10px] font-medium text-warning-800 dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
-                              : 'rounded-full bg-danger-500/10 px-2 py-0.5 text-[10px] font-medium text-danger-700 dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
+                              ? 'rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning-soft-foreground dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
+                              : 'rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-medium text-danger-soft-foreground dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
                             }>
                               {name}
                             </span>
                           ))}
                           {(isAutoCallControlPaused ? pausedAutoCallExtraCount : activeAutoCallExtraCount) > 0 && (
                             <span className={isAutoCallControlPaused
-                              ? 'rounded-full bg-warning-500/10 px-2 py-0.5 text-[10px] font-medium text-warning-800 dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
-                              : 'rounded-full bg-danger-500/10 px-2 py-0.5 text-[10px] font-medium text-danger-700 dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
+                              ? 'rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning-soft-foreground dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
+                              : 'rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-medium text-danger-soft-foreground dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
                             }>
                               +{isAutoCallControlPaused ? pausedAutoCallExtraCount : activeAutoCallExtraCount}
                             </span>
@@ -1398,9 +1429,10 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                     {!isAutoCallPopoverExpanded ? (
                       <Button
                         size="sm"
-                        variant="flat"
-                        color={isAutoCallControlPaused ? 'warning' : 'danger'}
-                        className="mt-2 h-8 w-full justify-center text-xs"
+                        variant={isAutoCallControlPaused ? 'tertiary' : 'danger-soft'}
+                        className={`mt-2 h-8 w-full justify-center text-xs ${
+                          isAutoCallControlPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
+                        }`}
                         onPress={() => setIsAutoCallPopoverExpanded(true)}
                       >
                         {t('operator.expandAutoCallControls', 'Expand auto-call controls')}
@@ -1417,7 +1449,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                     )}
                   </div>
                 )}
-              </PopoverContent>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           </div>
         </div>
@@ -1425,7 +1458,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
       
       {/* 分割线 - 随下半部分一起显示/隐藏 */}
       <div
-        className={`border-default-200 dark:border-default-200/60 transition-opacity duration-[250ms] ${
+        className={`border-border dark:border-border/60 transition-opacity duration-[250ms] ${
           isSelected ? 'border-t opacity-100' : 'border-t-0 opacity-0'
         }`}
         style={{
@@ -1447,13 +1480,13 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         {/* 第一行 - 发射周期和发射槽位选择 */}
         <div className="flex min-w-0 gap-2 -my-1">
           <div className="flex shrink-0 items-center gap-0">
-            <span className="hidden text-default-500 text-sm sm:inline">
+            <span className="hidden text-muted text-sm sm:inline">
               <span>{t('operator.txCycle')}:</span>
             </span>
             <Button
               size="sm"
-              variant="light"
-              className="h-auto p-1 min-w-0 bg-transparent hover:bg-content2 px-2 rounded-md"
+              variant="ghost"
+              className="h-auto p-1 min-w-0 bg-transparent hover:bg-surface-secondary px-2 rounded-md"
               isDisabled={!connection.state.isConnected}
               aria-label={t('operator.toggleTxCycle')}
               onPress={() => {
@@ -1519,7 +1552,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                         style={{ backgroundColor: dotColor }}
                       ></div>
                       <span className="text-sm font-mono text-foreground">{displayText}</span>
-                      <FontAwesomeIcon icon={faRepeat} className="ml-1 text-default-400 text-xs" />
+                      <FontAwesomeIcon icon={faRepeat} className="ml-1 text-muted/75 text-xs" />
                     </>
                   );
                 })()}
@@ -1532,7 +1565,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               className="flex min-w-0 flex-1 items-center gap-2 px-2 text-sm"
               aria-label={t('operator.transmitStreams')}
             >
-              <span className="shrink-0 text-default-500">
+              <span className="shrink-0 text-muted">
                 {t('operator.transmitStreamsCount', { count: streamPresentations.length })}
               </span>
               <OperatorTransmissionStack
@@ -1581,35 +1614,27 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         
         {/* 第二行 - Context输入和展开按钮 */}
         <div className="flex gap-3 items-end">
-          <Input
-            startContent={
-              <div className="hidden sm:flex items-center">
-                <span className="text-sm text-default-500 whitespace-nowrap">{t('operator.target')}</span>
-                <div className="w-px h-4 bg-divider mx-2"></div>
-              </div>
-            }
+          <TextField
             value={localContext.targetCall}
-            onChange={(e) => handleContextUpdate('targetCall', e.target.value)}
+            onChange={(value) => handleContextUpdate('targetCall', value)}
             onFocus={() => handleInputFocus('targetCall')}
             onBlur={() => handleInputBlur('targetCall')}
             onKeyDown={handleInputKeyDown}
-            size="sm"
-            variant="flat"
-            placeholder={t('operator.target')}
             isDisabled={!connection.state.isConnected}
-            className="flex-1"
+            className="min-w-0 flex-1"
             aria-label={t('operator.targetCallsign')}
-          />
-          <Input
-            startContent={
-              <div className="hidden sm:flex items-center">
-                <span className="text-sm text-default-500 whitespace-nowrap">{t('operator.report')}</span>
-                <div className="w-px h-4 bg-divider mx-2"></div>
-              </div>
-            }
+          >
+            <InputGroup variant="secondary" className={OPERATOR_INPUT_GROUP_CLASS}>
+              <InputGroup.Prefix className="hidden pl-2.5 pr-0 sm:flex">
+                <span className="text-sm text-muted whitespace-nowrap">{t('operator.target')}</span>
+                <div className="w-px h-4 bg-separator mx-2"></div>
+              </InputGroup.Prefix>
+              <InputGroup.Input className={OPERATOR_INPUT_CLASS} placeholder={t('operator.target')} />
+            </InputGroup>
+          </TextField>
+          <TextField
             value={reportSentRaw}
-            onChange={(e) => {
-              const raw = e.target.value;
+            onChange={(raw) => {
               // 只允许可选负号 + 数字
               if (raw !== '' && raw !== '-' && !/^-?\d+$/.test(raw)) return;
               setReportSentRaw(raw);
@@ -1630,39 +1655,21 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               handleInputBlur('reportSent');
             }}
             onKeyDown={handleInputKeyDown}
-            size="sm"
-            variant="flat"
-            placeholder={t('operator.report')}
             isDisabled={!connection.state.isConnected}
-            className="flex-1"
+            className="min-w-0 flex-1"
             aria-label={t('operator.txReport')}
-          />
-          <Input
-            startContent={
-              <div className="hidden sm:flex items-center">
-                <span className="text-sm text-default-500 whitespace-nowrap">{t('control.frequency')}</span>
-                <div className="w-px h-4 bg-divider mx-2"></div>
-              </div>
-            }
-            endContent={
-              <Tooltip content={t('operator.autoPickFreq')} placement="top" offset={6}>
-                <Button
-                  size="sm"
-                  variant="light"
-                  isIconOnly
-                  radius="sm"
-                  className="min-w-0 h-6 w-6 text-default-400 hover:text-foreground"
-                  onPress={pickIdleFrequency}
-                  isDisabled={!connection.state.isConnected}
-                  aria-label={t('operator.autoFrequency')}
-                >
-                  <FontAwesomeIcon icon={faWandMagicSparkles} />
-                </Button>
-              </Tooltip>
-            }
+          >
+            <InputGroup variant="secondary" className={OPERATOR_INPUT_GROUP_CLASS}>
+              <InputGroup.Prefix className="hidden pl-2.5 pr-0 sm:flex">
+                <span className="text-sm text-muted whitespace-nowrap">{t('operator.report')}</span>
+                <div className="w-px h-4 bg-separator mx-2"></div>
+              </InputGroup.Prefix>
+              <InputGroup.Input className={OPERATOR_INPUT_CLASS} placeholder={t('operator.report')} />
+            </InputGroup>
+          </TextField>
+          <TextField
             value={frequencyRaw}
-            onChange={(e) => {
-              const raw = e.target.value;
+            onChange={(raw) => {
               // 只允许正整数
               if (raw !== '' && !/^\d+$/.test(raw)) return;
               setFrequencyRaw(raw);
@@ -1682,35 +1689,54 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               handleInputBlur('frequency');
             }}
             onKeyDown={handleInputKeyDown}
-            size="sm"
-            variant="flat"
-            placeholder={t('control.frequency')}
             isDisabled={!connection.state.isConnected}
-            className="flex-1"
+            className="min-w-0 flex-1"
             aria-label={t('control.frequency')}
-          />
+          >
+            <InputGroup variant="secondary" className={OPERATOR_INPUT_GROUP_CLASS}>
+              <InputGroup.Prefix className="hidden pl-2.5 pr-0 sm:flex">
+                <span className="text-sm text-muted whitespace-nowrap">{t('control.frequency')}</span>
+                <div className="w-px h-4 bg-separator mx-2"></div>
+              </InputGroup.Prefix>
+              <InputGroup.Input className={OPERATOR_INPUT_CLASS} placeholder={t('control.frequency')} />
+              <InputGroup.Suffix className="pl-0 pr-1">
+                <Tooltip delay={0}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isIconOnly
+                    className="min-w-0 h-6 w-6 rounded-sm text-muted/75 hover:text-foreground"
+                    onPress={pickIdleFrequency}
+                    isDisabled={!connection.state.isConnected}
+                    aria-label={t('operator.autoFrequency')}
+                  >
+                    <FontAwesomeIcon icon={faWandMagicSparkles} />
+                  </Button>
+                  <Tooltip.Content placement="top" offset={6}>{t('operator.autoPickFreq')}</Tooltip.Content>
+                </Tooltip>
+              </InputGroup.Suffix>
+            </InputGroup>
+          </TextField>
           
           {/* 展开/收起按钮 */}
           <Button
             size="sm"
-            variant="light"
+            variant="ghost"
             onPress={() => setIsSlotContentExpanded(!isSlotContentExpanded)}
-            className="text-default-400 text-sm min-w-0 px-1 sm:px-3 transition-all duration-200 hover:bg-content2"
+            className="text-muted/75 text-sm min-w-0 px-1 sm:px-3 transition-all duration-200 hover:bg-surface-secondary"
             style={{
               transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
             }}
             aria-label={isSlotContentExpanded ? t('operator.collapse') : t('operator.expand')}
-            startContent={
-              <span 
-                className={`transition-transform duration-300 ${isSlotContentExpanded ? 'rotate-180' : 'rotate-0'}`}
-                style={{
-                  transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)'
-                }}
-              >
-                ▼
-              </span>
-            }
           >
+            <span 
+              className={`transition-transform duration-300 ${isSlotContentExpanded ? 'rotate-180' : 'rotate-0'}`}
+              style={{
+                transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)'
+              }}
+            >
+              ▼
+            </span>
             <span className="hidden sm:inline">
               {isSlotContentExpanded ? t('operator.collapse') : t('operator.expand')}
             </span>
@@ -1718,7 +1744,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
         </div>
 
         {standaloneRuntimeActions.length > 0 && (
-          <div className="rounded-md bg-default-100 px-2 py-1.5">
+          <div className="rounded-md bg-default px-2 py-1.5">
             <OperatorStrategyActions
               actions={standaloneRuntimeActions}
               resolveLabel={strategyLabel}
@@ -1760,14 +1786,14 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
             <div
               role="list"
               aria-label={t('operator.transmitStreams')}
-              className="overflow-hidden rounded-lg bg-content2 text-xs"
+              className="overflow-hidden rounded-lg bg-surface-secondary text-xs"
             >
-              <div className="flex h-6 items-center justify-between bg-default-200/70 px-3 text-[10px] font-medium text-default-500">
+              <div className="flex h-6 items-center justify-between bg-default-hover/70 px-3 text-[10px] font-medium text-muted">
                 <span>{t('operator.transmitStreams')}</span>
                 <span>{t('operator.transmitStreamsCount', { count: streamPresentations.length })}</span>
               </div>
               {streamPresentations.length === 0 ? (
-                <div className="flex h-16 items-center justify-center px-3 text-center text-default-400">
+                <div className="flex h-16 items-center justify-center px-3 text-center text-muted/75">
                   {t('operator.noTransmitStreams')}
                 </div>
               ) : streamPresentations.map((stream, streamIndex) => {
@@ -1786,37 +1812,33 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                   <div
                     key={stream.streamId}
                     role="listitem"
-                    className="border-b border-divider last:border-b-0"
+                    className="border-b border-separator last:border-b-0"
                   >
                     <div className="px-3 py-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="shrink-0 font-medium text-default-600"
+                          className="shrink-0 font-medium text-muted"
                           title={stream.streamId}
                         >
                           {t('operator.transmitStreamLabel', { index: streamIndex + 1 })}
                         </span>
                         {currentStateLabel && (
-                          <span className="min-w-0 truncate text-default-500" title={currentStateLabel}>
+                          <span className="min-w-0 truncate text-muted" title={currentStateLabel}>
                             {currentStateLabel}
                           </span>
                         )}
                         {metadata.length > 0 && (
-                          <span className="ml-auto min-w-0 truncate text-right text-[10px] text-default-400" title={metadata.join(' · ')}>
+                          <span className="ml-auto min-w-0 truncate text-right text-[10px] text-muted/75" title={metadata.join(' · ')}>
                             {metadata.join(' · ')}
                           </span>
                         )}
                         {canControlState && (
-                          <Tooltip
-                            content={isStreamExpanded ? t('operator.collapseStreamStates') : t('operator.expandStreamStates')}
-                            placement="top"
-                            offset={4}
-                          >
+                          <Tooltip delay={0}>
                             <Button
                               isIconOnly
                               size="sm"
-                              variant="light"
-                              className="h-6 w-6 min-w-6 text-default-400"
+                              variant="ghost"
+                              className="h-6 w-6 min-w-6 text-muted/75"
                               onPress={() => setExpandedStreamId(isStreamExpanded ? null : stream.streamId)}
                               aria-label={isStreamExpanded ? t('operator.collapseStreamStates') : t('operator.expandStreamStates')}
                             >
@@ -1825,19 +1847,22 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                                 className={`text-[9px] transition-transform duration-200 ${isStreamExpanded ? 'rotate-90' : ''}`}
                               />
                             </Button>
+                            <Tooltip.Content placement="top" offset={4}>
+                              {isStreamExpanded ? t('operator.collapseStreamStates') : t('operator.expandStreamStates')}
+                            </Tooltip.Content>
                           </Tooltip>
                         )}
                       </div>
                       <div
                         className={`mt-1 truncate font-mono text-sm ${
-                          stream.text ? 'text-foreground' : 'text-default-400'
+                          stream.text ? 'text-foreground' : 'text-muted/75'
                         }`}
                         title={stream.text || t('operator.noCurrentTransmission')}
                       >
                         {stream.text || t('operator.noCurrentTransmission')}
                       </div>
                       {stream.completion && (
-                        <div className="mt-1 text-[10px] text-default-500">
+                        <div className="mt-1 text-[10px] text-muted">
                           {stream.completion.label ? strategyLabel(stream.completion.label) : stream.completion.state}
                         </div>
                       )}
@@ -1892,7 +1917,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                       )}
                     </div>
                     {isStreamExpanded && stream.currentState && stream.qsoLifecycleEpoch !== undefined && (
-                      <div className="border-t border-divider bg-default-100/70">
+                      <div className="border-t border-separator bg-default/70">
                         <OperatorStateList
                           compact
                           choices={stateChoices}
@@ -1912,7 +1937,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               })}
             </div>
           ) : singleStreamDetailPanel ? singleStreamDetailPanel : operatorStatus.slots ? (
-            <div className="overflow-hidden rounded-lg bg-content2 text-xs">
+            <div className="overflow-hidden rounded-lg bg-surface-secondary text-xs">
               <OperatorStateList
                 choices={legacyStateChoices}
                 currentState={operatorStatus.currentSlot ?? 'TX6'}
@@ -1922,20 +1947,21 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 renderContent={(choice) => {
                   const runtimeSlot = choice.id as OperatorRuntimeSlot;
                   return (
-                    <Input
+                    <TextField
                       value={localSlotContents[runtimeSlot] ?? choice.content ?? ''}
                       onFocus={() => handleSlotContentFocus(runtimeSlot)}
                       onBlur={() => handleSlotContentBlur(runtimeSlot)}
                       onKeyDown={handleInputKeyDown}
-                      onChange={(event) => handleSlotContentChange(runtimeSlot, event.target.value)}
-                      size="sm"
-                      variant="bordered"
+                      onChange={(value) => handleSlotContentChange(runtimeSlot, value)}
                       className="text-sm"
-                      classNames={{ input: 'font-mono text-sm', inputWrapper: 'h-7 min-h-7' }}
-                      placeholder={t('operator.emptySlot')}
                       isDisabled={!connection.state.isConnected}
                       aria-label={t('operator.slotContent', { slot: runtimeSlot })}
-                    />
+                    >
+                      <Input
+                        className="h-7 min-h-7 w-full py-0 font-mono text-sm shadow-none sm:text-sm"
+                        placeholder={t('operator.emptySlot')}
+                      />
+                    </TextField>
                   );
                 }}
               />

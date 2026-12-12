@@ -433,7 +433,7 @@ describe('RadioOperator transmit content', () => {
     expect(presentation).toEqual({
       isTransmit: true,
       transmitContent: 'CQ BG5DRB PM01',
-      progressColor: 'hsl(var(--heroui-danger) / 0.15)',
+      progressColor: 'color-mix(in oklab, var(--danger) 15%, transparent)',
     });
   });
 
@@ -474,7 +474,7 @@ describe('RadioOperator transmit content', () => {
 
     expect(resolveRadioOperatorCyclePresentation(operator, createSlotInfo(), true)).toMatchObject({
       isTransmit: true,
-      progressColor: 'hsl(var(--heroui-warning) / 0.25)',
+      progressColor: 'color-mix(in oklab, var(--warning) 25%, transparent)',
       transmitIssue,
     });
 
@@ -485,7 +485,7 @@ describe('RadioOperator transmit content', () => {
       true,
     );
     expect(nextCycle.transmitIssue).toBeUndefined();
-    expect(nextCycle.progressColor).toBe('hsl(var(--heroui-danger) / 0.15)');
+    expect(nextCycle.progressColor).toBe('color-mix(in oklab, var(--danger) 15%, transparent)');
   });
 
   it('drops the transmit issue once the operator is confirmed on air', () => {
@@ -501,7 +501,7 @@ describe('RadioOperator transmit content', () => {
 
     const presentation = resolveRadioOperatorCyclePresentation(operator, createSlotInfo(), true);
     expect(presentation.transmitIssue).toBeUndefined();
-    expect(presentation.progressColor).toBe('hsl(var(--heroui-danger) / 0.15)');
+    expect(presentation.progressColor).toBe('color-mix(in oklab, var(--danger) 15%, transparent)');
   });
 
   it('uses the normal cycle presentation outside the operator TX cycle', () => {

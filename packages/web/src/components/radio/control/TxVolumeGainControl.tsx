@@ -181,10 +181,15 @@ export const TxVolumeGainControl: React.FC<TxVolumeGainControlProps> = ({
         className={sliderClassName}
         style={sliderStyle}
         aria-label={ariaLabel || t('control.txVolumeGain')}
-      />
+      >
+        <Slider.Track>
+          <Slider.Fill />
+          <Slider.Thumb />
+        </Slider.Track>
+      </Slider>
       <div
         className={[
-          'text-sm text-default-400 font-mono',
+          'text-sm text-muted/75 font-mono',
           orientation === 'horizontal' ? 'text-right' : 'text-center',
           valueClassName,
         ].filter(Boolean).join(' ')}

@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RttyTxStatus } from '@tx5dr/contracts';
 import { createStorageStub } from '../../cw/__tests__/cwTestStorage';
@@ -35,7 +34,7 @@ const MODE_KEY = 'tx5dr_rtty_text_input_mode';
 const VALUES = { myCall: 'K1ABC' };
 
 const mount = () => render(
-  <HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>,
+  <><RttyTxBuffer placeholderValues={VALUES} /></>,
 );
 const capture = () => screen.getByTestId('rtty-capture');
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
@@ -62,7 +61,7 @@ describe('RttyTxBuffer realtime mode', () => {
     expect(mocks.rtty.append).not.toHaveBeenCalled();
     fireEvent.keyDown(capture(), { key: 'c' });
     mocks.rtty.txStatus = txStatus({ active: true, phase: 'on_air', sessionId: 's1' });
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     fireEvent.keyDown(capture(), { key: ' ' });
     fireEvent.keyDown(capture(), { key: 'Enter' });
     fireEvent.keyDown(capture(), { key: 'a', ctrlKey: true });
@@ -83,7 +82,7 @@ describe('RttyTxBuffer realtime mode', () => {
     expect(mocks.rtty.abort).not.toHaveBeenCalled();
 
     mocks.rtty.txStatus = txStatus({ active: true, phase: 'on_air', sentText: 'CQ ', committedText: 'D', pendingText: 'E K1' });
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     expect(screen.getByTestId('rtty-sent').textContent).toBe('CQ ');
     expect(screen.getByTestId('rtty-committed').textContent).toBe('D');
     expect(screen.getByTestId('rtty-pending').textContent).toBe('E K1');
@@ -125,7 +124,7 @@ describe('RttyTxBuffer realtime mode', () => {
     expect(mocks.rtty.append).toHaveBeenCalledWith('\n', { placeholderValues: VALUES });
 
     mocks.rtty.txStatus = txStatus({ active: true, phase: 'on_air', sessionId: 'tx1' });
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     expect(button('rtty.tx.keyUp').disabled).toBe(true);
     fireEvent.click(button('rtty.tx.receive'));
     fireEvent.click(button('rtty.tx.abort'));
@@ -159,7 +158,7 @@ describe('RttyTxBuffer line mode', () => {
     expect(lineInput().value).toBe('');
 
     mocks.rtty.txStatus = txStatus({ active: true, phase: 'on_air', sessionId: 'tx1' });
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     fireEvent.change(lineInput(), { target: { value: 'tu' } });
     fireEvent.click(button('rtty.tx.send'));
     expect(mocks.rtty.append).toHaveBeenLastCalledWith(' TU\n', { finishAfter: true, placeholderValues: VALUES });
@@ -173,7 +172,7 @@ describe('RttyTxBuffer line mode', () => {
     expect(mocks.rtty.append).not.toHaveBeenCalled();
 
     mocks.rtty.canTransmit = false;
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     expect(lineInput().disabled).toBe(true);
   });
 });
@@ -201,7 +200,7 @@ describe('RttyTxBuffer keyboard focus', () => {
     expect(screen.getByTestId('rtty-focus-hint').textContent).toBe('rtty.tx.focusHint');
 
     mocks.rtty.txStatus = txStatus({ active: true, phase: 'on_air', sessionId: 's1' });
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     fireEvent.keyDown(screen.getByRole('button', { name: 'macro' }), { key: 'q' });
     // Never starts a new transmission if the server has just ended this one.
     expect(mocks.rtty.append).toHaveBeenLastCalledWith('Q', { start: false, placeholderValues: VALUES });
@@ -214,7 +213,7 @@ describe('RttyTxBuffer keyboard focus', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'macro' }), { key: 'q' });
     expect(mocks.rtty.append).not.toHaveBeenCalled();
     mocks.rtty.txStatus = txStatus({ active: true, phase: 'on_air', sessionId: 's1', typeAheadSupported: false });
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     fireEvent.keyDown(screen.getByRole('button', { name: 'macro' }), { key: 'q' });
     expect(mocks.rtty.append).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(capture());
@@ -235,7 +234,7 @@ describe('RttyTxBuffer keyboard focus', () => {
     expect(mocks.rtty.append).not.toHaveBeenCalled();
 
     mocks.rtty.canTransmit = false;
-    view.rerender(<HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} /></HeroUIProvider>);
+    view.rerender(<><RttyTxBuffer placeholderValues={VALUES} /></>);
     fireEvent.keyDown(document.body, { key: 'a' });
     expect(mocks.rtty.append).not.toHaveBeenCalled();
   });
@@ -254,7 +253,7 @@ describe('RttyTxBuffer keyboard focus', () => {
     const onStop = vi.fn();
     mocks.rtty.txStatus = txStatus({ repeat: { messageId: 'cq', intervalSec: 8, nextRunAt: Date.now() + 8000 } });
     const view = render(
-      <HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} repeatLabel="CQ" onStop={onStop} /></HeroUIProvider>,
+      <><RttyTxBuffer placeholderValues={VALUES} repeatLabel="CQ" onStop={onStop} /></>,
     );
     expect(screen.getByTestId('rtty-repeat')).toBeTruthy();
     fireEvent.click(button('rtty.tx.abort'));
@@ -263,7 +262,7 @@ describe('RttyTxBuffer keyboard focus', () => {
 
     mocks.rtty.txStatus = txStatus();
     view.rerender(
-      <HeroUIProvider disableAnimation><RttyTxBuffer placeholderValues={VALUES} onStop={onStop} stopped /></HeroUIProvider>,
+      <><RttyTxBuffer placeholderValues={VALUES} onStop={onStop} stopped /></>,
     );
     expect(screen.getByTestId('rtty-tx-status').textContent).toContain('rtty.tx.stopped');
   });

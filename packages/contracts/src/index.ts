@@ -132,6 +132,7 @@ export * from './schema/rtty.schema.js';
 
 // Station Info Schema
 export * from './schema/station-info.schema.js';
+export * from './schema/announcement.schema.js';
 
 // Station Identity / Desktop Bridge Schema
 export * from './schema/station-identity.schema.js';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../utils/toast';
 import { useTranslation } from 'react-i18next';
 import type { KeyboardMessageSlot } from '@tx5dr/contracts';
 import { useRtty, useRttyTranscript, type RttyTranscriptSegment } from './useRtty';

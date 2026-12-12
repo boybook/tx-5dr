@@ -26,3 +26,10 @@ export const getBottomGroupSignature = (groups: FrameGroup[]): string => {
 export const shouldShowScrollToBottomButton = (groups: FrameGroup[], isAtBottom: boolean): boolean => {
   return groups.length > 0 && !isAtBottom;
 };
+
+// New rows can move the bottom without moving the reader. A backward scroll
+// that increases the gap is the signal to stop following the tail.
+export const movedAwayFromBottom = (
+  previous: { top: number; remaining: number },
+  current: { top: number; remaining: number },
+): boolean => current.top < previous.top && current.remaining > previous.remaining;

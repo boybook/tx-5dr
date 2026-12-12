@@ -317,7 +317,10 @@
     "firstPage": "最初のページ",
     "firstPageShort": "ホームページ",
     "lastPage": "最後のページ",
-    "lastPageShort": "最後のページ"
+    "lastPageShort": "最後のページ",
+    "previous": "前のページ",
+    "next": "次のページ",
+    "label": "ページ"
   },
   "sync": {
     "sync": "同期する",
@@ -819,7 +822,16 @@
   "liveMap": {
     "title": "ライブマップ",
     "open": "ライブマップ",
-    "openTooltip": "ライブマップを別ウィンドウで表示：受信中の局、自局を受信した局、進行中の QSO",
+    "card": {
+      "openHint": "新しいウィンドウで開く",
+      "latestSlot": "最新スロット",
+      "stations": "局",
+      "farthest": "最遠",
+      "newDxcc": "新 DXCC",
+      "noDecodes": "まだデコードがありません",
+      "inProgress": "進行中の交信",
+      "noQso": "進行中の交信はありません"
+    },
     "lensLabel": "オペレーター表示",
     "lensAll": "すべて",
     "lensBusy": "QSO 中",

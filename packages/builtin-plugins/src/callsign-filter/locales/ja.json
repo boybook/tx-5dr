@@ -28,5 +28,9 @@
   "blockedDxccEntityCodes": "ブロックする DXCC エンティティ",
   "blockedDxccEntityCodesDesc": "全バンド共通でブロックする DXCC エンティティです。DXCC を識別できないコールサインはブロックしません。",
   "bandBlockedDxccEntityCodes": "バンド別 DXCC ブロック",
-  "bandBlockedDxccEntityCodesDesc": "バンドごとにブロックする DXCC エンティティを選びます。未選択のバンドでは DXCC ブロックを適用しません。"
+  "bandBlockedDxccEntityCodesDesc": "バンドごとにブロックする DXCC エンティティを選びます。未選択のバンドでは DXCC ブロックを適用しません。",
+  "intro.scene": "特定の局、プリフィックス、DXCC エンティティを自動でコールしないようにします。自動選局の対象から外します。",
+  "intro.limits": "既定では自動選局にだけ影響し、メッセージ一覧の表示は隠しません。メッセージパネルも絞り込むよう選べます。",
+  "intro.steps": "プラグインを有効にします。\nフィルターモードを選び、除外するコールサインまたはプリフィックスを 1 行に 1 つ入力します。\n必要に応じて DXCC ブロックやバンド別のルールをオンにします。",
+  "intro.relations": "SNR フィルターや無応答メモリーと一緒に自動選局に作用します。いずれかで除外された局は自動で選ばれません。"
 }

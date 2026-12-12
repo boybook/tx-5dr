@@ -1,6 +1,6 @@
 {
   "name": "@tx5dr/desktop-supervisor",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": true,
   "type": "commonjs",
   "description": "TX-5DR Desktop Runtime Supervisor (process lifecycle, HTTPS, remote stations, updates)",

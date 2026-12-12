@@ -152,3 +152,20 @@ New application regressions should use the existing owners and add cases or
 external faults. New peer exchanges belong to a plugin's public scenario
 contract. Protocol-specific tests should exercise real adapters against external
 endpoints rather than replace the application connection class.
+
+## Fast frontend decode replay
+
+On macOS, build the server, Web frontend, desktop supervisor and Tauri debug app before running the replay. The default command syncs 1,000 synthetic FT8 slots of 16 messages each. Add an interval to test updates to an already running page.
+
+```sh
+yarn test:decode-replay
+yarn test:decode-replay --slots 100 --frames 16 --interval-ms 20
+```
+
+The command launches an isolated Dummy station and Tauri main window. A loopback
+relay sends schema-checked `SlotPack` messages through the normal WebSocket
+client, and the command checks that the final virtualized group renders. It
+records elapsed times and WebKit process footprint before and after replay in
+the printed temporary directory. Use `--hold-ms` to leave the window open for
+inspection, or `--web-dist` to compare another prebuilt frontend. Use the
+real-slot station cases for codec, RF timing and QSO validation.

@@ -81,12 +81,20 @@ effect. GPU gesture previews never enter that state and therefore never send
 per-frame viewport requests. Browser-side viewport state remains replayable
 across reconnects.
 
-History capacity and display geometry are separate concerns. The browser keeps
-a bounded per-source history, while the waterfall chooses its active texture
+The inline waterfall retains enough audio and radio SDR rows for the tallest
+responsive layout at the maximum canvas pixel ratio (128 x 1.5 = 192 rows).
+The resizable standalone window retains up to 1,024 rows. Both presentations
+keep up to 40 OpenWebRX rows. The waterfall chooses its active texture
 row count from the actual canvas height and device-pixel ratio. Resizing a
 standalone spectrum window therefore changes the number of rows rendered at
 1:1 pixel density and replays retained rows immediately; it does not alter the
 radio sampling rate or FFT configuration.
+
+While the document is hidden the browser keeps receiving bounded spectrum
+history, discards pending animation work and skips render ticks. On return it
+replaces the visible rows from current history in one batch. The same immediate
+replacement handles a stalled animation frame with more than one catch-up
+batch queued, including WebViews that suspend drawing without a visibility event.
 
 Viewport gestures are coalesced at the browser animation-frame boundary. A
 continuous pan/zoom gesture runs in two phases. During the gesture the

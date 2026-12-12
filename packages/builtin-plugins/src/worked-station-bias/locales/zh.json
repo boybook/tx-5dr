@@ -6,5 +6,9 @@
   "newStationBonus": "新台站加分",
   "newStationBonusDesc": "未通联过的呼号会额外增加的分值。",
   "workedStationPenalty": "已通联减分",
-  "workedStationPenaltyDesc": "已通联过的呼号会被扣减的分值。"
+  "workedStationPenaltyDesc": "已通联过的呼号会被扣减的分值。",
+  "intro.scene": "让自动选台更偏向没通联过的台站：给新台站加分，给已通联台站减分。",
+  "intro.limits": "不会过滤掉任何台站，只调整先后；对这台电台的所有操作员生效。",
+  "intro.steps": "开启插件即可，默认值适合大多数情况。\n需要时调整新台站加分和已通联减分。",
+  "intro.relations": "只调整排序；要彻底排除台站，请使用呼号过滤或信噪比过滤。\n设置由管理员统一配置。"
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Modal, ModalContent, ModalHeader, ModalBody, Tooltip, Popover, PopoverTrigger, PopoverContent, Input, Tabs, Tab } from '@heroui/react';
+import { Button, Modal, Popover, SearchField, Spinner, Tabs, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRotateRight, faArrowUp, faArrowDown, faXmark, faEllipsis, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
@@ -67,74 +67,91 @@ function OpenRadioControlPanel({ isOpen, onClose }: RadioControlPanelProps) {
   const viewKey = `${isMobile}:${isMobile ? `${category}:${query}:${navigationRevision}` : ''}`;
   useEffect(() => { if (bodyRef.current?.parentElement) bodyRef.current.parentElement.scrollTop = 0; }, [viewKey]);
   const renderSections = (list: CapabilityCategorySection[]) => list.map(section => <section key={section.category} className="space-y-2">
-    {(!isMobile || query) && <h3 className="text-xs font-medium text-default-500">{t(`radio:capability.panel.${section.category}`)}</h3>}
+    {(!isMobile || query) && <h3 className="text-xs font-medium text-muted">{t(`radio:capability.panel.${section.category}`)}</h3>}
     {section.items.map(entry => <CapabilityCard key={entry.type === 'single' ? entry.item.id : entry.groupId}
       descriptors={entry.type === 'single' ? [entry.item] : entry.items} states={states} items={preferences.items} toggle={preferences.toggle} mobile={isMobile} />)}
   </section>);
-  return <Modal isOpen={isOpen} onClose={onClose} size={isMobile ? 'full' : '3xl'} scrollBehavior="inside" placement="center"
-    hideCloseButton={isMobile} classNames={{ wrapper: isMobile ? 'cap-panel-viewport' : undefined }}>
-    <ModalContent className={`radio-capability-controls radio-capability-panel${isMobile ? ' cap-panel-mobile' : ''}`}>
-      <ModalHeader className="cap-panel-header flex flex-col gap-0.5 pb-2" data-capability-navigation={isMobile || undefined}
+  // Mobile: full screen (no close button, visual-viewport sizing from panel.css); desktop: max-w-3xl.
+  return <Modal.Backdrop isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
+    <Modal.Container size={isMobile ? 'full' : 'lg'} scroll="inside" placement="center" className={isMobile ? 'cap-panel-viewport' : undefined}>
+    <Modal.Dialog className={`radio-capability-controls radio-capability-panel${isMobile ? ' cap-panel-mobile' : ' max-w-3xl'}`}>
+      {!isMobile && <Modal.CloseTrigger />}
+      <Modal.Header className="cap-panel-header flex flex-col gap-0.5 pb-2" data-capability-navigation={isMobile || undefined}
         onPointerDownCapture={isMobile ? () => setNavigationRevision(value => value + 1) : undefined}>
-        <div className="cap-panel-toolbar flex items-center gap-2"><span className="cap-panel-title text-base">{t('radio:capability.panel.title')}</span>
+        <div className="cap-panel-toolbar flex items-center gap-2"><Modal.Heading className="cap-panel-title text-base">{t('radio:capability.panel.title')}</Modal.Heading>
           {activeProfile && <PowerControlButton profileId={activeProfile.id} compact />}
-          {isMobile && <Tooltip content={t('radio:capability.panel.search')}><Button isIconOnly size="sm" variant="light" className="cap-button"
+          {isMobile && <Tooltip delay={0}><Button isIconOnly size="sm" variant="ghost" className="cap-button"
             aria-label={t('radio:capability.panel.search')} aria-expanded={searchOpen} onPress={() => { setSearchOpen(value => !value); setSearch(''); }}>
             <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </Button></Tooltip>}
-          <Tooltip content={t('radio:capability.panel.refresh')}><Button isIconOnly size="sm" variant="light" className="cap-button"
-            aria-label={t('radio:capability.panel.refresh')} onPress={refresh} isLoading={isRefreshing} isDisabled={!environment.connected || isRefreshing}>
-            <FontAwesomeIcon icon={faRotateRight} />
-          </Button></Tooltip>
-          {preferences.items.length > 0 && <Popover placement="bottom-start">
-            <PopoverTrigger><Button isIconOnly size="sm" variant="light" className="cap-button" aria-label={t('radio:capability.quick.manage')}><FontAwesomeIcon icon={faEllipsis} /></Button></PopoverTrigger>
-            <PopoverContent className="radio-capability-controls max-h-[60vh] overflow-y-auto items-stretch p-2 w-64 max-w-[calc(100vw-2rem)]">
+          </Button><Tooltip.Content>{t('radio:capability.panel.search')}</Tooltip.Content></Tooltip>}
+          <Tooltip delay={0}><Button isIconOnly size="sm" variant="ghost" className="cap-button"
+            aria-label={t('radio:capability.panel.refresh')} onPress={refresh} isPending={isRefreshing} isDisabled={!environment.connected || isRefreshing}>
+            {isRefreshing ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faRotateRight} />}
+          </Button><Tooltip.Content>{t('radio:capability.panel.refresh')}</Tooltip.Content></Tooltip>
+          {preferences.items.length > 0 && <Popover>
+            <Button isIconOnly size="sm" variant="ghost" className="cap-button" aria-label={t('radio:capability.quick.manage')}><FontAwesomeIcon icon={faEllipsis} /></Button>
+            <Popover.Content placement="bottom start" className="radio-capability-controls max-h-[60vh] overflow-y-auto w-64 max-w-[calc(100vw-2rem)]">
+              <Popover.Dialog aria-label={t('radio:capability.quick.pinned')} className="flex flex-col items-stretch p-2">
               <section className="space-y-1.5" aria-label={t('radio:capability.quick.pinned')}>
-          <h3 className="text-xs font-medium text-default-500">{t('radio:capability.quick.pinned')}</h3>
+          <h3 className="text-xs font-medium text-muted">{t('radio:capability.quick.pinned')}</h3>
           <div className="flex flex-col gap-1.5">
             {preferences.items.map((ref, index) => {
               const label = pinnedLabel(ref, descriptors, t);
-              return <div className="cap-pinned-row rounded-md bg-default-100 pl-2" key={pinnedKey(ref)}>
+              return <div className="cap-pinned-row rounded-md bg-default pl-2" key={pinnedKey(ref)}>
                 <span className="text-xs min-w-0 break-words">{label}</span>
-                <Button isIconOnly className="cap-button" variant="light" size="sm" aria-label={t('radio:capability.quick.moveBefore', { name: label })}
+                <Button isIconOnly className="cap-button" variant="ghost" size="sm" aria-label={t('radio:capability.quick.moveBefore', { name: label })}
                   isDisabled={index === 0} onPress={() => preferences.move(ref, -1)}><FontAwesomeIcon icon={faArrowUp} /></Button>
-                <Button isIconOnly className="cap-button" variant="light" size="sm" aria-label={t('radio:capability.quick.moveAfter', { name: label })}
+                <Button isIconOnly className="cap-button" variant="ghost" size="sm" aria-label={t('radio:capability.quick.moveAfter', { name: label })}
                   isDisabled={index === preferences.items.length - 1} onPress={() => preferences.move(ref, 1)}><FontAwesomeIcon icon={faArrowDown} /></Button>
-                <Button isIconOnly className="cap-button" variant="light" size="sm" aria-label={t('radio:capability.quick.remove', { name: label })}
+                <Button isIconOnly className="cap-button" variant="ghost" size="sm" aria-label={t('radio:capability.quick.remove', { name: label })}
                   onPress={() => preferences.toggle(ref)}><FontAwesomeIcon icon={faXmark} /></Button>
               </div>;
             })}
           </div>
         </section>
-            </PopoverContent>
+              </Popover.Dialog>
+            </Popover.Content>
           </Popover>}
-          {isMobile && <Button isIconOnly size="sm" variant="light" className="cap-button" aria-label={t('radio:capability.panel.close')} onPress={onClose}>
+          {isMobile && <Button isIconOnly size="sm" variant="ghost" className="cap-button" aria-label={t('radio:capability.panel.close')} onPress={onClose}>
             <FontAwesomeIcon icon={faXmark} />
           </Button>}
         </div>
-        <span className="cap-panel-context text-xs text-default-400 font-normal">{activeProfile?.name ?? t('radio:connection.none')}{isMobile && contextTarget ? ` · ${contextTarget}` : ''}</span>
-        {isMobile && searchOpen && <Input size="sm" type="search" autoFocus aria-label={t('radio:capability.panel.search')}
-          placeholder={t('radio:capability.panel.searchPlaceholder')} value={search} onValueChange={setSearch} isClearable onClear={() => setSearch('')}
-          classNames={{ input: 'text-base' }} />}
-        {isMobile && query && <div className="cap-panel-search-results text-sm text-default-500">{t('radio:capability.panel.searchResults')}</div>}
-        {isMobile && !query && sections.length > 0 && <Tabs aria-label={t('radio:capability.panel.categories')} selectedKey={category}
-          onSelectionChange={key => { setSelectedCategory(key as CapabilityCategory); setSearch(''); }} variant="underlined"
-          classNames={{ base: 'cap-panel-tabs', tabList: 'w-full gap-0', tab: 'min-w-0 h-11 px-1', tabContent: 'text-sm', cursor: 'bg-primary' }}>
-          {sections.map(section => <Tab key={section.category} title={t(`radio:capability.panel.${section.category}`)} />)}
+        <span className="cap-panel-context text-xs text-muted/75 font-normal">{activeProfile?.name ?? t('radio:connection.none')}{isMobile && contextTarget ? ` · ${contextTarget}` : ''}</span>
+        {isMobile && searchOpen && <SearchField autoFocus aria-label={t('radio:capability.panel.search')}
+          value={search} onChange={setSearch} onClear={() => setSearch('')}>
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input className="text-base" placeholder={t('radio:capability.panel.searchPlaceholder')} />
+            <SearchField.ClearButton />
+          </SearchField.Group>
+        </SearchField>}
+        {isMobile && query && <div className="cap-panel-search-results text-sm text-muted">{t('radio:capability.panel.searchResults')}</div>}
+        {/* Navigation only: the selected category renders in the body below. */}
+        {isMobile && !query && sections.length > 0 && <Tabs selectedKey={category}
+          onSelectionChange={key => { setSelectedCategory(key as CapabilityCategory); setSearch(''); }} variant="secondary" className="cap-panel-tabs">
+          <Tabs.ListContainer>
+            <Tabs.List aria-label={t('radio:capability.panel.categories')} className="w-full gap-0">
+              {sections.map(section => <Tabs.Tab key={section.category} id={section.category} className="min-w-0 h-11 px-1 text-sm">
+                {t(`radio:capability.panel.${section.category}`)}
+                <Tabs.Indicator className="bg-accent" />
+              </Tabs.Tab>)}
+            </Tabs.List>
+          </Tabs.ListContainer>
         </Tabs>}
-      </ModalHeader>
-      <ModalBody className="cap-panel-body pb-4 gap-3">
+      </Modal.Header>
+      <Modal.Body className="cap-panel-body pb-4 gap-3 text-foreground">
         <div ref={bodyRef}>
-        {radioConfig.type === 'none' ? <p className="text-xs text-default-400">{t('radio:capability.panel.noRadioMode')}</p>
-          : !environment.connected ? <p className="text-xs text-default-400">{t('radio:capability.panel.notConnected')}</p>
-            : !sections.length ? <p className="text-xs text-default-400">{t('radio:capability.panel.noSupported')}</p>
+        {radioConfig.type === 'none' ? <p className="text-xs text-muted/75">{t('radio:capability.panel.noRadioMode')}</p>
+          : !environment.connected ? <p className="text-xs text-muted/75">{t('radio:capability.panel.notConnected')}</p>
+            : !sections.length ? <p className="text-xs text-muted/75">{t('radio:capability.panel.noSupported')}</p>
               : <div key={viewKey}>
-                {isMobile ? <div className="space-y-3">{shownSections.length ? renderSections(shownSections) : <p className="text-sm text-default-500" role="status">{t('radio:capability.panel.noResults')}</p>}</div>
+                {isMobile ? <div className="space-y-3">{shownSections.length ? renderSections(shownSections) : <p className="text-sm text-muted" role="status">{t('radio:capability.panel.noResults')}</p>}</div>
                   : columns.right.length ? <div className="grid grid-cols-2 gap-3"><div className="space-y-3">{renderSections(columns.left)}</div><div className="space-y-3">{renderSections(columns.right)}</div></div>
                     : <div className="space-y-3">{renderSections(sections)}</div>}
               </div>}
         </div>
-      </ModalBody>
-    </ModalContent>
-  </Modal>;
+      </Modal.Body>
+    </Modal.Dialog>
+    </Modal.Container>
+  </Modal.Backdrop>;
 }

@@ -1,7 +1,6 @@
 import './i18n/index';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { HeroUIProvider } from '@heroui/react';
 import { configureApi } from '@tx5dr/core';
 import { UserRole } from '@tx5dr/contracts';
 import { getApiBaseUrl } from './utils/config';
@@ -20,9 +19,7 @@ function AboutPageWithAuth() {
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <HeroUIProvider>
-    <AuthProvider>
-      <AboutPageWithAuth />
-    </AuthProvider>
-  </HeroUIProvider>
+  <AuthProvider>
+    <AboutPageWithAuth />
+  </AuthProvider>
 );

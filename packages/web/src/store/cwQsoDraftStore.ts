@@ -1,4 +1,4 @@
-import { createQsoDraftStore, type QsoDraftState } from './qsoDraftStore';
+import { createQsoDraftStore } from './qsoDraftStore';
 
 /** Shared CW QSO draft (log card ↔ keyer placeholders ↔ decoder callsign). */
 export const cwQsoDraftStore = createQsoDraftStore({
@@ -6,9 +6,6 @@ export const cwQsoDraftStore = createQsoDraftStore({
   trst: '5NN',
   rrst: '5NN',
 });
-
-export type CWQSODraftState = QsoDraftState;
-
 export const setCWQSOHisCallsign = cwQsoDraftStore.setHisCallsign;
 export const setCWQSOTrst = cwQsoDraftStore.setTrst;
 export const setCWQSORrst = cwQsoDraftStore.setRrst;

@@ -1,11 +1,132 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "./styles/tokens.css";
+
+/*
+ * HeroUI's dark variant also applies when the system is dark. TX-5DR has its
+ * own light/dark/system setting (hooks/useTheme.ts) and always writes the
+ * .light or .dark class, so dark: follows that class only.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--field-placeholder, var(--muted));
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Tailwind 3 ring width, which the components were written against. */
+@theme {
+  --default-ring-width: 3px;
+  --default-ring-color: var(--focus);
+}
+
+/* HeroUI waits 1.5 s before showing a tooltip by default; the app shows them sooner. */
+:root {
+  --tooltip-delay: 300ms;
+}
+
+/*
+ * Radio and checkbox groups put mt-4 on every item to clear the group's Label.
+ * A group labelled only by aria-label has no Label above its first item.
+ */
+.radio-group[data-orientation="vertical"] > [data-slot="radio"]:first-child,
+.checkbox-group > [data-slot="checkbox"]:first-child {
+  margin-top: 0;
+}
+
+/*
+ * HeroUI scales a pressed Button through data-pressed (React Aria prevents :active)
+ * and leaves out two kinds of button, which get the same feedback here:
+ * - Buttons in a ButtonGroup, which HeroUI keeps still.
+ * - Menu triggers (aria-haspopup="true"): a menu opens on press start, so the
+ *   trigger is already expanded while held and HeroUI skips the scale. They give
+ *   one press pulse as the menu opens instead.
+ */
+.button-group .button[data-pressed="true"]:not([aria-expanded="true"]) {
+  transform: scale(0.97);
+}
+
+.button-group .button--sm[data-pressed="true"]:not([aria-expanded="true"]) {
+  transform: scale(0.98);
+}
+
+.button[aria-haspopup="true"][aria-expanded="true"] {
+  animation: button-press-pulse 220ms var(--ease-smooth);
+}
+
+@keyframes button-press-pulse {
+  40% {
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button-group .button[data-pressed="true"],
+  .button[aria-haspopup="true"][aria-expanded="true"] {
+    transform: none;
+    animation: none;
+  }
+}
+
+/* A tab is width: 100% of a max-content list, which would let an icon + label wrap. */
+.tabs__tab {
+  white-space: nowrap;
+}
+
+/* Table headers stay on one line instead of breaking inside a narrow column. */
+.table__column {
+  white-space: nowrap;
+}
+
+/* The select trigger stretches its value to full height, so a fixed-height trigger would show the text at the top. */
+.select__trigger {
+  align-items: center;
+}
+
+/*
+ * Flat button backgrounds, for buttons on a default-soft card where the
+ * secondary/tertiary grey disappears. They set the variables .button reads,
+ * so HeroUI still handles hover and press.
+ */
+@utility button-flat {
+  --button-bg: color-mix(in oklab, var(--default-foreground) 8%, transparent);
+  --button-bg-hover: color-mix(in oklab, var(--default-foreground) 12%, transparent);
+  --button-bg-pressed: color-mix(in oklab, var(--default-foreground) 12%, transparent);
+}
+
+@utility button-flat-accent {
+  --button-bg: var(--accent-soft);
+  --button-bg-hover: var(--accent-soft-hover);
+  --button-bg-pressed: var(--accent-soft-hover);
+}
+
+/* A long select value is truncated on one line instead of wrapping. */
+.select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hides a scroll container's scrollbar. */
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 :root {
   --app-viewport-height: 100vh;
-  --bg-gray: #f5f5f5;
-  --bg-white: #ffffff;
   /* FT8 周期颜色配置 - 亮色模式 */
   --ft8-cycle-odd: #FFB96A;    /* 15/45秒周期装饰条 */
   --ft8-cycle-even: #6CCE64;   /* 00/30秒周期装饰条 */
@@ -28,8 +149,6 @@
 
 /* 暗黑模式 */
 .dark {
-  --bg-gray: #1a1a1a;
-  --bg-white: #27272a;
   /* FT8 周期颜色配置 - 暗色模式 */
   --ft8-cycle-odd: #D97706;    /* 15/45秒周期装饰条（更深的橙色） */
   --ft8-cycle-even: #059669;   /* 00/30秒周期装饰条（更深的绿色） */
@@ -77,7 +196,7 @@ body.about-page {
 html.about-page,
 body.about-page,
 body.about-page.text-foreground.bg-background {
-  background-color: hsl(var(--heroui-default-100)) !important;
+  background-color: var(--default) !important;
 }
 
 html.logbook-page.logbook-globe-dominant {
@@ -91,14 +210,14 @@ body.logbook-page.logbook-globe-dominant.text-foreground.bg-background {
 
 /* 为根元素应用默认HeroUI背景 */
 html {
-  background-color: hsl(var(--heroui-background));
-  color: hsl(var(--heroui-foreground));
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 /* 为body元素应用HeroUI样式 */
 body.text-foreground.bg-background {
-  background-color: hsl(var(--heroui-background)) !important;
-  color: hsl(var(--heroui-foreground)) !important;
+  background-color: var(--background) !important;
+  color: var(--foreground) !important;
 }
 
 #root {
@@ -200,15 +319,6 @@ textarea.font-mono,
   background-color: var(--hover-bg) !important;
 }
 
-/* Select组件自定义hover样式 - 使用HeroUI主题变量 */
-.select-auto-mode:hover {
-  background-color: hsl(var(--heroui-success-200)) !important;
-}
-
-.select-manual-mode:hover {
-  background-color: hsl(var(--heroui-content3)) !important;
-}
-
 /* 应用根容器的背景色适配 */
 .App {
   background-color: inherit;
@@ -222,7 +332,7 @@ textarea.font-mono,
 
 .dark .radio-operator-card {
   --radio-operator-shadow: 0 0 0 0 transparent;
-  --radio-operator-surface: color-mix(in srgb, hsl(var(--heroui-content1)) 60%, hsl(var(--heroui-background)));
+  --radio-operator-surface: color-mix(in srgb, var(--surface) 60%, var(--background));
   background-color: var(--radio-operator-surface);
 }
 
@@ -241,7 +351,7 @@ textarea.font-mono,
 }
 
 .progress-bar-mask {
-  background-color: hsl(var(--heroui-background));
+  background-color: var(--background);
   width: 100%;
   left: auto;
   right: 0;
@@ -283,22 +393,22 @@ textarea.font-mono,
 
 @keyframes tx-slot-shortcut-select-glow {
   0% {
-    box-shadow: 0 0 0 0 hsl(var(--heroui-primary) / 0);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 0%, transparent);
     background-color: transparent;
     transform: scale(1);
   }
   18% {
-    box-shadow: 0 0 0 3px hsl(var(--heroui-primary) / 0.32), 0 0 18px hsl(var(--heroui-primary) / 0.45);
-    background-color: hsl(var(--heroui-primary) / 0.1);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 32%, transparent), 0 0 18px color-mix(in oklab, var(--accent) 45%, transparent);
+    background-color: color-mix(in oklab, var(--accent) 10%, transparent);
     transform: scale(1.015);
   }
   70% {
-    box-shadow: 0 0 0 5px hsl(var(--heroui-primary) / 0.1), 0 0 12px hsl(var(--heroui-primary) / 0.22);
-    background-color: hsl(var(--heroui-primary) / 0.06);
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 10%, transparent), 0 0 12px color-mix(in oklab, var(--accent) 22%, transparent);
+    background-color: color-mix(in oklab, var(--accent) 6%, transparent);
     transform: scale(1.005);
   }
   100% {
-    box-shadow: 0 0 0 0 hsl(var(--heroui-primary) / 0);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 0%, transparent);
     background-color: transparent;
     transform: scale(1);
   }
@@ -322,7 +432,7 @@ textarea.font-mono,
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    hsl(var(--heroui-primary) / 0.22) 50%,
+    color-mix(in oklab, var(--accent) 22%, transparent) 50%,
     transparent 100%
   );
   background-repeat: no-repeat;
@@ -333,21 +443,21 @@ textarea.font-mono,
 
 @keyframes auto-call-ptt-breath {
   0%, 100% {
-    box-shadow: 0 0 0 4px hsl(var(--heroui-danger) / 0.26);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger) 26%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 4px hsl(var(--heroui-danger) / 0.48);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger) 48%, transparent);
   }
 }
 
 .auto-call-ptt-breath {
-  box-shadow: 0 0 0 4px hsl(var(--heroui-danger) / 0.26);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger) 26%, transparent);
   animation: auto-call-ptt-breath 4.2s ease-in-out infinite;
   will-change: box-shadow;
 }
 
 .auto-call-ptt-paused {
-  box-shadow: 0 0 0 3px hsl(var(--heroui-warning) / 0.24);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--warning) 24%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -367,20 +477,7 @@ textarea.font-mono,
     background-color: transparent;
   }
   35% {
-    background-color: hsl(var(--heroui-primary) / 0.12);
-  }
-}
-
-/* HeroUI center modals combine `w-full` with horizontal margins, which can
-   become wider than the viewport on narrow screens and create page-level
-   horizontal dragging. Keep the visual margin, but subtract it from width. */
-section[role="dialog"][data-placement="center"].w-full:not(.max-w-full) {
-  width: calc(100% - 0.5rem);
-}
-
-@media (min-width: 640px) {
-  section[role="dialog"][data-placement="center"].w-full:not(.max-w-full) {
-    width: calc(100% - 3rem);
+    background-color: color-mix(in oklab, var(--accent) 12%, transparent);
   }
 }
 
@@ -399,7 +496,7 @@ section[role="dialog"][data-placement="center"].w-full:not(.max-w-full) {
   left: 0.875rem;
   width: 1px;
   content: '';
-  background: hsl(var(--heroui-default-200));
+  background: var(--border);
 }
 
 .image-history-entry {

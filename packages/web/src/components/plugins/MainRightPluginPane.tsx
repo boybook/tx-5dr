@@ -13,7 +13,7 @@ export const MainRightPluginPane: React.FC<MainRightPluginPaneProps> = ({ operat
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-content1">
+    <div className="flex h-full min-h-0 flex-col bg-surface">
       <PluginTabbedPaneHost
         entries={entries}
         operatorId={operatorId}

@@ -19,18 +19,20 @@ export const AboutHeader: React.FC = () => {
         <img
           src="./favicon.svg"
           alt={t('appName')}
-          className="w-16 h-16 flex-shrink-0"
+          className="w-16 h-16 shrink-0"
         />
         <div className="flex flex-col">
           <h1 className="text-2xl font-bold text-foreground">{t('appName')}</h1>
-          <p className="text-sm text-default-500">{t('tagline')}</p>
-          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-default-400">
+          <p className="text-sm text-muted">{t('tagline')}</p>
+          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted/75">
             <span>
               {t('version')}: {displayVersion}
             </span>
             {isNightly && (
-              <Chip size="sm" variant="flat" color="warning" className="h-5">
-                {t('channel.nightly')}
+              <Chip size="sm" variant="soft" color="warning" className="h-5">
+                <Chip.Label>
+                  {t('channel.nightly')}
+                </Chip.Label>
               </Chip>
             )}
             {packaged && buildInfo && (

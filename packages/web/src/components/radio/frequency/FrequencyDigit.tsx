@@ -96,14 +96,14 @@ export const FrequencyDigit: React.FC<{
         ▲
       </div>
       <span className={`block ${digitClasses} leading-none pointer-events-none ${
-        isLeadingZero ? 'text-default-300 dark:text-default-500' : 'text-foreground'
+        isLeadingZero ? 'text-muted/50 dark:text-muted' : 'text-foreground'
       }`}>
         {digit}
       </span>
       <div
         className={`${arrowClasses} leading-none transition-opacity duration-150 pointer-events-none ${
           showActive ? 'opacity-100' : 'opacity-0'
-        } flex items-center justify-center text-primary`}
+        } flex items-center justify-center text-accent`}
       >
         ▼
       </div>
@@ -111,11 +111,11 @@ export const FrequencyDigit: React.FC<{
       {!disabled && (
         <>
           <div
-            className="absolute inset-x-0 top-0 h-1/2 cursor-pointer rounded-sm transition-colors duration-150 hover:bg-danger/25"
+            className="absolute inset-x-0 top-0 h-1/2 cursor-pointer rounded-xs transition-colors duration-150 hover:bg-danger/25"
             onClick={onIncrement}
           />
           <div
-            className="absolute inset-x-0 bottom-0 h-1/2 cursor-pointer rounded-sm transition-colors duration-150 hover:bg-primary/25"
+            className="absolute inset-x-0 bottom-0 h-1/2 cursor-pointer rounded-xs transition-colors duration-150 hover:bg-accent/25"
             onClick={onDecrement}
           />
         </>

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { HeroUIProvider } from '@heroui/react';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,7 +48,7 @@ function environment(overrides: Partial<CapabilityEnvironment> = {}): Capability
   return { profileId: profile.id, scope: 'a', connected: true, canControl: true, isAdmin: true, transmitting: false, write: vi.fn(), ...overrides };
 }
 function Host({ env, descriptors = catalog, states = values }: { env: CapabilityEnvironment; descriptors?: Map<string, CapabilityDescriptor>; states?: Map<string, CapabilityState> }) {
-  return <I18nextProvider i18n={i18n}><HeroUIProvider disableAnimation>
+  return <I18nextProvider i18n={i18n}><>
     <ConnectionContext.Provider value={{ state: { ...initialConnectionState, isConnected: true, radioService: service }, dispatch() {} }}>
       <ProfilesContext.Provider value={{ profiles: [profile], activeProfileId: profile.id, profilesLoaded: true, hasConfiguredProfiles: true }}>
         <RadioConnectionContext.Provider value={{ radioConnected: true, radioConnectionStatus: RadioConnectionStatus.CONNECTED, radioConfig: { type: 'tci' }, radioInfo: null,
@@ -60,7 +59,7 @@ function Host({ env, descriptors = catalog, states = values }: { env: Capability
         </RadioConnectionContext.Provider>
       </ProfilesContext.Provider>
     </ConnectionContext.Provider>
-  </HeroUIProvider></I18nextProvider>;
+  </></I18nextProvider>;
 }
 
 describe('mobile capability panel', () => {

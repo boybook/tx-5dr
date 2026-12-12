@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, CardBody } from '@heroui/react';
+import { Button, Card, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { SpectrumDisplay } from '../components/radio/spectrum/SpectrumDisplay';
@@ -8,8 +8,8 @@ import { VoiceFrequencyControl } from '../components/voice/VoiceFrequencyControl
 import { VoiceLeftPluginSlot } from '../components/voice/VoiceLeftPluginSlot';
 import { RemoteAccessPopover } from '../components/system/RemoteAccessPopover';
 import { ClockDisplay } from '../components/system/ClockDisplay';
-import { StationInfoPopover, useStationTagVisible } from '../components/station/StationInfoPopover';
-import { LiveMapButton } from '../components/livemap/LiveMapButton';
+import { useStationTagVisible } from '../components/station/StationInfoPopover';
+import { StationHeaderGroup } from '../components/station/StationHeaderGroup';
 import { AppBrandAboutLink } from '../components/common/AppBrandAboutLink';
 import { useConnection, useCurrentOperatorId } from '../store/radioStore';
 import { useHasMinRole } from '../store/authStore';
@@ -63,7 +63,7 @@ export const VoiceLeftLayout: React.FC = React.memo(() => {
     <div className="h-full flex flex-col">
       {/* Top toolbar */}
       <div
-        className="flex-shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none"
+        className="shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none @container"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
@@ -75,17 +75,19 @@ export const VoiceLeftLayout: React.FC = React.memo(() => {
           {!isElectron() && (
             <div className="text-lg font-bold text-foreground cursor-default select-none pl-1 md:pl-2 flex shrink-0 items-center gap-1 whitespace-nowrap">
               <AppBrandAboutLink />
-              <Button
-                onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
-                isIconOnly
-                variant="light"
-                size="sm"
-                title="Github"
-                aria-label="Github"
-                className="hidden md:inline-flex"
-              >
-                <FontAwesomeIcon icon={faGithub} className="text-default-400 text-sm" />
-              </Button>
+              <Tooltip delay={300}>
+                <Button
+                  onPress={() => window.open('https://github.com/boybook/tx-5dr', '_blank')}
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Github"
+                  className="hidden @lg:inline-flex"
+                >
+                  <FontAwesomeIcon icon={faGithub} className="text-muted/75 text-sm" />
+                </Button>
+                <Tooltip.Content>Github</Tooltip.Content>
+              </Tooltip>
             </div>
           )}
           <div
@@ -93,14 +95,11 @@ export const VoiceLeftLayout: React.FC = React.memo(() => {
             data-tauri-drag-region="false"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
           >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <StationInfoPopover />
-              <LiveMapButton />
-            </div>
+            <StationHeaderGroup />
           </div>
         </div>
         <div
-          className="flex flex-shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap"
+          className="flex shrink-0 items-center gap-0.5 md:gap-1 whitespace-nowrap"
           data-tauri-drag-region="false"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string }}
         >
@@ -119,17 +118,17 @@ export const VoiceLeftLayout: React.FC = React.memo(() => {
         </div>
 
         {/* Spectrum Display (no frequency markers for voice mode) */}
-        <Card shadow="sm" className="flex-shrink-0 overflow-hidden">
-          <CardBody className="p-0 overflow-hidden">
+        <Card className="rounded-2xl gap-0 p-0 shrink-0 overflow-hidden">
+          <Card.Content className="p-0 overflow-hidden">
             <SpectrumDisplay
               height={isMobile ? 80 : 128}
               showMarkers={false}
             />
-          </CardBody>
+          </Card.Content>
         </Card>
 
         {/* Radio Meters */}
-        <RadioMetersPanel className="flex-shrink-0" enableAlcOverLimitPrompt={false} />
+        <RadioMetersPanel className="shrink-0" enableAlcOverLimitPrompt={false} />
       </div>
     </div>
   );

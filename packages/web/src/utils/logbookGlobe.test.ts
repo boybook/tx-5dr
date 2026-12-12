@@ -34,6 +34,33 @@ describe('QSOs in progress on the logbook globe', () => {
   });
 });
 
+describe('the station point on the globe', () => {
+  const imported = { ...qso, myGrid: undefined } as QSORecord;
+  const fn31 = gridToCoordinates('FN31')!;
+
+  it('falls back to the operator grid without a record grid or station location', () => {
+    const live = buildPagedQSOGlobeModel([], { callsign: 'N0CALL' } as never, 'fn31');
+    expect(live.homePoint).toMatchObject({ lat: fn31.lat, lng: fn31.lon, grid: 'FN31', isHome: true });
+    const logbook = buildPagedQSOGlobeModel([imported], null, 'FN31');
+    expect(logbook.homePoint).toMatchObject({ lat: fn31.lat, lng: fn31.lon });
+    expect(logbook.arcs[0]).toMatchObject({ startLat: fn31.lat, startLng: fn31.lon });
+  });
+
+  it('prefers the record grid and the station location to the operator grid', () => {
+    const pm01 = gridToCoordinates('PM01')!;
+    expect(buildPagedQSOGlobeModel([qso], null, 'FN31').homePoint).toMatchObject({ lat: pm01.lat, lng: pm01.lon });
+    expect(buildPagedQSOGlobeModel([imported], stationInfo, 'FN31').homePoint).toMatchObject({ lat: 21.4, lng: 110.3 });
+    const ol61 = gridToCoordinates('OL61')!;
+    const stationGridOnly = { qth: { grid: 'OL61' } } as never;
+    expect(buildPagedQSOGlobeModel([imported], stationGridOnly, 'FN31').homePoint).toMatchObject({ lat: ol61.lat, lng: ol61.lon });
+  });
+
+  it('has no station point without any position', () => {
+    expect(buildPagedQSOGlobeModel([imported], null, '').homePoint).toBeNull();
+    expect(buildPagedQSOGlobeModel([imported], null, 'not a grid').homePoint).toBeNull();
+  });
+});
+
 describe('the message on an arc in progress', () => {
   const SLOT_MS = 15_000;
   // Slot 0 of the epoch is even; slot 1 odd.

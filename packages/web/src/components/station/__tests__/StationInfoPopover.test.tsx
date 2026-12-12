@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { HeroUIProvider } from '@heroui/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ stationInfo: null as null | Record<string, unknown> }));
@@ -44,13 +43,13 @@ afterEach(() => {
 
 describe('StationInfoPopover', () => {
   it('stays hidden in a browser until the station has a profile', () => {
-    render(<HeroUIProvider><StationInfoPopover /></HeroUIProvider>);
+    render(<><StationInfoPopover /></>);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('shows only the station profile in a browser, without desktop entries', async () => {
     mocks.stationInfo = { callsign: 'BG7XXX', qth: { grid: 'PM01' } };
-    await act(async () => { render(<HeroUIProvider disableAnimation><StationInfoPopover /></HeroUIProvider>); });
+    await act(async () => { render(<><StationInfoPopover /></>); });
 
     const trigger = screen.getByRole('button', { name: 'BG7XXX' });
     expect(trigger.textContent).toBe('BG7XXXPM01');
@@ -65,7 +64,7 @@ describe('StationInfoPopover', () => {
 
   it('does not fall back to the page address in a browser when only a grid is set', async () => {
     mocks.stationInfo = { qth: { grid: 'PM01' } };
-    await act(async () => { render(<HeroUIProvider disableAnimation><StationInfoPopover /></HeroUIProvider>); });
+    await act(async () => { render(<><StationInfoPopover /></>); });
 
     expect(screen.getByRole('button', { name: 'PM01' }).textContent).toBe('PM01');
   });
@@ -75,14 +74,14 @@ describe('StationInfoPopover', () => {
       bridge: { version: 1, kind: 'remote', capabilities: ['stations'] },
       stations: { openManager: vi.fn(), getCurrent: () => new Promise(() => undefined) },
     } as unknown as typeof window.electronAPI;
-    await act(async () => { render(<HeroUIProvider disableAnimation><StationInfoPopover /></HeroUIProvider>); });
+    await act(async () => { render(<><StationInfoPopover /></>); });
 
     expect(screen.getByRole('button', { name: 'tag.remote: tag.remote' })).toBeTruthy();
   });
 
   it('names the remote station of a desktop window without a station profile', async () => {
     installShell('remote');
-    await act(async () => { render(<HeroUIProvider disableAnimation><StationInfoPopover /></HeroUIProvider>); });
+    await act(async () => { render(<><StationInfoPopover /></>); });
 
     expect(screen.getByRole('button', { name: 'tag.remote: Shack B' })).toBeTruthy();
   });
@@ -90,7 +89,7 @@ describe('StationInfoPopover', () => {
   it('prefers the callsign and opens the station manager from the popover', async () => {
     mocks.stationInfo = { callsign: 'BG7XXX', qth: { grid: 'PM01' } };
     const stations = installShell('embedded');
-    await act(async () => { render(<HeroUIProvider disableAnimation><StationInfoPopover /></HeroUIProvider>); });
+    await act(async () => { render(<><StationInfoPopover /></>); });
 
     const trigger = screen.getByRole('button', { name: 'tag.embedded: BG7XXX' });
     expect(trigger.textContent).toContain('PM01');

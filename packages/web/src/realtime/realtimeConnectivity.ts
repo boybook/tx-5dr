@@ -1,5 +1,5 @@
 import { ApiError } from '@tx5dr/core';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../utils/toast';
 import type {
   RealtimeConnectivityErrorCode,
   RealtimeConnectivityHints,
@@ -73,7 +73,6 @@ function showCompactRealtimeToast(options: {
     description: options.description,
     color: options.color,
     timeout: options.timeout,
-    hideCloseButton: false,
   });
 }
 

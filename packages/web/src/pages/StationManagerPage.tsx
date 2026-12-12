@@ -1,16 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Card,
-  Divider,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Spinner,
-} from '@heroui/react';
+import { Alert, Button, Card, CloseButton, Modal, Separator, Spinner } from '@heroui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faComputer, faPlus, faSatelliteDish, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons';
@@ -43,7 +32,7 @@ const listItem = {
 const TitlebarDragRegion: React.FC = () => (
   isMacOS() ? (
     <div
-      className="h-10 w-full flex-shrink-0"
+      className="h-10 w-full shrink-0"
       data-tauri-drag-region="deep"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     />
@@ -72,7 +61,14 @@ const ConnectView: React.FC<{ state: DesktopStationsState; stationId: string }> 
   const { busyId, error, run } = useStationActions();
   const station = state.profiles.find(profile => profile.id === stationId);
   if (!station) {
-    return <Alert color="danger" variant="flat" description={t('errors.unknown', { message: stationId })} />;
+    return (
+      <Alert status="danger">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Description>{t('errors.unknown', { message: stationId })}</Alert.Description>
+        </Alert.Content>
+      </Alert>
+    );
   }
   return (
     <div className="flex w-full flex-col items-center gap-3">
@@ -85,7 +81,14 @@ const ConnectView: React.FC<{ state: DesktopStationsState; stationId: string }> 
         onOpenEmbedded={() => void run(state.embedded.id, () => openStation(state.embedded.id))}
         onManage={() => void openStationManager()}
       />
-      {error && <Alert className="max-w-[480px]" color="danger" variant="flat" description={t('errors.unknown', { message: error })} />}
+      {error && (
+        <Alert status="danger" className="max-w-[480px]">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>{t('errors.unknown', { message: error })}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
     </div>
   );
 };
@@ -109,13 +112,10 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t('title')}</h1>
-          <p className="mt-1 max-w-[460px] text-small text-default-500">{t('subtitle')}</p>
+          <p className="mt-1 max-w-[460px] text-sm text-muted">{t('subtitle')}</p>
         </div>
-        <Button
-          color="primary"
-          startContent={<FontAwesomeIcon icon={faPlus} />}
-          onPress={() => setEditing({ label: '', url: '' })}
-        >
+        <Button variant="primary" onPress={() => setEditing({ label: '', url: '' })}>
+          <FontAwesomeIcon icon={faPlus} />
           {t('actions.add')}
         </Button>
       </header>
@@ -123,12 +123,18 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
       <AnimatePresence>
         {error && (
           <motion.div key="error" {...listItem}>
-            <Alert color="danger" variant="flat" isClosable onClose={() => setError(null)} description={t('errors.unknown', { message: error })} />
+            <Alert status="danger">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{t('errors.unknown', { message: error })}</Alert.Description>
+              </Alert.Content>
+              <CloseButton aria-label={t('actions.dismiss')} onPress={() => setError(null)} />
+            </Alert>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <Card shadow="sm" className="border border-default-100">
+      <Card className="gap-0 p-0">
         <StationRow
           icon={faComputer}
           title={t('embeddedLabel')}
@@ -140,26 +146,33 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
           onOpen={() => open(state.embedded.id)}
         >
           {state.embedded.error && (
-            <Alert color="danger" variant="flat" title={state.embedded.error.title} description={state.embedded.error.message} />
+            <Alert status="danger">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>{state.embedded.error.title}</Alert.Title>
+                <Alert.Description>{state.embedded.error.message}</Alert.Description>
+              </Alert.Content>
+            </Alert>
           )}
         </StationRow>
       </Card>
 
       <section className="flex flex-col gap-3">
-        <h2 className="px-1 text-tiny font-semibold uppercase tracking-wide text-default-500">{t('remoteSection')}</h2>
+        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">{t('remoteSection')}</h2>
         <AnimatePresence initial={false} mode="popLayout">
           {state.profiles.length === 0 ? (
             <motion.div key="empty" {...listItem}>
-              <Card shadow="none" className="border-2 border-dashed border-default-200 bg-transparent">
+              <Card variant="transparent" className="border-2 border-dashed border-border p-0">
                 <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-default-100 text-default-500">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-default text-muted">
                     <FontAwesomeIcon icon={faSatelliteDish} />
                   </span>
                   <div>
-                    <p className="text-medium font-semibold text-foreground">{t('empty.title')}</p>
-                    <p className="mx-auto mt-1 max-w-[360px] text-small text-default-500">{t('empty.description')}</p>
+                    <p className="text-base font-semibold text-foreground">{t('empty.title')}</p>
+                    <p className="mx-auto mt-1 max-w-[360px] text-sm text-muted">{t('empty.description')}</p>
                   </div>
-                  <Button color="primary" variant="flat" startContent={<FontAwesomeIcon icon={faPlus} />} onPress={() => setEditing({ label: '', url: '' })}>
+                  <Button variant="secondary" onPress={() => setEditing({ label: '', url: '' })}>
+                    <FontAwesomeIcon icon={faPlus} />
                     {t('actions.add')}
                   </Button>
                 </div>
@@ -167,7 +180,7 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
             </motion.div>
           ) : (
             <motion.div key="list" {...listItem} layout>
-              <Card shadow="sm" className="border border-default-100">
+              <Card className="gap-0 p-0">
                 <AnimatePresence initial={false}>
                   {state.profiles.map((profile, index) => {
                     const connection = state.connections[profile.id];
@@ -177,7 +190,7 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
                       : t('meta.neverConnected')}`;
                     return (
                       <motion.div key={profile.id} layout {...listItem}>
-                        {index > 0 && <Divider />}
+                        {index > 0 && <Separator />}
                         <StationRow
                           icon={faTowerBroadcast}
                           title={profile.label}
@@ -192,14 +205,19 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
                           onRemove={() => setRemoving(profile)}
                         >
                           {issue && (
-                            <Alert
-                              color={issue.phase === 'needs-trust' ? 'warning' : 'danger'}
-                              variant="flat"
-                              title={issue.phase === 'needs-trust'
-                                ? t('cert.untrustedTitle')
-                                : issue.error?.kind === 'certificate-changed' ? t('cert.changedTitle') : t('connect.failedTitle')}
-                              description={issue.phase === 'needs-trust' ? t('cert.untrustedBody') : describeConnectError(t, issue.error)}
-                            />
+                            <Alert status={issue.phase === 'needs-trust' ? 'warning' : 'danger'}>
+                              <Alert.Indicator />
+                              <Alert.Content>
+                                <Alert.Title>
+                                  {issue.phase === 'needs-trust'
+                                    ? t('cert.untrustedTitle')
+                                    : issue.error?.kind === 'certificate-changed' ? t('cert.changedTitle') : t('connect.failedTitle')}
+                                </Alert.Title>
+                                <Alert.Description>
+                                  {issue.phase === 'needs-trust' ? t('cert.untrustedBody') : describeConnectError(t, issue.error)}
+                                </Alert.Description>
+                              </Alert.Content>
+                            </Alert>
                           )}
                         </StationRow>
                       </motion.div>
@@ -215,25 +233,26 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
       {state.discovered.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="px-1">
-            <h2 className="text-tiny font-semibold uppercase tracking-wide text-default-500">{t('discovered.title')}</h2>
-            <p className="mt-0.5 text-tiny text-default-400">{t('discovered.description')}</p>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">{t('discovered.title')}</h2>
+            <p className="mt-0.5 text-xs text-muted/75">{t('discovered.description')}</p>
           </div>
-          <Card shadow="sm" className="border border-default-100">
+          <Card className="gap-0 p-0">
             {state.discovered.map((station, index) => (
               <React.Fragment key={station.instanceId}>
-                {index > 0 && <Divider />}
+                {index > 0 && <Separator />}
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-medium bg-default-100 text-default-500">
-                    <FontAwesomeIcon icon={faTowerBroadcast} className="text-small" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-default text-muted">
+                    <FontAwesomeIcon icon={faTowerBroadcast} className="text-sm" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-small font-semibold text-foreground">{station.label}</p>
-                    <p className="truncate font-mono text-tiny text-default-500">{displayHost(station.url)}</p>
+                    <p className="truncate text-sm font-semibold text-foreground">{station.label}</p>
+                    <p className="truncate font-mono text-xs text-muted">{displayHost(station.url)}</p>
                   </div>
                   {station.profileId ? (
-                    <Button size="sm" color="primary" variant="flat" onPress={() => open(station.profileId!)}>{t('actions.open')}</Button>
+                    <Button size="sm" variant="secondary" onPress={() => open(station.profileId!)}>{t('actions.open')}</Button>
                   ) : (
-                    <Button size="sm" variant="flat" startContent={<FontAwesomeIcon icon={faPlus} />} onPress={() => setEditing({ label: station.label, url: station.url })}>
+                    <Button size="sm" variant="tertiary" onPress={() => setEditing({ label: station.label, url: station.url })}>
+                      <FontAwesomeIcon icon={faPlus} />
                       {t('discovered.add')}
                     </Button>
                   )}
@@ -246,32 +265,33 @@ const ManageView: React.FC<{ state: DesktopStationsState }> = ({ state }) => {
 
       <StationEditorModal isOpen={editing !== null} initial={editing} onClose={() => setEditing(null)} />
 
-      <Modal isOpen={removing !== null} onClose={() => setRemoving(null)} placement="center" backdrop="blur" size="sm">
-        <ModalContent>
-          {(close) => (
-            <>
-              <ModalHeader>{t('remove.title')}</ModalHeader>
-              <ModalBody>
-                <p className="text-small text-default-600">{t('remove.body', { label: removing?.label ?? '' })}</p>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={close}>{t('actions.cancel')}</Button>
-                <Button
-                  color="danger"
-                  isLoading={removing !== null && busyId === removing.id}
-                  onPress={() => {
-                    const target = removing;
-                    if (!target) return;
-                    void run(target.id, () => removeStation(target.id)).then(() => setRemoving(null));
-                  }}
-                >
-                  {t('remove.confirm')}
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
+      <Modal.Backdrop isOpen={removing !== null} onOpenChange={(isOpen) => !isOpen && setRemoving(null)} variant="blur">
+        <Modal.Container placement="center" size="sm">
+          <Modal.Dialog>
+            <Modal.Header>
+              <Modal.Heading>{t('remove.title')}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <p className="text-sm text-muted">{t('remove.body', { label: removing?.label ?? '' })}</p>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button slot="close" variant="ghost">{t('actions.cancel')}</Button>
+              <Button
+                variant="danger"
+                isPending={removing !== null && busyId === removing.id}
+                onPress={() => {
+                  const target = removing;
+                  if (!target) return;
+                  void run(target.id, () => removeStation(target.id)).then(() => setRemoving(null));
+                }}
+              >
+                {removing !== null && busyId === removing.id && <Spinner size="sm" color="current" />}
+                {t('remove.confirm')}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </div>
   );
 };
@@ -291,7 +311,7 @@ export const StationManagerPage: React.FC = () => {
   return (
     // The document itself never scrolls (index.css); the content area below the
     // title bar does, so the drag region stays put.
-    <div className="app-viewport-height flex flex-col bg-default-50 text-foreground dark:bg-background">
+    <div className="app-viewport-height flex flex-col bg-default-soft text-foreground dark:bg-background">
       <TitlebarDragRegion />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <main

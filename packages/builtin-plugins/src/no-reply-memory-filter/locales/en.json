@@ -9,5 +9,9 @@
   "failurePenaltyDesc": "Score deducted when a TX1 target is abandoned without any reply. Target switches caused by direct calls deduct half.",
   "recoveryPerCycle": "Recovery Per Round",
   "recoveryPerCycleDesc": "Score added per FT8 transmit/receive round during lazy time-based recovery.",
-  "memoryManagerTitle": "Memory Scores"
+  "memoryManagerTitle": "Memory Scores",
+  "intro.scene": "Stop calling a station that cannot hear you again and again: stations that ignored several recent calls are left out of automatic calling for a while.",
+  "intro.limits": "A station that calls you directly is never blocked, and the memory recovers over time; nothing is blocked for good.",
+  "intro.steps": "Enable the plugin; the defaults suit most stations.\nAdjust the threshold, failure penalty and recovery per cycle if needed.\nView and clear the memory in the memory panel of the QSO workflow popover.",
+  "intro.relations": "Works together with the callsign filter and SNR filter on automatic target selection."
 }

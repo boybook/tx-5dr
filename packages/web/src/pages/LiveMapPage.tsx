@@ -33,7 +33,7 @@ const LiveMapAuthGate: React.FC = () => {
   // The station feed is for operators: viewers are refused by the server.
   if (!canOperate) {
     return (
-      <div className="app-viewport-height flex w-full items-center justify-center bg-background px-6 text-center text-sm text-default-500">
+      <div className="app-viewport-height flex w-full items-center justify-center bg-background px-6 text-center text-sm text-muted">
         {t('liveMap.operatorsOnly')}
       </div>
     );
@@ -72,5 +72,3 @@ export const LiveMapPage: React.FC = () => {
     </div>
   );
 };
-
-export default LiveMapPage;

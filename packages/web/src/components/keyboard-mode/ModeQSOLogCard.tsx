@@ -1,20 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
-  Card,
-  CardBody,
-  CardHeader,
-  Input,
   Button,
-  Textarea,
-  Select,
-  SelectItem,
+  Card,
+  Input,
+  Label,
+  ListBox,
   Popover,
-  PopoverTrigger,
-  PopoverContent,
+  Select,
+  Spinner,
+  TextArea,
+  TextField,
 } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBook, faChevronRight } from '@fortawesome/free-solid-svg-icons';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { useRadioModeState, useConnection, useOperators, useCurrentOperatorId } from '../../store/radioStore';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
@@ -447,15 +446,15 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
     : mode;
 
   return (
-    <Card className="w-full" shadow="sm">
-      <CardHeader
-        className="flex justify-between items-center cursor-pointer select-none pb-3"
+    <Card className="rounded-2xl w-full gap-0 p-0">
+      <Card.Header
+        className="flex flex-row justify-between items-center cursor-pointer select-none px-3 pt-3 pb-3"
         onClick={() => setCollapsed(prev => !prev)}
       >
         <div className="flex items-center gap-2">
           <FontAwesomeIcon
             icon={faChevronRight}
-            className={`text-default-400 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
+            className={`text-muted/75 text-xs transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`}
           />
           <span className="text-sm font-semibold">
             {isEditing ? t('editTitle') : t('title')}
@@ -467,7 +466,7 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <Button
               size="sm"
-              variant="flat"
+              variant="tertiary"
               onPress={() => {
                 if (!currentOperatorId || !myCallsign) return;
                 openLogbookWindow({
@@ -477,135 +476,149 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
               }}
               isDisabled={!currentOperatorId || !myCallsign}
               className="h-7 min-h-7 min-w-0 w-8 px-0 sm:w-auto sm:px-2"
-              title={translate('radio:operator.viewLog')}
+              // RAC Button drops `title`; keep the native hover hint on the DOM button.
+              render={(props) => <button {...props} title={translate('radio:operator.viewLog')} />}
               aria-label={translate('radio:operator.viewLog')}
-              startContent={<FontAwesomeIcon icon={faBook} />}
             >
+              <FontAwesomeIcon icon={faBook} />
               <span className="hidden sm:inline">{translate('radio:operator.log')}</span>
             </Button>
             <Select
-              size="sm"
-              variant="flat"
+              variant="secondary"
               aria-label={t('operator')}
-              selectedKeys={currentOperatorId ? [currentOperatorId] : []}
-              onSelectionChange={(keys) => {
-                const selected = Array.from(keys)[0] as string;
-                if (selected) setCurrentOperatorId(selected);
+              value={currentOperatorId || null}
+              onChange={(key) => {
+                if (key == null || Array.isArray(key)) return;
+                setCurrentOperatorId(String(key));
               }}
               className="w-32"
-              classNames={{ trigger: 'h-7 min-h-7 px-2', value: 'font-mono text-xs' }}
             >
-              {operators.map((op) => (
-                <SelectItem key={op.id} textValue={op.context.myCall || op.id}>
-                  {op.context.myCall || op.id}
-                </SelectItem>
-              ))}
+              <Select.Trigger className="h-7 min-h-7 px-2">
+                <Select.Value className="font-mono text-xs" />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {operators.map((op) => (
+                    <ListBox.Item key={op.id} id={op.id} textValue={op.context.myCall || op.id}>
+                      {op.context.myCall || op.id}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
             </Select>
           </div>
         )}
-      </CardHeader>
+      </Card.Header>
       <div
         className="grid transition-[grid-template-rows] duration-200 ease-in-out"
         style={{ gridTemplateRows: isCollapsed ? '0fr' : '1fr' }}
       >
         <div className="overflow-hidden">
-      <CardBody className="pt-1 gap-2">
+      <Card.Content className="flex flex-col px-3 pb-3 pt-1 gap-2">
         {/* No operator warning */}
         {!hasOperator && (
-          <div className="text-xs text-warning bg-warning-50 dark:bg-warning-50/10 rounded-md px-2 py-1.5">
+          <div className="text-xs text-warning bg-warning-soft dark:bg-warning-soft/10 rounded-md px-2 py-1.5">
             {t('noOperator')}
           </div>
         )}
 
         {/* Operator info (read-only) */}
         {hasOperator && (
-          <div className="flex gap-4 text-xs text-default-500 bg-default-100 rounded-md px-2 py-1.5">
+          <div className="flex gap-4 text-xs text-muted bg-default rounded-md px-2 py-1.5">
             <span>{t('myCallsign')}: <span className="font-mono font-semibold">{myCallsign}</span></span>
             {myGrid && <span>{t('myGrid')}: <span className="font-mono">{myGrid}</span></span>}
           </div>
         )}
 
         {/* Callsign */}
-        <Input
-          label={t('callsign')}
-          placeholder={t('callsignPlaceholder')}
+        <TextField
+          fullWidth
+          variant="secondary"
           value={formData.callsign}
-          onValueChange={(v) => updateField('callsign', v.toUpperCase())}
-          onKeyDown={onCallsignKeyDown}
-          data-qso-callsign-input=""
-          variant="flat"
-          size="lg"
-          classNames={{ input: 'font-mono font-bold text-xl uppercase' }}
-        />
+          onChange={(v) => updateField('callsign', v.toUpperCase())}
+        >
+          <Label>{t('callsign')}</Label>
+          {/* Key handler on the native input: it does not stop propagation, so global shortcuts keep working. */}
+          <Input
+            placeholder={t('callsignPlaceholder')}
+            onKeyDown={onCallsignKeyDown}
+            data-qso-callsign-input=""
+            className="font-mono font-bold text-xl uppercase"
+          />
+        </TextField>
         {callsignAdornment}
 
         {/* RST row */}
         <div className="flex gap-2">
-          <Input
-            label={t('rstSent')}
+          <TextField
+            variant="secondary"
             value={formData.rstSent}
-            onValueChange={(v) => updateField('rstSent', v.slice(0, rstMaxLength).toUpperCase())}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('rstSent', v.slice(0, rstMaxLength).toUpperCase())}
             className="w-1/2"
-            classNames={{ input: 'font-mono' }}
-            maxLength={rstMaxLength}
-          />
-          <Input
-            label={t('rstReceived')}
+          >
+            <Label>{t('rstSent')}</Label>
+            <Input fullWidth maxLength={rstMaxLength} className="font-mono" />
+          </TextField>
+          <TextField
+            variant="secondary"
             value={formData.rstReceived}
-            onValueChange={(v) => updateField('rstReceived', v.slice(0, rstMaxLength).toUpperCase())}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('rstReceived', v.slice(0, rstMaxLength).toUpperCase())}
             className="w-1/2"
-            maxLength={rstMaxLength}
-            classNames={{ input: 'font-mono' }}
-          />
+          >
+            <Label>{t('rstReceived')}</Label>
+            <Input fullWidth maxLength={rstMaxLength} className="font-mono" />
+          </TextField>
         </div>
 
         {/* QTH + Grid */}
         <div className="flex gap-2">
-          <Input
-            label={t('qth')}
-            placeholder={t('qthPlaceholder')}
+          <TextField
+            variant="secondary"
             value={formData.qth}
-            onValueChange={(v) => updateField('qth', v)}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('qth', v)}
             className="w-1/2"
-          />
-          <Input
-            label={t('grid')}
-            placeholder={t('gridPlaceholder')}
+          >
+            <Label>{t('qth')}</Label>
+            <Input fullWidth placeholder={t('qthPlaceholder')} />
+          </TextField>
+          <TextField
+            variant="secondary"
             value={formData.grid}
-            onValueChange={(v) => updateField('grid', v.toUpperCase())}
-            variant="flat"
-            size="sm"
+            onChange={(v) => updateField('grid', v.toUpperCase())}
             className="w-1/2"
-            classNames={{ input: 'font-mono uppercase' }}
-          />
+          >
+            <Label>{t('grid')}</Label>
+            <Input fullWidth placeholder={t('gridPlaceholder')} className="font-mono uppercase" />
+          </TextField>
         </div>
 
         {/* Notes */}
-        <Textarea
-          label={t('comment')}
-          placeholder={t('commentPlaceholder')}
+        <TextField
+          fullWidth
+          variant="secondary"
           value={formData.comment}
-          onValueChange={(v) => updateField('comment', v)}
-          variant="flat"
-          size="sm"
-          minRows={1}
-          maxRows={3}
-        />
+          onChange={(v) => updateField('comment', v)}
+        >
+          <Label>{t('comment')}</Label>
+          {/* 1 to 3 rows, growing with the content. */}
+          <TextArea
+            fullWidth
+            rows={1}
+            placeholder={t('commentPlaceholder')}
+            className="resize-none [field-sizing:content] max-h-[5.25rem]"
+          />
+        </TextField>
 
         {/* Time display */}
-        <div className="flex gap-4 text-xs text-default-400">
+        <div className="flex gap-4 text-xs text-muted/75">
           <span>{t('startTime')}: <span className="font-mono">{formatTime(startTime)}</span></span>
           <span>{t('endTime')}: <span className="font-mono">{formatTime(endTime)}</span></span>
         </div>
 
         {/* Auto-filled info */}
-        <div className="flex gap-4 text-xs text-default-400">
+        <div className="flex gap-4 text-xs text-muted/75">
           <span>{t('frequency')}: <span className="font-mono">{((displayedFrequency || 0) / 1000000).toFixed(3)} MHz</span></span>
           <span>{t('mode')}: <span className="font-mono">{displayedMode}</span></span>
         </div>
@@ -613,18 +626,20 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
         {/* Action buttons */}
         <div className="flex gap-2 pt-1">
           <Button
-            color="primary"
+            variant="primary"
             onPress={() => { void handleLogQSO(); }}
-            title={logButtonTitle}
-            isLoading={isSubmitting}
+            // RAC Button drops `title`; keep the native hover hint (e.g. the shortcut) on the DOM button.
+            render={(props) => <button {...props} title={logButtonTitle} />}
+            isPending={isSubmitting}
             isDisabled={!formData.callsign.trim() || !hasOperator}
             className="flex-1"
             size="sm"
           >
+            {isSubmitting && <Spinner size="sm" color="current" />}
             {isEditing ? t('save') : t('logQSO')}
           </Button>
           <Button
-            variant="flat"
+            variant="tertiary"
             onPress={handleClear}
             isDisabled={isSubmitting || isDeleting}
             size="sm"
@@ -635,46 +650,45 @@ export const ModeQSOLogCard: React.FC<ModeQSOLogCardProps> = ({
             <Popover
               isOpen={deletePopoverOpen}
               onOpenChange={setDeletePopoverOpen}
-              placement="top-end"
             >
-              <PopoverTrigger>
-                <Button
-                  variant="flat"
-                  color="danger"
-                  isDisabled={isSubmitting || isDeleting}
-                  size="sm"
-                >
-                  {t('delete')}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="p-3 gap-2 w-56">
-                <p className="text-sm font-medium">{t('deleteConfirm')}</p>
-                <p className="text-xs text-default-500">{t('deleteConfirmDesc')}</p>
-                <div className="flex gap-2 w-full pt-1">
-                  <Button
-                    size="sm"
-                    color="danger"
-                    isLoading={isDeleting}
-                    onPress={handleDelete}
-                    className="flex-1"
-                  >
-                    {t('delete')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="flat"
-                    onPress={() => setDeletePopoverOpen(false)}
-                    isDisabled={isDeleting}
-                  >
-                    {t('cancel')}
-                  </Button>
-                </div>
-              </PopoverContent>
+              <Button
+                variant="danger-soft"
+                isDisabled={isSubmitting || isDeleting}
+                size="sm"
+              >
+                {t('delete')}
+              </Button>
+              <Popover.Content placement="top end" className="w-56">
+                <Popover.Dialog aria-label={t('deleteConfirm')} className="flex flex-col gap-2 p-3">
+                  <p className="text-sm font-medium">{t('deleteConfirm')}</p>
+                  <p className="text-xs text-muted">{t('deleteConfirmDesc')}</p>
+                  <div className="flex gap-2 w-full pt-1">
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      isPending={isDeleting}
+                      onPress={handleDelete}
+                      className="flex-1"
+                    >
+                      {isDeleting && <Spinner size="sm" color="current" />}
+                      {t('delete')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      onPress={() => setDeletePopoverOpen(false)}
+                      isDisabled={isDeleting}
+                    >
+                      {t('cancel')}
+                    </Button>
+                  </div>
+                </Popover.Dialog>
+              </Popover.Content>
             </Popover>
           )}
         </div>
         {footer}
-      </CardBody>
+      </Card.Content>
         </div>
       </div>
     </Card>

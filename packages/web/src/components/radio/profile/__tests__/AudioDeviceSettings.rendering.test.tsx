@@ -41,7 +41,7 @@ async function expectOutputLabel(container: HTMLElement, text: string) {
   await waitFor(() => {
     const trigger = container.querySelector('button[aria-label="audio.selectOutput"]');
     expect(trigger).not.toBeNull();
-    expect(trigger?.querySelector('[data-slot="value"]')?.textContent).toBe(text);
+    expect(trigger?.querySelector('[data-slot="select-value"]')?.textContent).toBe(text);
   });
 }
 

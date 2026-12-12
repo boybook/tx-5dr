@@ -22,5 +22,10 @@
   "scheduledCqIntervalEnabled": "全バンド固定間隔 CQ を有効化",
   "scheduledCqIntervalEnabledDesc": "全バンドで固定間隔 CQ を開始します。全バンド固定時刻タスクと同時に使用できます。",
   "scheduledCqIntervalMinutes": "CQ 間隔（分）",
-  "scheduledCqIntervalMinutesDesc": "CQ を試行する間隔（分）。有効化後、最初の間隔 CQ は 1 回分の間隔を待ちます。"
+  "scheduledCqIntervalMinutesDesc": "CQ を試行する間隔（分）。有効化後、最初の間隔 CQ は 1 回分の間隔を待ちます。",
+  "intro.scene": "毎日決まった時間帯に CQ を出す、または運用中に一定間隔で CQ を出します。時刻になるとオペレーター自身の CQ を開始します。",
+  "intro.limits": "オペレーターが完全に待機中のときだけ CQ を開始し、交信を中断しません。時刻はこのコンピューターのローカル時刻です。",
+  "intro.steps": "プラグインを有効にします。\n「定時 CQ を有効化」をオンにします。\n定時タスクを追加するか、一定間隔の CQ をオンにして間隔（分）を設定します。バンドごとに設定することもできます。",
+  "intro.relations": "CQ 開始後は現在の交信方式が引き継ぎます（例：標準交信の「QSO 完了後に CQ を継続」）。\n待ち受け系プラグインと同時に使えます。待機中は待ち受け、時刻になれば CQ を出します。",
+  "intro.pendingHint": "有効ですが「定時 CQ を有効化」がオフのため、まだ CQ を開始しません。"
 }

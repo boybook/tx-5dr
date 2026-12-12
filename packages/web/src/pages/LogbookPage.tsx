@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HeroUIProvider } from '@heroui/react';
-import { ToastProvider } from '@heroui/toast';
+import { AppToastProvider } from '../components/common/AppToastProvider';
 import { configureApi, configureAuthToken, api } from '@tx5dr/core';
 import { getApiBaseUrl, isElectron, isMacOS } from '../utils/config';
 import { useTheme } from '../hooks/useTheme';
@@ -36,6 +35,7 @@ const LogbookContent: React.FC = () => {
   const [logBookId, setLogBookId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [operatorCallsign, setOperatorCallsign] = useState<string>('');
+  const [operatorGrid, setOperatorGrid] = useState<string>('');
 
   useEffect(() => {
     // 独立页面中的裸 fetch/WS helper 仍从 localStorage 读取 JWT。
@@ -63,6 +63,7 @@ const LogbookContent: React.FC = () => {
           const detail = await api.getOperator(opId);
           // 使用 myCallsign 而不是 context.myCall
           setOperatorCallsign(detail.data?.myCallsign || opId);
+          setOperatorGrid(detail.data?.myGrid || '');
         } else {
           setOperatorCallsign(logId);
         }
@@ -78,8 +79,8 @@ const LogbookContent: React.FC = () => {
     return (
       <div className="app-viewport-min-height bg-background flex items-center justify-center">
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-default-300/30 border-t-primary" />
-          <p className="text-sm text-default-500">{t('logbookPage.loading')}</p>
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-border-secondary/30 border-t-accent" />
+          <p className="text-sm text-muted">{t('logbookPage.loading')}</p>
         </div>
       </div>
     );
@@ -114,7 +115,7 @@ const LogbookContent: React.FC = () => {
           </h1>
 
           {/* 错误描述 */}
-          <p className="text-default-600 mb-6 leading-relaxed">
+          <p className="text-muted mb-6 leading-relaxed">
             {t('logbookPage.paramErrorDesc')}
           </p>
 
@@ -122,21 +123,21 @@ const LogbookContent: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button
               onClick={() => window.close()}
-              className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium"
+              className="px-6 py-3 bg-accent text-accent-foreground rounded-lg hover:bg-accent/90 transition-colors font-medium"
             >
               {t('logbookPage.closeWindow')}
             </button>
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-3 bg-default-100 text-default-900 rounded-lg hover:bg-default-200 transition-colors font-medium"
+              className="px-6 py-3 bg-default text-foreground rounded-lg hover:bg-default-hover transition-colors font-medium"
             >
               {t('logbookPage.reload')}
             </button>
           </div>
 
           {/* 帮助提示 */}
-          <div className="mt-8 p-4 bg-default-50 rounded-lg border border-default-200">
-            <p className="text-sm text-default-600">
+          <div className="mt-8 p-4 bg-default-soft rounded-lg border border-border">
+            <p className="text-sm text-muted">
               {t('logbookPage.hint')}
             </p>
           </div>
@@ -181,6 +182,7 @@ const LogbookContent: React.FC = () => {
           operatorId={operatorId}
           logBookId={logBookId}
           operatorCallsign={operatorCallsign}
+          operatorGrid={operatorGrid}
         />
       </div>
     </div>
@@ -324,12 +326,12 @@ const LogbookPage: React.FC = () => {
   useLanguage();
 
   return (
-    <HeroUIProvider>
-      <ToastProvider placement="top-center" toastOffset={60} />
+    <>
+      <AppToastProvider placement="top" className="top-[60px]" />
       <AuthProvider>
         <LogbookAuthGate />
       </AuthProvider>
-    </HeroUIProvider>
+    </>
   );
 };
 

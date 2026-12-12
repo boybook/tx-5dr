@@ -75,13 +75,15 @@ interface OperatorActionButtonProps {
 export const OperatorActionButton: React.FC<OperatorActionButtonProps> = ({ icon, label, onPress }) => (
   <Button
     size="sm"
-    variant="flat"
+    variant="ghost"
     onPress={onPress}
-    className="h-8 min-w-0 shrink-0 px-2 whitespace-nowrap"
-    title={label}
+    // Translucent, so the card's status color (listening, transmitting) shows through.
+    className="h-8 min-w-0 shrink-0 bg-default/40 px-3 whitespace-nowrap text-foreground hover:bg-default/60"
     aria-label={label}
-    startContent={<FontAwesomeIcon icon={icon} />}
+    // RAC Button drops `title`; keep the native hover hint on the DOM button.
+    render={(props) => <button {...props} title={label} />}
   >
+    <FontAwesomeIcon icon={icon} />
     {label}
   </Button>
 );

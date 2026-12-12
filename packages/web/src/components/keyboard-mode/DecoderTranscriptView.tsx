@@ -79,32 +79,32 @@ export function DecoderTranscriptView({
   return (
     <div className="mt-3">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-default-500">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-muted">
           {labels.title}
         </span>
         <div className="flex items-center gap-1">
-          <Tooltip content={callsignLabel}>
+          <Tooltip delay={0}>
             <Button
               isIconOnly
               size="sm"
-              variant="light"
-              color={callsign ? 'primary' : 'default'}
-              className="h-6 min-w-6 text-[11px]"
+              variant="ghost"
+              className={`h-6 w-6 min-w-6 text-[11px] ${callsign ? 'text-accent' : ''}`}
               isDisabled={!callsign}
               aria-label={callsignLabel}
               onPress={() => callsign && onUseCallsign(callsign)}
             >
               <FontAwesomeIcon icon={faUserTag} className="text-[10px]" />
             </Button>
+            <Tooltip.Content>{callsignLabel}</Tooltip.Content>
           </Tooltip>
           <Button
             size="sm"
-            variant="light"
+            variant="ghost"
             className="h-6 px-2 text-[11px]"
-            startContent={<FontAwesomeIcon icon={faBroom} className="text-[10px]" />}
             onPress={onClear}
             isDisabled={clearDisabled}
           >
+            <FontAwesomeIcon icon={faBroom} className="text-[10px]" />
             {labels.clear}
           </Button>
         </div>
@@ -116,15 +116,15 @@ export function DecoderTranscriptView({
         role="textbox"
         aria-multiline="true"
         aria-readonly="true"
-        className="h-16 overflow-y-auto rounded-lg bg-content2 px-2.5 py-2 font-mono text-sm leading-6 text-foreground whitespace-pre-wrap break-words outline-none"
+        className="h-16 overflow-y-auto rounded-lg bg-surface-secondary px-2.5 py-2 font-mono text-sm leading-6 text-foreground whitespace-pre-wrap break-words outline-hidden"
       >
         {hasTranscript ? (
           <>
             {confirmedText && <span>{confirmedText}</span>}
-            {renderedPendingText && <span className="text-default-400 opacity-80">{renderedPendingText}</span>}
+            {renderedPendingText && <span className="text-muted/75 opacity-80">{renderedPendingText}</span>}
           </>
         ) : (
-          <span className="text-default-400">{labels.empty}</span>
+          <span className="text-muted/75">{labels.empty}</span>
         )}
       </div>
     </div>

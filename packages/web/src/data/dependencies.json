@@ -1,14 +1,14 @@
 [
   {
     "name": "react",
-    "version": "18.x",
+    "version": "19.x",
     "license": "MIT",
     "url": "https://react.dev",
     "category": "frontend"
   },
   {
     "name": "@heroui/react",
-    "version": "2.7.x",
+    "version": "3.x",
     "license": "MIT",
     "url": "https://heroui.com",
     "category": "frontend"
@@ -36,21 +36,21 @@
   },
   {
     "name": "tailwindcss",
-    "version": "3.x",
+    "version": "4.x",
     "license": "MIT",
     "url": "https://tailwindcss.com",
     "category": "frontend"
   },
   {
     "name": "i18next",
-    "version": "23.x",
+    "version": "25.x",
     "license": "MIT",
     "url": "https://www.i18next.com",
     "category": "frontend"
   },
   {
     "name": "react-i18next",
-    "version": "14.x",
+    "version": "16.x",
     "license": "MIT",
     "url": "https://react.i18next.com",
     "category": "frontend"
@@ -99,35 +99,35 @@
   },
   {
     "name": "wsjtx-lib",
-    "version": "2.1.4",
+    "version": "2.2.1",
     "license": "GPL-3.0",
     "url": "https://github.com/boybook/wsjtx_lib_nodejs",
     "category": "backend"
   },
   {
     "name": "hamlib",
-    "version": "0.6.1",
+    "version": "0.7.9",
     "license": "LGPL-2.1",
     "url": "https://hamlib.github.io",
     "category": "backend"
   },
   {
     "name": "icom-wlan-node",
-    "version": "0.6.3",
+    "version": "0.8.1",
     "license": "MIT",
     "url": "https://github.com/boybook/icom-wlan-node",
     "category": "backend"
   },
   {
     "name": "tci-client-node",
-    "version": "0.1.0",
+    "version": "0.5.5",
     "license": "MIT",
     "url": "https://github.com/boybook/tci-client-node",
     "category": "backend"
   },
   {
     "name": "fast-jwt",
-    "version": "4.x",
+    "version": "6.x",
     "license": "MIT",
     "url": "https://github.com/nearform/fast-jwt",
     "category": "backend"
@@ -141,7 +141,7 @@
   },
   {
     "name": "zod",
-    "version": "3.x",
+    "version": "4.x",
     "license": "MIT",
     "url": "https://zod.dev",
     "category": "backend"
@@ -162,7 +162,7 @@
   },
   {
     "name": "rubato-fft-node",
-    "version": "0.1.x",
+    "version": "0.2.x",
     "license": "MIT",
     "url": "https://github.com/boybook/rubato-fft-node",
     "category": "protocol"
@@ -190,14 +190,14 @@
   },
   {
     "name": "turbo",
-    "version": "latest",
+    "version": "2.x",
     "license": "MIT",
     "url": "https://turbo.build",
     "category": "tools"
   },
   {
     "name": "vite",
-    "version": "5.x",
+    "version": "6.x",
     "license": "MIT",
     "url": "https://vitejs.dev",
     "category": "tools"

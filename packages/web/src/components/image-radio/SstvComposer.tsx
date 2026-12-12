@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, ButtonGroup, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Popover, PopoverContent, PopoverTrigger, Progress, Select, SelectItem, Switch } from '@heroui/react';
-import { addToast } from '@heroui/toast';
+import { Button, ButtonGroup, Input, Label, ListBox, Modal, Popover, ProgressBar, Select, Spinner, Switch, TextField, type Key } from '@heroui/react';
+import { addToast } from '../../utils/toast';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowDown, faArrowUp, faFont, faGear, faImage, faImages, faLayerGroup, faPaperPlane, faSave, faSliders, faStop, faTrash, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
@@ -197,6 +197,8 @@ export function SstvComposer() {
   const preferenceSaveGenerationRef = useRef(0);
   const previewViewportRef = useRef<HTMLDivElement | null>(null);
   const hisCallInputRef = useRef<HTMLInputElement | null>(null);
+  const backgroundFileInputRef = useRef<HTMLInputElement | null>(null);
+  const imageFileInputRef = useRef<HTMLInputElement | null>(null);
   const interactionRef = useRef<LayerInteraction | null>(null);
   const cropBaseRef = useRef<ImageComposerTransform['crop'] | null>(null);
   const operatorIdRef = useRef(operatorId);
@@ -210,6 +212,7 @@ export function SstvComposer() {
     ? Math.min(txStatus.phase === 'completed' ? 100 : 99, Math.round((txStatus.samplesEmitted / txStatus.estimatedTotalSamples) * 100))
     : 0;
   const selectedTemplate = templates.find((template) => template.id === selectedTemplateId);
+  const sendPending = txStart.starting && txStatus?.phase !== 'on_air';
   const deleteTemplate = templates.find((template) => template.id === deleteTemplateId);
 
   const replaceBackground = useCallback((next: ImageBitmap | null) => {
@@ -808,57 +811,114 @@ export function SstvComposer() {
   return (
     <>
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto pr-1" style={{ containerType: 'inline-size' }}>
-      <div className="sticky top-0 z-20 -mx-1 flex flex-shrink-0 flex-col gap-2 border-b border-default-200/70 bg-background/95 px-1 pb-2 pt-1 backdrop-blur">
+      <div className="sticky top-0 z-20 -mx-1 flex shrink-0 flex-col gap-2 border-b border-border/70 bg-background/95 px-1 pb-2 pt-1 backdrop-blur-sm">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(10rem,1.2fr)_minmax(6rem,.6fr)_minmax(10rem,1fr)]">
-          <Input ref={hisCallInputRef} size="sm" label={t('to')} value={hisCall} onValueChange={(value) => setHisCall(value.toUpperCase())} />
-          <Input size="sm" label="RSV" value={rsv} onValueChange={setRsv} />
-          <Input size="sm" label={t('note')} value={note} onValueChange={setNote} className="col-span-2 md:col-span-1" />
+          <TextField value={hisCall} onChange={(value) => setHisCall(value.toUpperCase())} fullWidth>
+            <Label>{t('to')}</Label>
+            <Input ref={hisCallInputRef} />
+          </TextField>
+          <TextField value={rsv} onChange={setRsv} fullWidth>
+            <Label>RSV</Label>
+            <Input />
+          </TextField>
+          <TextField value={note} onChange={setNote} fullWidth className="col-span-2 md:col-span-1">
+            <Label>{t('note')}</Label>
+            <Input />
+          </TextField>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select size="md" aria-label={t('mode')} selectedKeys={mode ? [mode.mode] : []} onSelectionChange={(keys) => setSelectedMode(String(Array.from(keys)[0]))} className="min-h-11 min-w-0 flex-1 md:min-w-[12rem]">
-            {modes.map((item) => <SelectItem key={item.mode} textValue={item.name}>{item.name} · {item.width}×{item.height}</SelectItem>)}
+          <Select
+            aria-label={t('mode')}
+            value={mode?.mode ?? null}
+            onChange={(key: Key | Key[] | null) => {
+              if (key == null || Array.isArray(key)) return;
+              setSelectedMode(String(key));
+            }}
+            className="min-w-0 flex-1 md:min-w-[12rem]"
+          >
+            <Select.Trigger className="min-h-11">
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {modes.map((item) => (
+                  <ListBox.Item key={item.mode} id={item.mode} textValue={item.name}>
+                    {item.name} · {item.width}×{item.height}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
           </Select>
-          <div className="flex min-h-11 shrink-0 items-center text-sm text-default-500">{mode ? `${mode.width}×${mode.height} · ${durationSeconds}s` : '—'}</div>
-          <Popover placement="bottom-end">
-            <PopoverTrigger>
-              <Button isIconOnly size="md" className="min-h-11 min-w-11" variant="flat" aria-label={t('stationId')} title={t('stationId')}>
-                <FontAwesomeIcon icon={faGear} />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[min(18rem,calc(100vw-1rem))] gap-3 p-3">
-              <Switch size="sm" isSelected={txEnvelope.enhancedPreamble} onValueChange={(enhancedPreamble) => updateTxEnvelope({ ...txEnvelope, enhancedPreamble })} className="self-start">
-                {t('enhancedPreamble')}
-              </Switch>
-              <Select size="sm" label={t('stationId')} selectedKeys={[txEnvelope.stationIdMode]} disallowEmptySelection onSelectionChange={(keys) => updateTxEnvelope({ ...txEnvelope, stationIdMode: String(Array.from(keys)[0]) as SstvTxEnvelopeSelection['stationIdMode'] })} className="w-full">
-                <SelectItem key="fsk">FSK-ID</SelectItem>
-                <SelectItem key="cw">CW</SelectItem>
-                <SelectItem key="none">{t('stationIdNone')}</SelectItem>
-              </Select>
-              <div className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs ${stationIdBlocked ? 'bg-warning-100 text-warning-700' : 'bg-default-100 text-default-600'}`}>
-                {stationIdBlocked ? <FontAwesomeIcon icon={faTriangleExclamation} className="shrink-0" /> : null}
-                <span className="truncate">{stationIdAvailable ? stationCallsign : t('noCallsign')}</span>
-              </div>
-            </PopoverContent>
+          <div className="flex min-h-11 shrink-0 items-center text-sm text-muted">{mode ? `${mode.width}×${mode.height} · ${durationSeconds}s` : '—'}</div>
+          <Popover>
+            <Button isIconOnly size="md" className="min-h-11 min-w-11" variant="tertiary" aria-label={t('stationId')} render={(props) => <button {...props} title={t('stationId')} />}>
+              <FontAwesomeIcon icon={faGear} />
+            </Button>
+            <Popover.Content placement="bottom end" className="w-[min(18rem,calc(100vw-1rem))]">
+              <Popover.Dialog aria-label={t('stationId')} className="flex flex-col gap-3 p-3">
+                <Switch isSelected={txEnvelope.enhancedPreamble} onChange={(enhancedPreamble) => updateTxEnvelope({ ...txEnvelope, enhancedPreamble })} className="self-start">
+                  <Switch.Content>
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                    <Label>{t('enhancedPreamble')}</Label>
+                  </Switch.Content>
+                </Switch>
+                <Select
+                  value={txEnvelope.stationIdMode}
+                  onChange={(key: Key | Key[] | null) => {
+                    if (key == null || Array.isArray(key)) return;
+                    updateTxEnvelope({ ...txEnvelope, stationIdMode: String(key) as SstvTxEnvelopeSelection['stationIdMode'] });
+                  }}
+                  fullWidth
+                >
+                  <Label>{t('stationId')}</Label>
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      <ListBox.Item id="fsk" textValue="FSK-ID">FSK-ID<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item id="cw" textValue="CW">CW<ListBox.ItemIndicator /></ListBox.Item>
+                      <ListBox.Item id="none" textValue={t('stationIdNone')}>{t('stationIdNone')}<ListBox.ItemIndicator /></ListBox.Item>
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+                <div className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs ${stationIdBlocked ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-default text-muted'}`}>
+                  {stationIdBlocked ? <FontAwesomeIcon icon={faTriangleExclamation} className="shrink-0" /> : null}
+                  <span className="truncate">{stationIdAvailable ? stationCallsign : t('noCallsign')}</span>
+                </div>
+              </Popover.Dialog>
+            </Popover.Content>
           </Popover>
-          <Button size="md" color="danger" className="order-last min-h-11 w-full md:order-none md:min-w-[13rem] md:flex-1" isLoading={txStart.starting && txStatus?.phase !== 'on_air'} isDisabled={!mode || !operatorId || txStart.isBusy || stationIdBlocked} onPress={send} startContent={<FontAwesomeIcon icon={faPaperPlane} />}>
+          <Button size="md" variant="danger" className="order-last min-h-11 w-full md:order-none md:min-w-[13rem] md:flex-1" isPending={sendPending} isDisabled={!mode || !operatorId || txStart.isBusy || stationIdBlocked} onPress={send}>
+            {sendPending ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faPaperPlane} />}
             {t('sendImage')} · {durationSeconds}s
           </Button>
-          {txStart.txActive && txStatus?.sessionId ? <Button isIconOnly className="min-h-11 min-w-11" color="danger" variant="flat" onPress={() => operatorId && txStatus.sessionId && connection.state.radioService?.cancelSstvTx({ requestId: createClientId(), operatorId, sessionId: txStatus.sessionId, expectedRevision: txStatus.revision })} aria-label={t('stop')} title={t('stop')}><FontAwesomeIcon icon={faStop} /></Button> : null}
+          {txStart.txActive && txStatus?.sessionId ? <Button isIconOnly className="min-h-11 min-w-11" variant="danger-soft" onPress={() => operatorId && txStatus.sessionId && connection.state.radioService?.cancelSstvTx({ requestId: createClientId(), operatorId, sessionId: txStatus.sessionId, expectedRevision: txStatus.revision })} aria-label={t('stop')} render={(props) => <button {...props} title={t('stop')} />}><FontAwesomeIcon icon={faStop} /></Button> : null}
         </div>
-        {txStart.starting ? <Progress size="sm" value={txProgress} aria-label={t('transmitting')} /> : null}
+        {txStart.starting ? (
+          <ProgressBar size="sm" value={txProgress} aria-label={t('transmitting')}>
+            <ProgressBar.Track>
+              <ProgressBar.Fill />
+            </ProgressBar.Track>
+          </ProgressBar>
+        ) : null}
       </div>
-      <div className="flex min-w-0 flex-shrink-0 items-center gap-2 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 rounded-lg border border-border/70 bg-default-soft/60 p-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
-          <span className="shrink-0 px-1 text-[11px] font-medium text-default-500">{t('templateGroup')}</span>
+          <span className="shrink-0 px-1 text-[11px] font-medium text-muted">{t('templateGroup')}</span>
           {templates.map((template) => (
             <Button
               key={template.id}
               size="sm"
-              variant="flat"
-              color={selectedTemplateId === template.id ? 'primary' : 'default'}
+              variant={selectedTemplateId === template.id ? 'secondary' : 'tertiary'}
               className="h-10 min-w-14 max-w-40 shrink-0 px-3 md:h-8"
               aria-pressed={selectedTemplateId === template.id}
-              title={template.name}
+              render={(props) => <button {...props} title={template.name} />}
               onPress={() => applyTemplate(template.id)}
             >
               <span className="truncate text-sm font-semibold">{template.name}</span>
@@ -867,91 +927,111 @@ export function SstvComposer() {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {selectedTemplate && !selectedTemplate.builtIn ? (
-            <Button isIconOnly size="sm" variant="light" color="danger" onPress={() => setDeleteTemplateId(selectedTemplate.id)} aria-label={t('deleteTemplate')} title={t('deleteTemplate')}>
+            <Button isIconOnly size="sm" variant="ghost" className="text-danger" onPress={() => setDeleteTemplateId(selectedTemplate.id)} aria-label={t('deleteTemplate')} render={(props) => <button {...props} title={t('deleteTemplate')} />}>
               <FontAwesomeIcon icon={faTrash} />
             </Button>
           ) : null}
-          <Button isIconOnly size="sm" variant="light" onPress={() => setTemplateSaveOpen((open) => !open)} aria-label={t('saveAsTemplate')} title={t('saveAsTemplate')}>
+          <Button isIconOnly size="sm" variant="ghost" onPress={() => setTemplateSaveOpen((open) => !open)} aria-label={t('saveAsTemplate')} render={(props) => <button {...props} title={t('saveAsTemplate')} />}>
             <FontAwesomeIcon icon={faSave} />
           </Button>
         </div>
       </div>
       {templateSaveOpen ? (
-        <div className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-default-50/40 p-1">
-          <Input size="sm" placeholder={t('template')} value={templateName} onValueChange={setTemplateName} className="min-w-0 flex-1" />
-          <Button isIconOnly size="sm" color="primary" isDisabled={!templateName.trim() || !operatorId} onPress={() => void saveTemplate()} aria-label={t('saveTemplate')} title={t('saveTemplate')}><FontAwesomeIcon icon={faSave} /></Button>
+        <div className="flex shrink-0 items-center gap-1.5 rounded-lg bg-default-soft/40 p-1">
+          <TextField value={templateName} onChange={setTemplateName} aria-label={t('template')} className="min-w-0 flex-1">
+            <Input placeholder={t('template')} />
+          </TextField>
+          <Button isIconOnly size="sm" variant="primary" isDisabled={!templateName.trim() || !operatorId} onPress={() => void saveTemplate()} aria-label={t('saveTemplate')} render={(props) => <button {...props} title={t('saveTemplate')} />}><FontAwesomeIcon icon={faSave} /></Button>
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-shrink-0 items-center gap-1.5 rounded-lg border border-default-200/70 bg-default-50/60 p-1.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-default-soft/60 p-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="group" aria-label={t('assetsGroup')}>
-          <ButtonGroup size="sm" variant="flat" className="shrink-0" aria-label={t('background')}>
-            <Button as="label" isLoading={backgroundSaving} startContent={<FontAwesomeIcon icon={faImage} />}>
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void handleBackground(event.target.files?.[0]); event.target.value = ''; }} />
+          {/* Hidden file inputs, opened by the buttons below. */}
+          <input ref={backgroundFileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void handleBackground(event.target.files?.[0]); event.target.value = ''; }} />
+          <input ref={imageFileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void handleImageLayer(event.target.files?.[0]); event.target.value = ''; }} />
+          <ButtonGroup size="sm" variant="tertiary" className="shrink-0" aria-label={t('background')}>
+            <Button isPending={backgroundSaving} onPress={() => backgroundFileInputRef.current?.click()}>
+              {backgroundSaving ? <Spinner size="sm" color="current" /> : <FontAwesomeIcon icon={faImage} />}
               {t('background')}
             </Button>
-            <Button isIconOnly color={backgroundEditing ? 'primary' : 'default'} isDisabled={!background} aria-label={t('editBackground')} title={t('editBackground')} onPress={() => {
+            <Button isIconOnly variant={backgroundEditing ? 'secondary' : undefined} isDisabled={!background} aria-label={t('editBackground')} render={(props) => <button {...props} title={t('editBackground')} />} onPress={() => {
               setBackgroundEditing((value) => !value);
               setSelectedLayerId(null);
               setCropEditing(false);
               setCropZoomValue(1);
               setInspectorOpen(true);
             }}>
+              <ButtonGroup.Separator />
               <FontAwesomeIcon icon={faSliders} />
             </Button>
           </ButtonGroup>
-          <Button as="label" size="sm" variant="flat" className="shrink-0" startContent={<FontAwesomeIcon icon={faImages} />}>
-            <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void handleImageLayer(event.target.files?.[0]); event.target.value = ''; }} />
+          <Button size="sm" variant="tertiary" className="shrink-0" onPress={() => imageFileInputRef.current?.click()}>
+            <FontAwesomeIcon icon={faImages} />
             {t('addImage')}
           </Button>
-          <Button size="sm" variant="flat" className="shrink-0" startContent={<FontAwesomeIcon icon={faFont} />} onPress={addTextLayer}>{t('addText')}</Button>
+          <Button size="sm" variant="tertiary" className="shrink-0" onPress={addTextLayer}>
+            <FontAwesomeIcon icon={faFont} />
+            {t('addText')}
+          </Button>
         </div>
-        <span className="h-5 w-px shrink-0 bg-default-200" aria-hidden="true" />
+        <span className="h-5 w-px shrink-0 bg-default-hover" aria-hidden="true" />
         <Popover isOpen={layersOpen} onOpenChange={(open) => {
           setLayersOpen(open);
           if (open) setInspectorOpen(false);
-        }} placement="bottom-end" offset={8}>
-          <PopoverTrigger>
-            <Button size="sm" variant="flat" className="shrink-0" color={layersOpen ? 'primary' : 'default'} isDisabled={!layers.length && !background} startContent={<FontAwesomeIcon icon={faLayerGroup} />}>
-              {t('layerGroup')}
-              <span className="text-[11px] tabular-nums text-default-500">{layers.length + (background ? 1 : 0)}</span>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[min(20rem,calc(100vw-1rem))] min-w-0 p-2" aria-label={t('layerGroup')}>
-            <div className="max-h-[min(20rem,50dvh)] w-full min-w-0 space-y-1 overflow-y-auto">
-              {layers.map((layer, index) => ({ layer, index })).reverse().map(({ layer, index }) => (
-                <div key={layer.id} className="flex min-w-0 items-center gap-1">
-                  <Button size="sm" variant="flat" color={selectedLayerId === layer.id ? 'primary' : 'default'} className="h-10 min-w-0 flex-1 justify-start px-2" startContent={<FontAwesomeIcon className="shrink-0" icon={isImageLayer(layer) ? faImage : faFont} />} onPress={() => {
+        }}>
+          <Button size="sm" variant={layersOpen ? 'secondary' : 'tertiary'} className="shrink-0" isDisabled={!layers.length && !background}>
+            <FontAwesomeIcon icon={faLayerGroup} />
+            {t('layerGroup')}
+            <span className="text-[11px] tabular-nums text-muted">{layers.length + (background ? 1 : 0)}</span>
+          </Button>
+          <Popover.Content placement="bottom end" offset={8} className="w-[min(20rem,calc(100vw-1rem))] min-w-0">
+            <Popover.Dialog aria-label={t('layerGroup')} className="p-2">
+              <div className="max-h-[min(20rem,50dvh)] w-full min-w-0 space-y-1 overflow-y-auto">
+                {layers.map((layer, index) => ({ layer, index })).reverse().map(({ layer, index }) => (
+                  <div key={layer.id} className="flex min-w-0 items-center gap-1">
+                    <Button size="sm" variant={selectedLayerId === layer.id ? 'secondary' : 'tertiary'} className="h-10 min-w-0 flex-1 justify-start px-2" onPress={() => {
+                      setLayersOpen(false);
+                      setSelectedLayerId(layer.id);
+                      setBackgroundEditing(false);
+                      setCropEditing(false);
+                      setCropZoomValue(1);
+                      setInspectorOpen(true);
+                    }}>
+                      <FontAwesomeIcon className="shrink-0" icon={isImageLayer(layer) ? faImage : faFont} />
+                      <span className="truncate">{isImageLayer(layer) ? `${t('imageLayer')} ${index + 1}` : layer.text}</span>
+                    </Button>
+                    <ButtonGroup size="sm" variant="ghost" className="shrink-0" aria-label={t('layerOrder')}>
+                      <Button isIconOnly className="h-10" isDisabled={index === 0} aria-label={t('sendBackward')} render={(props) => <button {...props} title={t('sendBackward')} />} onPress={() => reorderLayer(layer.id, -1)}><FontAwesomeIcon icon={faArrowDown} /></Button>
+                      <Button isIconOnly className="h-10" isDisabled={index === layers.length - 1} aria-label={t('bringForward')} render={(props) => <button {...props} title={t('bringForward')} />} onPress={() => reorderLayer(layer.id, 1)}><FontAwesomeIcon icon={faArrowUp} /></Button>
+                    </ButtonGroup>
+                  </div>
+                ))}
+                {background ? (
+                  <Button size="sm" variant={backgroundEditing ? 'secondary' : 'tertiary'} className="h-10 w-full min-w-0 justify-start px-2" onPress={() => {
                     setLayersOpen(false);
-                    setSelectedLayerId(layer.id);
-                    setBackgroundEditing(false);
+                    setSelectedLayerId(null);
+                    setBackgroundEditing(true);
                     setCropEditing(false);
                     setCropZoomValue(1);
                     setInspectorOpen(true);
                   }}>
-                    <span className="truncate">{isImageLayer(layer) ? `${t('imageLayer')} ${index + 1}` : layer.text}</span>
+                    <FontAwesomeIcon icon={faImage} />
+                    {t('background')}
                   </Button>
-                  <ButtonGroup size="sm" variant="light" className="shrink-0" aria-label={t('layerOrder')}>
-                    <Button isIconOnly className="h-10" isDisabled={index === 0} aria-label={t('sendBackward')} title={t('sendBackward')} onPress={() => reorderLayer(layer.id, -1)}><FontAwesomeIcon icon={faArrowDown} /></Button>
-                    <Button isIconOnly className="h-10" isDisabled={index === layers.length - 1} aria-label={t('bringForward')} title={t('bringForward')} onPress={() => reorderLayer(layer.id, 1)}><FontAwesomeIcon icon={faArrowUp} /></Button>
-                  </ButtonGroup>
-                </div>
-              ))}
-              {background ? (
-                <Button size="sm" variant="flat" color={backgroundEditing ? 'primary' : 'default'} className="h-10 w-full min-w-0 justify-start px-2" startContent={<FontAwesomeIcon icon={faImage} />} onPress={() => {
-                  setLayersOpen(false);
-                  setSelectedLayerId(null);
-                  setBackgroundEditing(true);
-                  setCropEditing(false);
-                  setCropZoomValue(1);
-                  setInspectorOpen(true);
-                }}>{t('background')}</Button>
-              ) : null}
-            </div>
-          </PopoverContent>
+                ) : null}
+              </div>
+            </Popover.Dialog>
+          </Popover.Content>
         </Popover>
       </div>
-      {imageLoading ? <Progress size="sm" isIndeterminate aria-label={t('imageLoading')} /> : null}
+      {imageLoading ? (
+        <ProgressBar size="sm" isIndeterminate aria-label={t('imageLoading')}>
+          <ProgressBar.Track>
+            <ProgressBar.Fill />
+          </ProgressBar.Track>
+        </ProgressBar>
+      ) : null}
 
       <div
         ref={previewViewportRef}
@@ -965,7 +1045,7 @@ export function SstvComposer() {
             aspectRatio: mode ? `${mode.width} / ${mode.height}` : '4 / 3',
           }}
         >
-          <div className="h-full w-full overflow-hidden rounded-md border border-default-200 bg-black">
+          <div className="h-full w-full overflow-hidden rounded-md border border-border bg-black">
             <canvas ref={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} className="h-full w-full touch-none object-contain" />
           </div>
           {selectedTextLayer ? (
@@ -1018,22 +1098,30 @@ export function SstvComposer() {
           ) : null}
         </div>
       </div>
-      {cropEditing ? <div className="flex-shrink-0 text-center text-[11px] text-default-500">{t('cropHint')}</div> : null}
+      {cropEditing ? <div className="shrink-0 text-center text-[11px] text-muted">{t('cropHint')}</div> : null}
 
     </div>
 
-    <Modal isOpen={Boolean(deleteTemplate)} onClose={() => { if (!deletingTemplate) setDeleteTemplateId(null); }} size="sm" placement="center">
-      <ModalContent>
-        <ModalHeader>{t('deleteTemplateTitle')}</ModalHeader>
-        <ModalBody>
-          <p className="text-sm text-default-600">{t('deleteTemplateConfirm', { name: deleteTemplate?.name ?? '' })}</p>
-        </ModalBody>
-        <ModalFooter>
-          <Button variant="flat" isDisabled={deletingTemplate} onPress={() => setDeleteTemplateId(null)}>{t('common:button.cancel')}</Button>
-          <Button color="danger" isLoading={deletingTemplate} onPress={() => void confirmDeleteTemplate()}>{t('common:button.delete')}</Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+    <Modal.Backdrop isOpen={Boolean(deleteTemplate)} onOpenChange={(open) => { if (!open && !deletingTemplate) setDeleteTemplateId(null); }}>
+      <Modal.Container size="sm" placement="center">
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>{t('deleteTemplateTitle')}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body>
+            <p className="text-sm text-muted">{t('deleteTemplateConfirm', { name: deleteTemplate?.name ?? '' })}</p>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="tertiary" isDisabled={deletingTemplate} onPress={() => setDeleteTemplateId(null)}>{t('common:button.cancel')}</Button>
+            <Button variant="danger" isPending={deletingTemplate} onPress={() => void confirmDeleteTemplate()}>
+              {deletingTemplate ? <Spinner size="sm" color="current" /> : null}
+              {t('common:button.delete')}
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
     <SstvCaptureConfirmModal
       isOpen={txStart.captureConfirmOpen}
       onCancel={txStart.cancelCaptureConfirmation}

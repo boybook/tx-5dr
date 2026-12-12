@@ -6,5 +6,9 @@
   "newStationBonus": "New-station bonus",
   "newStationBonusDesc": "Extra score added for callsigns that have not been worked yet.",
   "workedStationPenalty": "Worked-station penalty",
-  "workedStationPenaltyDesc": "Score deducted for callsigns that already exist in the logbook."
+  "workedStationPenaltyDesc": "Score deducted for callsigns that already exist in the logbook.",
+  "intro.scene": "Make automatic target selection prefer stations you have not worked: new stations get a bonus and worked ones a penalty.",
+  "intro.limits": "It never filters a station out, it only changes the order. It applies to every operator on this station.",
+  "intro.steps": "Enable the plugin; the defaults suit most stations.\nAdjust the new-station bonus and worked-station penalty if needed.",
+  "intro.relations": "It only changes the order; to exclude stations, use the callsign filter or the SNR filter.\nIts settings are set by an administrator."
 }

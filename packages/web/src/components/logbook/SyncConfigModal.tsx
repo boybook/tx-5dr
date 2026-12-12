@@ -1,11 +1,6 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-} from '@heroui/react';
+import { Modal } from '@heroui/react';
 import { LogbookSyncSettings } from './LogbookSyncSettings';
 
 interface SyncConfigModalProps {
@@ -23,7 +18,9 @@ interface SyncConfigModalProps {
 
 export function SyncConfigModal({ isOpen, onClose, callsign, initialTab, onAfterClose }: SyncConfigModalProps) {
   const { t } = useTranslation(['settings', 'logbook']);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  // Callback ref: the dialog content mounts in a portal when the modal opens,
+  // so re-run the listener effect whenever the body node itself appears.
+  const [bodyNode, setBodyNode] = useState<HTMLDivElement | null>(null);
 
   const handleClose = useCallback(() => {
     onClose();
@@ -35,43 +32,39 @@ export function SyncConfigModal({ isOpen, onClose, callsign, initialTab, onAfter
   // successful save). React does not support custom-event props directly,
   // so attach a native listener to the body wrapper.
   useEffect(() => {
-    const node = bodyRef.current;
+    const node = bodyNode;
     if (!node || !isOpen) return;
     const listener = () => handleClose();
     node.addEventListener('plugin-request-close', listener);
     return () => node.removeEventListener('plugin-request-close', listener);
-  }, [isOpen, handleClose]);
+  }, [bodyNode, isOpen, handleClose]);
 
   return (
-    <Modal
+    <Modal.Backdrop
       isOpen={isOpen}
-      onClose={handleClose}
-      size="3xl"
-      scrollBehavior="inside"
-      placement="center"
-      backdrop="blur"
-      classNames={{
-        body: "p-4",
-        header: "border-b border-divider px-6 py-4",
-      }}
+      onOpenChange={(open) => !open && handleClose()}
+      variant="blur"
     >
-      <ModalContent>
-        <ModalHeader>
-          <h2 className="text-xl font-bold">{t('logbook:logbookSyncSettings.title')}</h2>
-        </ModalHeader>
+      <Modal.Container placement="center" size="lg" scroll="inside">
+        <Modal.Dialog className="max-w-3xl">
+          <Modal.CloseTrigger />
+          <Modal.Header className="border-b border-separator pb-4">
+            <Modal.Heading className="text-xl font-bold">{t('logbook:logbookSyncSettings.title')}</Modal.Heading>
+          </Modal.Header>
 
-        <ModalBody>
-          {/* `plugin-request-close` is a custom DOM event bubbled from
-              PluginIframeHost when the iframe calls `tx5dr.requestClose()`. */}
-          <div ref={bodyRef}>
-            <LogbookSyncSettings
-              key={`${callsign}:${initialTab || ''}:${isOpen ? 'open' : 'closed'}`}
-              callsign={callsign}
-              initialTab={initialTab}
-            />
-          </div>
-        </ModalBody>
-      </ModalContent>
-    </Modal>
+          <Modal.Body>
+            {/* `plugin-request-close` is a custom DOM event bubbled from
+                PluginIframeHost when the iframe calls `tx5dr.requestClose()`. */}
+            <div ref={setBodyNode}>
+              <LogbookSyncSettings
+                key={`${callsign}:${initialTab || ''}:${isOpen ? 'open' : 'closed'}`}
+                callsign={callsign}
+                initialTab={initialTab}
+              />
+            </div>
+          </Modal.Body>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }

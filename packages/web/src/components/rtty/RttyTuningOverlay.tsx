@@ -5,7 +5,7 @@ import { SpectrumDisplay } from '../radio/spectrum/SpectrumDisplay';
 import type { FrequencyBandOverlayChange } from '../radio/spectrum/WebGLWaterfall';
 import { useRtty, useRttyScan } from '../../hooks/useRtty';
 import { useCan } from '../../store/authStore';
-import { addToast } from '@heroui/toast';
+import { addToast } from '../../utils/toast';
 import { describeRttyError } from './rttyErrors';
 
 const OVERLAY_ID = 'rtty-tones';

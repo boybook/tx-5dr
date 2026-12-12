@@ -44,5 +44,10 @@
   "lowConfidenceThreshold": "低置信度阈值",
   "lowConfidenceThresholdDesc": "低于该置信度的解码会在 UDP Decode 包中标记为低置信度。",
   "maxHighlightRules": "最大高亮规则数",
-  "maxHighlightRulesDesc": "允许从 UDP 接收的最大活跃呼号高亮规则数量。"
+  "maxHighlightRulesDesc": "允许从 UDP 接收的最大活跃呼号高亮规则数量。",
+  "intro.scene": "同时使用 GridTracker、JTAlert、N1MM 等依赖 WSJT-X 广播的配套软件：以 WSJT-X 兼容的 UDP 格式发送状态、解码和通联记录。",
+  "intro.limits": "默认只发往本机：WSJT-X 格式发到 127.0.0.1:2237，裸 ADIF 通联记录发到 127.0.0.1:2333；默认不接受第三方软件的远程控制请求。",
+  "intro.steps": "默认已开启，无需设置即可被本机软件接收。\n要发给其他电脑或端口，在设置里修改 UDP 目标。\n需要第三方软件回呼或停止发射时，再逐项打开对应的远程请求。",
+  "intro.relations": "按操作员分别设置：每个操作员都有自己的目标和客户端 ID。",
+  "intro.activeSummary": "正在以 WSJT-X 兼容格式向 {{targets}} 广播"
 }

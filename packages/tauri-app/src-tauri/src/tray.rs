@@ -230,6 +230,15 @@ pub fn setup_menus_and_tray(app: &AppHandle, locale: &str) -> Result<(), String>
             }
         });
 
+    // macOS menu bar icons are monochrome template images that follow the menu bar's
+    // appearance; Windows and Linux trays show the coloured app icon.
+    #[cfg(target_os = "macos")]
+    {
+        let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-macos-template.png"))
+            .map_err(|e| e.to_string())?;
+        tray_builder = tray_builder.icon(icon).icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         tray_builder = tray_builder.icon(icon.clone());
     }
