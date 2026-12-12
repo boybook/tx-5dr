@@ -14,7 +14,7 @@ import { FlagDisplay } from '../../common/FlagDisplay';
 import { ScrollToBottomButton } from '../../common/ScrollToBottomButton';
 import { CallsignInfoPopover } from './CallsignInfoPopover';
 import { getFrameGroupRenderRange } from './frameVirtualRange';
-import { BOTTOM_TOLERANCE_PX, TOP_TOLERANCE_PX, getBottomGroupSignature, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
+import { BOTTOM_TOLERANCE_PX, TOP_TOLERANCE_PX, getBottomGroupSignature, movedAwayFromBottom, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
 import { calculateGridDistance, extractBaseCallsign, FT8MessageParser, type GridLocation } from '@tx5dr/core';
 import { FT8MessageType, type StrategyMessagePresentationBadge, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
 import { resolvePluginLabel } from '../../../utils/pluginLocales';
@@ -26,6 +26,14 @@ import {
 } from './frameRowPresentation';
 
 type BadgeTone = StrategyMessagePresentationBadge['tone'];
+
+const skipSizeAdjustment = () => false;
+
+function readScrollPosition(scroller: HTMLDivElement) {
+  const top = Math.max(0, scroller.scrollTop);
+  const remaining = Math.max(0, scroller.scrollHeight - scroller.clientHeight - top);
+  return { top, remaining };
+}
 
 /** Chip colour for a badge tone: primary maps to accent; secondary has no own token. */
 function resolveBadgeChipColor(tone: BadgeTone): 'default' | 'accent' | 'success' | 'warning' | 'danger' {
@@ -555,9 +563,12 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const followBottomRef = useRef(true);
+  const previousScrollRef = useRef({ top: 0, remaining: 0 });
   const previousBottomGroupSignatureRef = useRef('');
-  const [scrollRequestVersion, setScrollRequestVersion] = useState(0);
+  const previousScrollTriggerRef = useRef(0);
+  const followTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [wasAtBottom, setWasAtBottom] = useState(true);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isNarrow, setIsNarrow] = useState(false);
@@ -643,49 +654,60 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     virtualizer.measure();
   }, [shouldShowGroupHeader, virtualizer]);
 
-  // ─── 自动滚动到底部（与原始逻辑一致）─────
-  const checkIfAtBottom = useCallback(() => {
-    if (!scrollRef.current) return false;
-    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
-    return scrollTop + clientHeight >= scrollHeight - BOTTOM_TOLERANCE_PX;
-  }, []);
-
-  const checkIfAtTop = useCallback(() => {
-    if (!scrollRef.current) return true;
-    return scrollRef.current.scrollTop <= TOP_TOLERANCE_PX;
-  }, []);
-
-  const syncScrollPositionState = useCallback(() => {
-    const atBottom = checkIfAtBottom();
-    const atTop = checkIfAtTop();
-    followBottomRef.current = atBottom;
-    setWasAtBottom(atBottom);
-    setIsAtTop(atTop);
-    return atBottom;
-  }, [checkIfAtBottom, checkIfAtTop]);
-
-  const requestScrollToBottom = useCallback((forceFollow = false) => {
-    if (groups.length === 0) {
-      return;
+  const cancelFollow = useCallback(() => {
+    if (followTimerRef.current !== null) {
+      clearTimeout(followTimerRef.current);
+      followTimerRef.current = null;
     }
-    if (forceFollow) {
+  }, []);
+
+  const syncScrollPosition = useCallback(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const position = readScrollPosition(scroller);
+    const { top, remaining } = position;
+
+    if (remaining <= BOTTOM_TOLERANCE_PX) {
       followBottomRef.current = true;
+    } else if (movedAwayFromBottom(previousScrollRef.current, position)) {
+      followBottomRef.current = false;
+      cancelFollow();
     }
-    setScrollRequestVersion(prev => prev + 1);
-  }, [sortedGroups.length]);
+    // At the tail, the scheduled follow corrects for changes in row height.
+    // While reading history, let the virtualizer anchor the visible rows.
+    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = followBottomRef.current ? skipSizeAdjustment : undefined;
+    previousScrollRef.current = position;
+    setWasAtBottom(remaining <= BOTTOM_TOLERANCE_PX);
+    setIsAtTop(top <= TOP_TOLERANCE_PX);
+  }, [cancelFollow, virtualizer]);
 
-  const handleScroll = useCallback(() => {
-    syncScrollPositionState();
-  }, [syncScrollPositionState]);
+  const scrollToBottom = useCallback(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    // The virtualizer's spacer already represents the scroll extent. Follow its
+    // actual height, including measurements that arrive after the row mounts.
+    scroller.scrollTop = scroller.scrollHeight;
+    previousScrollRef.current = readScrollPosition(scroller);
+    syncScrollPosition();
+  }, [syncScrollPosition]);
+
+  const scheduleFollow = useCallback(() => {
+    if (!followBottomRef.current || followTimerRef.current !== null) return;
+    // Keep the first deadline during a burst so the tail keeps moving under
+    // sustained input. The scroll position and extent are read at execution.
+    followTimerRef.current = setTimeout(() => {
+      followTimerRef.current = null;
+      syncScrollPosition();
+      if (followBottomRef.current && previousScrollRef.current.remaining > 1) scrollToBottom();
+    }, 80);
+  }, [scrollToBottom, syncScrollPosition]);
 
   const handleScrollToBottomClick = useCallback(() => {
+    cancelFollow();
     followBottomRef.current = true;
-    setWasAtBottom(true);
-    setIsAtTop(false);
-    requestScrollToBottom(true);
-  }, [requestScrollToBottom]);
+    scrollToBottom();
+  }, [cancelFollow, scrollToBottom]);
 
-  // Manually control ScrollShadow visibility to work correctly with virtual scrolling
   const scrollShadowVisibility = useMemo(() => {
     if (isAtTop && wasAtBottom) return 'none' as const;
     if (isAtTop) return 'bottom' as const;
@@ -693,54 +715,48 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     return 'both' as const;
   }, [isAtTop, wasAtBottom]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const previousSignature = previousBottomGroupSignatureRef.current;
+    const trigger = scrollToBottomTrigger ?? 0;
+    const jumpRequested = trigger > 0 && trigger !== previousScrollTriggerRef.current;
+    previousBottomGroupSignatureRef.current = bottomGroupSignature;
+    previousScrollTriggerRef.current = trigger;
+
     if (!bottomGroupSignature) {
-      previousBottomGroupSignatureRef.current = '';
+      cancelFollow();
       followBottomRef.current = true;
+      previousScrollRef.current = { top: 0, remaining: 0 };
       setWasAtBottom(true);
       setIsAtTop(true);
-      return;
+    } else if (!previousSignature || jumpRequested) {
+      handleScrollToBottomClick();
+    } else if (previousSignature !== bottomGroupSignature) {
+      scheduleFollow();
     }
+  }, [bottomGroupSignature, scrollToBottomTrigger, cancelFollow, handleScrollToBottomClick, scheduleFollow]);
 
-    const previousSignature = previousBottomGroupSignatureRef.current;
-    previousBottomGroupSignatureRef.current = bottomGroupSignature;
-
-    if (!previousSignature) {
-      requestScrollToBottom(true);
-      return;
-    }
-
-    if (previousSignature !== bottomGroupSignature && followBottomRef.current) {
-      requestScrollToBottom();
-    }
-  }, [bottomGroupSignature, requestScrollToBottom]);
-
-  // 外部触发（如 tab 切回时）滚动到底部
-  useEffect(() => {
-    if (scrollToBottomTrigger && scrollToBottomTrigger > 0) {
-      requestScrollToBottom(true);
-    }
-  }, [scrollToBottomTrigger, requestScrollToBottom]);
-
+  const hasGroups = groups.length > 0;
   useLayoutEffect(() => {
-    if (scrollRequestVersion === 0 || sortedGroups.length === 0 || !followBottomRef.current) {
-      return;
-    }
+    const container = containerRef.current;
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (!container || !scroller || !content) return;
 
-    virtualizer.scrollToIndex(sortedGroups.length - 1, { align: 'end' });
-  }, [scrollRequestVersion, sortedGroups.length, virtualizer]);
-
-  // ─── 监听容器宽度变化 ─────────────────────
-  useEffect(() => {
-    if (!containerRef.current) return;
     const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setIsNarrow(entry.contentRect.width < 550);
-      }
+      const resizedContainer = entries.find(entry => entry.target === container);
+      if (resizedContainer) setIsNarrow(resizedContainer.contentRect.width < 550);
+
+      syncScrollPosition();
+      if (previousScrollRef.current.remaining > 1) scheduleFollow();
     });
-    resizeObserver.observe(containerRef.current);
-    return () => resizeObserver.disconnect();
-  }, []);
+    resizeObserver.observe(container);
+    resizeObserver.observe(scroller);
+    resizeObserver.observe(content);
+    return () => {
+      resizeObserver.disconnect();
+      cancelFollow();
+    };
+  }, [hasGroups, cancelFollow, scheduleFollow, syncScrollPosition]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -830,11 +846,12 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
         {/* 滚动内容区域 */}
         <ScrollShadow
           ref={scrollRef}
-          className="flex-1"
-          onScroll={handleScroll}
+          className="flex-1 [overflow-anchor:none]"
+          onScroll={syncScrollPosition}
           visibility={scrollShadowVisibility}
         >
           <div
+            ref={contentRef}
             style={{
               height: `${virtualizer.getTotalSize()}px`,
               width: '100%',
@@ -852,10 +869,9 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                   ref={virtualizer.measureElement}
                   style={{
                     position: 'absolute',
-                    top: 0,
+                    top: vItem.start,
                     left: 0,
                     width: '100%',
-                    transform: `translateY(${vItem.start}px)`,
                   }}
                 >
                   {/* 组间距（对应原始的 space-y-1 pt-1） */}

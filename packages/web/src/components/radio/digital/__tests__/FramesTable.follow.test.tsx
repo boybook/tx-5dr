@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FramesTable, type FrameGroup } from '../FramesTable';
+
+function group(startMs: number, messages: string[]): FrameGroup {
+  return {
+    startMs, time: '120000', cycle: 'even', type: 'receive',
+    messages: messages.map(message => ({ utc: '12:00:00', db: -10, dt: 0.1, freq: 1000, message })),
+  };
+}
+
+function mountTable() {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  const initialGroup = group(0, ['CQ A']);
+  const view = render(<FramesTable groups={[initialGroup]} />);
+  const scroller = view.container.querySelector<HTMLElement>('.scroll-shadow')!;
+  let height = 1400;
+  let top = 1000;
+  const writeTop = vi.fn((value: number) => { top = Math.min(value, height - 400); });
+  Object.defineProperties(scroller, {
+    scrollHeight: { get: () => height },
+    clientHeight: { value: 400 },
+    scrollTop: { get: () => top, set: writeTop },
+  });
+  fireEvent.scroll(scroller);
+  return {
+    scroller, writeTop, initialGroup,
+    resize: (nextHeight: number) => { height = nextHeight; },
+    update: (groups: FrameGroup[], trigger?: number) => view.rerender(<FramesTable groups={groups} scrollToBottomTrigger={trigger} />),
+  };
+}
+
+function advance(milliseconds: number) {
+  act(() => { vi.advanceTimersByTime(milliseconds); });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('FramesTable automatic following', () => {
+  it('scrolls once to the latest extent when the bottom group grows during a burst', () => {
+    const table = mountTable();
+    table.resize(1600);
+    table.update([table.initialGroup, group(15_000, ['CQ B'])]);
+    advance(40);
+    table.resize(1900);
+    table.update([table.initialGroup, group(15_000, ['CQ B', 'CQ C'])]);
+
+    expect(table.writeTop).not.toHaveBeenCalled();
+    advance(40);
+    expect(table.writeTop).toHaveBeenCalledTimes(1);
+    expect(table.scroller.scrollTop).toBe(1500);
+  });
+
+  it('cancels a pending follow after scrolling up and consumes an explicit jump once', () => {
+    const table = mountTable();
+    table.resize(1600);
+    table.update([table.initialGroup, group(15_000, ['CQ B'])]);
+    table.scroller.scrollTop = 250;
+    fireEvent.scroll(table.scroller);
+    table.writeTop.mockClear();
+
+    advance(100);
+    expect(table.writeTop).not.toHaveBeenCalled();
+    expect(table.scroller.scrollTop).toBe(250);
+
+    table.update([table.initialGroup, group(15_000, ['CQ B'])], 1);
+    expect(table.scroller.scrollTop).toBe(1200);
+
+    table.scroller.scrollTop = 250;
+    fireEvent.scroll(table.scroller);
+    table.writeTop.mockClear();
+    table.resize(1800);
+    table.update([table.initialGroup, group(15_000, ['CQ B']), group(30_000, ['CQ C'])], 1);
+
+    advance(100);
+    expect(table.writeTop).not.toHaveBeenCalled();
+    expect(table.scroller.scrollTop).toBe(250);
+  });
+});

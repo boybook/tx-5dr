@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FrameDisplayMessage, FrameGroup } from '../FramesTable';
-import { getBottomGroupSignature, shouldShowScrollToBottomButton } from '../framesTableAutoScroll';
+import { getBottomGroupSignature, movedAwayFromBottom, shouldShowScrollToBottomButton } from '../framesTableAutoScroll';
 
 const createMessage = (overrides: Partial<FrameDisplayMessage> = {}): FrameDisplayMessage => ({
   utc: '12:00:00',
@@ -21,6 +21,18 @@ const createGroup = (startMs: number, messages: FrameDisplayMessage[]): FrameGro
 });
 
 describe('framesTableAutoScroll', () => {
+  it('distinguishes moving away from content growth and scroll extent changes', () => {
+    const previous = { top: 500, remaining: 0 };
+    expect(movedAwayFromBottom(previous, { top: 400, remaining: 100 })).toBe(true);
+    expect(movedAwayFromBottom(previous, { top: 500, remaining: 100 })).toBe(false);
+    expect(movedAwayFromBottom(previous, { top: 400, remaining: 0 })).toBe(false);
+  });
+
+  it('does not treat scrolling toward a growing tail as moving away', () => {
+    expect(movedAwayFromBottom({ top: 500, remaining: 100 }, { top: 550, remaining: 150 })).toBe(false);
+  });
+
+
   it('shows the scroll-to-bottom button only when the list has content and is away from bottom', () => {
     const groups = [createGroup(1000, [createMessage()])];
 

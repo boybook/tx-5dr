@@ -80,8 +80,12 @@ current row and spectrum.
 Virtualization retains whole groups and always includes the visible range.
 Overscan stops after roughly 32 message rows on each side, with the existing
 five-group maximum. Dense slots therefore do not multiply the offscreen DOM by
-five; sparse histories retain their previous buffer. Group measurement and
-follow-to-bottom behavior continue to belong to the same virtualizer.
+five; sparse histories retain their previous buffer. The virtualizer measures
+the groups and supplies the scroll extent. Groups use their measured offset
+as an absolute top position. The frame table coalesces automatic
+tail scrolling while the reader is following the bottom. A manual jump uses
+the current extent immediately, and late measurements can schedule another
+follow. Scrolling away cancels a pending follow.
 
 Digital slot masks and voice/CW progress fills animate `transform: scaleX`,
 using a fixed width and the original time/phase calculations. They must not
