@@ -317,9 +317,13 @@
         "title": "Monitoring / Voice Server",
         "description": "Choose the realtime audio path browsers use to listen and to transmit voice."
       },
-      "decodeTime": {
-        "title": "Decoding & Time",
-        "description": "Keep the clock accurate, tune how hard to decode, and guard against runaway repeated transmissions."
+      "decode": {
+        "title": "Encoding & decoding",
+        "description": "Choose the receive decoder and transmit encoder for FT8 and FT4."
+      },
+      "timeSync": {
+        "title": "Time synchronization",
+        "description": "Configure NTP time sources and their priority."
       },
       "dataSharing": {
         "title": "Data Sharing",
@@ -330,8 +334,9 @@
         "description": "Help the developers track down problems: anonymous statistics, log upload, log level and performance diagnostics."
       }
     },
-    "decodeSectionTitle": "Decoding",
-    "decodeAdvancedDesc": "FT8 / FT4 decode windows, decoding and spectrum while transmitting",
+    "decodeSectionTitle": "Shared settings",
+    "ft8rsExperimental": "Experimental decoder",
+    "decodeAdvancedDesc": "Decoding and spectrum while transmitting",
     "transmitProtectionTitle": "Transmit Protection",
     "realtimeAdvancedDesc": "External UDP address, port requirements and deployment troubleshooting",
     "pskrAdvancedDesc": "Antenna information, report interval and test server",
@@ -557,6 +562,22 @@
     "decodeWindowTitle": "Decode Window Settings",
     "decodeWindowDesc": "Control the number and timing of decode passes per slot. More windows improve weak signal reception but increase CPU load.",
     "decodeDepth": "Decode Depth",
+    "ft8Decoder": "FT8 decoder",
+    "ft8DecoderHint": "Applies from the next receive slot after saving.",
+    "ft8rsIntro": "ft8rs is a Rust FT8 decoder. Running it in the server process can significantly reduce memory use. WSJT-X+ and Hybrid can recover more messages in weak or crowded conditions.",
+    "ft8Encoder": "FT8 encoder",
+    "ft4Decoder": "FT4 decoder",
+    "ft4Encoder": "FT4 encoder",
+    "ft8Profile": "ft8rs decode mode",
+    "ft8Profiles": {
+      "wsjtx": "Classic early decoding for everyday listening.",
+      "wsjtx-plus": "Balances early results and weak-signal recovery for everyday contacts.",
+      "jtdx": "Searches for weak signals in the final window only.",
+      "hybrid": "Three parallel searches for crowded bands, with higher CPU use.",
+      "dx": "Monitor one station by keeping only messages involving its callsign."
+    },
+    "dxCall": "DX target callsign",
+    "dxCallInvalid": "Enter a valid target callsign.",
     "decodeDepthFast": "Fast (1)",
     "decodeDepthNormal": "Normal (2)",
     "decodeDepthDeep": "Deep (3)",

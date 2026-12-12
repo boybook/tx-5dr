@@ -14,102 +14,48 @@ import {
   Switch,
   TextField,
 } from '@heroui/react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGripVertical, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
-import { Reorder, useDragControls } from 'framer-motion';
 import { api, ApiError } from '@tx5dr/core';
-import type { DecodeWindowSettings } from '@tx5dr/contracts';
-import { DEFAULT_DECODE_WINDOW_SETTINGS, FT4_WINDOW_PRESETS, FT8_WINDOW_PRESETS, isValidNtpServerHost } from '@tx5dr/contracts';
+import type { DecodeWindowSettings, Ft8Decoder } from '@tx5dr/contracts';
+import { DEFAULT_DECODE_WINDOW_SETTINGS, FT4_WINDOW_PRESETS, FT8_WINDOW_PRESETS, FT8RS_PROFILES, Ft8DxCallSchema } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
+import { openExternal } from '../../utils/openExternal';
 import { SettingsAdvancedDisclosure } from './SettingsAdvancedDisclosure';
 import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
 import { useSettingsDraft } from './settingsDraft';
 import {
-  areStringArraysEqual,
-  SETTINGS_MUTED_CLASS,
   SETTINGS_SUBDESC_CLASS,
   SETTINGS_SUBTITLE_CLASS,
   showApiErrorToast,
   toSettingsSaveError,
 } from './systemSettingsShared';
 
-const logger = createLogger('DecodeTimeSettings');
+const logger = createLogger('DecodeSettings');
+const FT8RS_URL = 'https://github.com/boybook/ft8rs';
 
-// ===== NTP server list =====
-
-interface NtpServerDraftItem {
-  id: string;
-  value: string;
-}
-
-function createNtpServerDraftItem(value = ''): NtpServerDraftItem {
-  return {
-    id: `ntp-server-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-    value,
-  };
-}
-
-function toNtpServerDraftItems(servers: string[]): NtpServerDraftItem[] {
-  return servers.map((server) => createNtpServerDraftItem(server));
-}
-
-function getNtpServerValues(items: NtpServerDraftItem[]): string[] {
-  return items.map((item) => item.value.trim());
-}
-
-interface NtpServerReorderItemProps {
-  item: NtpServerDraftItem;
-  total: number;
-  isSaving: boolean;
-  onValueChange: (id: string, value: string) => void;
-  onRemove: (id: string) => void;
-}
-
-function NtpServerReorderItem({ item, total, isSaving, onValueChange, onRemove }: NtpServerReorderItemProps) {
-  const { t } = useTranslation();
-  const dragControls = useDragControls();
-  const trimmedValue = item.value.trim();
-  const isInvalid = trimmedValue.length > 0 && !isValidNtpServerHost(trimmedValue);
-
+function WsjtxSelector({ label }: { label: string }) {
   return (
-    <Reorder.Item
-      value={item}
-      as="div"
-      dragListener={false}
-      dragControls={dragControls}
-      className="flex w-full items-start gap-2"
-    >
-      <button
-        type="button"
-        className="flex h-8 w-4 shrink-0 cursor-grab items-center justify-center text-muted/50 transition-colors hover:text-muted active:cursor-grabbing"
-        onPointerDown={(event) => dragControls.start(event)}
-        aria-label={t('system.ntpDragHandle')}
-      >
-        <FontAwesomeIcon icon={faGripVertical} className="text-xs leading-none" />
-      </button>
-      <TextField
-        fullWidth
-        aria-label={t('system.ntpTitle')}
-        value={item.value}
-        onChange={(value) => onValueChange(item.id, value)}
-        isDisabled={isSaving}
-        isInvalid={isInvalid}
-        className="flex-1"
-      >
-        <Input className="font-mono text-sm" placeholder={t('system.ntpServerPlaceholder')} />
-        <FieldError>{t('system.ntpServerInvalid')}</FieldError>
-      </TextField>
-      <Button
-        size="sm"
-        variant="danger-soft"
-        isIconOnly
-        isDisabled={isSaving || total <= 1}
-        onPress={() => onRemove(item.id)}
-        aria-label={t('system.ntpRemove')}
-      >
-        <FontAwesomeIcon icon={faTrash} className="text-xs" />
-      </Button>
-    </Reorder.Item>
+    <SettingsRow label={label} control={(
+      <Select aria-label={label} value="wsjtx-lib" className="w-40">
+        <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            <ListBox.Item id="wsjtx-lib" textValue="wsjtx-lib">wsjtx-lib<ListBox.ItemIndicator /></ListBox.Item>
+          </ListBox>
+        </Select.Popover>
+      </Select>
+    )} />
+  );
+}
+
+function Ft8rsLabel() {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      ft8rs
+      <Chip size="sm" color="warning" variant="soft" title={t('system.ft8rsExperimental')}>
+        <Chip.Label>beta</Chip.Label>
+      </Chip>
+    </span>
   );
 }
 
@@ -132,7 +78,12 @@ function normalizeMaxSameTransmissionCount(value: unknown): number {
 
 // ===== Decode windows =====
 
+const profileNames = { wsjtx: 'WSJT-X', 'wsjtx-plus': 'WSJT-X+', jtdx: 'JTDX', hybrid: 'Hybrid', dx: 'DX' };
+
 interface DecodeWindowState {
+  backend: Ft8Decoder['backend'];
+  profile: typeof FT8RS_PROFILES[number];
+  dxCall: string;
   decodeDepth: number;
   ft8Preset: string;
   ft8CustomWindows: number[];
@@ -143,6 +94,7 @@ interface DecodeWindowState {
 const MAX_CUSTOM_WINDOWS = 8;
 
 const DEFAULT_DECODE_WINDOW_STATE: DecodeWindowState = {
+  backend: 'wsjtx-lib', profile: 'wsjtx-plus', dxCall: '',
   decodeDepth: DEFAULT_DECODE_WINDOW_SETTINGS.decodeDepth ?? 3,
   ft8Preset: DEFAULT_DECODE_WINDOW_SETTINGS.ft8?.preset ?? 'balanced',
   ft8CustomWindows: [...FT8_WINDOW_PRESETS[DEFAULT_DECODE_WINDOW_SETTINGS.ft8?.preset ?? 'balanced']],
@@ -152,10 +104,14 @@ const DEFAULT_DECODE_WINDOW_STATE: DecodeWindowState = {
 
 function buildDecodeWindowState(settings?: DecodeWindowSettings): DecodeWindowState {
   const resolvedSettings = settings ?? DEFAULT_DECODE_WINDOW_SETTINGS;
+  const decoder = resolvedSettings.ft8Decoder;
   const ft8Preset = resolvedSettings.ft8?.preset ?? DEFAULT_DECODE_WINDOW_STATE.ft8Preset;
   const ft4Preset = resolvedSettings.ft4?.preset ?? DEFAULT_DECODE_WINDOW_STATE.ft4Preset;
 
   return {
+    backend: decoder?.backend ?? 'wsjtx-lib',
+    profile: decoder?.backend === 'ft8rs' ? decoder.profile : 'wsjtx-plus',
+    dxCall: decoder?.backend === 'ft8rs' && decoder.profile === 'dx' ? decoder.dxCall : '',
     decodeDepth: resolvedSettings.decodeDepth ?? DEFAULT_DECODE_WINDOW_STATE.decodeDepth,
     ft8Preset,
     ft8CustomWindows: resolvedSettings.ft8?.customWindowTiming ?? [...(FT8_WINDOW_PRESETS[ft8Preset] ?? DEFAULT_DECODE_WINDOW_STATE.ft8CustomWindows)],
@@ -166,6 +122,8 @@ function buildDecodeWindowState(settings?: DecodeWindowSettings): DecodeWindowSt
 
 function decodeWindowStatesEqual(left: DecodeWindowState, right: DecodeWindowState): boolean {
   return left.ft8Preset === right.ft8Preset
+    && left.backend === right.backend
+    && (left.backend !== 'ft8rs' || (left.profile === right.profile && (left.profile !== 'dx' || left.dxCall === right.dxCall)))
     && left.decodeDepth === right.decodeDepth
     && left.ft4Preset === right.ft4Preset
     && JSON.stringify(left.ft8CustomWindows) === JSON.stringify(right.ft8CustomWindows)
@@ -316,19 +274,9 @@ function CustomWindowEditor({ mode, windows, defaultWindows, isDisabled, onChang
   );
 }
 
-/**
- * Settings page "Decode & time": the NTP servers that keep the clock right (FT8 needs
- * under a second of error), how hard and when to decode, and the repeat-transmission guard.
- */
-export const DecodeTimeSettings: React.FC = () => {
+export const DecodeSettings: React.FC = () => {
   const { t } = useTranslation();
   const [error, setError] = useState('');
-
-  // ===== NTP draft state =====
-  const [ntpServers, setNtpServers] = useState<NtpServerDraftItem[]>([]);
-  const [originalNtpServers, setOriginalNtpServers] = useState<string[]>([]);
-  const [defaultNtpServers, setDefaultNtpServers] = useState<string[]>([]);
-  const [isSavingNtp, setIsSavingNtp] = useState(false);
 
   // ===== FT8 settings draft state =====
   const [decodeWhileTransmitting, setDecodeWhileTransmitting] = useState(false);
@@ -388,54 +336,11 @@ export const DecodeTimeSettings: React.FC = () => {
     }
   };
 
-  const loadNtpServerListSettings = async () => {
-    try {
-      const settings = await api.getNtpServerListSettings();
-      setNtpServers(toNtpServerDraftItems(settings.servers));
-      setOriginalNtpServers([...settings.servers]);
-      setDefaultNtpServers([...settings.defaultServers]);
-    } catch (err) {
-      logger.error('Failed to load NTP server list settings:', err);
-    }
-  };
-
   useEffect(() => {
-    void loadNtpServerListSettings();
     void loadFt8Settings();
     void loadDecodeWindowSettings();
     // Load once on mount.
   }, []);
-
-  // ===== Draft: NTP servers =====
-  const handleNtpServerValueChange = useCallback((id: string, value: string) => {
-    setNtpServers((current) => current.map((item) => (item.id === id ? { ...item, value } : item)));
-  }, []);
-
-  const handleRemoveNtpServer = useCallback((id: string) => {
-    setNtpServers((current) => (current.length <= 1 ? current : current.filter((item) => item.id !== id)));
-  }, []);
-
-  const ntpServerValues = getNtpServerValues(ntpServers);
-  const ntpCanRestoreDefaults = !areStringArraysEqual(ntpServerValues, defaultNtpServers);
-
-  useSettingsDraft({
-    isDirty: !areStringArraysEqual(ntpServerValues, originalNtpServers),
-    save: async () => {
-      setIsSavingNtp(true);
-      try {
-        const result = await api.updateNtpServerListSettings({ servers: getNtpServerValues(ntpServers) });
-        setNtpServers(toNtpServerDraftItems(result.servers));
-        setOriginalNtpServers([...result.servers]);
-        setDefaultNtpServers([...result.defaultServers]);
-      } catch (err) {
-        logger.error('Failed to save NTP server list:', err);
-        throw toSettingsSaveError(err, t('system.saveFailed'));
-      } finally {
-        setIsSavingNtp(false);
-      }
-    },
-    discard: () => setNtpServers(toNtpServerDraftItems(originalNtpServers)),
-  });
 
   // ===== Draft: FT8 settings (transmit decode, spectrum, repeat guard) =====
   const handleMaxSameTransmissionCountChange = useCallback((value: string) => {
@@ -504,12 +409,16 @@ export const DecodeTimeSettings: React.FC = () => {
   });
 
   // ===== Draft: decode windows and depth =====
+  const { backend, profile, dxCall } = decodeWindowState;
+  const invalidTarget = backend === 'ft8rs' && profile === 'dx' && !Ft8DxCallSchema.safeParse(dxCall).success;
   useSettingsDraft({
     isDirty: !decodeWindowStatesEqual(decodeWindowState, originalDecodeWindowState),
+    validate: () => invalidTarget ? t('system.dxCallInvalid') : null,
     save: async () => {
       setIsSavingDecodeWindows(true);
       try {
         await api.updateDecodeWindowSettings({
+          ft8Decoder: backend === 'wsjtx-lib' ? { backend } : { backend, profile, ...(profile === 'dx' && { dxCall }) },
           decodeDepth: decodeWindowState.decodeDepth,
           ft8: {
             preset: decodeWindowState.ft8Preset,
@@ -532,7 +441,7 @@ export const DecodeTimeSettings: React.FC = () => {
   });
 
   return (
-    <SettingsPage title={t('system.pages.decodeTime.title')} description={t('system.pages.decodeTime.description')}>
+    <SettingsPage title={t('system.pages.decode.title')} description={t('system.pages.decode.description')}>
       {error && (
         <Alert status="danger">
           <Alert.Indicator />
@@ -542,61 +451,143 @@ export const DecodeTimeSettings: React.FC = () => {
         </Alert>
       )}
 
-      {/* Time sync first: FT8 decoding needs the clock within about a second. */}
-      <SettingsSection
-        title={t('system.ntpTitle')}
-        description={t('system.ntpDesc')}
-        actions={(
-          <>
-            <Button
-              size="sm"
-              variant="tertiary"
-              onPress={() => setNtpServers(toNtpServerDraftItems(defaultNtpServers))}
-              isDisabled={isSavingNtp || defaultNtpServers.length === 0 || !ntpCanRestoreDefaults}
-            >
-              {t('system.ntpRestoreDefaults')}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onPress={() => setNtpServers((current) => [createNtpServerDraftItem(''), ...current])}
-              isDisabled={isSavingNtp}
-            >
-              <FontAwesomeIcon icon={faPlus} />
-              {t('system.ntpAddServer')}
-            </Button>
-          </>
-        )}
-      >
-        <SettingsBlock>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <p className={SETTINGS_SUBTITLE_CLASS}>{t('system.ntpPriorityTitle')}</p>
-            <p className={SETTINGS_SUBDESC_CLASS}>{t('system.ntpPriorityDesc')}</p>
-          </div>
-          <p className={`mt-1 ${SETTINGS_MUTED_CLASS}`}>{t('system.ntpPortHint')}</p>
+      <Alert status="accent" className="text-xs">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Title><Ft8rsLabel /></Alert.Title>
+          <Alert.Description>
+            {t('system.ft8rsIntro')}{' '}
+            <a href={FT8RS_URL} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2"
+              onClick={event => { event.preventDefault(); openExternal(FT8RS_URL); }}>GitHub</a>
+          </Alert.Description>
+        </Alert.Content>
+      </Alert>
 
-          <Reorder.Group
-            axis="y"
-            values={ntpServers}
-            onReorder={setNtpServers}
-            className="mt-3 space-y-2"
-            as="div"
-          >
-            {ntpServers.map((item) => (
-              <NtpServerReorderItem
-                key={item.id}
-                item={item}
-                total={ntpServers.length}
-                isSaving={isSavingNtp}
-                onValueChange={handleNtpServerValueChange}
-                onRemove={handleRemoveNtpServer}
+      <SettingsSection title="FT8">
+        <SettingsRow
+          label={t('system.ft8Decoder')}
+          description={t('system.ft8DecoderHint')}
+          control={(
+            <Select aria-label={t('system.ft8Decoder')} value={backend} className="w-40" isDisabled={isSavingDecodeWindows}
+              onChange={key => {
+                if (key === 'wsjtx-lib' || key === 'ft8rs') setDecodeWindowState(prev => ({ ...prev, backend: key }));
+              }}>
+              <Select.Trigger>
+                <Select.Value>{() => backend === 'ft8rs' ? <Ft8rsLabel /> : 'wsjtx-lib'}</Select.Value>
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  <ListBox.Item id="wsjtx-lib" textValue="wsjtx-lib">wsjtx-lib<ListBox.ItemIndicator /></ListBox.Item>
+                  <ListBox.Item id="ft8rs" textValue="ft8rs beta"><Ft8rsLabel /><ListBox.ItemIndicator /></ListBox.Item>
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          )}
+        />
+        {backend === 'ft8rs' && (
+          <SettingsRow
+            label={t('system.ft8Profile')}
+            description={t(`system.ft8Profiles.${profile}`)}
+            control={(
+              <Select aria-label={t('system.ft8Profile')} value={profile} className="w-40" isDisabled={isSavingDecodeWindows}
+                onChange={key => {
+                  const selected = FT8RS_PROFILES.find(id => id === key);
+                  if (selected) setDecodeWindowState(prev => ({ ...prev, profile: selected }));
+                }}>
+                <Select.Trigger><Select.Value>{() => profileNames[profile]}</Select.Value><Select.Indicator /></Select.Trigger>
+                <Select.Popover placement="bottom end" className="w-80 max-w-[calc(100vw-2rem)]">
+                  <ListBox>
+                    {FT8RS_PROFILES.map(id => (
+                      <ListBox.Item key={id} id={id} textValue={profileNames[id]}>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <Label className="text-sm font-medium">{profileNames[id]}</Label>
+                          <Description className="block whitespace-normal text-xs leading-5 text-muted">{t(`system.ft8Profiles.${id}`)}</Description>
+                        </div>
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+            )}
+          />
+        )}
+        {backend === 'ft8rs' && profile === 'dx' && (
+          <SettingsRow label={t('system.dxCall')} control={(
+            <TextField className="w-40" aria-label={t('system.dxCall')} isDisabled={isSavingDecodeWindows}
+              value={dxCall} isInvalid={invalidTarget} isRequired
+              onChange={value => setDecodeWindowState(prev => ({ ...prev, dxCall: value.trim().toUpperCase() }))}>
+              <Input className="font-mono text-sm" placeholder="UA3QNA" />
+              <FieldError>{t('system.dxCallInvalid')}</FieldError>
+            </TextField>
+          )} />
+        )}
+        <WsjtxSelector label={t('system.ft8Encoder')} />
+        <SettingsAdvancedDisclosure description={t('system.ft8DecodeWindow')}>
+          <SettingsBlock>
+            <DecodeWindowPresetField
+              label={t('system.ft8DecodeWindow')}
+              preset={decodeWindowState.ft8Preset}
+              customWindows={decodeWindowState.ft8CustomWindows}
+              presets={FT8_WINDOW_PRESETS}
+              presetIds={['maximum', 'balanced', 'lightweight', 'minimum']}
+              isDisabled={isSavingDecodeWindows}
+              onPresetChange={(value) => setDecodeWindowState((prev) => ({
+                ...prev,
+                ft8Preset: value,
+                ft8CustomWindows: value === 'custom' ? prev.ft8CustomWindows : FT8_WINDOW_PRESETS[value] ?? prev.ft8CustomWindows,
+              }))}
+            />
+          </SettingsBlock>
+          {decodeWindowState.ft8Preset === 'custom' && (
+            <SettingsBlock>
+              <CustomWindowEditor
+                mode="FT8"
+                windows={decodeWindowState.ft8CustomWindows}
+                defaultWindows={FT8_WINDOW_PRESETS['balanced']}
+                isDisabled={isSavingDecodeWindows}
+                onChange={(windows) => setDecodeWindowState((prev) => ({ ...prev, ft8CustomWindows: windows }))}
               />
-            ))}
-          </Reorder.Group>
-        </SettingsBlock>
+            </SettingsBlock>
+          )}
+        </SettingsAdvancedDisclosure>
       </SettingsSection>
 
-      <SettingsSection title={t('system.decodeSectionTitle')} description={t('system.decodeWindowDesc')}>
+      <SettingsSection title="FT4">
+        <WsjtxSelector label={t('system.ft4Decoder')} />
+        <WsjtxSelector label={t('system.ft4Encoder')} />
+        <SettingsAdvancedDisclosure description={t('system.ft4DecodeWindow')}>
+          <SettingsBlock>
+            <DecodeWindowPresetField
+              label={t('system.ft4DecodeWindow')}
+              preset={decodeWindowState.ft4Preset}
+              customWindows={decodeWindowState.ft4CustomWindows}
+              presets={FT4_WINDOW_PRESETS}
+              presetIds={['maximum', 'balanced', 'lightweight']}
+              isDisabled={isSavingDecodeWindows}
+              onPresetChange={(value) => setDecodeWindowState((prev) => ({
+                ...prev,
+                ft4Preset: value,
+                ft4CustomWindows: value === 'custom' ? prev.ft4CustomWindows : FT4_WINDOW_PRESETS[value] ?? prev.ft4CustomWindows,
+              }))}
+            />
+          </SettingsBlock>
+          {decodeWindowState.ft4Preset === 'custom' && (
+            <SettingsBlock>
+              <CustomWindowEditor
+                mode="FT4"
+                windows={decodeWindowState.ft4CustomWindows}
+                defaultWindows={FT4_WINDOW_PRESETS['balanced']}
+                isDisabled={isSavingDecodeWindows}
+                onChange={(windows) => setDecodeWindowState((prev) => ({ ...prev, ft4CustomWindows: windows }))}
+              />
+            </SettingsBlock>
+          )}
+        </SettingsAdvancedDisclosure>
+      </SettingsSection>
+
+      <SettingsSection title={t('system.decodeSectionTitle')}>
         <SettingsRow
           label={t('system.decodeDepth')}
           control={(
@@ -628,65 +619,6 @@ export const DecodeTimeSettings: React.FC = () => {
         />
 
         <SettingsAdvancedDisclosure description={t('system.decodeAdvancedDesc')}>
-          <SettingsBlock>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <DecodeWindowPresetField
-                label={t('system.ft8DecodeWindow')}
-                preset={decodeWindowState.ft8Preset}
-                customWindows={decodeWindowState.ft8CustomWindows}
-                presets={FT8_WINDOW_PRESETS}
-                presetIds={['maximum', 'balanced', 'lightweight', 'minimum']}
-                isDisabled={isSavingDecodeWindows}
-                onPresetChange={(value) => setDecodeWindowState((prev) => ({
-                  ...prev,
-                  ft8Preset: value,
-                  ft8CustomWindows: value === 'custom'
-                    ? prev.ft8CustomWindows
-                    : FT8_WINDOW_PRESETS[value] ?? prev.ft8CustomWindows,
-                }))}
-              />
-              <DecodeWindowPresetField
-                label={t('system.ft4DecodeWindow')}
-                preset={decodeWindowState.ft4Preset}
-                customWindows={decodeWindowState.ft4CustomWindows}
-                presets={FT4_WINDOW_PRESETS}
-                presetIds={['maximum', 'balanced']}
-                isDisabled={isSavingDecodeWindows}
-                onPresetChange={(value) => setDecodeWindowState((prev) => ({
-                  ...prev,
-                  ft4Preset: value,
-                  ft4CustomWindows: value === 'custom'
-                    ? prev.ft4CustomWindows
-                    : FT4_WINDOW_PRESETS[value] ?? prev.ft4CustomWindows,
-                }))}
-              />
-            </div>
-          </SettingsBlock>
-
-          {decodeWindowState.ft8Preset === 'custom' && (
-            <SettingsBlock>
-              <CustomWindowEditor
-                mode="FT8"
-                windows={decodeWindowState.ft8CustomWindows}
-                defaultWindows={FT8_WINDOW_PRESETS['balanced']}
-                isDisabled={isSavingDecodeWindows}
-                onChange={(windows) => setDecodeWindowState((prev) => ({ ...prev, ft8CustomWindows: windows }))}
-              />
-            </SettingsBlock>
-          )}
-
-          {decodeWindowState.ft4Preset === 'custom' && (
-            <SettingsBlock>
-              <CustomWindowEditor
-                mode="FT4"
-                windows={decodeWindowState.ft4CustomWindows}
-                defaultWindows={FT4_WINDOW_PRESETS['balanced']}
-                isDisabled={isSavingDecodeWindows}
-                onChange={(windows) => setDecodeWindowState((prev) => ({ ...prev, ft4CustomWindows: windows }))}
-              />
-            </SettingsBlock>
-          )}
-
           <SettingsRow
             label={t('system.decodeWhileTransmitting')}
             description={(

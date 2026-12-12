@@ -36,7 +36,18 @@ describe('settings navigation', () => {
     const viewerGroups = getVisibleSettingsGroups(viewer).map((group) => group.id);
     expect(viewerGroups).toEqual(['interface', 'advanced']);
     expect(getVisibleSettingsGroups(viewer).find((group) => group.id === 'advanced')?.pages).toEqual(['about']);
-    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(20);
+    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(21);
+  });
+
+  it('separates decoding and time sync while preserving old links and permissions', () => {
+    const groups = getVisibleSettingsGroups(admin);
+    expect(groups.find(group => group.id === 'qso')?.pages).toContain('decode');
+    expect(groups.find(group => group.id === 'advanced')?.pages).toContain('time_sync');
+    expect(resolveSettingsTab('decode_time', admin)).toBe('decode');
+    for (const tab of ['decode', 'time_sync'] as const) {
+      expect(resolveSettingsTab(tab, operator)).toBe('operator');
+      expect(settingsPageUsesFooterSave(tab)).toBe(true);
+    }
   });
 
   it('keeps the footer save bar off the pages that act at once', () => {

@@ -11,6 +11,7 @@ import {
   PSKReporterReceptionConfigSchema,
   type PSKReporterReceptionConfig,
   DEFAULT_DECODE_WINDOW_SETTINGS,
+  Ft8DecoderSchema,
   DEFAULT_RIGCTLD_BRIDGE_CONFIG,
   CWDecoderConfigSchema,
   EngineModeSchema,
@@ -418,6 +419,9 @@ export function validateAppConfigCandidate(value: unknown): Record<string, unkno
     assertOptionalFiniteNumber(value.ft8, 'maxSameTransmissionCount');
   }
   if (isPlainObject(value.decodeWindowSettings)) {
+    if (value.decodeWindowSettings.ft8Decoder !== undefined) {
+      value.decodeWindowSettings.ft8Decoder = Ft8DecoderSchema.parse(value.decodeWindowSettings.ft8Decoder);
+    }
     const decodeDepth = value.decodeWindowSettings.decodeDepth;
     if (decodeDepth !== undefined
       && (typeof decodeDepth !== 'number'

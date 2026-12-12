@@ -7,6 +7,7 @@ import { ConfigManager } from '../config-manager.js';
 import { ProfileManager } from '../ProfileManager.js';
 import { RuntimeStateManager } from '../RuntimeStateManager.js';
 import { DigitalRadioEngine } from '../../DigitalRadioEngine.js';
+import { WSJTXDecodeWorkQueue } from '../../decode/WSJTXDecodeWorkQueue.js';
 import { EngineState } from '../../state-machines/types.js';
 import { PersistenceCoordinator } from '../../utils/persistence/index.js';
 
@@ -72,6 +73,7 @@ function createStoppedEngine(initial: { engineMode: EngineMode; mode: ModeDescri
     voiceKeyerManager: { stopActive: vi.fn(async () => undefined) },
     rttyService: { abort: vi.fn(async () => undefined) },
     slotClock: { setMode: vi.fn() },
+    realDecodeQueue: new WSJTXDecodeWorkQueue(),
     slotPackManager: { setMode: vi.fn() },
     clockCoordinator: { onModeChanged: vi.fn() },
     _operatorManager: { getAllOperators: vi.fn(() => [{ setMode: operatorSetMode }]) },

@@ -133,13 +133,16 @@ export class ClockCoordinator {
 
     // ─── DecodeQueue 事件 ──────────────────────────
 
-    this.lm.listen(decodeQueue, 'decodeComplete', (result: Parameters<typeof slotPackManager.processDecodeResult>[0]) => {
+    const receive = (result: Parameters<typeof slotPackManager.processDecodeResult>[0], delivery: 'progress' | 'streamed' | 'batch') => {
       const frequencyContext = this.deps.getFrequencyContext?.();
       if (frequencyContext) {
         slotPackManager.setFrequencyContext(frequencyContext);
       }
-      slotPackManager.processDecodeResult(result);
-    });
+      if (delivery === 'batch') slotPackManager.processDecodeResult(result);
+      else slotPackManager.processDecodeResult(result, delivery);
+    };
+    this.lm.listen(decodeQueue, 'decodeProgress', (result) => receive(result, 'progress'));
+    this.lm.listen(decodeQueue, 'decodeComplete', (result, streamed) => receive(result, streamed ? 'streamed' : 'batch'));
 
     this.lm.listen(decodeQueue, 'decodeError', (error: Error, request: { slotId: string; windowIdx: number }) => {
       logger.error(`decode error: slot=${request.slotId} window=${request.windowIdx}: ${error.message}`);

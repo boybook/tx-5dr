@@ -317,9 +317,13 @@
         "title": "监听 / 语音服务器",
         "description": "选择浏览器收听和语音发射所用的实时音频链路。"
       },
-      "decodeTime": {
-        "title": "解码与时间",
-        "description": "保持时钟准确，调整解码强度，并防止异常的重复发射。"
+      "decode": {
+        "title": "编解码",
+        "description": "分别选择 FT8 和 FT4 的接收解码器与发射编码器。"
+      },
+      "timeSync": {
+        "title": "时间校准",
+        "description": "配置 NTP 时间源和同步优先级。"
       },
       "dataSharing": {
         "title": "数据共享",
@@ -330,8 +334,9 @@
         "description": "帮助开发者定位问题：匿名统计、日志上传、日志等级与性能诊断。"
       }
     },
-    "decodeSectionTitle": "解码",
-    "decodeAdvancedDesc": "FT8 / FT4 解码窗口、发射时解码与频谱",
+    "decodeSectionTitle": "共用设置",
+    "ft8rsExperimental": "实验性解码器",
+    "decodeAdvancedDesc": "发射时解码与频谱",
     "transmitProtectionTitle": "发射保护",
     "realtimeAdvancedDesc": "外部 UDP 地址、端口要求与部署排障",
     "pskrAdvancedDesc": "天线信息、上报间隔与测试服务器",
@@ -557,6 +562,22 @@
     "decodeWindowTitle": "解码窗口设置",
     "decodeWindowDesc": "控制每个时隙中的解码次数和时机。更多解码窗口可以提高弱信号接收能力，但会增加CPU负载。",
     "decodeDepth": "解码深度",
+    "ft8Decoder": "FT8 解码器",
+    "ft8DecoderHint": "保存后从下一个接收时隙生效。",
+    "ft8rsIntro": "ft8rs 是用 Rust 编写的 FT8 解码器。在服务进程内解码可显著降低内存占用。WSJT-X+ 和 Hybrid 可在弱信号或干扰较多时解出更多消息。",
+    "ft8Encoder": "FT8 编码器",
+    "ft4Decoder": "FT4 解码器",
+    "ft4Encoder": "FT4 编码器",
+    "ft8Profile": "ft8rs 解码模式",
+    "ft8Profiles": {
+      "wsjtx": "沿用经典算法，适合日常接收和提前解码。",
+      "wsjtx-plus": "兼顾提前解码和弱信号搜索，适合日常通联。",
+      "jtdx": "在最后一个窗口集中搜索弱信号，不提前解码。",
+      "hybrid": "三路并行搜索，适合拥挤频段，CPU 占用较高。",
+      "dx": "只接收与指定呼号相关的消息，适合守听单台。"
+    },
+    "dxCall": "DX 目标呼号",
+    "dxCallInvalid": "请输入有效的目标呼号。",
     "decodeDepthFast": "快速（1）",
     "decodeDepthNormal": "普通（2）",
     "decodeDepthDeep": "深度（3）",

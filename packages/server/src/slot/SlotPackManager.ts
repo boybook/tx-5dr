@@ -278,7 +278,7 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
   /**
    * 处理解码结果，更新对应的 SlotPack
    */
-  processDecodeResult(result: DecodeResult): SlotPack | null {
+  processDecodeResult(result: DecodeResult, delivery: 'progress' | 'streamed' | 'batch' = 'batch'): SlotPack | null {
     const slotStartMs = this.parseSlotIdStartMs(result.slotId);
     if (slotStartMs === null) {
       logger.warn('Discarding decode result with invalid slot time', {
@@ -297,6 +297,7 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
     const { slotId } = result;
     const resultTimestamp = this.isValidTimestampMs(result.timestamp) ? result.timestamp : slotStartMs;
     const filteredFrames = result.frames.filter((frame) => !this.isBareCallsignDecodeFrame(frame));
+    if (delivery === 'progress' && !filteredFrames.length) return null;
     const droppedFrameCount = result.frames.length - filteredFrames.length;
     if (droppedFrameCount > 0) {
       logger.debug(`Dropped ${droppedFrameCount} bare callsign decode frame(s): slot=${slotId}`);
@@ -323,12 +324,26 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
 
     }
     
+    if (delivery === 'progress') {
+      this.getDecodeWindowCompletionState(slotId, result.windowIdx).hasDecodeResult = true;
+      slotPack.stats.totalFramesBeforeDedup += filteredFrames.length;
+      slotPack.stats.lastUpdated = this.now();
+      slotPack.frames = this.deduplicateAndOptimizeFrames([...slotPack.frames, ...filteredFrames]);
+      slotPack.stats.totalFramesAfterDedup = slotPack.frames.length;
+      this.bumpUpdateSeq(slotPack);
+      if (this.trimSlotPackHistory().has(slotId)) return null;
+      const snapshot = this.snapshotSlotPack(slotPack);
+      this.emit('slotPackUpdated', snapshot);
+      this.emit('slotPackDecodeUpdated', this.snapshotSlotPack(slotPack));
+      return snapshot;
+    }
+
     // 更新解码统计
     slotPack.stats.totalDecodes++;
     if (filteredFrames.length > 0) {
       slotPack.stats.successfulDecodes++;
     }
-    slotPack.stats.totalFramesBeforeDedup += filteredFrames.length;
+    if (delivery === 'batch') slotPack.stats.totalFramesBeforeDedup += filteredFrames.length;
     slotPack.stats.lastUpdated = this.now();
     
     // 添加解码历史
@@ -346,8 +361,7 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
     });
     
     // 合并和去重帧数据。DT 使用解码器返回的原始值，不根据多窗口 offset 二次修正。
-    const allFrames = [...slotPack.frames, ...filteredFrames];
-    slotPack.frames = this.deduplicateAndOptimizeFrames(allFrames);
+    if (delivery === 'batch') slotPack.frames = this.deduplicateAndOptimizeFrames([...slotPack.frames, ...filteredFrames]);
     slotPack.stats.totalFramesAfterDedup = slotPack.frames.length;
     this.bumpUpdateSeq(slotPack);
     const removedSlotIds = this.trimSlotPackHistory();
@@ -366,7 +380,7 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
     this.emit('slotPackUpdated', snapshot);
     // 额外发出 decode-only 事件，专供「晚到解码重决策」订阅，
     // 区别于 addTransmissionFrame 仅更新 TX echo 时的 slotPackUpdated
-    this.emit('slotPackDecodeUpdated', this.snapshotSlotPack(slotPack));
+    if (delivery === 'batch') this.emit('slotPackDecodeUpdated', this.snapshotSlotPack(slotPack));
 
     return snapshot;
   }

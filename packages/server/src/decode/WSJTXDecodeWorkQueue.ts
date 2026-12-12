@@ -10,13 +10,22 @@ import {
 import type { DecodeWorkerTelemetrySnapshot } from '@tx5dr/contracts';
 import { createLogger } from '../utils/logger.js';
 import { WSJTXDecodeProcessPool, type DecodeWorkerPoolHealthSnapshot } from './WSJTXDecodeProcessPool.js';
+import { Ft8rsDecoder } from './Ft8rsDecoder.js';
 
 const logger = createLogger('DecodeWorkQueue');
 
 type DecodeWorkQueueLifecycleState = 'stopped' | 'starting' | 'running' | 'stopping' | 'destroyed';
+type Receiver = Pick<DecodeRequest, 'mode' | 'ft8Decoder'>;
+type Backend = 'ft8rs' | 'wsjtx-lib';
+type DirectDecoder = Pick<Ft8rsDecoder, 'decode' | 'size' | 'cancelSession' | 'destroy'>;
+
+function backendFor(receiver: Receiver): Backend {
+  return receiver.mode === 'FT8' && receiver.ft8Decoder?.backend === 'ft8rs' ? 'ft8rs' : 'wsjtx-lib';
+}
 
 export interface DecodeWorkQueueEvents {
-  'decodeComplete': (result: DecodeResult) => void;
+  'decodeProgress': (result: DecodeResult) => void;
+  'decodeComplete': (result: DecodeResult, streamed?: boolean) => void;
   'decodeError': (error: Error, request: DecodeRequest) => void;
   /**
    * A decode session ended by cancellation; its undelivered windows will never
@@ -29,6 +38,7 @@ export interface DecodeWorkQueueEvents {
 }
 
 export interface WSJTXDecodeWorkQueueOptions {
+  getReceiver?: () => Receiver;
   maxConcurrency?: number;
   poolFactory?: (maxConcurrency?: number) => WSJTXDecodeProcessPool;
   /** Calibrated wall clock that produced each request's decision deadline. */
@@ -40,6 +50,14 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
   private readonly poolFactory: (maxConcurrency?: number) => WSJTXDecodeProcessPool;
   private readonly now: () => number;
   private pool: WSJTXDecodeProcessPool | null = null;
+  private direct: DirectDecoder | null = null;
+  private readonly getReceiver?: () => Receiver;
+  private preferred: Backend = 'wsjtx-lib';
+  private mode?: Receiver['mode'];
+  private readonly retiring = new Set<Promise<void>>();
+  private readonly reserved = new Map<string, { backend: Backend; expiry?: NodeJS.Timeout }>();
+  private generation = 0;
+  private legacyRequests = 0;
   private lifecycleState: DecodeWorkQueueLifecycleState = 'stopped';
   private startPromise: Promise<void> | null = null;
   private stopPromise: Promise<void> | null = null;
@@ -54,12 +72,66 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
       ? { maxConcurrency: maxConcurrencyOrOptions }
       : maxConcurrencyOrOptions ?? {};
     this.maxConcurrency = options.maxConcurrency;
+    this.getReceiver = options.getReceiver;
     this.poolFactory = options.poolFactory ?? ((maxConcurrency) => new WSJTXDecodeProcessPool({ workerCount: maxConcurrency }));
     this.now = options.now ?? (() => Date.now());
     logger.info('decode work queue initialized in lazy lifecycle mode', {
       maxConcurrency: this.maxConcurrency,
       lifecycleState: this.lifecycleState,
     });
+  }
+
+  private ensurePool(): WSJTXDecodeProcessPool {
+    if (this.pool) return this.pool;
+    const pool = this.poolFactory(this.maxConcurrency);
+    this.pool = pool;
+    pool.on('healthStatusChanged', this.healthStatusListener);
+    const health = pool.getHealthSnapshot();
+    if (health.status === 'unavailable') this.handlePoolHealthStatusChanged(health, 'starting');
+    return pool;
+  }
+
+  private retire(resource: { destroy(): Promise<void> }): void {
+    const retiring = resource.destroy().catch(error => {
+      logger.error('Failed to retire decoder', { error: String(error) });
+    }).finally(() => this.retiring.delete(retiring));
+    this.retiring.add(retiring);
+  }
+
+  private releaseUnused(): void {
+    const held = new Set(Array.from(this.reserved.values(), value => value.backend));
+    if (this.pool && this.preferred !== 'wsjtx-lib' && !held.has('wsjtx-lib') && !this.legacyRequests) {
+      const pool = this.pool;
+      this.pool = null;
+      pool.off('healthStatusChanged', this.healthStatusListener);
+      this.retire(pool);
+    }
+    if (this.direct && this.preferred !== 'ft8rs' && !held.has('ft8rs') && !this.direct.size()) {
+      const direct = this.direct;
+      this.direct = null;
+      this.retire(direct);
+    }
+  }
+
+  private releaseSession(id: string): void {
+    clearTimeout(this.reserved.get(id)?.expiry);
+    this.reserved.delete(id);
+  }
+
+  /** Prewarm the selected backend before the clock schedules its first window. */
+  syncReceiver(): void {
+    if (this.lifecycleState !== 'running') return;
+    const receiver = this.getReceiver?.() ?? { mode: 'FT8' };
+    const changedMode = this.mode !== undefined && this.mode !== receiver.mode;
+    this.mode = receiver.mode;
+    this.preferred = backendFor(receiver);
+    if (changedMode) {
+      this.generation++;
+      for (const id of this.reserved.keys()) this.cancelSession(id, 'scheduler-reset');
+    }
+    if (this.preferred === 'wsjtx-lib') this.ensurePool();
+    else this.direct ??= new Ft8rsDecoder();
+    this.releaseUnused();
   }
 
   async start(reason = 'manual'): Promise<void> {
@@ -75,21 +147,15 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
     }
     if (this.lifecycleState === 'stopping' && this.stopPromise) {
       await this.stopPromise;
+      return this.start(reason);
     }
 
     this.lifecycleState = 'starting';
     this.startPromise = Promise.resolve()
       .then(() => {
-        const pool = this.poolFactory(this.maxConcurrency);
-        this.pool = pool;
-        pool.on('healthStatusChanged', this.healthStatusListener);
         this.lifecycleState = 'running';
-        logger.info('decode work queue started', { reason, status: pool.getStatus() });
-
-        const health = pool.getHealthSnapshot();
-        if (health.status === 'unavailable') {
-          this.handlePoolHealthStatusChanged(health, 'starting');
-        }
+        this.syncReceiver();
+        logger.info('decode work queue started', { reason, backend: this.preferred, status: this.getStatus() });
       })
       .catch((error) => {
         this.lifecycleState = 'stopped';
@@ -117,28 +183,24 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
     }
     if (this.lifecycleState === 'starting' && this.startPromise) {
       await this.startPromise.catch(() => undefined);
-    }
-
-    const pool = this.pool;
-    if (!pool) {
-      this.lifecycleState = 'stopped';
-      return;
+      return this.stop(reason);
     }
 
     this.lifecycleState = 'stopping';
-    pool.off('healthStatusChanged', this.healthStatusListener);
-    this.stopPromise = pool.destroy()
-      .catch((error) => {
-        logger.warn('decode work queue stop failed', {
-          reason,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        throw error;
-      })
+    this.generation++;
+    this.mode = undefined;
+    for (const id of this.reserved.keys()) this.cancelSession(id, 'stopped');
+    if (this.pool) {
+      this.pool.off('healthStatusChanged', this.healthStatusListener);
+      this.retire(this.pool);
+      this.pool = null;
+    }
+    if (this.direct) {
+      this.retire(this.direct);
+      this.direct = null;
+    }
+    this.stopPromise = Promise.all([...this.retiring]).then(() => undefined)
       .finally(() => {
-        if (this.pool === pool) {
-          this.pool = null;
-        }
         if (this.lifecycleState !== 'destroyed') {
           this.lifecycleState = 'stopped';
         }
@@ -150,7 +212,7 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
   }
 
   async push(request: DecodeRequest): Promise<void> {
-    if (this.lifecycleState !== 'running' || !this.pool) {
+    if (this.lifecycleState !== 'running') {
       const error = new Error(`decode work queue is ${this.lifecycleState}; decode worker pool is not running`);
       logger.debug('decode request rejected by lifecycle state', {
         slotId: request.slotId,
@@ -160,24 +222,52 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
       throw error;
     }
 
-    const pool = this.pool;
     const sessionId = request.decodeSessionId;
+    // Plugin settings writes need not pass through the HTTP mode-change hook.
+    if (this.getReceiver && (!sessionId || !this.reserved.has(sessionId))) this.syncReceiver();
+    if (this.getReceiver && request.mode !== this.mode) throw new DecodeSessionCancelledError('scheduler-reset');
+    const generation = this.generation;
+    const native = backendFor(request) === 'ft8rs' && !request.lateRetry && !request.nagain && !request.emeDelayMs;
+    const backend = native ? 'ft8rs' : 'wsjtx-lib';
+    const direct = native ? (this.direct ??= new Ft8rsDecoder()) : null;
+    const pool = direct ? null : this.ensurePool();
+    if (pool) this.legacyRequests++;
+    const staged = sessionId && request.decodeStage !== undefined && !request.lateRetry;
+    if (staged) {
+      this.releaseSession(sessionId);
+      this.reserved.set(sessionId, { backend });
+    }
     const delivery = sessionId ? this.deliveries.get(sessionId) ?? { count: 0, cancelReason: undefined } : undefined;
     if (sessionId && delivery) {
       delivery.count++;
       this.deliveries.set(sessionId, delivery);
     }
     try {
-      const result = await pool.decode(request);
-      if (this.pool !== pool || this.lifecycleState !== 'running' || delivery?.cancelReason) {
+      let streamed = false;
+      const stale = () => generation !== this.generation || (direct ? this.direct !== direct : this.pool !== pool)
+        || this.lifecycleState !== 'running' || delivery?.cancelReason;
+      const result = direct ? await direct.decode(request, frame => {
+        if (stale()) return;
+        streamed = true;
+        this.emit('decodeProgress', {
+          slotId: request.slotId, windowIdx: request.windowIdx, frames: [frame],
+          timestamp: request.timestamp, windowOffsetMs: request.windowOffsetMs,
+          processingTimeMs: Math.max(0, this.now() - request.timestamp),
+        });
+      }) : await pool!.decode(request);
+      if (stale()) {
         throw new DecodeSessionCancelledError(delivery?.cancelReason ?? 'stopped');
       }
       // Lateness is judged here, on the clock that produced the deadline; the
       // worker process has no access to the calibrated clock.
       this.emit('decodeComplete', request.decisionDeadlineMs === undefined
         ? result
-        : { ...result, late: this.now() > request.decisionDeadlineMs });
+        : { ...result, late: this.now() > request.decisionDeadlineMs }, streamed);
     } catch (error) {
+      if (staged) this.releaseSession(sessionId);
+      if (generation !== this.generation && !isDecodeSessionCancelled(error)) {
+        throw new DecodeSessionCancelledError(delivery?.cancelReason ?? 'scheduler-reset');
+      }
       if (isDecodeSessionCancelled(error)) {
         // Pool-owned cancellations (worker failure, expiry, final-window
         // completion) reach the queue only through rejected work.
@@ -189,9 +279,17 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
       this.emit('decodeError', err, request);
       throw err;
     } finally {
+      if (pool) this.legacyRequests--;
+      if (staged && request.decodeFinalWindow) this.releaseSession(sessionId);
       if (sessionId && delivery && --delivery.count === 0 && this.deliveries.get(sessionId) === delivery) {
         this.deliveries.delete(sessionId);
+        const reservation = this.reserved.get(sessionId);
+        if (reservation) {
+          reservation.expiry = setTimeout(() => this.cancelSession(sessionId, 'session-expired'), 20_000);
+          reservation.expiry.unref();
+        }
       }
+      this.releaseUnused();
       if (this.size() === 0) {
         this.emit('queueEmpty');
       }
@@ -199,13 +297,16 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
   }
 
   size(): number {
-    return this.pool?.size() ?? 0;
+    return (this.pool?.size() ?? 0) + (this.direct?.size() ?? 0);
   }
 
   cancelSession(sessionId: string, reason: DecodeSessionCancelReason): void {
     const delivery = this.deliveries.get(sessionId);
     if (delivery) delivery.cancelReason = reason;
+    this.releaseSession(sessionId);
+    this.direct?.cancelSession(sessionId, reason);
     this.pool?.cancelSession(sessionId, reason);
+    this.releaseUnused();
     this.emit('decodeSessionCancelled', sessionId, reason);
   }
 
@@ -217,25 +318,31 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
       };
     }
     return {
-      status: 'stopped',
+      status: this.direct ? 'ready' : 'stopped',
       lifecycleState: this.lifecycleState,
-      queueSize: 0,
-      maxConcurrency: 0,
-      activeThreads: 0,
+      queueSize: this.size(),
+      maxConcurrency: this.direct ? 1 : 0,
+      activeThreads: this.size() ? 1 : 0,
       readyWorkers: 0,
       workerProcesses: 0,
       nativeThreadsPerWorker: 1,
-      totalNativeDecodeThreads: 0,
-      utilization: 0,
+      totalNativeDecodeThreads: this.direct ? 1 : 0,
+      utilization: this.size() ? 1 : 0,
       restartAttempts: 0,
     };
   }
 
   getDecodeWorkerTelemetrySnapshot(): DecodeWorkerTelemetrySnapshot {
     if (this.pool) {
-      return this.pool.getTelemetrySnapshot() ?? this.buildStoppedTelemetrySnapshot('starting');
+      return this.pool.getTelemetrySnapshot() ?? this.emptyTelemetrySnapshot('starting');
     }
-    return this.buildStoppedTelemetrySnapshot(this.lifecycleState === 'starting' ? 'starting' : 'stopped');
+    if (this.direct) {
+      const snapshot = this.emptyTelemetrySnapshot('ready');
+      snapshot.summary.activeJobs = Math.min(1, this.size());
+      snapshot.summary.pendingJobs = Math.max(0, this.size() - 1);
+      return snapshot;
+    }
+    return this.emptyTelemetrySnapshot(this.lifecycleState === 'starting' ? 'starting' : 'stopped');
   }
 
   async destroy(): Promise<void> {
@@ -254,7 +361,7 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
     }
   }
 
-  private buildStoppedTelemetrySnapshot(status: 'stopped' | 'starting'): DecodeWorkerTelemetrySnapshot {
+  private emptyTelemetrySnapshot(status: 'stopped' | 'starting' | 'ready'): DecodeWorkerTelemetrySnapshot {
     return {
       summary: {
         status,

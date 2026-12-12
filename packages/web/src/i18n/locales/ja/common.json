@@ -317,9 +317,13 @@
         "title": "モニタリング/音声サーバー",
         "description": "ブラウザでの受信音声と音声送信に使うリアルタイム音声経路を選びます。"
       },
-      "decodeTime": {
-        "title": "デコードと時刻",
-        "description": "時計を正確に保ち、デコードの強さを調整し、異常な繰り返し送信を防ぎます。"
+      "decode": {
+        "title": "エンコードとデコード",
+        "description": "FT8 と FT4 の受信用デコーダーと送信用エンコーダーをそれぞれ選択します。"
+      },
+      "timeSync": {
+        "title": "時刻同期",
+        "description": "NTP サーバーと同期の優先順位を設定します。"
       },
       "dataSharing": {
         "title": "データ共有",
@@ -330,8 +334,9 @@
         "description": "開発者の問題調査に協力します：匿名統計、ログのアップロード、ログレベル、パフォーマンス診断。"
       }
     },
-    "decodeSectionTitle": "デコード",
-    "decodeAdvancedDesc": "FT8 / FT4 デコードウィンドウ、送信中のデコードとスペクトラム",
+    "decodeSectionTitle": "共通設定",
+    "ft8rsExperimental": "試験的なデコーダー",
+    "decodeAdvancedDesc": "送信中のデコードとスペクトラム",
     "transmitProtectionTitle": "送信保護",
     "realtimeAdvancedDesc": "外部 UDP アドレス、ポート要件、導入時のトラブルシューティング",
     "pskrAdvancedDesc": "アンテナ情報、報告間隔、テストサーバー",
@@ -557,6 +562,22 @@
     "decodeWindowTitle": "デコードウィンドウの設定",
     "decodeWindowDesc": "各タイムスロットでのデコードの数とタイミングを制御します。デコード ウィンドウを増やすと弱い信号受信が改善されますが、CPU 負荷が増加します。",
     "decodeDepth": "デコード深度",
+    "ft8Decoder": "FT8 デコーダー",
+    "ft8DecoderHint": "保存後、次の受信スロットから適用されます。",
+    "ft8rsIntro": "ft8rs は Rust 製の FT8 デコーダーです。サーバープロセス内で動作し、メモリ使用量を大幅に削減できます。WSJT-X+ と Hybrid は微弱な信号や混信の多い環境でより多くのメッセージを復元できる場合があります。",
+    "ft8Encoder": "FT8 エンコーダー",
+    "ft4Decoder": "FT4 デコーダー",
+    "ft4Encoder": "FT4 エンコーダー",
+    "ft8Profile": "ft8rs デコードモード",
+    "ft8Profiles": {
+      "wsjtx": "従来の方式で早期デコードでき、普段の受信に適しています。",
+      "wsjtx-plus": "早期デコードと微弱信号の探索を両立し、普段の交信に適しています。",
+      "jtdx": "最終ウィンドウでのみ微弱信号を集中的に探索します。",
+      "hybrid": "混雑したバンド向けに 3 系統で並列探索し、CPU 負荷は高めです。",
+      "dx": "指定したコールサインに関係するメッセージだけを受信します。"
+    },
+    "dxCall": "DX 対象コールサイン",
+    "dxCallInvalid": "有効な対象コールサインを入力してください。",
     "decodeDepthFast": "高速（1）",
     "decodeDepthNormal": "標準（2）",
     "decodeDepthDeep": "深度（3）",

@@ -31,9 +31,11 @@ export const NATIVE_MODULES = [
   'node-wav',
   'onnxruntime-node',
   'wsjtx-lib',
+  '@boybook/ft8rs-node',
 ];
 
 export const DEGRADABLE_NATIVE_MODULES = new Set([
+  '@boybook/ft8rs-node',
   'node-datachannel',
   'rasterwave-node',
 ]);

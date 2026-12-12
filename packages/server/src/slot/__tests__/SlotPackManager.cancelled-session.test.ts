@@ -59,6 +59,23 @@ describe('SlotPackManager cancelled decode sessions', () => {
     return { manager, persistence, reviewed };
   }
 
+  it('delivers progress immediately but counts, reviews and persists the window only once', () => {
+    const { manager, persistence, reviewed } = createManager();
+    manager.setMode({ ...MODES.FT8, windowTiming: [-300] });
+    const delivered = vi.fn();
+    manager.on('slotPackDecodeUpdated', delivered);
+    const messages = ['CQ K1ABC FN42', 'CQ F5RXL IN94'];
+    for (const message of messages) manager.processDecodeResult(decodeResult(45_000, 0, [message]), 'progress');
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(persistence.store).not.toHaveBeenCalled();
+    const slot = manager.processDecodeResult(decodeResult(45_000, 0, messages), 'streamed');
+    expect(slot?.decodeHistory).toHaveLength(1);
+    expect(slot?.stats).toMatchObject({ totalDecodes: 1, totalFramesBeforeDedup: 2, totalFramesAfterDedup: 2 });
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(persistence.store).toHaveBeenCalledTimes(1);
+    expect(reviewed).toHaveBeenCalledTimes(1);
+  });
+
   it('persists the delivered windows once as the final batch when the session is cancelled', () => {
     const { manager, persistence, reviewed } = createManager();
     manager.processDecodeResult(decodeResult(45_000, 0, ['CQ K1ABC FN42']));

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODES, type DigitalModeRadioModePreference } from '@tx5dr/contracts';
 import { ConfigManager } from '../config/config-manager.js';
 import { DigitalRadioEngine } from '../DigitalRadioEngine.js';
+import { WSJTXDecodeWorkQueue } from '../decode/WSJTXDecodeWorkQueue.js';
 import { EngineState } from '../state-machines/types.js';
 
 describe('DigitalRadioEngine mode switching', () => {
@@ -57,6 +58,7 @@ describe('DigitalRadioEngine mode switching', () => {
       modeSwitchTail: Promise.resolve(),
       engineMode: 'digital',
       currentMode: options.initialMode ?? MODES.FT8,
+      realDecodeQueue: new WSJTXDecodeWorkQueue(),
       stopTuneTone: vi.fn(async () => undefined),
       radioManager: {
         getKnownFrequency: vi.fn(() => options.knownFrequency ?? null),
@@ -892,6 +894,7 @@ describe('DigitalRadioEngine mode switching', () => {
       currentMode: MODES.FT8,
       applyDecodeWindowOverrides: vi.fn(() => undefined),
       slotClock: { setMode: slotClockSetMode },
+      realDecodeQueue: new WSJTXDecodeWorkQueue(),
       slotPackManager: { setMode: slotPackSetMode },
       clockCoordinator: { onModeChanged },
       _operatorManager: {
@@ -900,12 +903,14 @@ describe('DigitalRadioEngine mode switching', () => {
       configureAudioProcessingForCurrentMode: vi.fn(() => undefined),
     });
 
+    const syncReceiver = vi.spyOn(fakeEngine.realDecodeQueue, 'syncReceiver');
     (DigitalRadioEngine.prototype as unknown as {
       restorePersistedModePhase: () => void;
     }).restorePersistedModePhase.call(fakeEngine);
 
     expect(fakeEngine.currentMode.name).toBe('FT4');
     expect(slotClockSetMode).toHaveBeenCalledWith(MODES.FT4);
+    expect(syncReceiver).toHaveBeenCalledBefore(slotClockSetMode);
     expect(slotPackSetMode).toHaveBeenCalledWith(MODES.FT4);
     expect(onModeChanged).toHaveBeenCalledWith(MODES.FT4);
     expect(operatorSetMode).toHaveBeenCalledWith(MODES.FT4);

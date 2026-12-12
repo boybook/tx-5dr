@@ -20,6 +20,7 @@ import {
   faPuzzlePiece,
   faSatelliteDish,
   faShareNodes,
+  faSignal,
   faStethoscope,
   faStore,
   faToolbox,
@@ -47,7 +48,8 @@ export const SETTINGS_PAGE_ICONS: Record<SettingsTab, IconDefinition> = {
   realtime_audio: faHeadphones,
   rigctld: faLink,
   openwebrx: faSatelliteDish,
-  decode_time: faClock,
+  decode: faSignal,
+  time_sync: faClock,
   diagnostics: faStethoscope,
   about: faCircleInfo,
 };

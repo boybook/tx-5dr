@@ -1324,7 +1324,8 @@
       "realtime_audio": "实时音频",
       "rigctld": "Rigctld 桥接",
       "openwebrx": "WebSDR 接收机",
-      "decode_time": "解码与时间",
+      "decode": "编解码",
+      "time_sync": "时间校准",
       "diagnostics": "诊断与反馈",
       "about": "关于"
     },
@@ -1346,7 +1347,8 @@
       "realtime_audio": "实时 音频 监听 语音 WebRTC UDP 传输",
       "rigctld": "rigctld hamlib 桥接 外部软件 CAT",
       "openwebrx": "OpenWebRX WebSDR SDR 接收机",
-      "decode_time": "NTP 时间 同步 时钟 解码 深度 窗口 发射 重复",
+      "decode": "FT8 FT4 ft8rs WSJT-X wsjtx-lib JTDX Hybrid DX 解码器 深度 窗口 发射 重复 编码器 接收 发射",
+      "time_sync": "NTP 时间校准 同步 时钟 服务器 校时",
       "diagnostics": "诊断 反馈 日志 级别 性能 CPU 帮助改进",
       "about": "版本 更新 关于 许可"
     }

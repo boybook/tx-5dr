@@ -11,7 +11,8 @@ import { DisplayNotificationSettings } from './DisplayNotificationSettings';
 import { DesktopAppSettings } from './DesktopAppSettings';
 import { RemoteAccessSettings } from './RemoteAccessSettings';
 import { RealtimeAudioSettings } from './RealtimeAudioSettings';
-import { DecodeTimeSettings } from './DecodeTimeSettings';
+import { DecodeSettings } from './DecodeSettings';
+import { TimeSyncSettings } from './TimeSyncSettings';
 import { DataSharingSettings } from './DataSharingSettings';
 import { DiagnosticsSettings } from './DiagnosticsSettings';
 import { RadioProfileSettings } from './RadioProfileSettings';
@@ -312,8 +313,10 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         return <RigctldBridgeSettings />;
       case 'openwebrx':
         return <OpenWebRXSettings />;
-      case 'decode_time':
-        return <DecodeTimeSettings />;
+      case 'decode':
+        return <DecodeSettings />;
+      case 'time_sync':
+        return <TimeSyncSettings />;
       case 'diagnostics':
         return <DiagnosticsSettings />;
       case 'about':

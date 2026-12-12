@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { EventEmitter } from 'eventemitter3';
-import type { ModeDescriptor, SlotInfo } from '@tx5dr/contracts';
+import type { DecodeRequest, Ft8Decoder, ModeDescriptor, SlotInfo } from '@tx5dr/contracts';
 import { SlotClock } from '../src/clock/SlotClock.js';
 import { SlotScheduler, resolveDecodeStage } from '../src/clock/SlotScheduler.js';
 
@@ -106,6 +106,32 @@ test('SlotScheduler snapshots depth and emits session stage metadata per slot', 
     [2, 47, 'FT8-depth-15000', false],
     [2, 50, 'FT8-depth-15000', true],
   ]);
+});
+
+test('receiver changes take effect on the next slot and only ft8rs collapses N49', async () => {
+  class Clock extends EventEmitter {
+    getMode() {
+      return { name: 'FT8', slotMs: 15000, windowTiming: [-3200, -1500, -800, -300, -150], transmitTiming: 500, encodeAdvance: 0 };
+    }
+  }
+  const clock = new Clock();
+  const requests: DecodeRequest[] = [];
+  let receiver: Ft8Decoder = { backend: 'ft8rs', profile: 'hybrid' };
+  const scheduler = new SlotScheduler(clock as unknown as SlotClock,
+    { push: r => { requests.push(r); }, size: () => 0, cancelSession() {} },
+    { getBuffer: async () => new ArrayBuffer(32) }, undefined, undefined, undefined, undefined, undefined,
+    () => ({ ft8Decoder: receiver }));
+  scheduler.start();
+  for (let i = 0; i < 5; i++) {
+    clock.emit('subWindow', { id: 'one', startMs: 15000, utcSeconds: 15 }, i);
+    receiver = { backend: 'wsjtx-lib' };
+  }
+  clock.emit('subWindow', { id: 'two', startMs: 30000, utcSeconds: 30 }, 2);
+  await wait(5);
+  scheduler.stop();
+  assert.deepStrictEqual(requests.map(r => r.decodeStage), [41, 47, 47, 50, 50, 49]);
+  assert.ok(requests.slice(0, 5).every(r => r.ft8Decoder?.backend === 'ft8rs'));
+  assert.equal(requests[5].ft8Decoder?.backend, 'wsjtx-lib');
 });
 
 test('SlotScheduler tags FT4 decode requests with FT4 mode', async () => {

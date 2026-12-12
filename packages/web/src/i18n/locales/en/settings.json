@@ -1324,7 +1324,8 @@
       "realtime_audio": "Realtime audio",
       "rigctld": "Rigctld bridge",
       "openwebrx": "WebSDR receivers",
-      "decode_time": "Decoding & time",
+      "decode": "Encoding & decoding",
+      "time_sync": "Time synchronization",
       "diagnostics": "Diagnostics & feedback",
       "about": "About"
     },
@@ -1346,7 +1347,8 @@
       "realtime_audio": "realtime audio monitor voice WebRTC UDP transport",
       "rigctld": "rigctld hamlib bridge external software CAT",
       "openwebrx": "OpenWebRX WebSDR SDR receiver",
-      "decode_time": "NTP time sync clock decode depth window transmit repeat",
+      "decode": "FT8 FT4 ft8rs WSJT-X wsjtx-lib JTDX Hybrid DX decoder depth window transmit repeat encoder receive transmit",
+      "time_sync": "NTP time sync clock server calibration",
       "diagnostics": "diagnostics feedback log level performance CPU help improve",
       "about": "version update about license"
     }

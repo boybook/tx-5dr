@@ -1,7 +1,40 @@
 # WSJT-X staged decode lifecycle
 
 Status: accepted. Scope: FT8/FT4 receive decoding backed by wsjtx-lib 2.2.x
-with the WSJT-X 3.0.2 decoder sources.
+and the optional `@boybook/ft8rs-node` FT8 receiver.
+
+`decodeWindowSettings.ft8Decoder` defaults to `wsjtx-lib` when omitted. Older
+settings writers preserve this selection. At the first window the scheduler
+captures the receiver, profile, DX target and dial context for the whole slot.
+Changing only decoder settings does not restart the clock. FT4, explicit legacy
+retry/EME operations, message preflight and encoding keep using wsjtx-lib.
+
+The server loads ft8rs 0.1.1 on demand, with one dedicated Rust lane. WSJT-X,
+WSJT-X+ and Hybrid support N41/N47. JTDX and DX emit only at N50. JTDX paths
+use their own sensitivity policy. A nonfinal N49 reuses N47, and the last
+window always requests N50. The first full N50 can run at 14.4 s. Repeated
+stages still finish their scheduled window. Only a matching DX target may use
+operator context. History reuse is best-effort on the same lane with unchanged
+settings and dial frequency. No automatic backend substitution occurs on failure.
+
+`WSJTXDecodeWorkQueue` owns both backends. Only wsjtx-lib uses a child pool.
+On a backend change the queue prewarms the legacy pool when needed and retains
+the previous backend through its last reserved window, cancellation or 20 s
+idle expiry. FT8/FT4 changes instead invalidate outstanding deliveries before
+the clock restarts. New FT4 windows can use the legacy pool while the cancelled
+Rust job drains. A one-shot legacy retry does not keep workers alive afterwards.
+The encoding queue and message preflight remain serialized by WSJTXNativeGate.
+
+The Rust lane serializes overlapping windows and rejects stale callbacks.
+Native cancellation is cooperative (20 s stage timeout); shutdown waits for the
+active promise to settle before closing the lane. A caught Rust panic discards
+the receiver, but in-process crashes and hard hangs are not process-isolated.
+In-process telemetry reports no child RSS or PIDs; server RSS already includes
+the lane. Progress updates SlotPack and late-decision consumers
+without ending the window. The final result supplies timing and counts without
+replaying streamed frames. Cancelled jobs drain; only rows delivered before
+cancellation can be persisted. `decodeSource` is the native source tag, not a
+confidence estimate; ft8rs supplies no score, represented by zero.
 
 The decode-window preset remains the owner of receive timing and window count.
 It is not duplicated by the native library. FT8 windows derive the native stage
@@ -14,6 +47,8 @@ Decode depth is a user setting shared by FT8 and FT4. Values are 1 (Fast), 2
 depth is captured at slot start and is passed unchanged to every stage. The
 runtime does not silently change depth based on CPU load, elapsed time, or
 signal quality.
+
+## Legacy wsjtx-lib worker sessions
 
 The native library exposes an explicit per-slot session. A session owns the
 41/47/49/50 state, UTC, subtraction/OSD/AP state, and stage results. The

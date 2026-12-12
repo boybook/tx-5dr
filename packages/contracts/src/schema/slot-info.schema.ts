@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Ft8DecoderSchema } from './mode.schema.js';
 import { DxccStatusSchema, SubdivisionConfidenceSchema } from './qso.schema.js';
 
 /** Number of non-empty slot packs retained for live FT8/FT4 message history. */
@@ -93,6 +94,8 @@ export const FrameMessageSchema = z.object({
   message: z.string(),
   /** 置信度 0-1 */
   confidence: z.number().min(0).max(1).default(1.0),
+  /** Native receive provenance, never part of the over-the-air text. */
+  decodeSource: z.string().max(32).optional(),
   /** 基于日志本的分析结果（可选，仅在客户端定制化数据中提供） */
   logbookAnalysis: LogbookAnalysisSchema.optional(),
   /** 操作员ID（可选，仅 TX 帧使用，用于多操作员覆盖识别） */
@@ -119,6 +122,8 @@ export type DecodeApContext = z.infer<typeof DecodeApContextSchema>;
  * 解码请求，用于SlotScheduler内部
  */
 export const DecodeRequestSchema = z.object({
+  ft8Decoder: Ft8DecoderSchema.optional(),
+  decodeStreamId: z.string().min(1).max(128).optional(),
   /** 关联的时隙ID */
   slotId: z.string(),
   /** 解码模式 */

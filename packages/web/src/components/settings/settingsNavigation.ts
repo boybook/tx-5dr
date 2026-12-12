@@ -24,7 +24,8 @@ export type SettingsTab =
   | 'realtime_audio'
   | 'rigctld'
   | 'openwebrx'
-  | 'decode_time'
+  | 'decode'
+  | 'time_sync'
   | 'diagnostics'
   | 'about';
 
@@ -32,7 +33,7 @@ export type SettingsTab =
  * Tab ids from before the regrouping. `openSettingsModal` events and saved links may
  * still use them; `resolveSettingsTab` maps them to the page that now holds that content.
  */
-export type LegacySettingsTab = 'radio' | 'audio' | 'system' | 'help_improve' | 'plugins';
+export type LegacySettingsTab = 'radio' | 'audio' | 'system' | 'help_improve' | 'plugins' | 'decode_time';
 
 export type SettingsTabRequest = SettingsTab | LegacySettingsTab;
 
@@ -78,6 +79,7 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
     id: 'qso',
     pages: [
       { id: 'operator', usesFooterSave: true, visible: (p) => p.isOperator },
+      { id: 'decode', usesFooterSave: true, visible: (p) => p.isAdmin },
       { id: 'frequency_presets', usesFooterSave: true, visible: (p) => p.canFrequencyPresets },
       { id: 'data_sharing', usesFooterSave: true, visible: (p) => p.isOperator },
     ],
@@ -116,7 +118,7 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
   {
     id: 'advanced',
     pages: [
-      { id: 'decode_time', usesFooterSave: true, visible: (p) => p.isAdmin },
+      { id: 'time_sync', usesFooterSave: true, visible: (p) => p.isAdmin },
       { id: 'diagnostics', usesFooterSave: true, visible: (p) => p.isAdmin },
       { id: 'about', usesFooterSave: false, visible: always },
     ],
@@ -150,6 +152,8 @@ export function resolveSettingsTab(request: SettingsTabRequest | undefined, perm
         return undefined;
       case 'system':
         return 'remote_access';
+      case 'decode_time':
+        return 'decode';
       case 'help_improve':
         return 'diagnostics';
       case 'plugins':
