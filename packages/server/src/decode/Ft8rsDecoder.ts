@@ -4,8 +4,11 @@ import { Ft8DxCallSchema, type DecodeRequest, type DecodeResult, type FrameMessa
 import { resampleAudioProfessional } from '../utils/audioUtils.js';
 
 function frame(row: Message): FrameMessage {
+  // Match ft8rs's integer dB reports: round half steps away from zero.
+  const magnitude = Math.round(Math.abs(row.snr));
   return {
-    message: row.text, snr: row.snr, dt: row.deltaTime, freq: row.deltaFrequency,
+    message: row.text, snr: row.snr < 0 && magnitude !== 0 ? -magnitude : magnitude,
+    dt: row.deltaTime, freq: row.deltaFrequency,
     decodeSource: row.provenance,
     // The binding provides a source, not a calibrated confidence score.
     confidence: 0,

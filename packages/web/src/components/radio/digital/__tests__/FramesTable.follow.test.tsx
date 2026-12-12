@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FramesTable, type FrameGroup } from '../FramesTable';
 
@@ -43,8 +43,24 @@ function advance(milliseconds: number) {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it('displays whole dB for cached fractional frames and preserves the TX label', () => {
+  // jsdom has no layout; the virtualizer needs a nonempty viewport to render rows.
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  const table = mountTable();
+  const history = group(15_000, ['CQ A', 'CQ B', 'CQ C', 'CQ D']);
+  history.messages[0].db = 13.23626708984375;
+  history.messages[1].db = -14.522851943969727;
+  history.messages[2].db = -0.2;
+  history.messages[3].db = 'TX';
+  table.update([history]);
+  for (const value of ['13', '-15', '0', 'TX']) {
+    expect(within(table.scroller).getByText(value)).toBeDefined();
+  }
 });
 
 describe('FramesTable automatic following', () => {

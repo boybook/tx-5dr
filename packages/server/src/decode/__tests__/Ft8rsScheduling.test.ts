@@ -61,6 +61,26 @@ describe('in-process FT8 scheduling', () => {
   }
   afterEach(async () => { await queue.destroy(); vi.useRealTimers(); vi.clearAllMocks(); });
 
+  it('reports integer dB in streamed and completed frames without changing the message or offsets', async () => {
+    const { session } = await setup();
+    const samples = [13.23626708984375, -8.316587448120117, -14.522851943969727, -7.87877082824707, -16.5, -0.2];
+    const expected = [13, -8, -15, -8, -17, 0];
+    session.decodeStage.mockImplementationOnce(async (_audio, _stage, emit) => {
+      for (const snr of samples) emit({ text: '9N1KM JA3FYC -16', snr, deltaTime: 0.2, deltaFrequency: 1166, provenance: 'regular' });
+      return { processingTimeMs: 5 };
+    });
+    const streamed: number[] = [];
+    const completed: number[] = [];
+    queue.on('decodeProgress', result => streamed.push(result.frames[0].snr));
+    queue.on('decodeComplete', result => {
+      completed.push(...result.frames.map(row => row.snr));
+      expect(result.frames[0]).toMatchObject({ message: '9N1KM JA3FYC -16', dt: 0.2, freq: 1166 });
+    });
+    await queue.push(request('snr', rust));
+    expect(streamed).toEqual(expected);
+    expect(completed).toEqual(expected);
+  });
+
   it('serializes windows and retains one session without starting any child', async () => {
     const { workers, session } = await setup();
     await Promise.all(([41, 47, 50] as const).map(stage => queue.push(request('one', rust, stage))));

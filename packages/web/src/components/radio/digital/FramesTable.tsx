@@ -517,7 +517,7 @@ const MessageRow = React.memo<MessageRowProps>(({
             <Chip size="sm" color="danger" variant="soft" className="h-4"><Chip.Label>TX</Chip.Label></Chip>
           </div>
         ) : (
-          <span className="text-xs font-mono">{message.db}</span>
+          <span className="text-xs font-mono">{Number(message.db.toFixed(0))}</span>
         )}
       </div>
       {!isNarrow && (
