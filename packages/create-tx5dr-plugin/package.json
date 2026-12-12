@@ -22,7 +22,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "dev": "tsc --watch",
+    "dev": "node ../../scripts/tsc-watch.mjs",
     "smoke:ft8-contest": "node scripts/ft8-contest-smoke.mjs",
     "smoke:ui": "yarn build && node ../plugin-api/scripts/packed-consumer-smoke.mjs --ui-scaffolds"
   },

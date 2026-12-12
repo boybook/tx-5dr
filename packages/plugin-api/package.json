@@ -60,7 +60,7 @@
   },
   "scripts": {
     "build": "tsc && node scripts/copy-ui-css.mjs && node scripts/generate-theme-reference.mjs && npx vite build --config contest-logbook-ui/vite.config.ts",
-    "dev": "tsc --watch",
+    "dev": "node ../../scripts/tsc-watch.mjs",
     "lint": "eslint src/**/*.ts",
     "test": "vitest run --passWithNoTests",
     "smoke:pack": "node scripts/packed-consumer-smoke.mjs"

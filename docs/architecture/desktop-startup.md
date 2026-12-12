@@ -5,7 +5,7 @@ and a pure-Node desktop supervisor (`packages/desktop-supervisor`) connected ove
 loopback HTTP+SSE Control RPC secured with a per-launch random Bearer token and a
 parent-PID watchdog. The supervisor owns the browser gateway (`client-tools`) and its
 startup readiness checks. In development (`yarn dev:app`), `scripts/dev-runtime.js`
-starts the backend (`tsx watch`), Vite HMR, `desktop-supervisor` (`tsc --watch`), and
+starts the backend (`tsx watch`), Vite HMR, the `desktop-supervisor` TypeScript watcher, and
 `tauri dev`; the supervisor attaches to the external backend ready file and Vite dev
 server before launching `client-tools/src/proxy.js` on a dedicated gateway port
 (`TX5DR_APP_GATEWAY_PORT`) with `DEV_WEB_TARGET`. The shell opens its loading window
@@ -14,6 +14,12 @@ server build: it only reads the server build identity at runtime, which
 `dev-runtime.js` mirrors from the canonical source file. Packaged `TX-5DR` owns both child
 processes using the bundled portable Node runtime. Backend identity and negotiated
 ports remain governed by `backendPortNegotiation.ts` and the ready files.
+
+Turbo's prerequisite builds may restore workspace outputs before the TypeScript watchers
+start. Workspace watch tasks use `scripts/tsc-watch.mjs` to skip byte-identical writes,
+including on their first emit. This keeps unchanged `dist` files from restarting an
+already-ready backend or triggering Vite HMR during login. Real output changes still
+reach the existing watchers; this does not make a multi-file emit atomic.
 
 Every child the supervisor spawns with piped stdio is drained for its whole life
 through `childOutput.ts`. Node writes to stdout/stderr pipes synchronously on
