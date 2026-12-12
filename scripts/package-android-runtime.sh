@@ -108,7 +108,10 @@ REMOVE_PACKAGES=(
   @react-aria @react-stately @react-types @formatjs
   react react-dom framer-motion motion-dom motion-utils
   @internationalized
+  react-aria react-aria-components react-stately aria-hidden client-only
+  tw-animate-css unified markdown-table
   postcss autoprefixer lilconfig postcss-load-config
+  @tailwindcss @emnapi @napi-rs @tybys enhanced-resolve tapable
   react-refresh react-is scheduler csstype
   @jridgewell yaml source-map bluebird rxjs
   vitest @vitest chai @statelyai autocannon clinic tsx
@@ -131,6 +134,13 @@ REMOVE_PACKAGES=(
 )
 for pkg in "${REMOVE_PACKAGES[@]}"; do
   rm -rf "$NM/$pkg" 2>/dev/null || true
+done
+# Package families by name prefix: platform builds and the web-only Markdown renderer.
+REMOVE_PACKAGE_PREFIXES=(
+  lightningcss remark- rehype- mdast-util- micromark hast-util- unist-util- vfile
+)
+for prefix in "${REMOVE_PACKAGE_PREFIXES[@]}"; do
+  find "$NM" -mindepth 1 -maxdepth 1 -name "${prefix}*" -exec rm -rf {} + 2>/dev/null || true
 done
 # @babel is build tooling except @babel/runtime, a helper library that
 # production dependencies load at run time (mqtt -> worker-timers).

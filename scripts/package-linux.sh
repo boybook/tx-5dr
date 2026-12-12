@@ -189,9 +189,12 @@ REMOVE_PACKAGES=(
     @react-aria @react-stately @react-types @formatjs
     react react-dom framer-motion motion-dom motion-utils
     @internationalized
+    react-aria react-aria-components react-stately aria-hidden client-only
+    tw-animate-css unified markdown-table
 
-    # Frontend build/CSS toolchain
+    # Frontend build/CSS toolchain (Tailwind 4 brings @tailwindcss and its WASM fallback)
     postcss autoprefixer lilconfig postcss-load-config
+    @tailwindcss @emnapi @napi-rs @tybys enhanced-resolve tapable
     react-refresh react-is scheduler csstype
 
     # Build helpers (@babel is pruned below, keeping its runtime helpers)
@@ -233,6 +236,15 @@ REMOVE_PACKAGES=(
 
 for pkg in "${REMOVE_PACKAGES[@]}"; do
     rm -rf "$NM/$pkg" 2>/dev/null || true
+done
+
+# 2. Remove package families by name prefix: platform builds (lightningcss-linux-x64-gnu)
+#    and the Markdown renderer's unified ecosystem, which only the web build uses.
+REMOVE_PACKAGE_PREFIXES=(
+    lightningcss remark- rehype- mdast-util- micromark hast-util- unist-util- vfile
+)
+for prefix in "${REMOVE_PACKAGE_PREFIXES[@]}"; do
+    find "$NM" -mindepth 1 -maxdepth 1 -name "${prefix}*" -exec rm -rf {} + 2>/dev/null || true
 done
 
 # @babel is build tooling except @babel/runtime, a helper library that
