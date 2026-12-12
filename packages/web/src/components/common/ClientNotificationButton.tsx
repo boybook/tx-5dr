@@ -11,9 +11,13 @@ export function ClientNotificationButton() {
   const { preferences, qso, soundStatus } = useClientNotifications();
   const [open, setOpen] = useState(false);
   const enabled = preferences.qsoEnabled || preferences.replyEnabled;
+  // Audio stays 'locked' until the first click or key press on the page, which
+  // unlocks it. That is not a fault, so the bell shows the reply sound as on;
+  // the settings popover still explains it and offers to unlock at once.
+  const replySoundOk = soundStatus === 'ready' || soundStatus === 'locked';
   const warning = (preferences.qsoEnabled && !qso.state.isEffectivelyEnabled)
-    || (preferences.replyEnabled && soundStatus !== 'ready');
-  const active = qso.state.isEffectivelyEnabled || (preferences.replyEnabled && soundStatus === 'ready');
+    || (preferences.replyEnabled && !replySoundOk);
+  const active = qso.state.isEffectivelyEnabled || (preferences.replyEnabled && replySoundOk);
   const color = warning ? 'text-warning-soft-foreground' : active ? 'text-success' : 'text-muted/75';
   const title = t('clientNotifications.title');
 
