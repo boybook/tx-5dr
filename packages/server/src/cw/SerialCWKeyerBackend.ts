@@ -14,10 +14,14 @@ export class SerialCWKeyerBackend implements CWKeyerBackend {
   private started = false;
 
   async start(config: CWKeyerConfig): Promise<void> {
-    this.config = { ...config };
     if (this.started && this.hardware?.isOpen) {
+      if (this.config?.keyPort !== config.keyPort || this.config.keyMethod !== config.keyMethod
+        || this.config.keyActiveLevel !== config.keyActiveLevel) {
+        throw new Error('CW key port is already open with different settings');
+      }
       return;
     }
+    this.config = { ...config };
 
     if (!config.keyPort) {
       this.started = true;

@@ -2,8 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'eventemitter3';
 import { TuneToneController } from '../TuneToneController.js';
 import type { RadioTunePort } from '../TuneCarriers.js';
+import { CWKeyerManager, type CWTuneKey } from '../../cw/CWKeyerManager.js';
+import { ConfigManager } from '../../config/config-manager.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PhysicalTxCoordinator } from '../../transmission/PhysicalTxCoordinator.js';
-import type { IRadioConnectionEvents } from '../connections/IRadioConnection.js';
+import { RadioConnectionType, type IRadioConnectionEvents } from '../connections/IRadioConnection.js';
 import type { TuneToneStatus } from '@tx5dr/contracts';
 
 function deferred<T = void>() {
@@ -34,12 +39,15 @@ function createController(options: {
   busy?: boolean;
   connected?: boolean;
   radioTune?: FakeRadioTune;
+  openCWKey?: () => Promise<CWTuneKey>;
+  cwRadio?: () => unknown;
   /** Stop the way AudioStreamManager does: the running playback rejects as interrupted. */
   interruptPlaybackOnStop?: boolean;
 } = {}) {
   const playback = deferred<void>();
   const statuses: TuneToneStatus[] = [];
   const radioManager = {
+    getActiveConnection: options.cwRadio,
     isConnected: vi.fn(() => options.connected ?? true),
     setPTT: vi.fn().mockResolvedValue(undefined),
   };
@@ -61,16 +69,20 @@ function createController(options: {
     isAudioPlaying: audioStreamManager.isPlaying,
     sleep: async () => undefined,
   });
+  const keyer = options.cwRadio ? new CWKeyerManager(() => radioManager as never, physicalTxCoordinator) : null;
   const controller = new TuneToneController({
     radioManager: radioManager as never,
     physicalTxCoordinator,
     isTransmitBusy: () => options.busy ?? false,
     getOperatorToneHz: () => 1234,
     getRadioTune: () => options.radioTune ?? null,
+    getCWKeyer: () => options.openCWKey ? {
+      getTuneMethod: () => 'cw-key', openTuneKey: options.openCWKey, openMorseTune: vi.fn(),
+    } : keyer,
     emitStatus: (status) => statuses.push(status),
   });
 
-  return { controller, radioManager, audioStreamManager, physicalTxCoordinator, statuses, playback };
+  return { controller, radioManager, audioStreamManager, physicalTxCoordinator, statuses, playback, keyer };
 }
 
 describe('TuneToneController', () => {
@@ -201,6 +213,181 @@ describe('TuneToneController', () => {
 
     expect(radioManager.setPTT).not.toHaveBeenCalled();
     expect(audioStreamManager.playAudio).not.toHaveBeenCalled();
+  });
+});
+
+describe('CW tune', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('holds the key under one self-keyed lease, then releases at timeout without PTT or audio', async () => {
+    vi.useFakeTimers();
+    const key = { keyDown: vi.fn(), keyUp: vi.fn() };
+    const { controller, physicalTxCoordinator, radioManager, audioStreamManager } = createController({ openCWKey: async () => key });
+    expect(controller.getStatus().method).toBe('cw-key');
+    await controller.start({ toneHz: 1500 });
+    expect(controller.getStatus()).toMatchObject({ active: true, method: 'cw-key', toneHz: null });
+    expect(physicalTxCoordinator.getSnapshot()).toMatchObject({ phase: 'active', pttConfirmed: true, source: 'tune-tone' });
+    expect(key.keyDown).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(key.keyUp).toHaveBeenCalledTimes(1);
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('idle');
+    expect(radioManager.setPTT).not.toHaveBeenCalled();
+    expect(audioStreamManager.playAudio).not.toHaveBeenCalled();
+  });
+
+  it('never falls back to audio without a key port', async () => {
+    const { controller, radioManager, physicalTxCoordinator, audioStreamManager } = createController({
+      openCWKey: async () => { throw new Error('CW serial key port is not configured'); },
+    });
+    await expect(controller.start()).rejects.toThrow('CW serial key port is not configured');
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('idle');
+    expect(radioManager.setPTT).not.toHaveBeenCalled();
+    expect(audioStreamManager.playAudio).not.toHaveBeenCalled();
+  });
+
+  it('cancels while opening without a late key-down', async () => {
+    const opened = deferred<CWTuneKey>();
+    const openCWKey = vi.fn(() => opened.promise);
+    const key = { keyDown: vi.fn(), keyUp: vi.fn() };
+    const { controller, physicalTxCoordinator } = createController({ openCWKey });
+    const start = controller.start();
+    await vi.waitFor(() => expect(openCWKey).toHaveBeenCalled());
+    const stop = controller.stop('mode changed');
+    opened.resolve(key);
+    await Promise.all([start, stop]);
+    expect(key.keyDown).not.toHaveBeenCalled();
+    expect(key.keyUp).toHaveBeenCalledTimes(1);
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('idle');
+  });
+
+  it('orders release after in-flight key-down and retries unconfirmed key-up', async () => {
+    const down = deferred();
+    const key = { keyDown: vi.fn(() => down.promise), keyUp: vi.fn().mockRejectedValueOnce(new Error('serial error')) };
+    const { controller, physicalTxCoordinator } = createController({ openCWKey: async () => key });
+    const start = controller.start();
+    await vi.waitFor(() => expect(key.keyDown).toHaveBeenCalled());
+    expect(physicalTxCoordinator.getSnapshot().pttConfirmed).toBe(false);
+    const stop = controller.stop('radio disconnected');
+    await Promise.resolve();
+    expect(key.keyUp).not.toHaveBeenCalled();
+    down.resolve();
+    await Promise.all([start, stop]);
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('unknown');
+    expect(controller.getStatus().releasePending).toBe(true);
+    await expect(controller.start()).rejects.toThrow('busy');
+    await controller.stop();
+    expect(key.keyUp).toHaveBeenCalledTimes(2);
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('idle');
+  });
+
+  it('keeps radio-owned TUNE first in CW', async () => {
+    const openCWKey = vi.fn();
+    const { controller } = createController({ radioTune: new FakeRadioTune(), openCWKey });
+    await controller.start();
+    expect(controller.getStatus().method).toBe('radio-tune');
+    expect(openCWKey).not.toHaveBeenCalled();
+    await controller.stop();
+  });
+});
+
+describe('Hamlib CW Morse tune', () => {
+  let rootDir: string;
+  async function setup(wpm = 20) {
+    const config = ConfigManager.getInstance();
+    vi.spyOn(config, 'getRadioConfig').mockReturnValue({ ...config.getRadioConfig(), cwKeyPort: '' });
+    const connection = {
+      getType: vi.fn(() => RadioConnectionType.HAMLIB),
+      supportsCWMessageKeyer: vi.fn(() => true),
+      sendCWMessage: vi.fn().mockResolvedValue(undefined),
+      stopCWMessage: vi.fn().mockResolvedValue(undefined),
+    };
+    const cwRadio = vi.fn(() => connection);
+    const harness = createController({ cwRadio });
+    rootDir = await mkdtemp(join(tmpdir(), 'tx5dr-morse-tune-'));
+    Object.assign(harness.keyer!, { rootDir });
+    await harness.keyer!.updateConfig({ wpm });
+    vi.useFakeTimers();
+    return { ...harness, connection, cwRadio };
+  }
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    if (rootDir) await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it('advertises the fallback only for capable Hamlib without a key port', async () => {
+    const { controller, connection } = await setup();
+    expect(controller.getStatus().method).toBe('cw-morse');
+    connection.getType.mockReturnValueOnce(RadioConnectionType.ICOM_WLAN);
+    expect(controller.getStatus().method).toBe('cw-key');
+    connection.supportsCWMessageKeyer.mockReturnValue(false);
+    await expect(controller.start()).rejects.toThrow('CW serial key port is not configured');
+    connection.supportsCWMessageKeyer.mockReturnValue(true);
+    const config = ConfigManager.getInstance();
+    vi.mocked(config.getRadioConfig).mockReturnValue({ ...config.getRadioConfig(), cwKeyPort: '/dev/cw' });
+    expect(controller.getStatus().method).toBe('cw-key');
+    expect(connection.sendCWMessage).not.toHaveBeenCalled();
+  });
+
+  it('paces T batches at configured WPM on one self-keyed lease and times out at 15 seconds', async () => {
+    const { controller, physicalTxCoordinator, connection, radioManager, audioStreamManager } = await setup(30);
+    await controller.start();
+    expect(controller.getStatus()).toMatchObject({ method: 'cw-morse', active: true, toneHz: null });
+    const { leaseId } = physicalTxCoordinator.getSnapshot();
+    expect(physicalTxCoordinator.getSnapshot()).toMatchObject({ source: 'tune-tone', phase: 'active', pttConfirmed: true });
+    expect(connection.sendCWMessage).toHaveBeenCalledWith('TTTT', 30);
+    await vi.advanceTimersByTimeAsync(959);
+    expect(connection.sendCWMessage).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(connection.sendCWMessage).toHaveBeenCalledTimes(2);
+    expect(physicalTxCoordinator.getSnapshot().leaseId).toBe(leaseId);
+    await vi.advanceTimersByTimeAsync(15000 - 960);
+    expect(connection.stopCWMessage).toHaveBeenCalledTimes(1);
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('idle');
+    expect(radioManager.setPTT).not.toHaveBeenCalled();
+    expect(audioStreamManager.playAudio).not.toHaveBeenCalled();
+    expect(connection.sendCWMessage.mock.calls.every(([text]) => /^T{1,4}$/.test(text))).toBe(true);
+  });
+
+  it('does not queue additional batches while a send is pending or restart after stop', async () => {
+    const { controller, connection } = await setup();
+    const pending = deferred();
+    connection.sendCWMessage.mockReturnValueOnce(pending.promise);
+    const start = controller.start();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(connection.sendCWMessage).toHaveBeenCalledTimes(1);
+    await controller.stop();
+    pending.resolve();
+    await start;
+    await vi.advanceTimersByTimeAsync(16000);
+    expect(connection.sendCWMessage).toHaveBeenCalledTimes(1);
+    expect(connection.stopCWMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends on a failed repeat without sending to a new session', async () => {
+    const { controller, connection, cwRadio, statuses } = await setup();
+    await controller.start();
+    const next = { ...connection, sendCWMessage: vi.fn(), stopCWMessage: vi.fn() };
+    cwRadio.mockReturnValue(next);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(statuses.at(-1)).toMatchObject({ active: false, errorStage: 'run', error: 'CW Morse tune unavailable' });
+    expect(connection.stopCWMessage).toHaveBeenCalledTimes(1);
+    expect(next.sendCWMessage).not.toHaveBeenCalled();
+    expect(next.stopCWMessage).not.toHaveBeenCalled();
+  });
+
+  it('retries an unconfirmed stop without resuming the T loop', async () => {
+    const { controller, connection, statuses } = await setup();
+    await controller.start();
+    connection.stopCWMessage.mockRejectedValueOnce(new Error('CAT timeout'));
+    await controller.stop();
+    expect(statuses.at(-1)).toMatchObject({ releasePending: true, errorStage: 'stop', error: 'CW Morse stop unconfirmed' });
+    await vi.advanceTimersByTimeAsync(2000);
+    await controller.stop();
+    expect(connection.sendCWMessage).toHaveBeenCalledTimes(1);
+    expect(connection.stopCWMessage).toHaveBeenCalledTimes(2);
+    expect(controller.getStatus().releasePending).toBeUndefined();
   });
 });
 

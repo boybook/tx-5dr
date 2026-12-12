@@ -33,6 +33,28 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('tuner surface', () => {
+  it('warns before simulated CW tune and allows stop while transmitting', () => {
+    mocks.status = { ...idle, method: 'cw-morse' };
+    const { rerender } = render(<TunerCapabilitySurface />);
+    expect(screen.getByText('radio:tuner.cwMorseWarning')).toBeTruthy();
+    expect(mocks.send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /radio:tuner\.startCWMorse/ }));
+    expect(mocks.send).toHaveBeenCalledWith(WSMessageType.START_TUNE_TONE, { operatorId: 'op1' });
+    mocks.status = { ...mocks.status, active: true };
+    mocks.transmitting = true;
+    rerender(<TunerCapabilitySurface />);
+    fireEvent.click(screen.getByRole('button', { name: /radio:tuner\.stopCWMorse/ }));
+    expect(mocks.send).toHaveBeenLastCalledWith(WSMessageType.STOP_TUNE_TONE, {});
+  });
+
+  it('shows the CW key workflow and explains a missing key port', () => {
+    mocks.status = { ...idle, method: 'cw-key', error: 'CW serial key port is not configured', errorStage: 'start' };
+    render(<TunerCapabilitySurface />);
+    expect(mocks.addToast).toHaveBeenCalledWith(expect.objectContaining({ description: 'radio:tuner.error.cwPortRequired' }));
+    fireEvent.click(screen.getByRole('button', { name: /radio:tuner\.startCW/ }));
+    expect(mocks.send).toHaveBeenCalledWith(WSMessageType.START_TUNE_TONE, { operatorId: 'op1' });
+  });
+
   it('titles the toast by the stage that failed and localizes known errors', () => {
     mocks.status = { ...idle, error: 'transmitter is busy', errorStage: 'start' };
     render(<TunerCapabilitySurface />);

@@ -72,8 +72,10 @@ export class CWKeyerHardware {
     if (!this._open || this._isKeyDown) {
       return;
     }
-    await this.setPin(true);
+    // A failed write may still have asserted the line. Allow the owner to
+    // compensate with an explicit key-up even on an unconfirmed key-down.
     this._isKeyDown = true;
+    await this.setPin(true);
   }
 
   /**

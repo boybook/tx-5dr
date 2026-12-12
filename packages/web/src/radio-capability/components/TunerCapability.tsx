@@ -43,7 +43,7 @@ export function TunerCapabilityControl(props: CapabilityComponentProps) {
   </span>;
 }
 
-/** The radio's own TUNE uses its tune power; the audio tone uses the normal drive. */
+/** Method and power controls follow the server's carrier selection. */
 const TUNE_TEXT: Record<TuneMethod, { title: string; description: string; start: string; stop: string }> = {
   'audio-tone': {
     title: 'radio:tuner.externalTitle',
@@ -56,6 +56,18 @@ const TUNE_TEXT: Record<TuneMethod, { title: string; description: string; start:
     description: 'radio:tuner.radioTuneDescription',
     start: 'radio:tuner.startRadioTune',
     stop: 'radio:tuner.stopRadioTune',
+  },
+  'cw-key': {
+    title: 'radio:tuner.cwTitle',
+    description: 'radio:tuner.cwDescription',
+    start: 'radio:tuner.startCW',
+    stop: 'radio:tuner.stopCW',
+  },
+  'cw-morse': {
+    title: 'radio:tuner.cwMorseTitle',
+    description: 'radio:tuner.cwMorseWarning',
+    start: 'radio:tuner.startCWMorse',
+    stop: 'radio:tuner.stopCWMorse',
   },
 };
 
@@ -70,6 +82,10 @@ const TUNE_ERROR_TEXT: Record<string, string> = {
   'radio not connected': 'radio:tuner.error.radioNotConnected',
   'transmitter is busy': 'radio:tuner.error.transmitterBusy',
   'PTT release unconfirmed': 'radio:tuner.error.pttReleaseUnconfirmed',
+  'CW key release unconfirmed': 'radio:tuner.error.cwReleaseUnconfirmed',
+  'CW Morse stop unconfirmed': 'radio:tuner.error.cwMorseStopUnconfirmed',
+  'CW Morse tune unavailable': 'radio:tuner.error.cwMorseUnavailable',
+  'CW serial key port is not configured': 'radio:tuner.error.cwPortRequired',
   'playback interrupted': 'radio:tuner.error.playbackInterrupted',
 };
 
@@ -131,7 +147,7 @@ export function TunerCapabilitySurface() {
     </section>
     <section className="space-y-2 border-t border-divider pt-3">
       <div className="text-sm font-medium">{t(text.title)}</div>
-      <p className="text-xs text-default-500">{t(text.description)}</p>
+      <p className={method === 'cw-morse' ? 'text-xs text-warning-600' : 'text-xs text-default-500'}>{t(text.description)}</p>
       {method === 'radio-tune' && tunePowerDescriptor && tunePowerState?.supported && (
         <div className="cap-item"><CapabilityControl descriptor={tunePowerDescriptor} state={tunePowerState} /></div>
       )}

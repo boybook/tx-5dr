@@ -1,4 +1,5 @@
-import type { TuneMethod } from '@tx5dr/contracts';
+import { estimateCWMessageDurationMs, type TuneMethod } from '@tx5dr/contracts';
+import type { CWMorseTunePort, CWTuneKey } from '../cw/CWKeyerManager.js';
 import type { PhysicalTxCoordinator, PhysicalTxLeaseRequest } from '../transmission/PhysicalTxCoordinator.js';
 import type { IRadioConnection } from './connections/IRadioConnection.js';
 
@@ -68,6 +69,92 @@ export class AudioToneCarrier implements TuneCarrier {
       ),
       dispose: () => undefined,
     };
+  }
+}
+
+/** Hold the CW key under the tune lease, including while key-down is pending. */
+export class CWKeyCarrier implements TuneCarrier {
+  readonly method = 'cw-key' as const;
+  readonly toneHz = null;
+  readonly leaseOptions = { assertPtt: false, interrupt: () => this.release() };
+  private stopped = false;
+  private key: CWTuneKey | null = null;
+  private starting?: Promise<void>;
+
+  constructor(
+    private readonly coordinator: PhysicalTxCoordinator,
+    private readonly openKey: (leaseId: string) => Promise<CWTuneKey>,
+  ) {}
+
+  async start(leaseId: string, durationMs: number): Promise<TuneCarrierRun> {
+    this.starting = this.openKey(leaseId).then(async (key) => {
+      this.key = key;
+      if (!this.stopped) await key.keyDown();
+    });
+    await this.starting;
+    this.coordinator.markSelfKeyedLeaseActive(leaseId);
+    let timer: NodeJS.Timeout;
+    const ended = new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), durationMs); });
+    return { ended, dispose: () => clearTimeout(timer) };
+  }
+
+  private async release(): Promise<void> {
+    this.stopped = true;
+    // Do not let a delayed key-down overtake key-up, even on startup failure.
+    await this.starting?.catch(() => undefined);
+    await this.key?.keyUp();
+  }
+}
+
+/** Hamlib text keying approximates a carrier with spaced dashes. */
+export class CWMorseCarrier implements TuneCarrier {
+  readonly method = 'cw-morse' as const;
+  readonly toneHz = null;
+  readonly leaseOptions = { assertPtt: false, interrupt: () => this.stop() };
+  private port?: CWMorseTunePort;
+  private stopped = false;
+  private repeat?: NodeJS.Timeout;
+
+  constructor(
+    private readonly coordinator: PhysicalTxCoordinator,
+    private readonly open: (leaseId: string) => Promise<CWMorseTunePort>,
+  ) {}
+
+  async start(leaseId: string, durationMs: number): Promise<TuneCarrierRun> {
+    const deadline = Date.now() + durationMs;
+    const port = await this.open(leaseId);
+    // Keep roughly one second queued. A T and its character gap are both three dits.
+    const periodMs = 2 * estimateCWMessageDurationMs('T', port.wpm);
+    const batchSize = Math.max(1, Math.floor(1000 / periodMs));
+    if (this.stopped || Date.now() + periodMs / 2 > deadline) throw new Error('CW Morse tune unavailable');
+    this.port = port;
+    let finish!: (error: string) => void;
+    const ended = new Promise<string>((resolve) => { finish = resolve; });
+    const send = async (): Promise<void> => {
+      if (this.stopped) return;
+      const count = Math.min(batchSize, Math.floor((deadline - Date.now() + periodMs / 2) / periodMs));
+      if (count < 1) return;
+      await port.send('T'.repeat(count));
+      if (this.stopped || Date.now() >= deadline) return;
+      this.repeat = setTimeout(() => {
+        void send().catch((error) => finish(error instanceof Error ? error.message : String(error)));
+      }, count * periodMs);
+    };
+    // The controller enforces the deadline even if the first CAT write stalls.
+    await send();
+    this.coordinator.markSelfKeyedLeaseActive(leaseId);
+    return { ended, dispose: () => this.cancelTimers() };
+  }
+
+  private cancelTimers(): void {
+    this.stopped = true;
+    clearTimeout(this.repeat);
+  }
+
+  private async stop(): Promise<void> {
+    this.cancelTimers();
+    // Hamlib serializes this behind any in-flight send on the original connection.
+    await this.port?.stop();
   }
 }
 

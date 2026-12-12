@@ -163,6 +163,7 @@ interface MutablePhysicalLease {
   releasePromise?: Promise<PhysicalTxResult>;
   assertPtt: boolean;
   interrupt?: () => Promise<void>;
+  selfKeyReleasePending?: boolean;
   playbackGeneration: number;
   drainingGeneration?: number;
   playbackTransition: Promise<void>;
@@ -1021,6 +1022,8 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
         );
       } catch (error) {
         interruptError = error;
+        // For a self-keyed source the interrupt IS the physical key release.
+        if (!lease.assertPtt && lease.interrupt) lease.selfKeyReleasePending = true;
         if (!cleanupSettled) this.trackPendingOperation(cleanupPromise);
       }
     }
@@ -1039,6 +1042,10 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
     if (!lease || lease.phase !== 'unknown') return null;
     lease.releasePromise = undefined;
     lease.stopRequested = true;
+    if (lease.selfKeyReleasePending) {
+      lease.selfKeyReleasePending = false;
+      return this.forceInterrupt(reason);
+    }
     return this.ensureReleased(lease, reason, false);
   }
 
@@ -1140,11 +1147,11 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
       pttReleaseError = error;
     }
 
-    if (pttReleaseError) {
+    if (pttReleaseError || lease.selfKeyReleasePending) {
       lease.phase = 'unknown';
-      lease.reason = `${reason}: PTT release unconfirmed`;
+      lease.reason = `${reason}: ${lease.selfKeyReleasePending ? 'key release' : 'PTT release'} unconfirmed`;
       this.emitPhaseIfCurrent(lease);
-      const result = this.toResult(lease, false, lease.reason, pttReleaseError);
+      const result = this.toResult(lease, false, lease.reason, pttReleaseError ?? cause);
       this.emitTerminalOnce(lease, result);
       return result;
     }

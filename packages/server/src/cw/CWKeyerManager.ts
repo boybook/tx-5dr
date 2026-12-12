@@ -15,6 +15,7 @@ import type { CWKeyerBackend } from './CWKeyerBackend.js';
 import { getDataFilePath } from '../utils/app-paths.js';
 import { ConfigManager } from '../config/config-manager.js';
 import type { PhysicalRadioManager } from '../radio/PhysicalRadioManager.js';
+import { RadioConnectionType } from '../radio/connections/IRadioConnection.js';
 import type { PhysicalTxCoordinator } from '../transmission/PhysicalTxCoordinator.js';
 import { createLogger } from '../utils/logger.js';
 import { MessagePanelStore, type MessagePanelPreset } from '../keyboard/MessagePanelStore.js';
@@ -90,6 +91,17 @@ export interface CWSerialKeyerTestTarget {
   keyActiveLevel: 'high' | 'low';
 }
 
+export interface CWTuneKey {
+  keyDown(): Promise<void>;
+  keyUp(): Promise<void>;
+}
+
+export interface CWMorseTunePort {
+  wpm: number;
+  send(text: string): Promise<void>;
+  stop(): Promise<void>;
+}
+
 export type CWSerialKeyerTestState =
   | { kind: 'direct' }
   | { kind: 'reuse' }
@@ -157,7 +169,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
   };
 
   constructor(
-    getRadioManager?: () => PhysicalRadioManager,
+    private readonly getRadioManager?: () => PhysicalRadioManager,
     private readonly physicalTxCoordinator?: PhysicalTxCoordinator,
   ) {
     super();
@@ -188,6 +200,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
 
   async updateConfig(update: Partial<CWKeyerConfig>): Promise<void> {
     await this.ensureConfigLoaded();
+    this.assertNotTuning();
     const filtered = this.filterConfigUpdate(update);
     const previousBackend = this.resolveRuntimeConfig().backend;
     if (filtered.backend) {
@@ -213,6 +226,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
    */
   async start(config: CWKeyerConfig): Promise<void> {
     await this.ensureConfigLoaded();
+    this.assertNotTuning();
     const filtered = this.filterConfigUpdate(config);
     if (!this.backendExplicit) {
       delete filtered.backend;
@@ -349,6 +363,81 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
   }
 
   // ========== 手键操作 ==========
+
+  private assertNotTuning(): void {
+    // A lazy keyer start opens hardware before requesting its own TX lease.
+    if (this.physicalTxCoordinator?.getSnapshot().source === 'tune-tone') {
+      throw new Error('transmitter is busy');
+    }
+  }
+
+  private assertTuneLease(leaseId: string): void {
+    const lease = this.physicalTxCoordinator?.getSnapshot();
+    if (this.active || this._startingPromise || lease?.leaseId !== leaseId || lease.source !== 'tune-tone'
+      || (lease.phase !== 'starting' && lease.phase !== 'active')) {
+      throw new Error('transmitter is busy');
+    }
+  }
+
+  private getMorseTuneConnection() {
+    if (ConfigManager.getInstance().getRadioConfig().cwKeyPort?.trim()) return null;
+    const radio = this.getRadioManager?.();
+    if (!radio?.isConnected()) return null;
+    const connection = radio.getActiveConnection();
+    return connection?.getType() === RadioConnectionType.HAMLIB && connection.supportsCWMessageKeyer?.()
+      && connection.sendCWMessage && connection.stopCWMessage ? connection : null;
+  }
+
+  getTuneMethod(): 'cw-key' | 'cw-morse' {
+    return this.getMorseTuneConnection() ? 'cw-morse' : 'cw-key';
+  }
+
+  async openMorseTune(leaseId: string): Promise<CWMorseTunePort> {
+    const connection = this.getMorseTuneConnection();
+    if (!connection) throw new Error('CW Morse tune unavailable');
+    await this.ensureConfigLoaded();
+    this.assertTuneLease(leaseId);
+    const { wpm } = this.config;
+    return {
+      wpm,
+      send: (text) => {
+        this.assertTuneLease(leaseId);
+        if (this.getMorseTuneConnection() !== connection) throw new Error('CW Morse tune unavailable');
+        return connection.sendCWMessage!(text, wpm);
+      },
+      // Unlike best-effort message cleanup, a failed stop must reach the TX lease.
+      stop: () => connection.stopCWMessage!(),
+    };
+  }
+
+  /** The caller already owns the tune lease. CAT text cannot hold a straight key. */
+  async openTuneKey(leaseId: string): Promise<CWTuneKey> {
+    await this.ensureConfigLoaded();
+    this.assertTuneLease(leaseId);
+    // Use the active profile, never a key port cached from a previous radio.
+    const radio = ConfigManager.getInstance().getRadioConfig();
+    const keyPort = radio.cwKeyPort?.trim();
+    if (!keyPort) throw new Error('CW serial key port is not configured');
+    const backend = this.backends.serial;
+    if (!backend.supportsManualKeying || !backend.keyDown || !backend.keyUp) {
+      throw new Error('CW keyer does not support manual keying');
+    }
+    const reuse = this._started && this.getBackend() === backend;
+    await backend.start({
+      backend: 'serial', keyPort, wpm: this.config.wpm,
+      keyMethod: radio.cwKeyMethod ?? 'dtr', keyActiveLevel: radio.cwKeyActiveLevel ?? 'high',
+    });
+    return {
+      keyDown: () => {
+        this.assertTuneLease(leaseId);
+        return backend.keyDown!();
+      },
+      keyUp: async () => {
+        await backend.keyUp!();
+        if (!reuse) await backend.stop();
+      },
+    };
+  }
 
   async handleKeyAction(clientId: string, label: string, action: 'key-down' | 'key-up'): Promise<void> {
     await this.ensureConfigLoaded();
