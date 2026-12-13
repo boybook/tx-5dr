@@ -11,6 +11,7 @@ interface ScheduledDecodeSession {
   depth: number;
   ft8Decoder?: DecodeRequest['ft8Decoder'];
   decodeStreamId?: string;
+  ft8HashHints?: DecodeRequest['ft8HashHints'];
   cancelled: boolean;
   completed: boolean;
 }
@@ -100,7 +101,7 @@ export class SlotScheduler {
     decodeApContextProvider?: DecodeApContextProvider,
     getDecodeDepth?: () => number,
     now: () => number = () => Date.now(),
-    private readonly getFt8Receiver?: () => Pick<DecodeRequest, 'ft8Decoder' | 'decodeStreamId'>,
+    private readonly getFt8Receiver?: () => Pick<DecodeRequest, 'ft8Decoder' | 'decodeStreamId' | 'ft8HashHints'>,
   ) {
     this.slotClock = slotClock;
     this.decodeQueue = decodeQueue;
@@ -246,6 +247,7 @@ export class SlotScheduler {
         decodeSessionId: slotInfo.id,
         decodeFinalWindow: finalWindow,
         ...(session.ft8Decoder && { ft8Decoder: session.ft8Decoder, decodeStreamId: session.decodeStreamId }),
+        ...(session.ft8Decoder?.backend === 'ft8rs' && { ft8HashHints: session.ft8HashHints }),
         decodeStage: stage,
         slotUtcSeconds: slotInfo.utcSeconds,
         decisionDeadlineMs,

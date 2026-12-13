@@ -14,7 +14,7 @@ Use the repository's pinned Yarn and CI Node version. Run:
 yarn test:station
 ```
 
-This builds server prerequisites and runs isolated FT8 caller, FT8 responder,
+This builds server prerequisites and runs isolated FT8 caller, FT8 responder, ft8rs hash exchanges,
 FT4 caller, silent-peer, the two host-fault regressions below and the RTTY
 cases. Config, data, cache, logs, plugins and plugin data live in a new temporary directory, whose absolute path is printed. Normal
 admin login and WebSocket handshake are exercised. External reporting and sync
@@ -24,7 +24,14 @@ Choose one case or retain artifacts at a chosen location:
 
 ```sh
 yarn test:station --case ft8-caller --artifacts /tmp/station-result
+yarn test:station --case ft8rs-fox
+yarn test:station --case ft8rs-portable
 ```
+
+`ft8rs-fox` uses WSJT-X+ with a combined Fox/Hound invitation. `ft8rs-portable`
+uses Hybrid with a `/13` peer, hashed sender report and hashed recipient RR73.
+Both require the peer to decode the station's R-report in the immediately
+following slot, the final exchange, PTT release and logbook recovery.
 
 RTTY cases (`rtty-caller`, `rtty-responder`, `rtty-noise`, `rtty-disconnect`)
 run on 14.080 MHz in RTTY mode. RTTY is operated by hand, so the runner acts as

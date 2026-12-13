@@ -120,7 +120,7 @@ test('receiver changes take effect on the next slot and only ft8rs collapses N49
   const scheduler = new SlotScheduler(clock as unknown as SlotClock,
     { push: r => { requests.push(r); }, size: () => 0, cancelSession() {} },
     { getBuffer: async () => new ArrayBuffer(32) }, undefined, undefined, undefined, undefined, undefined,
-    () => ({ ft8Decoder: receiver }));
+    () => ({ ft8Decoder: receiver, ft8HashHints: [{ myCall: 'W3CCC', dxCall: receiver.backend === 'ft8rs' ? 'K2BBB/13' : 'N1AAA' }] }));
   scheduler.start();
   for (let i = 0; i < 5; i++) {
     clock.emit('subWindow', { id: 'one', startMs: 15000, utcSeconds: 15 }, i);
@@ -131,6 +131,8 @@ test('receiver changes take effect on the next slot and only ft8rs collapses N49
   scheduler.stop();
   assert.deepStrictEqual(requests.map(r => r.decodeStage), [41, 47, 47, 50, 50, 49]);
   assert.ok(requests.slice(0, 5).every(r => r.ft8Decoder?.backend === 'ft8rs'));
+  assert.ok(requests.slice(0, 5).every(r => r.ft8HashHints?.[0].dxCall === 'K2BBB/13'));
+  assert.equal(requests[5].ft8HashHints, undefined);
   assert.equal(requests[5].ft8Decoder?.backend, 'wsjtx-lib');
 });
 

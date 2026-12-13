@@ -43,6 +43,25 @@ export const standardSimulationScenarios: SimulationScenarioDescriptor[] = [
     },
   },
   { id: 'silence', modes: ['FT8', 'FT4'], initialState: 'silent', states: { silent: {} } },
+  ...['fox', 'portable'].map((kind): SimulationScenarioDescriptor => {
+    const portable = kind === 'portable';
+    const target = portable ? '<{{peerCallsign}}>' : '{{peerCallsign}}';
+    return {
+      id: `calling-${kind}`, modes: ['FT8'], initialState: 'calling',
+      states: {
+        calling: {
+          timeouts: [{ afterReceiveCycles: 1, choices: [{ reply: portable ? 'CQ {{peerCallsign}}' : 'CQ {{peerCallsign}} {{peerGrid}}' }] }],
+          rules: [{ pattern: `${target} (?<operatorCallsign>[A-Z0-9/]+) [A-R]{2}[0-9]{2}`,
+            choices: [{ reply: portable ? '{{operatorCallsign}} <{{peerCallsign}}> +03'
+              : 'N1AAA RR73; {{operatorCallsign}} <{{peerCallsign}}> -12', nextState: 'await-report' }] }],
+        },
+        'await-report': { rules: [{ pattern: `${target} (?<operatorCallsign>[A-Z0-9/]+) R[+-][0-9]{2}`,
+          choices: [{ reply: portable ? '<{{operatorCallsign}}> {{peerCallsign}} RR73'
+            : '{{operatorCallsign}} {{peerCallsign}} RR73', nextState: 'done' }] }] },
+        done: {},
+      },
+    };
+  }),
   // RTTY keyboard QSOs. A message is one complete transmission; patterns tolerate
   // the free text and repetition operators use, but require the essential tokens.
   {

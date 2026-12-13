@@ -1037,6 +1037,24 @@ describe('RadioOperatorManager decode AP context selection', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps full active targets and local calls for hash lookup independently of AP', async () => {
+    const { manager } = createManager({ logBook: { id: 'log-1', name: 'Test Log', provider: {} } });
+    await addBasicOperator(manager, 'op1', 'W3CCC');
+    const idle = await addBasicOperator(manager, 'op2', 'N1AAA');
+    manager.setPluginManager({
+      getOperatorRuntimeStatus: vi.fn((id: string) => id === 'op1' ? {
+        currentSlot: 'TX1', context: { targetCallsign: 'k2bbb/13' },
+        streams: [{ targetCallsign: 'K2BBB/13' }, { targetCallsign: 'K2DDD' }, { targetCallsign: '<...>' }],
+      } : { currentSlot: 'TX6', context: { targetCallsign: 'K2EEE' } }),
+    } as any);
+    manager.start();
+    const expected = [{ myCall: 'W3CCC', dxCall: 'K2BBB/13' }, { myCall: 'W3CCC', dxCall: 'K2DDD' }, { myCall: 'N1AAA' }];
+    expect(manager.getFt8HashHints()).toEqual(expected);
+    expect(manager.getDecodeApContext(createSlotInfo(MODES.FT8.slotMs))).toBeUndefined();
+    idle.stop();
+    expect(manager.getFt8HashHints()).toEqual(expected);
+  });
+
   it('returns a TX3/TX4 AP context only for RX-cycle automated operators', async () => {
     const { manager } = createManager({
       logBook: { id: 'log-1', name: 'Test Log', provider: {} },

@@ -29,6 +29,8 @@ The architecture invariant is maintained in
 | CAT/capability behavior, external protocol errors, native codec or peer audio | `yarn workspace @tx5dr/server test:station-integration` |
 | Station calls CQ and completes a QSO | `yarn test:station --case ft8-caller` |
 | Station automatically answers a remote CQ | `yarn test:station --case ft8-responder` |
+| ft8rs WSJT-X+ replies to a hashed Fox/Hound invitation | `yarn test:station --case ft8rs-fox` |
+| ft8rs Hybrid exchanges reports and RR73 with a portable peer | `yarn test:station --case ft8rs-portable` |
 | FT4 timing and exchange | `yarn test:station --case ft4-caller` |
 | No false completion when the peer stays silent | `yarn test:station --case ft8-silence` |
 | RTTY keyboard QSO, station calls CQ | `yarn test:station --case rtty-caller` |

@@ -4551,6 +4551,8 @@ describe('PluginManager standard-qso late re-decision', () => {
       { message: 'BG7XTV <...> RR73', snr: -8, freq: 1502 },
       { message: 'BG7XTV <...> -01', snr: -10, freq: 1502 },
       { message: 'BG7XTV <...> R-05', snr: -7, freq: 1502 },
+      { message: 'N1AAA RR73; BG7XTV <...> -12', snr: -7, freq: 1502 },
+      { message: '<...> K2BBB/13 RR73', snr: -8, freq: 1502 },
     ]));
 
     const status = pluginManager.getOperatorRuntimeStatus(operator.config.id);

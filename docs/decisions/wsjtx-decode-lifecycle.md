@@ -14,8 +14,16 @@ WSJT-X+ and Hybrid support N41/N47. JTDX and DX emit only at N50. JTDX paths
 use their own sensitivity policy. A nonfinal N49 reuses N47, and the last
 window always requests N50. The first full N50 can run at 14.4 s. Repeated
 stages still finish their scheduled window. Only a matching DX target may use
-operator context. History reuse is best-effort on the same lane with unchanged
-settings and dial frequency. No automatic backend substitution occurs on failure.
+AP grid and frequency context. No automatic backend substitution occurs on failure.
+
+At the first ft8rs window the scheduler also snapshots local calls and active
+targets, including TX1 and parallel streams. These are hash lookup hints, not
+permission to run AP or reply. The 0.1.1 binding accepts one unambiguous pair
+via `myCall`/`dxCall`; never pick an arbitrary operator or replace a DX filter.
+The 0.1.2 binding also accepts the whole `hashCalls` set and retains literal
+calls over skipped transmit slots on the same dial stream (512 calls, five
+minutes). Only adjacent completed slots can reuse DSP/AP state. Unresolved
+or conflicting hashes stay partial and cannot advance automatic QSO decisions.
 
 `WSJTXDecodeWorkQueue` owns both backends. Only wsjtx-lib uses a child pool.
 On a backend change the queue prewarms the legacy pool when needed and retains

@@ -23,7 +23,7 @@ const { values } = parseArgs({ options: {
   help: { type: 'boolean', default: false },
 } });
 if (values.help) {
-  process.stdout.write(`Usage: yarn test:station [--case ft8-caller|ft8-responder|ft4-caller|ft8-silence|ft8-responder-late-decode|ft4-caller-boundary-stall|rtty-caller|rtty-responder|rtty-noise|rtty-disconnect]
+  process.stdout.write(`Usage: yarn test:station [--case ft8-caller|ft8-responder|ft8rs-fox|ft8rs-portable|ft4-caller|ft8-silence|ft8-responder-late-decode|ft4-caller-boundary-stall|rtty-caller|rtty-responder|rtty-noise|rtty-disconnect]
   --strategy NAME --provider NAME --scenario ID --plugins /path/to/built-plugins
   --plugin NAME                 Also load a utility/UI plugin (repeatable)
   --logbook-page PAGE_ID         Verify the strategy's public ContestWorkbench QSO view
@@ -48,6 +48,8 @@ if (values.hardware && (!process.stdin.isTTY || !values.callsign || !values.grid
 const cases = {
   'ft8-caller': { mode: 'FT8', scenario: 'standard', cycle: 0 },
   'ft8-responder': { mode: 'FT8', scenario: 'calling', cycle: 1 },
+  'ft8rs-fox': { mode: 'FT8', scenario: 'calling-fox', cycle: 1, profile: 'wsjtx-plus' },
+  'ft8rs-portable': { mode: 'FT8', scenario: 'calling-portable', cycle: 1, profile: 'hybrid', peer: 'JA1AAA/13' },
   'ft4-caller': { mode: 'FT4', scenario: 'standard', cycle: 0 },
   'ft8-silence': { mode: 'FT8', scenario: 'silence', cycle: 0, negative: true },
   // Host faults at process boundaries. The peer's RR73 decodes after our slot has
@@ -214,6 +216,8 @@ for (const id of selected) {
   const profile = hardwareProfile ?? { id: 'station-dummy', name: 'Station Dummy', radio: { type: 'serial', serial: { path: process.platform === 'win32' ? 'NUL' : '/dev/null', rigModel: 1 }, pttMethod: 'cat', digitalModeRadioMode: 'usb' },
     audio: { inputDeviceName: 'Station PCM device', outputDeviceName: 'Station PCM device', inputSampleRate: 48000, outputSampleRate: 48000, inputBufferSize: 1024, outputBufferSize: 1024 }, audioLockedToRadio: false, createdAt: now, updatedAt: now };
   const callsign = values.callsign ?? 'BG5DRB';
+  const peerCallsign = entry.peer ?? 'JA1AAA';
+  const target = peerCallsign.includes('/') ? `<${peerCallsign}>` : peerCallsign;
   const provider = values.provider ?? 'standard-qso';
   const strategy = values.strategy ?? 'standard-qso';
   const requestedPlugins = new Set([provider, strategy, ...values.plugin]);
@@ -227,7 +231,7 @@ for (const id of selected) {
   }
   const spec = StationTestRunSchema.parse({ version: 1, hardware: Boolean(hardwareProfile), profileId: profile.id, mode: entry.mode,
     dialFrequencyHz: frequency, scenarioProvider: provider, seed: id, transmitCycle: 1 - entry.cycle,
-    peers: [{ id: 'remote-1', callsign: 'JA1AAA', grid: 'PM95', scenarioId: values.scenario ?? entry.scenario,
+    peers: [{ id: 'remote-1', callsign: peerCallsign, grid: 'PM95', scenarioId: values.scenario ?? entry.scenario,
       audioFrequencyHz: isRtty ? 2210 : 1500, ...(entry.snrDb !== undefined ? { channelSnrDb: entry.snrDb } : {}) }], artifactDir: dir });
   const configs = Object.fromEntries(['autocall-idle-frequency', 'wavelog-sync', 'qrz-sync', 'lotw-sync', 'clublog-sync', 'qso-udp-broadcast',
     'scheduled-cq-autocall', 'scheduled-band-switcher'].map(name => [name, { enabled: false, settings: {} }]));
@@ -236,6 +240,7 @@ for (const id of selected) {
   configs[strategy] ??= { enabled: true, settings: {} };
   for (const name of values.plugin) configs[name] ??= { enabled: true, settings: {} };
   const config = { profiles: [profile], activeProfileId: profile.id,
+    ...(entry.profile && { decodeWindowSettings: { decodeDepth: 3, ft8Decoder: { backend: 'ft8rs', profile: entry.profile } } }),
     operators: [{ id: 'station-operator', myCallsign: callsign, myGrid: values.grid ?? 'OL32', frequency: 1500, transmitCycles: [entry.cycle], mode: MODES[isRtty ? 'FT8' : entry.mode] }],
     ...(isRtty
       ? { lastDigitalModeName: 'FT8', lastEngineMode: 'rtty', lastRTTYFrequency: { frequency, band: '20m', description: '14.080 MHz 20m RTTY' } }
@@ -444,6 +449,10 @@ for (const id of selected) {
       }
       await checkPlugins(false);
       await writeSession('verifying');
+      if (entry.profile) {
+        const decoder = (await api('/api/settings/decode-windows')).data.settings.ft8Decoder;
+        if (decoder?.backend !== 'ft8rs' || decoder.profile !== entry.profile) throw new Error('Incorrect FT8 receiver');
+      }
       if (!values.prepare && !isRtty) await api('/api/operators/station-operator/start', {});
       let qsos = [];
       if (isRtty) {
@@ -466,8 +475,8 @@ for (const id of selected) {
           const trace = (await fs.readFile(path.join(dir, 'peer.jsonl'), 'utf8')).split('\n').slice(0, -1).filter(Boolean).map(line => JSON.parse(line));
           if (findUnreplacedInterruptions(trace, { now: Date.now() }).length) throw new Error('Observed station output was interrupted');
           const finalDecoded = trace.some(event => event.kind === 'host-decode' && event.data.messages.some(m =>
-            m.text === `JA1AAA ${callsign} RR73` || m.text === `JA1AAA ${callsign} 73`));
-          if (!records.some(q => q.callsign === 'JA1AAA') || !finalDecoded || pttActive) return false;
+            m.text === `${target} ${callsign} RR73` || m.text === `${target} ${callsign} 73`));
+          if (!records.some(q => q.callsign === peerCallsign) || !finalDecoded || pttActive) return false;
           await checkPlugins(false);
           return records;
         }, MODES[entry.mode].slotMs * 12, 'audio QSO completion and durable logbook');
@@ -475,7 +484,7 @@ for (const id of selected) {
         // the exchange has been quiet for four slots, then require a clean ending:
         // a repeated final or a reply after the peer's 73 only shows up here.
         const slotMs = MODES[entry.mode].slotMs;
-        const exchange = { stationCallsign: callsign, peerCallsign: 'JA1AAA', slotMs };
+        const exchange = { stationCallsign: callsign, peerCallsign, slotMs };
         const readTrace = async () => (await fs.readFile(path.join(dir, 'peer.jsonl'), 'utf8'))
           .split('\n').slice(0, -1).filter(Boolean).map(line => JSON.parse(line));
         const observeUntil = Date.now() + slotMs * 12;
@@ -485,7 +494,16 @@ for (const id of selected) {
           if (findUnreplacedInterruptions(trace, { now: Date.now() }).length) throw new Error('Observed station output was interrupted');
           return Date.now() >= Math.min(observeUntil, lastExchangeSlot(trace, exchange) + slotMs * 4);
         }, slotMs * 13, 'final exchange observation');
-        const violations = findFinalExchangeViolations(await readTrace(), exchange);
+        const trace = await readTrace();
+        if (entry.profile) {
+          const report = entry.peer ? `${callsign} <${peerCallsign}> +03` : `N1AAA RR73; ${callsign} <${peerCallsign}> -12`;
+          const sent = trace.find(e => e.kind === 'reply-encoded' && e.data.text === report);
+          if (!sent || !trace.some(e => e.kind === 'host-decode' && e.data.slot === sent.data.targetSlotStart + slotMs
+            && e.data.messages.some(m => m.text.startsWith(`${target} ${callsign} `) && / R[+-]\d{2}$/.test(m.text)))) {
+            throw new Error('Missing automatic R-report in the slot after the hashed report');
+          }
+        }
+        const violations = findFinalExchangeViolations(trace, exchange);
         if (violations.length) throw new Error(`Final exchange did not end cleanly: ${violations.join('; ')}`);
       }
       await checkPlugins(false);

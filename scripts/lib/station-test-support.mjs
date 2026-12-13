@@ -92,6 +92,7 @@ export function parseMsRange(value, name) {
 }
 
 function exchangeMessages(trace, stationCallsign, peerCallsign) {
+  const plain = text => text.replace(/<([A-Z0-9/]+)>/g, '$1');
   const tail = text => text.split(' ').slice(2).join(' ');
   const kind = text => {
     const value = tail(text);
@@ -106,14 +107,14 @@ function exchangeMessages(trace, stationCallsign, peerCallsign) {
   for (const event of trace) {
     if (event.kind !== 'host-decode') continue;
     for (const message of event.data?.messages ?? []) {
-      if (typeof message.text === 'string' && message.text.startsWith(`${peerCallsign} ${stationCallsign} `)) {
+      if (typeof message.text === 'string' && plain(message.text).startsWith(`${peerCallsign} ${stationCallsign} `)) {
         ours.set(`${event.data.slot}|${message.text}`, { slot: event.data.slot, text: message.text, kind: kind(message.text) });
       }
     }
   }
   const peer = trace.filter(event => event.kind === 'reply-encoded' && typeof event.data?.text === 'string'
-    && event.data.text.startsWith(`${stationCallsign} ${peerCallsign} `))
-    .map(event => ({ slot: event.data.targetSlotStart, text: event.data.text, kind: kind(event.data.text) }));
+    && plain(event.data.text).split('RR73; ').at(-1).startsWith(`${stationCallsign} ${peerCallsign} `))
+    .map(event => ({ slot: event.data.targetSlotStart, text: event.data.text, kind: kind(event.data.text.split('RR73; ').at(-1)) }));
   const bySlot = (a, b) => a.slot - b.slot;
   return { ours: [...ours.values()].sort(bySlot), peer: peer.sort(bySlot) };
 }

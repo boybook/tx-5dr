@@ -20,16 +20,25 @@ function optionsFor(request: DecodeRequest, id: string): SessionOptions {
   if (receiver?.backend !== 'ft8rs' || request.slotUtcSeconds === undefined) {
     throw new Error('ft8rs requires an FT8 receiver and UTC slot');
   }
+  const hints = request.ft8HashHints ?? [];
+  const hashCalls = [...new Set(hints.flatMap(({ myCall, dxCall }) => dxCall ? [myCall, dxCall] : [myCall]))];
   const options = {
+    hashCalls,
     sessionId: id, slotUtcSeconds: request.slotUtcSeconds,
     streamId: request.decodeStreamId,
     decodeDepth: (request.decodeDepth ?? 3) as 1 | 2 | 3,
     stageTimeoutMs: 20_000,
   };
-  if (receiver.profile !== 'dx') return { ...options, profile: receiver.profile };
+  // 0.1.1 understands only a single pair. Never select an arbitrary operator.
+  const active = hints.filter(hint => hint.dxCall);
+  const single = active.length === 1 ? active[0] : hints.length === 1 ? hints[0] : undefined;
+  if (receiver.profile !== 'dx') return { ...options, profile: receiver.profile, ...single };
   const { dxCall } = receiver;
   const ap = request.apContext;
-  if (!ap || ap.dxCall.toUpperCase() !== dxCall) return { ...options, profile: 'dx', dxCall };
+  if (!ap || ap.dxCall.toUpperCase() !== dxCall) {
+    const myCall = single && (!single.dxCall || single.dxCall === dxCall) ? single.myCall : undefined;
+    return { ...options, profile: 'dx', dxCall, myCall: myCall !== dxCall ? myCall : undefined };
+  }
   const myCall = Ft8DxCallSchema.safeParse(ap.myCall).data;
   return {
     ...options, profile: 'dx', dxCall,

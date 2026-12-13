@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Ft8DecoderSchema } from './mode.schema.js';
+import { Ft8DecoderSchema, Ft8DxCallSchema } from './mode.schema.js';
 import { DxccStatusSchema, SubdivisionConfidenceSchema } from './qso.schema.js';
 
 /** Number of non-empty slot packs retained for live FT8/FT4 message history. */
@@ -124,6 +124,8 @@ export type DecodeApContext = z.infer<typeof DecodeApContextSchema>;
 export const DecodeRequestSchema = z.object({
   ft8Decoder: Ft8DecoderSchema.optional(),
   decodeStreamId: z.string().min(1).max(128).optional(),
+  /** Lookup only, independent of AP passes and QSO progress. */
+  ft8HashHints: z.array(z.object({ myCall: Ft8DxCallSchema, dxCall: Ft8DxCallSchema.optional() })).max(64).optional(),
   /** 关联的时隙ID */
   slotId: z.string(),
   /** 解码模式 */

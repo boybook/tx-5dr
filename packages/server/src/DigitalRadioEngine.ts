@@ -1456,7 +1456,10 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       () => {
         const ft8Decoder = ConfigManager.getInstance().getDecodeWindowSettings()?.ft8Decoder;
         const frequency = this.slotPackManager.getFrequencyContext()?.frequency;
-        return { ft8Decoder, decodeStreamId: frequency ? `FT8:${frequency}` : undefined };
+        return {
+          ft8Decoder, decodeStreamId: frequency ? `FT8:${frequency}` : undefined,
+          ft8HashHints: ft8Decoder?.backend === 'ft8rs' ? this._operatorManager.getFt8HashHints() : undefined,
+        };
       },
     );
 
