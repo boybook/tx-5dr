@@ -328,13 +328,7 @@ export class PSKReporterService extends EventEmitter<PSKReporterEvents> {
       this.lastReportTime = Date.now();
 
       // 更新统计
-      await this.configManager.updatePSKReporterStats({
-        lastReportTime: this.lastReportTime,
-        todayReportCount: (config.stats.todayReportCount || 0) + spotsToSend.length,
-        totalReportCount: (config.stats.totalReportCount || 0) + spotsToSend.length,
-        consecutiveFailures: 0,
-        lastError: undefined,
-      });
+      await this.configManager.recordPSKReporterSuccess(spotsToSend.length, this.lastReportTime);
 
       logger.info(`Reported ${spotsToSend.length} spots to ${host}:${port}`);
       this.emit('reportSent', spotsToSend.length);
@@ -632,6 +626,7 @@ export class PSKReporterService extends EventEmitter<PSKReporterEvents> {
       activeCallsign: this.activeCallsign || undefined,
       activeLocator: this.activeLocator || undefined,
       pendingSpots: this.pendingSpots.length,
+      stats: config.stats,
       lastReportTime: this.lastReportTime || undefined,
       nextReportIn: this.calculateNextReportIn(),
       isReporting: this.isReporting,

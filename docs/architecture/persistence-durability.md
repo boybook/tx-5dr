@@ -6,6 +6,7 @@ TX-5DR treats confirmed configuration/auth/logbook writes as durable data. Any A
 
 - **Strong-consistency data**: `config.json`, `auth.json`, `.admin-token`, Electron settings, plugin storage, and QSO logbook transactions. Successful mutations are written through a durable commit path.
 - **Runtime state**: high-frequency values such as selected frequency, volume gain, engine mode, PSKReporter stats, and auth `lastUsedAt` live in `runtime-state.json` with debounce plus forced shutdown flush.
+  PSKReporter counts spots by server-local date at send completion. Config and status reads treat missing or stale `reportDate` as zero daily spots without changing the lifetime count.
 - **Derived data**: server-ready files, startup logs, caches, and log tails may be rebuilt and are not part of strong recovery.
 - **QSO logbooks**: the user-visible `.adi` file is the only current source of truth. There is no normal-operation journal or checkpoint sidecar.
 

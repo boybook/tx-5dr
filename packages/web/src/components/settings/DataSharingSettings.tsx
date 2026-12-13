@@ -277,11 +277,11 @@ export const DataSharingSettings: React.FC<DataSharingSettingsProps> = ({ childr
               <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-default-soft p-2 md:grid-cols-4 dark:bg-default/5">
                 <div className={SETTINGS_METRIC_CLASS}>
                   <p className={SETTINGS_SUBDESC_CLASS}>{t('system.todayCount')}</p>
-                  <p className="mt-1 text-sm font-semibold text-foreground">{pskrConfig.stats?.todayReportCount ?? 0}</p>
+                  <p className="mt-1 text-sm font-semibold text-foreground">{(pskrStatus?.stats?.todayReportCount ?? pskrConfig.stats?.todayReportCount ?? 0).toLocaleString()}</p>
                 </div>
                 <div className={SETTINGS_METRIC_CLASS}>
                   <p className={SETTINGS_SUBDESC_CLASS}>{t('system.totalCount')}</p>
-                  <p className="mt-1 text-sm font-semibold text-foreground">{pskrConfig.stats?.totalReportCount ?? 0}</p>
+                  <p className="mt-1 text-sm font-semibold text-foreground">{(pskrStatus?.stats?.totalReportCount ?? pskrConfig.stats?.totalReportCount ?? 0).toLocaleString()}</p>
                 </div>
                 <div className={SETTINGS_METRIC_CLASS}>
                   <p className={SETTINGS_SUBDESC_CLASS}>{t('system.lastReport')}</p>

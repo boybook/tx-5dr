@@ -5,6 +5,7 @@ import { configPatchSchema } from '../utils/configPatchSchema.js';
  * PSKReporter 统计信息 Schema
  */
 export const PSKReporterStatsSchema = z.object({
+  reportDate: z.iso.date().optional(),
   /** 最后成功上报时间 (Unix毫秒) */
   lastReportTime: z.number().optional(),
   /** 今日上报数量 */
@@ -74,6 +75,7 @@ export const PSKReporterSpotSchema = z.object({
  * PSKReporter 上报状态 Schema
  */
 export const PSKReporterStatusSchema = z.object({
+  stats: PSKReporterStatsSchema.optional(),
   /** 是否已启用 */
   enabled: z.boolean(),
   /** 是否配置有效 */

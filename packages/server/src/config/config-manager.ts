@@ -1740,14 +1740,31 @@ export class ConfigManager {
   /**
    * 获取 PSKReporter 配置
    */
-  getPSKReporterConfig(): PSKReporterConfig {
-    return {
-      ...this.config.pskreporter,
-      stats: {
-        ...this.config.pskreporter.stats,
-        ...(this.getRuntimeValue('pskreporterStats') ?? {}),
-      },
+  getPSKReporterConfig(now = Date.now()): PSKReporterConfig {
+    const date = new Date(now);
+    const reportDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const stats = {
+      ...this.config.pskreporter.stats,
+      ...this.getRuntimeValue('pskreporterStats'),
     };
+    // Undated legacy counters accumulated across days and cannot be recovered.
+    if (stats.reportDate !== reportDate) {
+      stats.reportDate = reportDate;
+      stats.todayReportCount = 0;
+    }
+    return { ...this.config.pskreporter, stats };
+  }
+
+  async recordPSKReporterSuccess(count: number, lastReportTime: number): Promise<void> {
+    const { stats } = this.getPSKReporterConfig(lastReportTime);
+    await this.setRuntimeValue('pskreporterStats', {
+      ...stats,
+      lastReportTime,
+      todayReportCount: stats.todayReportCount + count,
+      totalReportCount: stats.totalReportCount + count,
+      consecutiveFailures: 0,
+      lastError: undefined,
+    });
   }
 
   /**
