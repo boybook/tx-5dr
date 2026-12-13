@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -10,10 +10,15 @@ import {
   InputGroup,
   Label,
   ListBox,
+  Radio,
+  RadioGroup,
   Select,
   Switch,
   TextField,
+  Tooltip,
 } from '@heroui/react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCircleQuestion } from '@fortawesome/free-solid-svg-icons';
 import { api, ApiError } from '@tx5dr/core';
 import type { DecodeWindowSettings, Ft8Decoder } from '@tx5dr/contracts';
 import { DEFAULT_DECODE_WINDOW_SETTINGS, FT4_WINDOW_PRESETS, FT8_WINDOW_PRESETS, FT8RS_PROFILES, Ft8DxCallSchema } from '@tx5dr/contracts';
@@ -47,15 +52,38 @@ function WsjtxSelector({ label }: { label: string }) {
   );
 }
 
-function Ft8rsLabel() {
+function DecoderHelp() {
   const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const helpId = useId();
   return (
-    <span className="inline-flex items-center gap-2 whitespace-nowrap">
-      ft8rs
-      <Chip size="sm" color="warning" variant="soft" title={t('system.ft8rsExperimental')}>
-        <Chip.Label>beta</Chip.Label>
-      </Chip>
-    </span>
+    <>
+      <div className="flex items-center gap-1">
+        <span className={SETTINGS_SUBTITLE_CLASS}>{t('system.ft8Profile')}</span>
+        <Tooltip delay={250} isDisabled={expanded}>
+          <Tooltip.Trigger<'button'>
+            render={props => <button {...props} type="button" />}
+            aria-label={t('system.ft8EngineHelp')} aria-expanded={expanded} aria-controls={helpId}
+            className="inline-flex size-7 cursor-help items-center justify-center rounded-full text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={() => setExpanded(open => !open)} onKeyDown={event => {
+              if (event.key === 'Escape' && expanded) {
+                event.stopPropagation();
+                setExpanded(false);
+              }
+            }}>
+            <FontAwesomeIcon icon={faCircleQuestion} />
+          </Tooltip.Trigger>
+          <Tooltip.Content placement="top">
+            <div className="max-w-[min(20rem,80vw)] text-xs leading-5">{t('system.ft8rsIntro')}</div>
+          </Tooltip.Content>
+        </Tooltip>
+      </div>
+      <div id={helpId} hidden={!expanded} className="mb-2 text-xs leading-5 text-muted">
+        {t('system.ft8rsIntro')}{' '}
+        <a href={FT8RS_URL} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2"
+          onClick={event => { event.preventDefault(); openExternal(FT8RS_URL); }}>ft8rs · GitHub</a>
+      </div>
+    </>
   );
 }
 
@@ -78,11 +106,18 @@ function normalizeMaxSameTransmissionCount(value: unknown): number {
 
 // ===== Decode windows =====
 
+const decodeModes = ['wsjtx-lib', ...FT8RS_PROFILES] as const;
+type DecodeMode = typeof decodeModes[number];
 const profileNames = { wsjtx: 'WSJT-X', 'wsjtx-plus': 'WSJT-X+', jtdx: 'JTDX', hybrid: 'Hybrid', dx: 'DX' };
 
+function decoderFor(mode: DecodeMode, dxCall: string): Ft8Decoder {
+  if (mode === 'wsjtx-lib') return { backend: 'wsjtx-lib' };
+  if (mode === 'dx') return { backend: 'ft8rs', profile: mode, dxCall };
+  return { backend: 'ft8rs', profile: mode };
+}
+
 interface DecodeWindowState {
-  backend: Ft8Decoder['backend'];
-  profile: typeof FT8RS_PROFILES[number];
+  mode: DecodeMode;
   dxCall: string;
   decodeDepth: number;
   ft8Preset: string;
@@ -94,7 +129,7 @@ interface DecodeWindowState {
 const MAX_CUSTOM_WINDOWS = 8;
 
 const DEFAULT_DECODE_WINDOW_STATE: DecodeWindowState = {
-  backend: 'wsjtx-lib', profile: 'wsjtx-plus', dxCall: '',
+  mode: 'wsjtx-lib', dxCall: '',
   decodeDepth: DEFAULT_DECODE_WINDOW_SETTINGS.decodeDepth ?? 3,
   ft8Preset: DEFAULT_DECODE_WINDOW_SETTINGS.ft8?.preset ?? 'balanced',
   ft8CustomWindows: [...FT8_WINDOW_PRESETS[DEFAULT_DECODE_WINDOW_SETTINGS.ft8?.preset ?? 'balanced']],
@@ -109,8 +144,7 @@ function buildDecodeWindowState(settings?: DecodeWindowSettings): DecodeWindowSt
   const ft4Preset = resolvedSettings.ft4?.preset ?? DEFAULT_DECODE_WINDOW_STATE.ft4Preset;
 
   return {
-    backend: decoder?.backend ?? 'wsjtx-lib',
-    profile: decoder?.backend === 'ft8rs' ? decoder.profile : 'wsjtx-plus',
+    mode: decoder?.backend === 'ft8rs' ? decoder.profile : 'wsjtx-lib',
     dxCall: decoder?.backend === 'ft8rs' && decoder.profile === 'dx' ? decoder.dxCall : '',
     decodeDepth: resolvedSettings.decodeDepth ?? DEFAULT_DECODE_WINDOW_STATE.decodeDepth,
     ft8Preset,
@@ -122,8 +156,8 @@ function buildDecodeWindowState(settings?: DecodeWindowSettings): DecodeWindowSt
 
 function decodeWindowStatesEqual(left: DecodeWindowState, right: DecodeWindowState): boolean {
   return left.ft8Preset === right.ft8Preset
-    && left.backend === right.backend
-    && (left.backend !== 'ft8rs' || (left.profile === right.profile && (left.profile !== 'dx' || left.dxCall === right.dxCall)))
+    && left.mode === right.mode
+    && (left.mode !== 'dx' || left.dxCall === right.dxCall)
     && left.decodeDepth === right.decodeDepth
     && left.ft4Preset === right.ft4Preset
     && JSON.stringify(left.ft8CustomWindows) === JSON.stringify(right.ft8CustomWindows)
@@ -409,8 +443,8 @@ export const DecodeSettings: React.FC = () => {
   });
 
   // ===== Draft: decode windows and depth =====
-  const { backend, profile, dxCall } = decodeWindowState;
-  const invalidTarget = backend === 'ft8rs' && profile === 'dx' && !Ft8DxCallSchema.safeParse(dxCall).success;
+  const { mode, dxCall } = decodeWindowState;
+  const invalidTarget = mode === 'dx' && !Ft8DxCallSchema.safeParse(dxCall).success;
   useSettingsDraft({
     isDirty: !decodeWindowStatesEqual(decodeWindowState, originalDecodeWindowState),
     validate: () => invalidTarget ? t('system.dxCallInvalid') : null,
@@ -418,7 +452,7 @@ export const DecodeSettings: React.FC = () => {
       setIsSavingDecodeWindows(true);
       try {
         await api.updateDecodeWindowSettings({
-          ft8Decoder: backend === 'wsjtx-lib' ? { backend } : { backend, profile, ...(profile === 'dx' && { dxCall }) },
+          ft8Decoder: decoderFor(mode, dxCall),
           decodeDepth: decodeWindowState.decodeDepth,
           ft8: {
             preset: decodeWindowState.ft8Preset,
@@ -451,69 +485,39 @@ export const DecodeSettings: React.FC = () => {
         </Alert>
       )}
 
-      <Alert status="accent" className="text-xs">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title><Ft8rsLabel /></Alert.Title>
-          <Alert.Description>
-            {t('system.ft8rsIntro')}{' '}
-            <a href={FT8RS_URL} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2"
-              onClick={event => { event.preventDefault(); openExternal(FT8RS_URL); }}>GitHub</a>
-          </Alert.Description>
-        </Alert.Content>
-      </Alert>
-
       <SettingsSection title="FT8">
-        <SettingsRow
-          label={t('system.ft8Decoder')}
-          description={t('system.ft8DecoderHint')}
-          control={(
-            <Select aria-label={t('system.ft8Decoder')} value={backend} className="w-40" isDisabled={isSavingDecodeWindows}
-              onChange={key => {
-                if (key === 'wsjtx-lib' || key === 'ft8rs') setDecodeWindowState(prev => ({ ...prev, backend: key }));
-              }}>
-              <Select.Trigger>
-                <Select.Value>{() => backend === 'ft8rs' ? <Ft8rsLabel /> : 'wsjtx-lib'}</Select.Value>
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="wsjtx-lib" textValue="wsjtx-lib">wsjtx-lib<ListBox.ItemIndicator /></ListBox.Item>
-                  <ListBox.Item id="ft8rs" textValue="ft8rs beta"><Ft8rsLabel /><ListBox.ItemIndicator /></ListBox.Item>
-                </ListBox>
-              </Select.Popover>
-            </Select>
-          )}
-        />
-        {backend === 'ft8rs' && (
-          <SettingsRow
-            label={t('system.ft8Profile')}
-            description={t(`system.ft8Profiles.${profile}`)}
-            control={(
-              <Select aria-label={t('system.ft8Profile')} value={profile} className="w-40" isDisabled={isSavingDecodeWindows}
-                onChange={key => {
-                  const selected = FT8RS_PROFILES.find(id => id === key);
-                  if (selected) setDecodeWindowState(prev => ({ ...prev, profile: selected }));
-                }}>
-                <Select.Trigger><Select.Value>{() => profileNames[profile]}</Select.Value><Select.Indicator /></Select.Trigger>
-                <Select.Popover placement="bottom end" className="w-80 max-w-[calc(100vw-2rem)]">
-                  <ListBox>
-                    {FT8RS_PROFILES.map(id => (
-                      <ListBox.Item key={id} id={id} textValue={profileNames[id]}>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <Label className="text-sm font-medium">{profileNames[id]}</Label>
-                          <Description className="block whitespace-normal text-xs leading-5 text-muted">{t(`system.ft8Profiles.${id}`)}</Description>
-                        </div>
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    ))}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
-            )}
-          />
-        )}
-        {backend === 'ft8rs' && profile === 'dx' && (
+        <SettingsBlock>
+          <DecoderHelp />
+          <RadioGroup aria-label={t('system.ft8Profile')} value={mode} isDisabled={isSavingDecodeWindows}
+            className="mt-2 grid gap-2 sm:grid-cols-2"
+            onChange={value => {
+              const selected = decodeModes.find(id => id === value);
+              if (selected) setDecodeWindowState(prev => ({ ...prev, mode: selected }));
+            }}>
+            {decodeModes.map(id => (
+              <Radio key={id} value={id}
+                className="m-0 flex max-w-none cursor-pointer flex-row items-start gap-2.5 rounded-lg border border-separator px-3 py-2.5 transition-colors hover:bg-default-soft data-[selected=true]:border-accent data-[selected=true]:bg-accent-soft/40">
+                <Radio.Control className="mt-0.5 shrink-0"><Radio.Indicator /></Radio.Control>
+                <Radio.Content className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                  <Label className="flex cursor-pointer flex-wrap items-center gap-1.5 text-sm font-medium">
+                    {id === 'wsjtx-lib' ? 'WSJT-X' : profileNames[id]}
+                    <Chip size="sm" color={id === 'wsjtx-lib' ? 'default' : 'success'} variant="soft">
+                      <Chip.Label>{id === 'wsjtx-lib' ? t('system.ft8Original') : t('system.ft8LowMemory')}</Chip.Label>
+                    </Chip>
+                    {id !== 'wsjtx-lib' && (
+                      <Chip size="sm" color="warning" variant="soft" title={t('system.ft8rsExperimental')}>
+                        <Chip.Label>beta</Chip.Label>
+                      </Chip>
+                    )}
+                  </Label>
+                  <Description className="text-xs leading-5">{t(`system.ft8Profiles.${id}`)}</Description>
+                </Radio.Content>
+              </Radio>
+            ))}
+          </RadioGroup>
+          <p className="mt-2 text-xs text-muted">{t('system.ft8DecoderHint')}</p>
+        </SettingsBlock>
+        {mode === 'dx' && (
           <SettingsRow label={t('system.dxCall')} control={(
             <TextField className="w-40" aria-label={t('system.dxCall')} isDisabled={isSavingDecodeWindows}
               value={dxCall} isInvalid={invalidTarget} isRequired
