@@ -1,5 +1,6 @@
 import { EventEmitter } from 'eventemitter3';
-import type { TxFaultSignal, TxFaultStatus } from '@tx5dr/contracts';
+import { AudioSidecarStatus, type TxFaultSignal, type TxFaultStatus } from '@tx5dr/contracts';
+import type { RtAudioRuntimeIssue } from '../audio/AudioStreamManager.js';
 import type { PhysicalTxSnapshot } from './TransmissionIntent.js';
 import { RadioError, RadioErrorCode, RadioErrorSeverity } from '../utils/errors/RadioError.js';
 import { createLogger } from '../utils/logger.js';
@@ -23,6 +24,7 @@ export interface TxFaultMonitorDeps {
   coordinator: TxFaultCoordinator;
   /** Stops transmit automation and discards any saved intent to resume it. */
   stopTransmitAutomation: () => void;
+  canReleaseAudioHold: (deviceName: string, failedGeneration: number) => boolean;
   now?: () => number;
 }
 
@@ -35,12 +37,13 @@ interface TxFaultMonitorEvents {
  * physical transmit window: a CAT connection or the TX audio device lost while
  * keyed (or just after) usually means RF is getting back into the station's
  * USB wiring, and transmitting again repeats the fault. A detected fault holds
- * every transmit path and stops automation until an operator acknowledges it;
+ * every transmit path and stops automation. Only isolated audio loss can self-clear;
  * receiving and reconnecting continue.
  */
 export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
   private readonly now: () => number;
   private active = false;
+  private failedOutputGeneration: number | null = null;
   private detectedAt: number | null = null;
   private signals: TxFaultSignal[] = [];
   private audioDeviceName: string | null = null;
@@ -74,15 +77,34 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
 
   /** The radio CAT connection was lost without the operator asking for it. */
   reportRadioConnectionLost(): void {
-    if (!this.isWithinTransmitWindow()) return;
+    if (!this.active && !this.isWithinTransmitWindow()) return;
     this.addSignal('radio-connection-lost');
   }
 
   /** An audio device needs a restart (device loss or driver failure). */
-  reportAudioDeviceLost(issue: { direction: 'input' | 'output'; deviceName: string | null }): void {
+  reportAudioDeviceLost(issue: Pick<RtAudioRuntimeIssue, 'direction' | 'deviceName' | 'streamGeneration'>): void {
     if (issue.direction !== 'output' || !this.isWithinTransmitWindow()) return;
+    if (!this.active) {
+      this.failedOutputGeneration = issue.streamGeneration;
+    } else if (this.failedOutputGeneration !== null) {
+      this.failedOutputGeneration = issue.deviceName === this.audioDeviceName ? issue.streamGeneration : null;
+    }
     if (issue.deviceName) this.audioDeviceName = issue.deviceName;
     this.addSignal('audio-output-lost');
+  }
+
+  reportAudioStatus(status: AudioSidecarStatus): void {
+    // A new engine/profile must never inherit the previous session's recovery.
+    if (status === AudioSidecarStatus.IDLE || status === AudioSidecarStatus.DISABLED) this.failedOutputGeneration = null;
+    if (status === AudioSidecarStatus.CONNECTED) this.tryClearAudioFault();
+  }
+
+  private tryClearAudioFault(): void {
+    if (this.failedOutputGeneration === null || !this.audioDeviceName) return;
+    if (this.signals.length !== 1 || this.signals[0] !== 'audio-output-lost') return;
+    if (this.deps.coordinator.getSnapshot().phase !== 'idle') return;
+    if (!this.deps.canReleaseAudioHold(this.audioDeviceName, this.failedOutputGeneration)) return;
+    this.releaseHold('audio-recovered');
   }
 
   /**
@@ -99,20 +121,26 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
         severity: RadioErrorSeverity.WARNING,
       });
     }
+    this.releaseHold('acknowledged');
+    return true;
+  }
+
+  private releaseHold(reason: 'acknowledged' | 'audio-recovered'): void {
     this.active = false;
+    this.failedOutputGeneration = null;
     this.detectedAt = null;
     this.signals = [];
     this.audioDeviceName = null;
     this.deps.coordinator.setTransmitHold(null);
-    logger.info('Transmit fault acknowledged; transmit hold released');
+    logger.info('Transmit hold released', { reason });
     this.emit('changed', this.getStatus());
-    return true;
   }
 
   private onPhaseChanged(snapshot: PhysicalTxSnapshot): void {
     if (snapshot.phase === 'idle') {
       if (this.keyed) this.lastUnkeyedAt = this.now();
       this.keyed = false;
+      this.tryClearAudioFault();
       return;
     }
     this.keyed = true;
@@ -133,7 +161,7 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
       this.faultHistory = [...this.faultHistory.filter(at => now - at <= TX_FAULT_RECENT_WINDOW_MS), now];
       this.deps.coordinator.setTransmitHold(TRANSMIT_HOLD_REASON);
       this.deps.stopTransmitAutomation();
-      logger.warn('Transmit fault detected; transmit held until acknowledged', {
+      logger.warn('Transmit fault detected; transmit held', {
         signal,
         recentOccurrences: this.faultHistory.length,
       });

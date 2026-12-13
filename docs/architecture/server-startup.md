@@ -46,7 +46,9 @@ RECONNECTING）立即停止 PTT，并发出一次 `radioDisconnectedDuringTransm
 在 `PhysicalTxCoordinator` 上设置发射保持（所有来源的新租约被拒绝），并停止全部操作员、
 放弃自动恢复意图。故障上报先于 `RadioBridge` 保存恢复意图，因此重连后不会自动恢复发射；
 期间启动操作员会被明确拒绝。故障状态（`TxFaultStatus`：信号、发生时间、30 分钟内次数、
-丢失的音频设备）经 `txFaultChanged` 广播，并在初始状态中下发给后连入的客户端。故障只能由
+丢失的音频设备）经 `txFaultChanged` 广播，并在初始状态中下发给后连入的客户端。仅发射音频丢失时，
+同一运行周期内原设备的新输出流就绪、电台在线且物理发射回到 `idle` 后自动解除保持，不重启操作员。若同时发生
+电台断连或曾进入 `unknown`，即使随后恢复也必须人工确认。手动解除由
 操作员经 `POST /api/radio/tx-fault/acknowledge` 解除；PTT-off 仍未确认时拒绝解除，需先走
 上面的 PTT 确认流程。接收与重连不受影响。前端在 RadioControl 中常驻展示故障面板，文案由前端
 本地化。

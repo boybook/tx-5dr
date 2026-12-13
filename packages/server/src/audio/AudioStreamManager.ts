@@ -2363,6 +2363,11 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     return true;
   }
 
+  public hasRecoveredOutput(deviceName: string, failedGeneration: number): boolean {
+    return this.activeOutputDeviceName === deviceName && this.outputStreamGeneration > failedGeneration
+      && this.getAudioPlaybackReadiness('digital').ready;
+  }
+
   public getAudioPlaybackReadiness(_kind: PlaybackKind): AudioPlaybackReadiness {
     if (!this.isOutputting) {
       return { ready: false, waitedForDrain: false, reason: 'audio output is not running' };

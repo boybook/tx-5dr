@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'eventemitter3';
+import { AudioSidecarStatus } from '@tx5dr/contracts';
 import { TxFaultMonitor, TX_FAULT_POST_TX_WINDOW_MS, TX_FAULT_RECENT_WINDOW_MS } from '../TxFaultMonitor.js';
 import type { PhysicalTxSnapshot } from '../TransmissionIntent.js';
 
@@ -13,7 +14,12 @@ function createHarness() {
     setTransmitHold: vi.fn(),
   });
   const stopTransmitAutomation = vi.fn();
-  const monitor = new TxFaultMonitor({ coordinator: coordinator as any, stopTransmitAutomation, now: () => now });
+  const canReleaseAudioHold = vi.fn(() => false);
+  const monitor = new TxFaultMonitor({ coordinator, stopTransmitAutomation, canReleaseAudioHold, now: () => now });
+  const reconnect = () => {
+    canReleaseAudioHold.mockReturnValue(true);
+    monitor.reportAudioStatus(AudioSidecarStatus.CONNECTED);
+  };
   const changes: unknown[] = [];
   monitor.on('changed', (status) => changes.push(status));
   const setPhase = (phase: PhysicalTxSnapshot['phase']) => {
@@ -21,13 +27,69 @@ function createHarness() {
     coordinator.emit('phaseChanged', snapshot);
   };
   return {
-    monitor, coordinator, stopTransmitAutomation, changes, setPhase,
+    monitor, coordinator, stopTransmitAutomation, changes, setPhase, canReleaseAudioHold, reconnect,
     advance: (ms: number) => { now += ms; },
     now: () => now,
   };
 }
 
 describe('TxFaultMonitor', () => {
+  const output = { direction: 'output', deviceName: 'USB', streamGeneration: 1 } as const;
+
+  it.each(['audio', 'ptt'])('clears isolated output loss when %s recovers first', first => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.monitor.reportAudioDeviceLost(output);
+    if (first === 'audio') h.reconnect();
+    else h.setPhase('idle');
+    expect(h.monitor.getStatus().active).toBe(true);
+    if (first === 'audio') h.setPhase('idle');
+    else h.reconnect();
+    expect(h.canReleaseAudioHold).toHaveBeenCalledWith('USB', 1);
+    expect(h.coordinator.setTransmitHold).toHaveBeenLastCalledWith(null);
+    expect(h.changes.at(-1)).toMatchObject({ active: false, recentOccurrences: 1, signals: [] });
+  });
+
+  it.each(['radio', 'unknown', 'unready', 'engine-stop'])('keeps the hold on %s', reason => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.monitor.reportAudioDeviceLost(output);
+    h.reconnect();
+    if (reason === 'radio') h.monitor.reportRadioConnectionLost();
+    if (reason === 'unknown') h.setPhase('unknown');
+    if (reason === 'unready') h.canReleaseAudioHold.mockReturnValue(false);
+    if (reason === 'engine-stop') {
+      h.monitor.reportAudioStatus(AudioSidecarStatus.IDLE);
+      h.reconnect();
+    }
+    h.setPhase('idle');
+    expect(h.monitor.getStatus().active).toBe(true);
+    expect(h.coordinator.setTransmitHold).not.toHaveBeenCalledWith(null);
+  });
+
+  it('checks the latest failed stream when output drops again before PTT release', () => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.monitor.reportAudioDeviceLost(output);
+    h.reconnect();
+    h.monitor.reportAudioDeviceLost({ ...output, streamGeneration: 3 });
+    h.canReleaseAudioHold.mockReturnValue(false);
+    h.setPhase('idle');
+    expect(h.canReleaseAudioHold).toHaveBeenLastCalledWith('USB', 3);
+    expect(h.monitor.getStatus().active).toBe(true);
+  });
+
+  it('keeps a pending audio hold if CAT drops after the post-TX window', () => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.setPhase('idle');
+    h.monitor.reportAudioDeviceLost(output);
+    h.advance(TX_FAULT_POST_TX_WINDOW_MS + 1);
+    h.monitor.reportRadioConnectionLost();
+    h.reconnect();
+    expect(h.monitor.getStatus().signals).toEqual(['audio-output-lost', 'radio-connection-lost']);
+  });
+
   it('holds transmit and stops automation when the radio link drops while keyed', () => {
     const h = createHarness();
     h.setPhase('active');
@@ -64,7 +126,7 @@ describe('TxFaultMonitor', () => {
   it('ignores link losses with no transmission involved', () => {
     const h = createHarness();
     h.monitor.reportRadioConnectionLost();
-    h.monitor.reportAudioDeviceLost({ direction: 'output', deviceName: 'USB Audio CODEC' });
+    h.monitor.reportAudioDeviceLost(output);
     expect(h.monitor.getStatus().active).toBe(false);
     expect(h.coordinator.setTransmitHold).not.toHaveBeenCalled();
   });
@@ -72,10 +134,10 @@ describe('TxFaultMonitor', () => {
   it('records the TX audio device and accumulates signals in order without duplicates', () => {
     const h = createHarness();
     h.setPhase('active');
-    h.monitor.reportAudioDeviceLost({ direction: 'input', deviceName: 'USB Audio CODEC' });
+    h.monitor.reportAudioDeviceLost({ ...output, direction: 'input' });
     expect(h.monitor.getStatus().active).toBe(false);
 
-    h.monitor.reportAudioDeviceLost({ direction: 'output', deviceName: 'USB Audio CODEC' });
+    h.monitor.reportAudioDeviceLost({ ...output, deviceName: 'USB Audio CODEC' });
     h.monitor.reportRadioConnectionLost();
     h.monitor.reportRadioConnectionLost();
     h.setPhase('unknown');

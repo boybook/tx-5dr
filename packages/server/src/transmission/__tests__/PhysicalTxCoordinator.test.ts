@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PhysicalTxCoordinator } from '../PhysicalTxCoordinator.js';
+import { TxFaultMonitor } from '../TxFaultMonitor.js';
+import { AudioSidecarStatus } from '@tx5dr/contracts';
 import {
   AudioRuntimeIssueError,
   type AudioPlaybackReadiness,
@@ -313,6 +315,24 @@ describe('PhysicalTxCoordinator', () => {
     harness.coordinator.setTransmitHold(null);
     await expect(harness.coordinator.acquireLease({ source: 'voice', reason: 'released' }))
       .resolves.toEqual(expect.any(String));
+  });
+
+  it('keeps the audio fault held across a failed PTT stop and a later successful retry', async () => {
+    const stop = deferred<void>();
+    const { coordinator } = createHarness({ pttStopSequence: [stop.promise, Promise.resolve()] });
+    const monitor = new TxFaultMonitor({ coordinator, stopTransmitAutomation: vi.fn(), canReleaseAudioHold: () => true });
+    const lease = await coordinator.acquireLease({ source: 'digital', reason: 'FT8 frame' });
+    monitor.reportAudioDeviceLost(severeOutputFailure().audioIssue);
+    const releasing = coordinator.releaseLease(lease, 'output lost');
+    monitor.reportAudioStatus(AudioSidecarStatus.CONNECTED);
+    expect(coordinator.getTransmitHoldReason()).not.toBeNull();
+    stop.reject(new Error('PTT stop failed'));
+    await releasing;
+    expect(coordinator.getSnapshot().phase).toBe('unknown');
+    await coordinator.retryUnknownStop('retry');
+    expect(coordinator.getSnapshot().phase).toBe('idle');
+    expect(coordinator.getTransmitHoldReason()).not.toBeNull();
+    expect(monitor.getStatus().signals).toContain('ptt-release-unconfirmed');
   });
 
   it('clears an unknown release only on explicit operator acknowledgement', async () => {

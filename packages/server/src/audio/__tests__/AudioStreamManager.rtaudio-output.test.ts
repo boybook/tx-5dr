@@ -1005,6 +1005,15 @@ describe('AudioStreamManager RtAudio output diagnostics', () => {
       framesConsumed: 0,
     });
     expect(issue?.elapsedSinceOpenMs).not.toBeNull();
+    const name = issue!.deviceName!;
+    const generation = issue!.streamGeneration;
+    expect(manager.hasRecoveredOutput(name, generation)).toBe(false);
+    await manager.stopOutput();
+    expect(manager.hasRecoveredOutput(name, generation)).toBe(false);
+    await manager.startOutput();
+    expect(manager.hasRecoveredOutput(name, generation)).toBe(true);
+    expect(manager.hasRecoveredOutput('Other device', generation)).toBe(false);
+    expect(manager.hasRecoveredOutput(name, manager.getAudioPlaybackReadiness('digital').streamGeneration!)).toBe(false);
   });
 
   it('keeps close-stream and Android underrun warnings out of runtime-loss classification', () => {

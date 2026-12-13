@@ -376,10 +376,15 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     });
     this.txFaultMonitor = new TxFaultMonitor({
       coordinator: this.physicalTxCoordinator,
+      canReleaseAudioHold: (name, generation) => this.radioManager.isConnected() && !this.physicalPttActive
+        && this.audioSidecar.isConnected() && this.audioStreamManager.hasRecoveredOutput(name, generation),
       stopTransmitAutomation: () => this._operatorManager.stopAllOperators(),
       now: () => this.clockSource.now(),
     });
     this.txFaultMonitor.on('changed', (status) => this.emit('txFaultChanged', status));
+    this.on('audioSidecarStatusChanged', (status) => {
+      this.txFaultMonitor.reportAudioStatus(status.status);
+    });
     this.frequencyManager = new FrequencyManager(ConfigManager.getInstance().getCustomFrequencyPresets());
     this.resourceManager = new ResourceManager();
     this._callsignTracker = new CallsignContextTracker();
