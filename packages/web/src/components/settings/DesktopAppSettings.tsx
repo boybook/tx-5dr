@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ListBox, Select } from '@heroui/react';
 import { createLogger } from '../../utils/logger';
+import { isMacOS } from '../../utils/config';
 import { hasDesktopCapability } from '../../utils/desktopBridge';
 import { openStationManager } from '../../utils/desktopStations';
 import { SettingsRow, SettingsSection } from './SettingsLayout';
@@ -16,10 +17,29 @@ const logger = createLogger('DesktopAppSettings');
  */
 export const DesktopAppSettings: React.FC = () => {
   const isElectron = isElectronRuntime();
-  return isElectron ? <DesktopAppSection /> : null;
+  const showCloseBehavior = isElectron && !isMacOS();
+  const showStations = isElectron && hasDesktopCapability('stations');
+  const { t } = useTranslation();
+  if (!showCloseBehavior && !showStations) return null;
+  return (
+    <SettingsSection title={t('system.desktopAppTitle')}>
+      {showCloseBehavior && <CloseBehaviorRow />}
+      {showStations && (
+        <SettingsRow
+          label={t('system.desktopStations')}
+          description={t('system.desktopStationsDesc')}
+          control={(
+            <Button size="sm" variant="outline" onPress={() => { void openStationManager(); }}>
+              {t('system.desktopStationsOpen')}
+            </Button>
+          )}
+        />
+      )}
+    </SettingsSection>
+  );
 };
 
-const DesktopAppSection: React.FC = () => {
+const CloseBehaviorRow: React.FC = () => {
   const { t } = useTranslation();
   const [closeBehavior, setCloseBehavior] = useState('ask');
   const [originalCloseBehavior, setOriginalCloseBehavior] = useState('ask');
@@ -57,7 +77,6 @@ const DesktopAppSection: React.FC = () => {
   });
 
   return (
-    <SettingsSection title={t('system.desktopAppTitle')}>
       <SettingsRow
         label={t('system.closeBehavior')}
         description={t('system.closeBehaviorDesc')}
@@ -86,17 +105,5 @@ const DesktopAppSection: React.FC = () => {
           </Select>
         )}
       />
-      {hasDesktopCapability('stations') && (
-        <SettingsRow
-          label={t('system.desktopStations')}
-          description={t('system.desktopStationsDesc')}
-          control={(
-            <Button size="sm" variant="outline" onPress={() => { void openStationManager(); }}>
-              {t('system.desktopStationsOpen')}
-            </Button>
-          )}
-        />
-      )}
-    </SettingsSection>
   );
 };

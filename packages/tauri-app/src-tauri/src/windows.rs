@@ -687,7 +687,8 @@ fn attach_station_window_events(
                 state.note_station_focused(&label);
             }
         }
-        WindowEvent::CloseRequested { api, .. } => {
+        // macOS closes even the last window normally; ExitRequested keeps the app alive.
+        WindowEvent::CloseRequested { api, .. } if !cfg!(target_os = "macos") => {
             let Some(state) = app_clone.try_state::<AppState>() else {
                 return;
             };

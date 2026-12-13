@@ -1,5 +1,10 @@
 # Desktop startup readiness
 
+On macOS, closing the last station window destroys the window without consulting
+`closeBehavior`. The shell keeps the supervisor running until explicit quit and
+handles Dock reopen when no windows are visible. Only Windows and Linux offer
+the last-window close preference.
+
 The desktop application splits into a thin Tauri v2 native shell (`packages/tauri-app`)
 and a pure-Node desktop supervisor (`packages/desktop-supervisor`) connected over a
 loopback HTTP+SSE Control RPC secured with a per-launch random Bearer token and a
