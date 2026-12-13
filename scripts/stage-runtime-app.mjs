@@ -636,6 +636,31 @@ async function bundleHostContractWorkspaces(appRoot, externalNpmNames, commonBui
   console.log(`Bundled ${builtinEntries.length} builtin plugins: ${builtinEntries.join(', ')}.`);
 }
 
+// Some Node 22 builds retain nested links even with cpSync({ dereference: true }).
+// Resolve each entry explicitly so native SONAME aliases survive relocation.
+export function copyRuntimeTree(src, dst, parents = new Set()) {
+  const real = fs.realpathSync(src);
+  if (!fs.statSync(real).isDirectory()) {
+    fs.copyFileSync(real, dst);
+    return;
+  }
+  if (parents.has(real)) throw new Error(`Circular runtime dependency link: ${src}`);
+  parents.add(real);
+  fs.mkdirSync(dst, { recursive: true });
+  for (const name of fs.readdirSync(real)) {
+    copyRuntimeTree(path.join(real, name), path.join(dst, name), parents);
+  }
+  parents.delete(real);
+}
+
+export function assertNoRuntimeLinks(root) {
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const file = path.join(root, entry.name);
+    if (entry.isSymbolicLink()) throw new Error(`Unexpected runtime symlink: ${file}`);
+    if (entry.isDirectory()) assertNoRuntimeLinks(file);
+  }
+}
+
 function copyAllowlistedNodeModules(appRoot, externalsInfo, platform, arch, layout) {
   console.log(
     `Staging allowlisted external node_modules (${externalsInfo.externalNpmNames.length} packages; `
@@ -652,7 +677,7 @@ function copyAllowlistedNodeModules(appRoot, externalsInfo, platform, arch, layo
     if (!fs.existsSync(srcPkg)) continue;
     const dstPkg = path.join(dstNm, ...pkgName.split('/'));
     fs.mkdirSync(path.dirname(dstPkg), { recursive: true });
-    fs.cpSync(srcPkg, dstPkg, { recursive: true, dereference: true });
+    copyRuntimeTree(srcPkg, dstPkg);
   }
 
   // Also ensure any allowlisted package that existed ONLY inside a workspace's
@@ -663,7 +688,7 @@ function copyAllowlistedNodeModules(appRoot, externalsInfo, platform, arch, layo
     const dstPkg = path.join(dstNm, ...node.name.split('/'));
     if (!fs.existsSync(dstPkg)) {
       fs.mkdirSync(path.dirname(dstPkg), { recursive: true });
-      fs.cpSync(realDir, dstPkg, { recursive: true, dereference: true });
+      copyRuntimeTree(realDir, dstPkg);
     }
   }
 
@@ -884,6 +909,7 @@ export async function stageRuntimeApp({ artifact, appRoot, platform = process.pl
   copyWebBundle(appRoot, layout);
   copyRuntimeResources(appRoot, layout);
   copyAllowlistedNodeModules(appRoot, externalsInfo, platform, arch, layout);
+  assertNoRuntimeLinks(appRoot);
   const manifest = writeBundleManifest(appRoot, { artifact, layout, platform, arch, externalsInfo });
 
   // Fail fast if any bundled import/require cannot resolve strictly inside appRoot/node_modules
