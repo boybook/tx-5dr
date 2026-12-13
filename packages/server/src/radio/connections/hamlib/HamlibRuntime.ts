@@ -60,6 +60,9 @@ const OPERATING_STATE_FREQUENCY_TOLERANCE_HZ = 10;
 // operations are not sufficient evidence of addressable A/B selection: for
 // example, some Yaesu backends expose TOGGLE while leaving set_vfo unavailable.
 const YAESU_EXPLICIT_AB_VFO_OPERATIONS = new Set(['CPY', 'XCHG']);
+// Hamlib 4.7.1 ft891_set_mode writes A and copies A to B. The same
+// backend has no get_vfo implementation despite advertising VFO operations.
+const FT891_RIG_MODEL = 1036;
 const { SerialPort } = serialport;
 
 // RigMetadata is imported from meter/types.ts
@@ -86,7 +89,6 @@ interface SpectrumControllerLike {
   off(event: 'spectrumLine', listener: (line: SpectrumLine) => void): unknown;
 }
 
-type SplitSupportState = 'unknown' | 'supported' | 'unsupported';
 type TxFrequencyRange = Awaited<ReturnType<HamLib['getFrequencyRanges']>>['tx'][number];
 
 type HamlibTxAudioProvider = {
@@ -632,17 +634,6 @@ export class HamlibRuntime
    */
   private currentFrequencyHz: number = 0;
 
-  /**
-   * 当前连接会话的 split 能力探测状态。
-   * 仅用于决定是否在写 RX 后补写同频 TX，不向上层暴露。
-   */
-  private splitSupportState: SplitSupportState = 'unknown';
-
-  /**
-   * 当前连接会话中探测到的 split 开关状态。
-   */
-  private splitEnabled = false;
-
   /** Last successfully read TX audio route for the active model provider. */
   private txAudioInputSource: TxAudioInputSource | null = null;
 
@@ -1050,6 +1041,13 @@ export class HamlibRuntime
     }, { critical: true });
   }
 
+  async writeAndReadDial(frequency: number): Promise<number> {
+    return this.runSerializedTask('writeAndReadDial', async () => {
+      await this.performFrequencyWrite(frequency);
+      return this.rig!.getFrequency();
+    }, { critical: true });
+  }
+
   /**
    * 通知连接对象当前工作频率，用于选择正确的 S 表标准（HF vs VHF/UHF）
    */
@@ -1213,10 +1211,10 @@ export class HamlibRuntime
 
       if (request.mode) {
         try {
-          await this.performModeWrite(request.mode, request.bandwidth, request.options, targetVfo);
+          const wroteMode = await this.performModeWrite(request.mode, request.bandwidth, request.options, targetVfo);
           modeApplied = true;
 
-          if (request.frequency !== undefined) {
+          if (wroteMode && request.frequency !== undefined) {
             await this.performFrequencyWrite(request.frequency, targetVfo);
           }
         } catch (error) {
@@ -1226,6 +1224,30 @@ export class HamlibRuntime
 
           modeError = error instanceof Error ? error : new Error(String(error));
         }
+      }
+
+      const expectedMode = modeApplied ? this.currentRadioMode : null;
+      // FT-891 has no current-VFO query. Read the dial and modulation inside
+      // this queue item; never label this as an observed VFO-A/B identity.
+      if (this.currentConfig?.type === 'serial' && this.currentConfig.serial?.rigModel === FT891_RIG_MODEL) {
+        const result: ApplyOperatingStateResult = { frequencyApplied, modeApplied, modeError };
+        if (request.frequency !== undefined) {
+          const observed = await this.rig!.getFrequency();
+          result.frequencyConfirmed = Number.isFinite(observed) && observed > 0
+            && Math.abs(observed - request.frequency) <= OPERATING_STATE_FREQUENCY_TOLERANCE_HZ;
+          if (Number.isFinite(observed) && observed > 0) result.observedFrequency = observed;
+        }
+        if (request.mode) {
+          try {
+            result.observedMode = normalizeModeName((await this.performModeRead()).mode);
+            result.modeConfirmed = result.observedMode === expectedMode;
+          } catch (error) {
+            if (this.nativeMonitor.failure || !request.tolerateModeFailure) throw error;
+            result.modeConfirmed = false;
+            result.modeError ??= error instanceof Error ? error : new Error(String(error));
+          }
+        }
+        return result;
       }
 
       let readback: VfoInfo | undefined;
@@ -1242,7 +1264,6 @@ export class HamlibRuntime
         }
       }
 
-      const expectedMode = modeApplied ? this.currentRadioMode : null;
       return {
         frequencyApplied,
         modeApplied,
@@ -1486,8 +1507,7 @@ export class HamlibRuntime
     }
 
     if (intent === 'cw') {
-      // CW intent uses the CW mode directly (typically 'CW')
-      return ['CW'];
+      return [normalizedMode === 'CW-R' || normalizedMode === 'CWR' ? 'CWR' : 'CW'];
     }
 
     if (intent === 'digital' && dataMode && dataMode !== baseMode) {
@@ -3244,6 +3264,7 @@ export class HamlibRuntime
 
   private supportsYaesuTargetVfoCorrelation(): boolean {
     if (this.currentConfig?.type !== 'serial') return false;
+    if (this.currentConfig.serial?.rigModel === FT891_RIG_MODEL) return false;
     if (this.meterRigMetadata?.mfgName.trim().toLowerCase() !== 'yaesu') return false;
 
     return Array.from(YAESU_EXPLICIT_AB_VFO_OPERATIONS)
@@ -3311,7 +3332,15 @@ export class HamlibRuntime
     const candidates = intent === 'digital'
       ? this.buildModeCandidates(requestedMode, intent)
       : [preferredMode];
-    const previousMode = this.currentRadioMode;
+    if (this.currentConfig?.type === 'serial' && this.currentConfig.serial?.rigModel === FT891_RIG_MODEL) {
+      if (bandwidth === undefined || bandwidth === 'nochange') {
+        const actual = await this.performModeRead();
+        if (normalizeModeName(actual.mode) === preferredMode) return false;
+      }
+      if ((await this.readSplitStatus()).enabled) {
+        throw new Error('Mode change would overwrite the independent Split TX dial');
+      }
+    }
     let lastError: unknown;
 
     for (let index = 0; index < candidates.length; index += 1) {
@@ -3350,17 +3379,7 @@ export class HamlibRuntime
           intent: intent ?? 'unspecified',
         });
 
-        // Split mode sync: keep TX VFO mode consistent with RX VFO
-        if (await this.isSplitEnabled()) {
-          try {
-            await this.rig!.setSplitMode(resolvedMode as any);
-            logger.debug(`Split TX mode synced to ${resolvedMode}`);
-          } catch (syncError) {
-            logger.warn(`Split TX mode sync failed: ${this.getErrorMessage(syncError)}`);
-          }
-        }
-
-        return previousMode !== this.currentRadioMode;
+        return true;
       } catch (error) {
         lastError = error;
 
@@ -3421,48 +3440,14 @@ export class HamlibRuntime
     }
   }
 
-  private async isSplitEnabled(): Promise<boolean> {
-    if (this.splitSupportState === 'unsupported') {
-      return false;
-    }
-
-    return (await this.readSplitStatus()).enabled;
-  }
-
   private async readSplitStatus(): Promise<{ enabled: boolean; txVfo?: string }> {
-    if (!this.rig) {
-      throw new Error('Radio instance not initialized');
-    }
-
-    try {
-      const splitStatus = await this.rig.getSplit();
-
-      this.lastSuccessfulOperation = Date.now();
-      this.splitSupportState = 'supported';
-      this.splitEnabled = Boolean(splitStatus?.enabled);
-      const txVfo = typeof splitStatus?.txVfo === 'string' ? splitStatus.txVfo : undefined;
-      logger.info('Hamlib Split live status read', {
-        enabled: this.splitEnabled,
-        txVfo,
-      });
-      logger.debug(`Split status detected via getSplit: ${this.splitEnabled ? 'enabled' : 'disabled'}`);
-      return { enabled: this.splitEnabled, txVfo };
-    } catch (error) {
-      if (isRecoverableOptionalRadioError(error)) {
-        this.splitSupportState = 'unsupported';
-        this.splitEnabled = false;
-        logger.info('Hamlib Split live status read unavailable', {
-          error: this.getErrorMessage(error),
-        });
-        logger.debug(`Split status probe unavailable: ${this.getErrorMessage(error)}`);
-        return { enabled: false };
-      }
-
-      logger.warn('Hamlib Split live status read failed', {
-        error: this.getErrorMessage(error),
-      });
-      return { enabled: false };
-    }
+    this.checkConnected();
+    // The binding can return unstructured protocol errors. Neither an error
+    // nor a missing flag establishes simplex or a permanent lack of support.
+    const status = await this.rig!.getSplit();
+    if (typeof status?.enabled !== 'boolean') throw new Error('Invalid Hamlib Split response');
+    this.lastSuccessfulOperation = Date.now();
+    return { enabled: status.enabled, txVfo: typeof status.txVfo === 'string' ? status.txVfo : undefined };
   }
 
   private getSplitTxVfoCandidates(txVfo?: string | null): string[] {
@@ -3526,7 +3511,17 @@ export class HamlibRuntime
   // ===== Public split interface (IRadioConnection) =====
 
   async getSplitEnabled(): Promise<boolean> {
-    return this.runSerializedTask('getSplitEnabled', async () => this.isSplitEnabled(), { id: 'getSplitEnabled' });
+    return this.runSerializedTask('getSplitEnabled', async () => (await this.readSplitStatus()).enabled, { id: 'getSplitEnabled' });
+  }
+
+  async readTxPath(): Promise<{ enabled: boolean; txHz?: number }> {
+    // No dedupe id: an earlier capability poll may predate a panel change.
+    return this.runSerializedTask('readTxPath', async () => {
+      const { enabled, txVfo } = await this.readSplitStatus();
+      if (!enabled) return { enabled };
+      const txHz = await this.readSplitFrequencyForVfo(this.getSplitTxVfoCandidates(txVfo)[0]);
+      return { enabled, txHz: Number.isFinite(txHz) && txHz > 0 ? txHz : undefined };
+    }, { critical: true });
   }
 
   async setSplitEnabled(enabled: boolean): Promise<void> {
@@ -3537,14 +3532,8 @@ export class HamlibRuntime
         await this.setSplitEnabledDirect(enabled);
 
         this.lastSuccessfulOperation = Date.now();
-        this.splitSupportState = 'supported';
-        this.splitEnabled = enabled;
         logger.debug(`Split ${enabled ? 'enabled' : 'disabled'}`);
       } catch (error) {
-        if (isRecoverableOptionalRadioError(error)) {
-          this.splitSupportState = 'unsupported';
-          this.splitEnabled = false;
-        }
         throw this.convertError(error, 'setSplitEnabled');
       }
     }, { critical: true });
@@ -3601,6 +3590,7 @@ export class HamlibRuntime
       this.checkConnected();
 
       const splitStatus = await this.readSplitStatus();
+      if (!splitStatus.enabled) throw new Error('Split is disabled');
       const txVfoCandidates = this.getSplitTxVfoCandidates(splitStatus.txVfo);
       let lastError: unknown;
 
@@ -3701,8 +3691,6 @@ export class HamlibRuntime
       this.supportedVfoOps.clear();
       this.txFrequencyRanges = [];
       this.currentRadioMode = null;
-      this.splitSupportState = 'unknown';
-      this.splitEnabled = false;
       this.removeAllListeners();
     } finally {
       // 确保标志位被重置

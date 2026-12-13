@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MockTciServer } from 'tci-client-node/testing';
 import { TciSampleType, payloadToFloat32 } from 'tci-client-node';
 import type { MeterCapabilities } from '@tx5dr/contracts';
@@ -13,6 +13,28 @@ afterEach(async () => {
 });
 
 describe('TciConnection', () => {
+  it('does not report simplex before Split is observed on the selected TRX', async () => {
+    server = new MockTciServer({ startupCommands: [
+      'PROTOCOL:2.0;', 'DEVICE:Mock ExpertSDR3;', 'VFO:0,0,7074000;', 'TRX:0,false;', 'SPLIT_ENABLE:1,false;', 'READY:true;',
+    ] });
+    await server.start();
+    const endpoint = new URL(server.url());
+    const connection = new TciConnection();
+    try {
+      await connection.connect({ type: 'tci', tci: {
+        host: endpoint.hostname, port: Number(endpoint.port), dialect: 'auto', autoDiscoverPorts: false,
+        receiver: 0, trx: 0, vfo: 0, audioEnabled: false, audioSampleRate: 12000,
+      } });
+      await expect(connection.getSplitEnabled()).rejects.toThrow(/split/i);
+      server.broadcast('SPLIT_ENABLE:0,true;');
+      await vi.waitFor(async () => expect(await connection.getSplitEnabled()).toBe(true));
+      server.broadcast('SPLIT_ENABLE:0,false;');
+      await vi.waitFor(async () => expect(await connection.getSplitEnabled()).toBe(false));
+    } finally {
+      await connection.disconnect();
+    }
+  });
+
   async function connectPreparedAudio() {
     server = new MockTciServer();
     await server.start();

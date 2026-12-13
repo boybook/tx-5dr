@@ -339,6 +339,9 @@ export interface IRadioConnection extends EventEmitter<IRadioConnectionEvents> {
    */
   setFrequency(frequency: number): Promise<void>;
 
+  /** Critical TX dial change and a single device observation in the same queue task. */
+  writeAndReadDial?(frequency: number): Promise<number | null>;
+
   /** Optional receiver DDS/IQ center-frequency control (TCI). */
   setDdsFrequency?(frequency: number, receiver?: number): Promise<void>;
 
@@ -813,6 +816,8 @@ export interface IRadioConnection extends EventEmitter<IRadioConnectionEvents> {
   setVfo?(vfo: string): Promise<void>;
   getSupportedVfos?(): Promise<string[]>;
   getSplitEnabled?(): Promise<boolean>;
+  /** A fresh, serialized observation, never joined to an earlier poll. */
+  readTxPath?(): Promise<{ enabled: boolean; txHz?: number }>;
   setSplitEnabled?(enabled: boolean): Promise<void>;
   /** 获取当前 TX 频率（Split 开启时）。Split 关闭时返回 null。 */
   getSplitFrequency?(): Promise<number | null>;

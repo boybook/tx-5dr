@@ -1,5 +1,6 @@
 import { rttyRadioMode } from '@tx5dr/contracts';
-import type { EngineMode } from '@tx5dr/contracts';
+import type { EngineMode, TxPathConfirmation, TxReadiness } from '@tx5dr/contracts';
+import { randomUUID } from 'node:crypto';
 import { assertRadioExecution, prepareRadioTransmission } from './RadioExecutionPolicy.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // PhysicalRadioManager - 电台连接管理需要使用any类型以处理不同连接类型的事件
@@ -59,7 +60,7 @@ import {
 } from '../state-machines/radioStateMachine.js';
 import { RadioState, type RadioInput } from '../state-machines/types.js';
 import { ConfigManager } from '../config/config-manager.js';
-import { buildFrequencyOperatingStateRequest } from './frequencyRadioMode.js';
+import { buildFrequencyOperatingStateRequest, resolveCWRadioMode } from './frequencyRadioMode.js';
 import { isCapabilityTemporarilyDisabled } from './capabilities/definitions.js';
 import { TxDialOffsetState } from './TxDialOffsetState.js';
 
@@ -183,6 +184,7 @@ interface PhysicalRadioManagerEvents {
   capabilityList: (data: { descriptors: CapabilityDescriptor[]; capabilities: CapabilityState[] }) => void;
   /** 单个能力值变化 */
   capabilityChanged: (state: CapabilityState) => void;
+  txReadinessChanged: (state: TxReadiness) => void;
 }
 
 export interface RadioFrequencyChangeMetadata {
@@ -457,6 +459,12 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
 
   /** PTT state: pause frequency monitoring and capability polling during TX */
   private _isPTTActive = false;
+  private txPathEpoch = 0;
+  private txReadiness: TxReadiness = { state: 'unchecked' };
+  private txPathReview?: {
+    id: string; generation: number; profile: string | null; operatorId: string;
+    rxHz: number; txHz?: number; authorized?: () => boolean;
+  };
 
   /**
    * Virtual frequency (Fake It split) TX dial shift. The logical frequency
@@ -541,6 +549,8 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       this.emit('capabilityList', data);
     });
     this.capabilityManager.on('capabilityChanged', (state) => {
+      if (state.id === 'split_enabled' && (state.availability === 'unavailable'
+        || (this.txPathReview ? state.value !== true || state.meta?.txFrequency !== this.txPathReview.txHz : state.value === true))) this.invalidateTxPath();
       this.emit('capabilityChanged', state);
     });
   }
@@ -1235,19 +1245,115 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     return this.txDialOffset.isEngaged();
   }
 
-  /**
-   * 电台 rig split 是否已开启（用于虚拟频率互斥判断）。
-   * 读取能力状态缓存，缺失时按未开启处理（best-effort，绝不抛错）。
-   */
-  isSplitEnabled(): boolean {
-    try {
-      const state = this.capabilityManager
-        .getCapabilityStates()
-        .find((capability) => capability.id === 'split_enabled');
-      return state?.value === true;
-    } catch {
-      return false;
+  // This is only an encoding hint. The physical lease rechecks Split before TX.
+  canPlanTxDialOffset(): boolean {
+    const split = this.getCapabilityState('split_enabled');
+    return !!this.connection?.writeAndReadDial && !!split?.supported && split.availability !== 'unavailable'
+      && split.value === false && !this.pendingFrequencyTarget && this.lastFrequencyConfirmation === 'confirmed';
+  }
+
+  getTxReadiness(): TxReadiness {
+    return this.txReadiness;
+  }
+
+  private publishTxReadiness(next: TxReadiness): void {
+    const previous = this.txReadiness;
+    if (previous.state === next.state && previous.reason === next.reason
+      && previous.rxHz === next.rxHz && previous.txHz === next.txHz && previous.confirmationId === next.confirmationId) return;
+    this.txReadiness = next;
+    this.emit('txReadinessChanged', next);
+  }
+
+  invalidateTxPath(): void {
+    this.txPathEpoch++;
+    this.txPathReview = undefined;
+    this.publishTxReadiness({ state: 'unchecked' });
+  }
+
+  async confirmTxPath(target: TxPathConfirmation, allowed: (operatorId: string) => boolean): Promise<boolean> {
+    const review = this.txPathReview;
+    const conn = this.connection;
+    if (!review || !conn || review.authorized || review.id !== target.confirmationId
+      || review.rxHz !== target.rxHz || review.txHz !== target.txHz || !allowed(review.operatorId)) return false;
+    const rx = await conn.getFrequency();
+    const path = await conn.readTxPath?.();
+    const tx = path?.enabled ? path.txHz : undefined;
+    if (review !== this.txPathReview || review.generation !== this.connectionGeneration
+      || review.profile !== this.configManager.getActiveProfileId() || !allowed(review.operatorId)
+      || review.authorized || !this.isSameFrequency(rx, review.rxHz) || tx !== review.txHz
+      || ((conn.getSplitEnabled || conn.readTxPath) && !tx)) return false;
+    review.authorized = () => allowed(review.operatorId);
+    this.publishTxReadiness({ state: tx ? 'ready' : 'manual', rxHz: review.rxHz, txHz: review.txHz });
+    return true;
+  }
+
+  /** Refresh once, then only revalidate identity and memory at lease checkpoints. */
+  async prepareDigitalTx(shiftHz: number, operators: readonly string[]): Promise<(currentOperators?: readonly string[]) => void> {
+    const conn = this.connection;
+    const epoch = this.txPathEpoch;
+    const generation = this.connectionGeneration;
+    const rxHz = this.lastKnownFrequency ?? undefined;
+    const manual = this.currentConfig.type === 'none';
+    const profile = this.configManager.getActiveProfileId();
+    let approval: typeof this.txPathReview;
+    const block = (reason: NonNullable<TxReadiness['reason']>, txHz?: number): never => {
+      if (epoch === this.txPathEpoch && generation === this.connectionGeneration) {
+        const reviewable = reason === 'split-unobservable' || (reason === 'unexpected-split' && !!txHz);
+        this.txPathReview = reviewable && rxHz && operators.length === 1 && !manual && !shiftHz
+          ? { id: randomUUID(), generation, profile, operatorId: operators[0], rxHz, txHz } : undefined;
+        this.publishTxReadiness({ state: 'blocked', reason, rxHz, txHz, confirmationId: this.txPathReview?.id });
+      }
+      throw new Error(`Digital transmission blocked: ${reason}`);
+    };
+    const validate = (currentOperators = operators) => {
+      if (!conn || this.connection !== conn || generation !== this.connectionGeneration || epoch !== this.txPathEpoch
+        || profile !== this.configManager.getActiveProfileId() || this.activeFrequencyOperation || this.sessionMutationActive || !this.isConnected()) {
+        block('frequency-unconfirmed');
+      }
+      if (!manual && (!rxHz || rxHz !== this.lastKnownFrequency || this.lastFrequencyConfirmation !== 'confirmed'
+        || this.pendingFrequencyTarget !== null)) block('frequency-unconfirmed');
+      if (this.txDialOffset.isEngaged() && (!this.txDialOffset.isApplied() || this.txDialOffset.getOffsetHz() !== shiftHz)) {
+        block('dial-restore-pending');
+      }
+      if (approval && (approval !== this.txPathReview || currentOperators.length !== 1
+        || approval.operatorId !== currentOperators[0] || !approval.authorized?.())) block('split-unknown');
+    };
+    validate();
+    if (this.txDialOffset.isEngaged()) return block('dial-restore-pending');
+    if (manual) {
+      if (shiftHz) return block('split-unobservable');
+      this.publishTxReadiness({ state: 'manual' });
+      return validate;
     }
+    if (!conn?.readTxPath && !conn?.getSplitEnabled) {
+      const review = this.txPathReview;
+      if (!shiftHz && review?.authorized?.() && review.generation === generation && review.profile === profile
+        && review.rxHz === rxHz && review.txHz === undefined && operators.length === 1 && review.operatorId === operators[0]) {
+        approval = review;
+        return validate;
+      }
+      return block('split-unobservable');
+    }
+    const path = conn.readTxPath
+      ? await conn.readTxPath().catch(() => null)
+      : await conn.getSplitEnabled!().then(enabled => ({ enabled, txHz: undefined })).catch(() => null);
+    validate();
+    if (path?.enabled === true) {
+      const txHz = path.txHz;
+      if (!txHz || !Number.isFinite(txHz) || txHz <= 0) return block('unexpected-split');
+      const review = this.txPathReview;
+      if (review && !shiftHz && review.generation === generation && review.profile === profile
+        && review.rxHz === rxHz && review.txHz === txHz && operators.length === 1 && review.operatorId === operators[0]
+        && review.authorized?.()) {
+        approval = review;
+        return validate;
+      }
+      return block('unexpected-split', txHz);
+    }
+    if (path?.enabled !== false) return block('split-unknown');
+    this.txPathReview = undefined;
+    this.publishTxReadiness({ state: 'ready', rxHz });
+    return validate;
   }
 
   /**
@@ -1257,8 +1363,8 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * by the physical TX coordinator.
    */
   async setTxDialOffset(offsetHz: number): Promise<boolean> {
-    if (!this.connection) {
-      logger.warn('Cannot apply TX dial offset: radio not connected');
+    if (!this.connection?.writeAndReadDial) {
+      logger.warn('Cannot apply TX dial offset without verified dial control');
       return false;
     }
     if (this.isCoreCapabilityUnsupported('writeFrequency')) {
@@ -1278,7 +1384,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
           requestedOffsetHz: offsetHz,
         });
       }
-      return true;
+      return this.txDialOffset.isApplied() && activeOffsetHz === offsetHz;
     }
     const rxDial = this.lastKnownFrequency;
     if (rxDial === null || rxDial <= 0) {
@@ -1288,10 +1394,15 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     const target = rxDial + offsetHz;
     // Engage before the write and advance the write epoch: a frequency read
     // already queued behind this critical write must not be taken as a retune.
-    this.txDialOffset.engage(rxDial, offsetHz);
+    const shift = this.txDialOffset.engage(rxDial, offsetHz);
     this.frequencyWriteEpoch += 1;
     try {
-      await this.connection.setFrequency(target);
+      const observed = await this.connection.writeAndReadDial(target);
+      if (!this.isSameFrequency(observed, target)) {
+        this.publishTxReadiness({ state: 'blocked', reason: 'dial-restore-pending', rxHz: rxDial });
+        return false;
+      }
+      if (!this.txDialOffset.markApplied(shift)) return false;
       logger.debug('TX dial offset applied', {
         rxDialHz: rxDial,
         offsetHz,
@@ -1299,7 +1410,8 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       });
       return true;
     } catch (error) {
-      this.txDialOffset.reset();
+      // The radio may have moved even when its reply was lost. Lease cleanup
+      // still owns restoration; only disconnect may discard that obligation.
       logger.error(`Failed to apply TX dial offset: ${(error as Error).message}`);
       return false;
     }
@@ -1315,14 +1427,18 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     if (restore === null) {
       return;
     }
+    this.txDialOffset.beginRestore();
     try {
-      const ok = await this.setFrequency(restore);
-      if (!ok) {
+      const connection = this.connection;
+      const observed = await connection?.writeAndReadDial?.(restore);
+      if (connection !== this.connection || !this.isSameFrequency(observed, restore)) {
         throw new Error(`Failed to restore RX dial after TX dial offset: ${restore} Hz`);
       }
       this.txDialOffset.release();
+      if (this.txReadiness.reason === 'dial-restore-pending') this.invalidateTxPath();
       logger.debug('TX dial offset cleared, RX dial restored', { rxDialHz: restore });
     } catch (error) {
+      this.publishTxReadiness({ state: 'blocked', reason: 'dial-restore-pending', rxHz: restore });
       logger.error(`Failed to restore RX dial after TX dial offset: ${(error as Error).message}`);
       throw error;
     }
@@ -1333,6 +1449,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     options: { expectedConnectionGeneration?: number } = {},
   ): Promise<ApplyOperatingStateResult> {
     if (request.mode !== undefined) assertRadioExecution({ kind: 'mode-write' });
+    this.invalidateTxPath();
     return this.runSessionMutation('applyOperatingState', async () => {
       if (
         options.expectedConnectionGeneration !== undefined
@@ -1444,9 +1561,6 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         ...result,
         frequencyConfirmed,
         ...(observedFrequency !== undefined ? { observedFrequency } : {}),
-        // Adapters without a physical mode readback keep their historical
-        // success semantics; an explicit false from a capable adapter wins.
-        modeConfirmed: result.modeConfirmed ?? result.modeApplied,
         operationId,
       };
       return enrichedResult;
@@ -1667,10 +1781,11 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
   /**
    * 设置 PTT
    */
-  async setPTT(state: boolean): Promise<void> {
+  async setPTT(state: boolean, validatePath?: () => void): Promise<void> {
     if (state) {
       const permission = prepareRadioTransmission('ptt');
       if (permission) await permission;
+      validatePath?.();
     }
     if (!this.connection) {
       throw new Error('Radio not connected, cannot set PTT');
@@ -1741,6 +1856,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * 设置模式
    */
   async setMode(mode: string, bandwidth?: RadioModeBandwidth, options?: SetRadioModeOptions): Promise<void> {
+    this.invalidateTxPath();
     assertRadioExecution({ kind: 'mode-write' });
     if (!this.connection) {
       throw new Error('radio not connected');
@@ -1895,6 +2011,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * 设置 Split TX 频率（由 WSServer 命令处理器调用）
    */
   async setSplitFrequency(txFrequency: number): Promise<void> {
+    this.invalidateTxPath();
     if (!this.connection?.getSplitEnabled || !this.connection.getSplitFrequency || !this.connection.setSplitFrequency) {
       throw new Error('Split frequency control not supported');
     }
@@ -1929,6 +2046,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     sessionId?: string,
   ): Promise<void> {
     assertRadioExecution({ kind: 'capability-write', id });
+    if (id === 'split_enabled' || id === 'radio_mode') this.invalidateTxPath();
     if (!this.connection || !this.isConnected()) {
       throw new RadioError({
         code: RadioErrorCode.INVALID_STATE,
@@ -3068,7 +3186,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       if (!this.validateSavedStartupFrequency(frequency, 'cw')) {
         return null;
       }
-      const radioMode = lastCW?.radioMode || 'CW';
+      const radioMode = resolveCWRadioMode(lastCW?.radioMode);
       return {
         engineMode,
         frequency,
@@ -3172,6 +3290,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       return;
     }
 
+    if (this.lastKnownFrequency !== frequency) this.invalidateTxPath();
     this.lastKnownFrequency = frequency;
     this.lastObservedFrequency = frequency;
     if (this.pendingFrequencyTarget !== null && this.isSameFrequency(frequency, this.pendingFrequencyTarget)) {
@@ -3220,6 +3339,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     targetFrequency: number;
     previousFrequency: number | null;
   } {
+    this.invalidateTxPath();
     this.frequencyWriteEpoch += 1;
     return {
       epoch: this.frequencyWriteEpoch,
@@ -3501,6 +3621,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       logger.debug('Frequency monitoring stopped');
     }
     this.fastFrequencyPollingUntil = 0;
+    this.invalidateTxPath();
     this.lastKnownFrequency = null;
     this.lastObservedFrequency = null;
     this.pendingFrequencyTarget = null;

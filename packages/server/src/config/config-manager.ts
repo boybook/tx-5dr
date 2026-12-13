@@ -1,4 +1,5 @@
 import type { EngineMode } from '@tx5dr/contracts';
+import { FrequencyManager } from '../radio/FrequencyManager.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // ConfigManager - 配置合并和动态类型需要使用any
 
@@ -152,6 +153,7 @@ export interface AppConfig {
   decodeWindowSettings?: DecodeWindowSettings;
   /** Custom frequency presets (null/undefined = use built-in defaults for every supported preset mode) */
   customFrequencyPresets?: PresetFrequency[] | null;
+  frequencyPresetVersion?: number;
   /** Last used engine mode ('digital' or 'voice'). Restored on startup. */
   lastEngineMode?: EngineMode;
   /** Last used digital sub-mode name ('FT8' or 'FT4'). Restored on startup within digital mode. */
@@ -545,6 +547,17 @@ export class ConfigManager {
     }
     const configData = `${JSON.stringify(parsedConfig, null, 2)}\n`;
     let migrated = false;
+
+    // Upgrade stored catalogs once, not on every read: deleting the last CW
+    // entry in a customized catalog must survive restart.
+    if (parsedConfig.frequencyPresetVersion === undefined && parsedConfig.customFrequencyPresets?.length) {
+      const presets: PresetFrequency[] = parsedConfig.customFrequencyPresets;
+      if (!presets.some(preset => preset.mode === 'CW')) {
+        parsedConfig.customFrequencyPresets = [...presets, ...FrequencyManager.CW_PRESETS];
+      }
+      parsedConfig.frequencyPresetVersion = 1;
+      migrated = true;
+    }
 
     // 检测并迁移旧版 radio 配置格式（扁平 → 嵌套对象）
     if (parsedConfig.radio && this.needsRadioFormatMigration(parsedConfig.radio)) {
@@ -1945,6 +1958,7 @@ export class ConfigManager {
 
   async updateCustomFrequencyPresets(presets: PresetFrequency[]): Promise<void> {
     this.config.customFrequencyPresets = presets;
+    this.config.frequencyPresetVersion ??= 1;
     await this.saveConfig();
   }
 

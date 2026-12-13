@@ -1703,6 +1703,19 @@
       "reverseAutoLabel": "REV（自動）"
     }
   },
+  "txReadiness": {
+    "blocked": "自動送信を一時停止しました。",
+    "frequency-unconfirmed": "運用周波数と無線機の接続を確認してください。",
+    "unexpected-split": "スプリットが有効です。送信周波数を確認してください。",
+    "split-unknown": "スプリット状態を取得できません。再取得が必要です。",
+    "split-unobservable": "スプリット状態の取得に未対応です。無線機で確認してください。",
+    "dial-restore-pending": "受信周波数が元に戻ったことを確認しています。",
+    "manual": "自動スプリット保護なし。送受信周波数を手動で確認してください。",
+    "disable": "スプリットを解除",
+    "confirm": "現在のスプリットを承認",
+    "verify": "無線機でシンプレックスを確認済み",
+    "confirmFailed": "承認できません。権限と無線機の状態を確認してください。"
+  },
   "txFault": {
     "title": "送信中に無線機との接続が切れました",
     "titleUnconfirmed": "無線機の送信停止を確認できません",

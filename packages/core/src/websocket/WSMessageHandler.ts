@@ -64,6 +64,7 @@ export const WS_MESSAGE_EVENT_MAP: Record<string, string> = {
   [WSMessageType.PTT_STATUS_CHANGED]: 'pttStatusChanged',
   [WSMessageType.TUNE_TONE_STATUS_CHANGED]: 'tuneToneStatusChanged',
   [WSMessageType.TX_FAULT_CHANGED]: 'txFaultChanged',
+  [WSMessageType.TX_READINESS_CHANGED]: 'txReadinessChanged',
 
   // 电台实际静噪状态事件
   [WSMessageType.SQUELCH_STATUS_CHANGED]: 'squelchStatusChanged',

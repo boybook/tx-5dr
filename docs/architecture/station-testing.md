@@ -50,6 +50,14 @@ contribution is mixed after IF demodulation/resampling on the input timeline.
 Native monitoring remains physical-source monitoring; a synthetic reply is not
 represented as physical RX evidence.
 
+The peer's logical channel does not establish which physical VFO would transmit.
+The [Hamlib operating-state regressions](../../packages/server/src/radio/__tests__/HamlibOperatingState.test.ts)
+exercise normal connection bootstrap, the I/O queue and physical leases with
+an external, stateful Hamlib binding fixture. Its A/B selection and PTT rising
+edges are independent of the Host frequency cache. A blocked case must have
+zero rising edges, not merely end with PTT off. The fixture models selected
+driver behaviors; it does not execute the corresponding C backend or firmware.
+
 ## Scenarios and lifetime
 
 Plugins declare `simulationScenarios` through `@tx5dr/plugin-api`. Host execution

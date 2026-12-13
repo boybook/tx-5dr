@@ -188,6 +188,7 @@ export enum WSMessageType {
   STOP_TUNE_TONE = 'stopTuneTone',
   TUNE_TONE_STATUS_CHANGED = 'tuneToneStatusChanged',
   TX_FAULT_CHANGED = 'txFaultChanged',
+  TX_READINESS_CHANGED = 'txReadinessChanged',
 
   // ===== 电台数值表 =====
   METER_DATA = 'meterData',
@@ -528,6 +529,19 @@ export const TxFaultStatusSchema = z.object({
   audioDeviceName: z.string().nullable(),
 });
 export type TxFaultStatus = z.infer<typeof TxFaultStatusSchema>;
+
+/** A station observation, never a client-side grant to transmit. */
+export const TxReadinessSchema = z.object({
+  state: z.enum(['unchecked', 'ready', 'manual', 'blocked']),
+  reason: z.enum(['frequency-unconfirmed', 'unexpected-split', 'split-unknown', 'split-unobservable', 'dial-restore-pending']).optional(),
+  rxHz: z.number().positive().optional(),
+  txHz: z.number().positive().optional(),
+  confirmationId: z.string().uuid().optional(),
+});
+export type TxReadiness = z.infer<typeof TxReadinessSchema>;
+export const TxPathConfirmationSchema = TxReadinessSchema.pick({ rxHz: true, txHz: true, confirmationId: true })
+  .required({ rxHz: true, confirmationId: true });
+export type TxPathConfirmation = z.infer<typeof TxPathConfirmationSchema>;
 
 export const SquelchStatusSchema = z.object({
   supported: z.boolean(),
@@ -1785,6 +1799,11 @@ export const WSTxFaultChangedMessageSchema = WSBaseMessageSchema.extend({
 
 export type WSTxFaultChangedMessage = z.infer<typeof WSTxFaultChangedMessageSchema>;
 
+export const WSTxReadinessChangedMessageSchema = WSBaseMessageSchema.extend({
+  type: z.literal(WSMessageType.TX_READINESS_CHANGED),
+  data: TxReadinessSchema,
+});
+
 /**
  * 电台数值表数据消息（服务端到客户端）
  */
@@ -2160,6 +2179,7 @@ export const WSMessageSchema = z.discriminatedUnion('type', [
   WSStopTuneToneMessageSchema,
   WSTuneToneStatusChangedMessageSchema,
   WSTxFaultChangedMessageSchema,
+  WSTxReadinessChangedMessageSchema,
 
   // 电台数值表消息
   WSMeterDataMessageSchema,
@@ -2345,6 +2365,7 @@ export interface DigitalRadioEngineEvents {
   pttStatusChanged: (data: PTTStatus) => void;
   tuneToneStatusChanged: (data: TuneToneStatus) => void;
   txFaultChanged: (data: TxFaultStatus) => void;
+  txReadinessChanged: (data: TxReadiness) => void;
   imageRadioStatus: (data: ImageRadioStatus) => void;
   imageRxEvent: (data: ImageRxEvent) => void;
   sstvTxStatus: (data: SstvTxStatus) => void;

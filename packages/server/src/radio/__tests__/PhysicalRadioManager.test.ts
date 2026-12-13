@@ -38,6 +38,7 @@ type TestRadioConnection = {
   getFrequency?: ReturnType<typeof vi.fn>;
   getMode?: ReturnType<typeof vi.fn>;
   setFrequency?: ReturnType<typeof vi.fn>;
+  writeAndReadDial?: ReturnType<typeof vi.fn>;
   setDdsFrequency?: ReturnType<typeof vi.fn>;
   setPTT?: ReturnType<typeof vi.fn>;
   setTuner?: ReturnType<typeof vi.fn>;
@@ -949,7 +950,7 @@ describe('PhysicalRadioManager', () => {
     expect(getFrequency).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps legacy mode-write success for adapters without mode readback', async () => {
+  it('distinguishes an accepted mode command from a confirmed physical mode', async () => {
     const applyOperatingState = vi.fn().mockResolvedValue({
       frequencyApplied: false,
       modeApplied: true,
@@ -958,10 +959,8 @@ describe('PhysicalRadioManager', () => {
 
     const result = await manager.applyOperatingState({ mode: 'USB' });
 
-    expect(result).toMatchObject({
-      modeApplied: true,
-      modeConfirmed: true,
-    });
+    expect(result.modeApplied).toBe(true);
+    expect(result.modeConfirmed).toBeUndefined();
   });
 
   it('preserves target-VFO-aware confirmation supplied by the connection', async () => {
@@ -1938,14 +1937,48 @@ describe('PhysicalRadioManager', () => {
   });
 
   describe('fake frequency TX dial offset', () => {
+    it('preserves the restore target when a dial shift takes effect but loses its acknowledgement', async () => {
+      let dial = 7_074_000;
+      const connection = {
+        writeAndReadDial: vi.fn(async (target: number) => {
+          dial = target;
+          if (target !== 7_074_000) throw new Error('reply lost after device write');
+          return dial;
+        }),
+      };
+      asTestManager(manager).connection = connection;
+      asTestManager(manager).lastKnownFrequency = dial;
+      await expect(manager.setTxDialOffset(681)).resolves.toBe(false);
+      expect(dial).toBe(7_074_681);
+      expect(manager.isTxDialOffsetActive()).toBe(true);
+      await expect(manager.setTxDialOffset(681)).resolves.toBe(false);
+      expect(connection.writeAndReadDial).toHaveBeenCalledTimes(1);
+      await manager.clearTxDialOffset();
+      expect(dial).toBe(7_074_000);
+      expect(connection.writeAndReadDial).toHaveBeenLastCalledWith(7_074_000);
+      expect(manager.isTxDialOffsetActive()).toBe(false);
+    });
+
+    it.each([null, 7_074_000])('rejects an unconfirmed shift (%s) until the RX dial is restored', async observation => {
+      const writeAndReadDial = vi.fn().mockResolvedValueOnce(observation).mockResolvedValueOnce(7_074_000);
+      asTestManager(manager).connection = { writeAndReadDial };
+      asTestManager(manager).lastKnownFrequency = 7_074_000;
+      await expect(manager.setTxDialOffset(681)).resolves.toBe(false);
+      expect(manager.isTxDialOffsetActive()).toBe(true);
+      await manager.clearTxDialOffset();
+      expect(writeAndReadDial.mock.calls).toEqual([[7_074_681], [7_074_000]]);
+      expect(manager.isTxDialOffsetActive()).toBe(false);
+    });
+
     it('suppresses connection frequency events while applying and restoring the TX offset', async () => {
       const connection = Object.assign(new EventEmitter(), {
         setKnownFrequency: vi.fn(),
       });
       const setFrequency = vi.fn(async (frequency: number) => {
         connection.emit('frequencyChanged', frequency);
+        return frequency;
       });
-      Object.assign(connection, { setFrequency });
+      Object.assign(connection, { writeAndReadDial: setFrequency });
       asTestManager(manager).connection = connection as unknown as TestRadioConnection;
       asTestManager(manager).lastKnownFrequency = 7074000;
       asTestManager(manager).setupConnectionEventForwarding();
@@ -1967,8 +2000,8 @@ describe('PhysicalRadioManager', () => {
     });
 
     it('applies the offset once and is idempotent for the same offset while active', async () => {
-      const setFrequency = vi.fn().mockResolvedValue(undefined);
-      asTestManager(manager).connection = { setFrequency };
+      const setFrequency = vi.fn(async (target: number) => target);
+      asTestManager(manager).connection = { writeAndReadDial: setFrequency };
       asTestManager(manager).lastKnownFrequency = 7074000;
 
       await expect(manager.setTxDialOffset(681)).resolves.toBe(true);
@@ -1981,21 +2014,21 @@ describe('PhysicalRadioManager', () => {
     });
 
     it('rejects a conflicting offset while one is already active (dial is locked)', async () => {
-      const setFrequency = vi.fn().mockResolvedValue(undefined);
-      asTestManager(manager).connection = { setFrequency };
+      const setFrequency = vi.fn(async (target: number) => target);
+      asTestManager(manager).connection = { writeAndReadDial: setFrequency };
       asTestManager(manager).lastKnownFrequency = 7074000;
 
       await expect(manager.setTxDialOffset(681)).resolves.toBe(true);
       // 不同 offset 被拒绝：dial 已为本次发射物理提交，不可中途改写
-      await expect(manager.setTxDialOffset(900)).resolves.toBe(true);
+      await expect(manager.setTxDialOffset(900)).resolves.toBe(false);
 
       expect(setFrequency).toHaveBeenCalledTimes(1);
       expect(setFrequency).toHaveBeenCalledWith(7074681);
     });
 
     it('restores the RX dial on clear and allows a fresh offset afterward', async () => {
-      const setFrequency = vi.fn().mockResolvedValue(undefined);
-      asTestManager(manager).connection = { setFrequency, setKnownFrequency: vi.fn() };
+      const setFrequency = vi.fn(async (target: number) => target);
+      asTestManager(manager).connection = { writeAndReadDial: setFrequency };
       asTestManager(manager).lastKnownFrequency = 7074000;
 
       await manager.setTxDialOffset(681);
@@ -2012,14 +2045,12 @@ describe('PhysicalRadioManager', () => {
     });
 
     it('keeps the dial guard after a failed restore so retry can repair the same offset', async () => {
-      const connectionSetFrequency = vi.fn().mockResolvedValue(undefined);
-      asTestManager(manager).connection = { setFrequency: connectionSetFrequency };
+      const restore = vi.fn().mockResolvedValueOnce(7074681).mockResolvedValueOnce(null).mockResolvedValueOnce(7074000);
+      asTestManager(manager).connection = { writeAndReadDial: restore };
       asTestManager(manager).lastKnownFrequency = 7074000;
 
       await expect(manager.setTxDialOffset(681)).resolves.toBe(true);
-      const restore = vi.spyOn(manager, 'setFrequency')
-        .mockResolvedValueOnce(false)
-        .mockResolvedValueOnce(true);
+      restore.mockClear();
 
       await expect(manager.clearTxDialOffset()).rejects.toThrow('Failed to restore RX dial');
       expect(manager.isTxDialOffsetActive()).toBe(true);
@@ -2037,7 +2068,7 @@ describe('PhysicalRadioManager', () => {
       const connection = Object.assign(new EventEmitter(), {
         setKnownFrequency: vi.fn(),
         isCriticalOperationActive: vi.fn().mockReturnValue(false),
-        setFrequency: vi.fn(async (frequency: number) => { radio.dial = frequency; }),
+        writeAndReadDial: vi.fn(async (frequency: number) => { radio.dial = frequency; return radio.dial; }),
         // A queued normal-priority read: it resolves with whatever the dial is
         // when the queue reaches it, after any critical write that jumped ahead.
         getFrequency: vi.fn(() => new Promise<number>((resolve) => {
@@ -2108,7 +2139,7 @@ describe('PhysicalRadioManager', () => {
 
       expect(manager.isTxDialOffsetActive()).toBe(false);
       await expect(manager.clearTxDialOffset()).resolves.toBeUndefined();
-      expect(connection.setFrequency).toHaveBeenCalledTimes(1);
+      expect(connection.writeAndReadDial).toHaveBeenCalledTimes(1);
     });
   });
 });

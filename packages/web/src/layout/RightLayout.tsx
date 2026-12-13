@@ -1,4 +1,5 @@
 import { TxFaultPanel } from '../components/radio/control/TxFaultPanel';
+import { TxReadinessPanel } from '../components/radio/control/TxReadinessPanel';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Button, Popover } from '@heroui/react';
 import { useCurrentOperatorId, useOperators } from '../store/radioStore';
@@ -409,6 +410,7 @@ export const RightLayout: React.FC = () => {
                 </div>
                 <div className="relative z-10 shrink-0 px-2 md:px-4">
                   <TxFaultPanel className="mb-2" />
+                  <TxReadinessPanel />
                   <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
                 </div>
               </>
@@ -432,6 +434,7 @@ export const RightLayout: React.FC = () => {
                   </div>
                   <div className="relative z-10 shrink-0 px-2 md:px-4">
                     <TxFaultPanel className="mb-2" />
+                    <TxReadinessPanel />
                     <RadioControl onOpenRadioSettings={handleOpenRadioSettings} />
                   </div>
                 </div>

@@ -5,6 +5,7 @@ import {
   canWriteRadioFrequency,
   deriveMonitorActivationCtaState,
   filterDigitalFrequencyOptions,
+  resolveFrequencyMode,
   isAudioMonitorAvailableForInputSignal,
   isFakeFrequencySupportedMode,
   isCoreCapabilityAvailable,
@@ -16,6 +17,14 @@ import {
 } from '../radioControl';
 
 describe('radioControl utils', () => {
+  it('resolves keyboard modes from the engine without inventing a digital fallback', () => {
+    expect(resolveFrequencyMode('cw', 'FT8')).toBe('CW');
+    expect(resolveFrequencyMode('rtty')).toBe('RTTY');
+    expect(resolveFrequencyMode('digital', 'FT4')).toBe('FT4');
+    expect(resolveFrequencyMode('digital')).toBeNull();
+    expect(resolveFrequencyMode('digital', 'CW')).toBeNull();
+    expect(resolveFrequencyMode('image', 'FAX')).toBe('FAX');
+  });
   it('prefers the observed physical frequency over an unconfirmed logical target', () => {
     expect(resolveOperatingStateDisplayFrequency({
       frequency: 14_080_000,

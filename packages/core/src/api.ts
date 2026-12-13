@@ -63,6 +63,8 @@ import type {
   FrequencyListResponse,
   LastFrequencyResponse,
   SetFrequencyResponse,
+  SetRadioFrequencyRequest,
+  TxPathConfirmation,
   SetDdsFrequencyResponse,
   HamlibConfig,
   PSKReporterConfig,
@@ -1148,18 +1150,7 @@ export const api = {
   },
 
   async setRadioFrequency(
-    params: {
-      frequency: number;
-      mode?: string;
-      band?: string;
-      description?: string;
-      radioMode?: string;
-      repeaterShift?: 'none' | 'minus' | 'plus';
-      repeaterOffsetHz?: number;
-      toneMode?: 'none' | 'ctcss' | 'dcs';
-      ctcssToneTenthsHz?: number;
-      dcsCode?: number;
-    },
+    params: SetRadioFrequencyRequest,
     apiBase?: string
   ): Promise<SetFrequencyResponse> {
     return apiRequest<SetFrequencyResponse>(
@@ -1264,6 +1255,10 @@ export const api = {
   /**
    * Acknowledge the current transmit fault and release the transmit hold.
    */
+  async confirmTxPath(confirmation: TxPathConfirmation, apiBase?: string): Promise<{ success: boolean }> {
+    return apiRequest<{ success: boolean }>('/radio/tx-path/confirm', { method: 'POST', body: JSON.stringify(confirmation) }, apiBase);
+  },
+
   async acknowledgeTxFault(apiBase?: string): Promise<{ success: boolean; acknowledged: boolean }> {
     return apiRequest<{ success: boolean; acknowledged: boolean }>(
       '/radio/tx-fault/acknowledge',

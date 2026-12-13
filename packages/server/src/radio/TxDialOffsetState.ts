@@ -12,6 +12,7 @@ export type TxDialObservation = 'passthrough' | 'offset-echo';
 interface EngagedShift {
   rxDialHz: number;
   offsetHz: number;
+  applied: boolean;
 }
 
 interface ReleasedShift {
@@ -44,9 +45,24 @@ export class TxDialOffsetState {
     return this.engaged?.rxDialHz ?? null;
   }
 
-  engage(rxDialHz: number, offsetHz: number): void {
-    this.engaged = { rxDialHz, offsetHz };
+  isApplied(): boolean {
+    return this.engaged?.applied === true;
+  }
+
+  engage(rxDialHz: number, offsetHz: number): EngagedShift {
+    this.engaged = { rxDialHz, offsetHz, applied: false };
     this.released = null;
+    return this.engaged;
+  }
+
+  markApplied(shift: EngagedShift): boolean {
+    if (shift !== this.engaged) return false;
+    shift.applied = true;
+    return true;
+  }
+
+  beginRestore(): void {
+    if (this.engaged) this.engaged.applied = false;
   }
 
   /**

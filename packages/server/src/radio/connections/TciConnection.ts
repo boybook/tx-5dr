@@ -328,6 +328,17 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
     }, { critical: true });
   }
 
+  async writeAndReadDial(frequency: number): Promise<number | null> {
+    return this.runTask('writeAndReadDial', async () => {
+      this.checkConnected();
+      const tci = this.currentConfig?.tci;
+      // Do not deduplicate a compensating restore against the pre-shift cache.
+      await this.client!.setFrequency(Math.round(frequency));
+      this.syncStateFromClient();
+      return this.client!.getState().frequencies[`${tci?.receiver ?? 0}:${tci?.vfo ?? 0}`] ?? null;
+    }, { critical: true });
+  }
+
   /** Called inside the connection queue; the client owns protocol confirmation. */
   private async writeOperatingFrequency(targetFrequency: number): Promise<void> {
     const client = this.client!;
@@ -606,7 +617,9 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
 
   async getSplitEnabled(): Promise<boolean> {
     const trx = this.currentConfig?.tci?.trx ?? 0;
-    return this.client?.getState().split[String(trx)] ?? false;
+    const enabled = this.client?.getState().split[String(trx)];
+    if (typeof enabled !== 'boolean') throw new Error(`No TCI Split observation for TRX ${trx}`);
+    return enabled;
   }
 
   async setRFPower(value: number): Promise<RadioWriteResult<number>> {

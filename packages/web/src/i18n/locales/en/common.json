@@ -811,6 +811,7 @@
     "band": "Band",
     "mode": "Mode",
     "radioMode": "Radio Mode",
+    "followMode": "Follow operating mode",
     "frequency": "Frequency",
     "frequencyMHz": "Frequency (MHz)",
     "descriptionLabel": "Description",

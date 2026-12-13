@@ -42,6 +42,10 @@ in the site repository. Host, SDK, plugin and data-format versions are separate.
 - [Settings drafts and the single save button](decisions/settings-drafts.md)
 - [Manual tune through the radio's own TUNE](decisions/radio-tune.md)
 
+## Proposed decisions
+
+- [Operating-state confirmation after retuning: FT-891 and CW (review draft, 中文)](decisions/radio-operating-state.md)
+
 ## Development
 
 - [Runtime dependency sources and clean-install checks](development/runtime-dependencies.md)

@@ -30,6 +30,7 @@ import type {
   SlotInfo,
   TuneToneStatus,
   TxFaultStatus,
+  TxReadiness,
   CWKeyerStatus,
   PTTStatus,
   CWKeyerConfig,
@@ -72,6 +73,7 @@ export interface RadioState {
   pttStatus: PTTStatus;
   tuneToneStatus: TuneToneStatus;
   txFault: TxFaultStatus;
+  txReadiness: TxReadiness;
   meterData: MeterData | null;
   hasReceivedMeterData: boolean;
   squelchStatus: SquelchStatus;
@@ -172,6 +174,7 @@ export type RadioAction =
   | { type: 'pttStatusChanged'; payload: PTTStatus }
   | { type: 'tuneToneStatusChanged'; payload: TuneToneStatus }
   | { type: 'txFaultChanged'; payload: TxFaultStatus }
+  | { type: 'txReadinessChanged'; payload: TxReadiness }
   | { type: 'meterData'; payload: MeterData }
   | { type: 'squelchStatusChanged'; payload: SquelchStatus }
   | { type: 'setProfiles'; payload: { profiles: RadioProfile[]; activeProfileId: string | null; hasConfiguredProfiles?: boolean } }

@@ -497,6 +497,14 @@ describe('IcomWlanConnection', () => {
     ]);
   });
 
+  it('does not substitute a cached RX frequency for a missing dial confirmation', async () => {
+    const { connection, rig } = createConnectedConnection();
+    await connection.getFrequency();
+    rig.readOperatingFrequency.mockResolvedValueOnce(null);
+    await expect(connection.writeAndReadDial(7100000)).resolves.toBeNull();
+    expect(rig.readOperatingFrequency).toHaveBeenCalledTimes(2);
+  });
+
   it('returns the last known frequency for transient null ICOM frequency readback', async () => {
     const { connection, rig } = createConnectedConnection();
     connection.setKnownFrequency(7100000);

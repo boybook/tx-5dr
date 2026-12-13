@@ -439,9 +439,10 @@ export const RadioProvider = ({ children }: { children: ReactNode }) => {
       pttStatus: radioState.pttStatus,
       tuneToneStatus: radioState.tuneToneStatus,
       txFault: radioState.txFault,
+      txReadiness: radioState.txReadiness,
       voicePttLock: radioState.voicePttLock,
     }),
-    [radioState.pttStatus, radioState.tuneToneStatus, radioState.txFault, radioState.voicePttLock],
+    [radioState.pttStatus, radioState.tuneToneStatus, radioState.txFault, radioState.txReadiness, radioState.voicePttLock],
   );
 
   const radioErrorsContextValue = useMemo(

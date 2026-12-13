@@ -27,13 +27,15 @@ export interface PhysicalTxCoordinatorEvents {
 
 export interface PhysicalTxCoordinatorDeps {
   isRadioConnected: () => boolean;
-  setPTT: (active: boolean) => Promise<void>;
+  setPTT: (active: boolean, validatePath?: () => void) => Promise<void>;
   playAudio: (audioData: Float32Array, sampleRate: number, options?: PlayAudioOptions) => Promise<void>;
   stopCurrentPlayback: (options?: { kind?: PlaybackKind }) => Promise<number>;
   prepareAudioPlayback?: (kind: PlaybackKind) => Promise<AudioPlaybackReadiness>;
   getAudioPlaybackReadiness?: (kind: PlaybackKind) => AudioPlaybackReadiness;
   isAudioPlaying?: (kind?: PlaybackKind) => boolean;
   setTxDialOffset?: (shiftHz: number) => Promise<unknown>;
+  /** One preflight per digital lease. The returned guard must not do I/O. */
+  prepareDigitalTx?: (operatorIds: readonly string[], shiftHz: number) => Promise<(operatorIds?: readonly string[]) => void>;
   clearTxDialOffset?: () => Promise<unknown>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -141,6 +143,7 @@ interface PhysicalPlaybackIdentity {
 }
 
 interface MutablePhysicalLease {
+  validatePath?: (operatorIds?: readonly string[]) => void;
   leaseId: string;
   frameId?: string;
   frameRevision?: number;
@@ -402,8 +405,16 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
         await this.preparePlaybackOutput(lease, request.playbackKind, request.afterAudioDrain);
       }
 
+      if (lease.source === 'digital' && this.deps.prepareDigitalTx) {
+        lease.validatePath = await this.withTimeout(
+          this.deps.prepareDigitalTx(lease.operatorIds, request.txDialShiftHz ?? 0), 'digital TX preflight',
+        );
+        this.assertLeaseCanContinue(lease, 'interrupted during digital TX preflight');
+      }
+
       await request.validateStart?.();
       this.assertLeaseCanContinue(lease, 'interrupted after start validation');
+      lease.validatePath?.();
       if (lease.assertPtt && !this.deps.isRadioConnected()) {
         throw new Error('radio not connected');
       }
@@ -438,7 +449,11 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
             );
           }
         }
-        const rawStart = this.deps.setPTT(true);
+        lease.validatePath?.();
+        const rawStart = lease.validatePath ? this.deps.setPTT(true, () => {
+          this.assertLeaseCanContinue(lease, 'interrupted before PTT submission');
+          lease.validatePath!();
+        }) : this.deps.setPTT(true);
         lease.pttStartPromise = rawStart;
         lease.pttStartSettlementPromise = rawStart.then(
           () => this.handleLatePttStart(lease),
@@ -446,6 +461,7 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
         );
         await this.withTimeout(rawStart, 'PTT start');
         await request.validateStart?.();
+        lease.validatePath?.();
       }
 
       if (!this.isCurrent(lease) || lease.stopRequested) {
@@ -614,7 +630,6 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
 
         await request.validateStart?.();
         this.assertLeaseCanContinue(lease, 'interrupted after replacement start validation');
-
         const started = await this.startPlaybackGenerationLocked(lease, {
           audioData: resynchronizedAudio,
           sampleRate: request.sampleRate,
@@ -743,18 +758,18 @@ export class PhysicalTxCoordinator extends EventEmitter<PhysicalTxCoordinatorEve
       resolveAudioStarted = resolve;
       rejectAudioStarted = reject;
     });
-    const audioPromise = Promise.resolve().then(() => this.deps.playAudio(
-      request.audioData,
-      request.sampleRate,
-      {
+    const audioPromise = Promise.resolve().then(() => {
+      this.assertLeaseCanContinue(lease, 'interrupted before audio submission');
+      lease.validatePath?.(request.operatorIds ?? lease.operatorIds);
+      return this.deps.playAudio(request.audioData, request.sampleRate, {
         ...request.playbackOptions,
         playbackKind: request.playbackKind,
         onPlaybackStarted: () => {
           audioStarted = true;
           resolveAudioStarted();
         },
-      },
-    ));
+      });
+    });
     void audioPromise.then(() => {
       if (!audioStarted) {
         rejectAudioStarted(new Error('audio playback completed without hardware start acknowledgement'));

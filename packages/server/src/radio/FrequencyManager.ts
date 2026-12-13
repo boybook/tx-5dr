@@ -107,7 +107,22 @@ function buildMarineFaxPresets(): PresetFrequency[] {
 }
 
 export class FrequencyManager {
+  // HF CW dial suggestions, not channel assignments. Leave the CW variant
+  // unset so a preset does not replace a user's reverse-sideband selection.
+  static readonly CW_PRESETS: PresetFrequency[] = [
+    { band: '160m', mode: 'CW', frequency: 1_820_000 },
+    { band: '80m', mode: 'CW', frequency: 3_520_000 },
+    { band: '40m', mode: 'CW', frequency: 7_020_000 },
+    { band: '30m', mode: 'CW', frequency: 10_120_000 },
+    { band: '20m', mode: 'CW', frequency: 14_020_000 },
+    { band: '17m', mode: 'CW', frequency: 18_080_000 },
+    { band: '15m', mode: 'CW', frequency: 21_020_000 },
+    { band: '12m', mode: 'CW', frequency: 24_900_000 },
+    { band: '10m', mode: 'CW', frequency: 28_020_000 },
+  ];
+
   static readonly DEFAULT_PRESETS: PresetFrequency[] = [
+    ...FrequencyManager.CW_PRESETS,
     // ===== FT8 / FT4 数字模式 =====
     { band: '160m', mode: 'FT8', radioMode: 'USB', frequency: 1840000, description: '1.840 MHz 160m' },
     { band: '160m', mode: 'FT4', radioMode: 'USB', frequency: 1842000, description: '1.842 MHz 160m' },

@@ -121,6 +121,7 @@ export class HamlibConnection extends EventEmitter<IRadioConnectionEvents> imple
   promoteToFull(): ReturnType<HamlibRuntime['promoteToFull']> { return this.invoke('promoteToFull', []) as ReturnType<HamlibRuntime['promoteToFull']>; }
   probeResponding(timeoutMs = 3000): ReturnType<HamlibRuntime['probeResponding']> { return this.invoke('probeResponding', [timeoutMs]) as ReturnType<HamlibRuntime['probeResponding']>; }
   setFrequency(frequency: number): ReturnType<HamlibRuntime['setFrequency']> { return this.invoke('setFrequency', [frequency]) as ReturnType<HamlibRuntime['setFrequency']>; }
+  writeAndReadDial(frequency: number): Promise<number | null> { return this.invoke('writeAndReadDial', [frequency]) as Promise<number | null>; }
   getFrequency(): ReturnType<HamlibRuntime['getFrequency']> { return this.invoke('getFrequency', []) as ReturnType<HamlibRuntime['getFrequency']>; }
   getVfo(): ReturnType<HamlibRuntime['getVfo']> { return this.invoke('getVfo', []) as ReturnType<HamlibRuntime['getVfo']>; }
   setVfo(vfo: string): ReturnType<HamlibRuntime['setVfo']> { return this.invoke('setVfo', [vfo]) as ReturnType<HamlibRuntime['setVfo']>; }
@@ -211,6 +212,7 @@ export class HamlibConnection extends EventEmitter<IRadioConnectionEvents> imple
   getMaxRit(): ReturnType<HamlibRuntime['getMaxRit']> { return this.invoke('getMaxRit', []) as ReturnType<HamlibRuntime['getMaxRit']>; }
   getMaxXit(): ReturnType<HamlibRuntime['getMaxXit']> { return this.invoke('getMaxXit', []) as ReturnType<HamlibRuntime['getMaxXit']>; }
   getSplitEnabled(): ReturnType<HamlibRuntime['getSplitEnabled']> { return this.invoke('getSplitEnabled', []) as ReturnType<HamlibRuntime['getSplitEnabled']>; }
+  readTxPath(): ReturnType<HamlibRuntime['readTxPath']> { return this.invoke('readTxPath', []) as ReturnType<HamlibRuntime['readTxPath']>; }
   setSplitEnabled(enabled: boolean): ReturnType<HamlibRuntime['setSplitEnabled']> { return this.invoke('setSplitEnabled', [enabled]) as ReturnType<HamlibRuntime['setSplitEnabled']>; }
   getSplitFrequency(): ReturnType<HamlibRuntime['getSplitFrequency']> { return this.invoke('getSplitFrequency', []) as ReturnType<HamlibRuntime['getSplitFrequency']>; }
   setSplitFrequency(txFrequency: number): ReturnType<HamlibRuntime['setSplitFrequency']> { return this.invoke('setSplitFrequency', [txFrequency]) as ReturnType<HamlibRuntime['setSplitFrequency']>; }

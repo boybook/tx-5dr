@@ -1703,6 +1703,19 @@
       "reverseAutoLabel": "REV (auto)"
     }
   },
+  "txReadiness": {
+    "blocked": "Automatic TX paused.",
+    "frequency-unconfirmed": "Check the operating frequency and radio connection.",
+    "unexpected-split": "Split is on. Check the transmit frequency.",
+    "split-unknown": "Split status could not be read. A new reading is required.",
+    "split-unobservable": "Split status is not available on this radio. Check its display.",
+    "dial-restore-pending": "Waiting for confirmation that the RX dial was restored.",
+    "manual": "No automatic Split protection. Verify RX and TX frequencies manually.",
+    "disable": "Turn off Split",
+    "confirm": "Confirm current Split",
+    "verify": "I verified simplex on the radio",
+    "confirmFailed": "Could not confirm. Check permissions and radio state."
+  },
   "txFault": {
     "title": "Radio link lost while transmitting",
     "titleUnconfirmed": "Can't confirm the radio stopped transmitting",

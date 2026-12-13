@@ -375,7 +375,7 @@ describe('HamlibConnection', () => {
       sendRaw: vi.fn().mockResolvedValue(Buffer.from('EX11051;', 'ascii')),
     });
     const testConnection = asTestConnection(connection);
-    testConnection.meterRigMetadata = { rigModel: 1031, mfgName: 'Yaesu', modelName: 'FT-891' };
+    testConnection.meterRigMetadata = { rigModel: 1036, mfgName: 'Yaesu', modelName: 'FT-891' };
 
     await expect(connection.getSupportedTxAudioInputSources!()).resolves.toEqual(['mic', 'accessory']);
     await expect(connection.getTxAudioInputSource!()).resolves.toBe('accessory');
@@ -539,6 +539,24 @@ describe('HamlibConnection', () => {
     await expect(connection.getSplitEnabled()).resolves.toBe(false);
 
     expect(rig.getSplit).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['Protocol error', 'Invalid parameter', 'Feature not available', 'Timeout'])('does not infer simplex or disable Split reads after %s', async (message) => {
+    const { connection, rig } = createConnectedConnection({
+      getSplit: vi.fn().mockRejectedValueOnce(new Error(message)).mockResolvedValue({ enabled: true, txVfo: 'VFOB' }),
+    });
+    await expect(connection.getSplitEnabled()).rejects.toThrow(message);
+    await expect(connection.getSplitEnabled()).resolves.toBe(true);
+    expect(rig.getSplit).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains Split read support after a rejected Split write', async () => {
+    const { connection } = createConnectedConnection({
+      getSplit: vi.fn().mockResolvedValue({ enabled: true }),
+      setSplit: vi.fn().mockRejectedValue(new Error('Invalid parameter')),
+    });
+    await expect(connection.setSplitEnabled(false)).rejects.toThrow();
+    await expect(connection.getSplitEnabled()).resolves.toBe(true);
   });
 
   it('returns null Split TX frequency after a live Split read reports disabled', async () => {
