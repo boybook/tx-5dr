@@ -29,16 +29,10 @@ function optionsFor(request: DecodeRequest, id: string): SessionOptions {
     decodeDepth: (request.decodeDepth ?? 3) as 1 | 2 | 3,
     stageTimeoutMs: 20_000,
   };
-  // 0.1.1 understands only a single pair. Never select an arbitrary operator.
-  const active = hints.filter(hint => hint.dxCall);
-  const single = active.length === 1 ? active[0] : hints.length === 1 ? hints[0] : undefined;
-  if (receiver.profile !== 'dx') return { ...options, profile: receiver.profile, ...single };
+  if (receiver.profile !== 'dx') return { ...options, profile: receiver.profile };
   const { dxCall } = receiver;
   const ap = request.apContext;
-  if (!ap || ap.dxCall.toUpperCase() !== dxCall) {
-    const myCall = single && (!single.dxCall || single.dxCall === dxCall) ? single.myCall : undefined;
-    return { ...options, profile: 'dx', dxCall, myCall: myCall !== dxCall ? myCall : undefined };
-  }
+  if (!ap || ap.dxCall.toUpperCase() !== dxCall) return { ...options, profile: 'dx', dxCall };
   const myCall = Ft8DxCallSchema.safeParse(ap.myCall).data;
   return {
     ...options, profile: 'dx', dxCall,

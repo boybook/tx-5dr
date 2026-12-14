@@ -67,8 +67,10 @@ describe('in-process FT8 scheduling', () => {
     await queue.push({ ...request('rx', { mode: 'FT8', ft8Decoder: { backend: 'ft8rs', profile } }),
       ft8HashHints: [pair], decodeStreamId: 'FT8:14074000' });
     expect(native.begin).toHaveBeenCalledWith(expect.objectContaining({
-      profile, streamId: 'FT8:14074000', ...pair, hashCalls: ['W3CCC', 'K2BBB/13'],
+      profile, streamId: 'FT8:14074000', hashCalls: ['W3CCC', 'K2BBB/13'],
     }));
+    expect(native.begin.mock.calls[0][0].myCall).toBeUndefined();
+    expect(native.begin.mock.calls[0][0].dxCall).toBeUndefined();
   });
 
   it('keeps multi-operator hints separate from AP selection and the DX filter', async () => {
@@ -81,13 +83,15 @@ describe('in-process FT8 scheduling', () => {
     expect(native.begin.mock.calls[1][0]).toMatchObject({ profile: 'dx', dxCall: 'K2DDD', hashCalls: ['W3CCC', 'K2BBB/13', 'N1AAA'] });
   });
 
-  it('keeps the only active pair with additional idle operators on 0.1.1', async () => {
+  it('includes idle operators without selecting the active pair for AP', async () => {
     await setup();
     const pair = { myCall: 'W3CCC', dxCall: 'K2BBB/13' };
     await queue.push({ ...request('rx', rust), ft8HashHints: [{ myCall: 'N1AAA' }, pair] });
     expect(native.begin).toHaveBeenCalledWith(expect.objectContaining({
-      ...pair, hashCalls: ['N1AAA', 'W3CCC', 'K2BBB/13'],
+      hashCalls: ['N1AAA', 'W3CCC', 'K2BBB/13'],
     }));
+    expect(native.begin.mock.calls[0][0].myCall).toBeUndefined();
+    expect(native.begin.mock.calls[0][0].dxCall).toBeUndefined();
   });
 
   it('reports integer dB in streamed and completed frames without changing the message or offsets', async () => {

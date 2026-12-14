@@ -9,7 +9,7 @@ captures the receiver, profile, DX target and dial context for the whole slot.
 Changing only decoder settings does not restart the clock. FT4, explicit legacy
 retry/EME operations, message preflight and encoding keep using wsjtx-lib.
 
-The server loads ft8rs 0.1.1 on demand, with one dedicated Rust lane. WSJT-X,
+The server loads ft8rs 0.1.2 on demand, with one dedicated Rust lane. WSJT-X,
 WSJT-X+ and Hybrid support N41/N47. JTDX and DX emit only at N50. JTDX paths
 use their own sensitivity policy. A nonfinal N49 reuses N47, and the last
 window always requests N50. The first full N50 can run at 14.4 s. Repeated
@@ -18,9 +18,8 @@ AP grid and frequency context. No automatic backend substitution occurs on failu
 
 At the first ft8rs window the scheduler also snapshots local calls and active
 targets, including TX1 and parallel streams. These are hash lookup hints, not
-permission to run AP or reply. The 0.1.1 binding accepts one unambiguous pair
-via `myCall`/`dxCall`; never pick an arbitrary operator or replace a DX filter.
-The 0.1.2 binding also accepts the whole `hashCalls` set and retains literal
+permission to run AP or reply. All profiles receive the full `hashCalls` set
+without changing the DX filter or AP context. The binding retains literal
 calls over skipped transmit slots on the same dial stream (512 calls, five
 minutes). Only adjacent completed slots can reuse DSP/AP state. Unresolved
 or conflicting hashes stay partial and cannot advance automatic QSO decisions.
