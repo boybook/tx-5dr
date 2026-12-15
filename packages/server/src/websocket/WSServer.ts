@@ -82,6 +82,10 @@ export class WSConnection extends WSMessageHandler {
   private id: string;
   private clientInstanceId: string | null = null;
   private enabledOperatorIds: Set<string> = new Set(); // 客户端启用的操作员ID列表
+  // Handshake requested every operator (enabledOperatorIds: null). The enabled set is then
+  // re-resolved by WSServer whenever the operator list changes, so operators created later
+  // reach this connection. An explicit list (handshake array or setClientEnabledOperators) clears it.
+  private followsAllOperators = false;
   private selectedOperatorId: string | null = null;
   private handshakeCompleted: boolean = false; // 握手是否完成
 
@@ -194,6 +198,7 @@ export class WSConnection extends WSMessageHandler {
    */
   setEnabledOperators(operatorIds: string[]): void {
     this.enabledOperatorIds = new Set(operatorIds);
+    this.followsAllOperators = false;
     logger.debug(`connection ${this.id} set enabled operators: [${operatorIds.join(', ')}]`);
   }
 
@@ -203,6 +208,19 @@ export class WSConnection extends WSMessageHandler {
   isOperatorEnabled(operatorId: string): boolean {
     // 直接检查操作员是否在启用列表中（握手时已经处理了null转换）
     return this.enabledOperatorIds.has(operatorId);
+  }
+
+  isFollowingAllOperators(): boolean {
+    return this.followsAllOperators;
+  }
+
+  /**
+   * Replace the resolved operator set of a connection that follows all operators.
+   * Callers pass IDs already filtered by the connection's authorization.
+   */
+  refreshFollowedOperators(operatorIds: string[]): void {
+    if (!this.followsAllOperators) return;
+    this.enabledOperatorIds = new Set(operatorIds);
   }
 
   /**
@@ -223,8 +241,9 @@ export class WSConnection extends WSMessageHandler {
   /**
    * 完成握手
    */
-  completeHandshake(enabledOperatorIds: string[]): void {
+  completeHandshake(enabledOperatorIds: string[], options: { followsAllOperators?: boolean } = {}): void {
     this.enabledOperatorIds = new Set(enabledOperatorIds);
+    this.followsAllOperators = options.followsAllOperators === true;
     this.handshakeCompleted = true;
     logger.debug(`connection ${this.id} handshake complete, enabled operators: [${enabledOperatorIds.join(', ')}]`);
   }
@@ -662,6 +681,11 @@ export class WSServer extends WSMessageHandler {
 
       const activeConnections = this.getActiveConnections().filter(conn => conn.isHandshakeCompleted());
       activeConnections.forEach(connection => {
+        if (connection.isFollowingAllOperators()) {
+          connection.refreshFollowedOperators(
+            this.filterRequestedOperatorIds(connection, data.operators.map(op => op.id)),
+          );
+        }
         const filteredOperators = data.operators.filter(op => connection.isOperatorEnabled(op.id));
         connection.send(WSMessageType.OPERATORS_LIST, { operators: filteredOperators });
       });
@@ -3380,8 +3404,9 @@ export class WSServer extends WSMessageHandler {
 
       // 处理客户端发送的操作员偏好设置
       let requestedOperatorIds: string[];
+      const followsAllOperators = enabledOperatorIds === null;
 
-      if (enabledOperatorIds === null) {
+      if (followsAllOperators) {
         // 新客户端：null表示没有本地偏好，默认启用所有操作员
         const allOperators = this.digitalRadioEngine.operatorManager.getOperatorsStatus();
         requestedOperatorIds = allOperators.map(op => op.id);
@@ -3397,7 +3422,10 @@ export class WSServer extends WSMessageHandler {
       }
 
       // 完成握手（每次都按当前 token/public-viewer 权限过滤）
-      connection.completeHandshake(this.filterRequestedOperatorIds(connection, requestedOperatorIds));
+      connection.completeHandshake(
+        this.filterRequestedOperatorIds(connection, requestedOperatorIds),
+        { followsAllOperators },
+      );
       const handshakeTimer = this.handshakeTimers.get(connectionId);
       if (handshakeTimer) clearTimeout(handshakeTimer);
       this.handshakeTimers.delete(connectionId);
