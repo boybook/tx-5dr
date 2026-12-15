@@ -199,6 +199,35 @@ function resolveHomePoint(
   return null;
 }
 
+function buildHomeRing(homePoint: GlobeStationPoint | null): GlobeRing | null {
+  return homePoint
+    ? {
+      lat: homePoint.lat,
+      lng: homePoint.lng,
+      color: ['rgba(249, 115, 22, 0.65)', 'rgba(249, 115, 22, 0.08)'],
+      maxRadius: 4.8,
+      propagationSpeed: 2.2,
+      repeatPeriod: 1600,
+    }
+    : null;
+}
+
+/** Slow pulses on the four most worked grids. */
+function buildBusiestGridRings(points: GlobeStationPoint[], excludeGrid: string | null): GlobeRing[] {
+  return points
+    .filter((point) => point.grid !== excludeGrid)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 4)
+    .map((point, index) => ({
+      lat: point.lat,
+      lng: point.lng,
+      color: ['rgba(96, 165, 250, 0.45)', 'rgba(96, 165, 250, 0.02)'],
+      maxRadius: 2.2 + index * 0.5,
+      propagationSpeed: 1.2 + index * 0.25,
+      repeatPeriod: 2600 + index * 260,
+    }));
+}
+
 export function buildPagedQSOGlobeModel(
   qsos: QSORecord[],
   stationInfo?: StationInfo | null,
@@ -287,16 +316,7 @@ export function buildPagedQSOGlobeModel(
     }
   }
 
-  const homeRing: GlobeRing | null = homePoint
-    ? {
-      lat: homePoint.lat,
-      lng: homePoint.lng,
-      color: ['rgba(249, 115, 22, 0.65)', 'rgba(249, 115, 22, 0.08)'],
-      maxRadius: 4.8,
-      propagationSpeed: 2.2,
-      repeatPeriod: 1600,
-    }
-    : null;
+  const homeRing = buildHomeRing(homePoint);
   if (homeRing) {
     rings.push(homeRing);
   }
@@ -308,20 +328,7 @@ export function buildPagedQSOGlobeModel(
     }
   }
 
-  Array.from(pointMap.values())
-    .filter((point) => point.grid !== highlightedGrid)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 4)
-    .forEach((point, index) => {
-      rings.push({
-        lat: point.lat,
-        lng: point.lng,
-        color: ['rgba(96, 165, 250, 0.45)', 'rgba(96, 165, 250, 0.02)'],
-        maxRadius: 2.2 + index * 0.5,
-        propagationSpeed: 1.2 + index * 0.25,
-        repeatPeriod: 2600 + index * 260,
-      });
-    });
+  rings.push(...buildBusiestGridRings(Array.from(pointMap.values()), highlightedGrid));
 
   return {
     homePoint,
@@ -333,6 +340,88 @@ export function buildPagedQSOGlobeModel(
       qsoCount: qsos.length,
       uniqueGridCount: pointMap.size,
       latestQsoTime: qsos[0]?.startTime,
+      farthestDistanceKm: homePoint && farthestDistanceKm > 0 ? farthestDistanceKm : undefined,
+      droppedInvalidGrid,
+      limited: false,
+    },
+  };
+}
+
+/**
+ * The whole-log view: brightness from a single QSO to the most worked grid,
+ * and thinner tubes than the page's arcs; a log holds a thousand grids or more.
+ */
+const WHOLE_LOG_ARC_ALPHA = { min: 0.07, max: 0.7 } as const;
+const WHOLE_LOG_ARC_STROKE_SCALE = 0.55;
+
+/**
+ * The whole logbook, one arc per worked grid (the grid summary of the same
+ * band and mode filters). Thousands of QSOs would blur into one mass as
+ * separate arcs, so each grid is drawn once and its brightness and point size
+ * grow with how often it was worked. The arcs carry no single QSO: `callsign`
+ * and `mode` are empty and `startTime` is 0.
+ */
+export function buildWholeLogGlobeModel(
+  items: readonly LogBookWorkedGridItem[],
+  homePoint: GlobeStationPoint | null,
+): RecentQSOGlobeModel {
+  const maxCount = items.reduce((max, item) => Math.max(max, item.count), 1);
+  // log scale: a handful of QSOs still reads, the busiest grids do not drown the rest
+  const weight = (count: number) => (maxCount > 1 ? Math.log1p(count) / Math.log1p(maxCount) : 1);
+
+  const remotePoints: GlobeStationPoint[] = [];
+  const arcs: GlobeArc[] = [];
+  let farthestDistanceKm = 0;
+  let qsoCount = 0;
+  let droppedInvalidGrid = 0;
+
+  for (const item of items) {
+    qsoCount += item.count;
+    const coords = gridToCoordinates(item.grid);
+    if (!coords) {
+      droppedInvalidGrid += item.count;
+      continue;
+    }
+    const w = weight(item.count);
+    remotePoints.push({
+      lat: coords.lat,
+      lng: coords.lon,
+      size: 0.42 + w * 1.2,
+      color: REMOTE_POINT_COLOR,
+      grid: item.grid,
+      count: item.count,
+      callsigns: [],
+    });
+    if (!homePoint) continue;
+    const distanceKm = haversineDistanceKm(homePoint.lat, homePoint.lng, coords.lat, coords.lon);
+    farthestDistanceKm = Math.max(farthestDistanceKm, distanceKm);
+    const alpha = WHOLE_LOG_ARC_ALPHA.min + (WHOLE_LOG_ARC_ALPHA.max - WHOLE_LOG_ARC_ALPHA.min) * w;
+    arcs.push({
+      startLat: homePoint.lat,
+      startLng: homePoint.lng,
+      endLat: coords.lat,
+      endLng: coords.lon,
+      color: `rgba(${ARC_BASE_COLOR}, ${alpha.toFixed(3)})`,
+      altitude: getRenderedArcAltitude(distanceKm, false),
+      stroke: getArcStroke(distanceKm, false) * WHOLE_LOG_ARC_STROKE_SCALE,
+      grid: item.grid,
+      callsign: '',
+      startTime: 0,
+      mode: '',
+      frequency: 0,
+    });
+  }
+
+  const homeRing = buildHomeRing(homePoint);
+  return {
+    homePoint,
+    remotePoints,
+    arcs,
+    rings: [...(homeRing ? [homeRing] : []), ...buildBusiestGridRings(remotePoints, null)],
+    homeRing,
+    summary: {
+      qsoCount,
+      uniqueGridCount: remotePoints.length,
       farthestDistanceKm: homePoint && farthestDistanceKm > 0 ? farthestDistanceKm : undefined,
       droppedInvalidGrid,
       limited: false,

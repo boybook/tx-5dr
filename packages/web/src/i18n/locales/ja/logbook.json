@@ -216,6 +216,7 @@
     "exitFullscreen": "デフォルトに戻す",
     "displayCount": "地球の表示",
     "displayCountOption": "{{count}} QSO",
+    "displayWholeLog": "ログ全体",
     "layerWorkedGrids": "交信済みグリッド",
     "layerQsoHistory": "交信履歴",
     "bandFilter": "バンドで絞り込み",

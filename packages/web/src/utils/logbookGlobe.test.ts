@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OperatorStatus, QSORecord } from '@tx5dr/contracts';
 import { gridToCoordinates } from '@tx5dr/core';
-import { buildInProgressQSOGlobeModel, buildPagedQSOGlobeModel, keepDatumObjects, type GlobeArc } from './logbookGlobe';
+import { buildInProgressQSOGlobeModel, buildPagedQSOGlobeModel, buildWholeLogGlobeModel, keepDatumObjects, type GlobeArc } from './logbookGlobe';
 
 const keepArcObjects = (previous: ReadonlyMap<string, GlobeArc>, next: GlobeArc[]) => {
   const kept = keepDatumObjects(previous, next, ['color']);
@@ -220,5 +220,43 @@ describe('red arcs', () => {
     const later = { ...calling, currentSlot: 'TX3', strategy: { name: 'x', state: 'TX3', availableSlots: [] } } as unknown as OperatorStatus;
     const second = keepArcObjects(first.byKey, buildInProgressQSOGlobeModel([later], stationInfo).arcs);
     expect(second.arcs[0]).toBe(first.arcs[0]);
+  });
+});
+
+describe('the whole logbook on the globe', () => {
+  const home = buildPagedQSOGlobeModel([qso], null).homePoint!;
+  const items = [
+    { grid: 'PM95', count: 120, confirmedCount: 40 },
+    { grid: 'GF05', count: 1, confirmedCount: 0 },
+    { grid: 'QF56', count: 9, confirmedCount: 2 },
+  ];
+  const alpha = (arc: GlobeArc) => Number(/([\d.]+)\)$/.exec(arc.color)![1]);
+
+  it('draws one arc per worked grid, all from the station point', () => {
+    const model = buildWholeLogGlobeModel(items, home);
+    expect(model.arcs.map(arc => arc.grid)).toEqual(['PM95', 'GF05', 'QF56']);
+    for (const arc of model.arcs) expect(arc).toMatchObject({ startLat: home.lat, startLng: home.lng });
+    expect(model.summary).toMatchObject({ qsoCount: 130, uniqueGridCount: 3, droppedInvalidGrid: 0 });
+  });
+
+  it('makes often-worked grids brighter and bigger', () => {
+    const model = buildWholeLogGlobeModel(items, home);
+    const [busy, single, some] = model.arcs;
+    expect(alpha(busy!)).toBeGreaterThan(alpha(some!));
+    expect(alpha(some!)).toBeGreaterThan(alpha(single!));
+    expect(model.remotePoints[0]!.size).toBeGreaterThan(model.remotePoints[1]!.size);
+  });
+
+  it('measures the farthest grid from the station point', () => {
+    const model = buildWholeLogGlobeModel(items, home);
+    // GF05 (Argentina) is roughly the antipode of PM01
+    expect(model.summary.farthestDistanceKm).toBeGreaterThan(18_000);
+  });
+
+  it('keeps worked grids as points without a station point', () => {
+    const model = buildWholeLogGlobeModel(items, null);
+    expect(model.arcs).toHaveLength(0);
+    expect(model.remotePoints).toHaveLength(3);
+    expect(model.homeRing).toBeNull();
   });
 });

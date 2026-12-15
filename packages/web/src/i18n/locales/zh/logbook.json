@@ -216,6 +216,7 @@
     "exitFullscreen": "恢复默认",
     "displayCount": "地球展示",
     "displayCountOption": "{{count}} 条 QSO",
+    "displayWholeLog": "全部日志",
     "layerWorkedGrids": "已通联网格",
     "layerQsoHistory": "历史通联",
     "bandFilter": "频段筛选",
