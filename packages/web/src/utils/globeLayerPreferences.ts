@@ -13,7 +13,9 @@ export type GlobeLayer =
   | 'reception'
   | 'messages'
   /** History arcs from the whole logbook (one per grid) instead of the current page. */
-  | 'wholeLog';
+  | 'wholeLog'
+  /** Live map: signals between other stations, flown once as they are heard. */
+  | 'liveSignals';
 
 const storageKey = (variant: string) => `tx5dr.globe.layers.${variant}`;
 

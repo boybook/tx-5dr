@@ -62,15 +62,18 @@ export function buildHeardStations(slotPack: SlotPack, ownCallsigns: ReadonlySet
 
     const messageGrid = 'grid' in parsed && typeof parsed.grid === 'string' ? parsed.grid : undefined;
     const grid = frame.logbookAnalysis?.grid ?? messageGrid;
+    const targetCallsign = 'targetCallsign' in parsed && typeof parsed.targetCallsign === 'string'
+      ? parsed.targetCallsign.toUpperCase()
+      : undefined;
     // One entry per station and slot; a later decode window wins.
     byCallsign.set(callsign, {
       decode: {
         callsign,
         message: frame.message,
         messageType: parsed.type,
-        targetCallsign: 'targetCallsign' in parsed && typeof parsed.targetCallsign === 'string'
-          ? parsed.targetCallsign.toUpperCase()
-          : undefined,
+        targetCallsign,
+        // The grid in a message is the sender's; the addressed station is placed by its callsign.
+        targetLocation: targetCallsign ? locateLiveStation(targetCallsign) : undefined,
         snr: frame.snr,
         dt: frame.dt,
         freq: frame.freq,

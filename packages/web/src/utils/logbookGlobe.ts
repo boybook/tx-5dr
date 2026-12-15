@@ -6,6 +6,7 @@ import type {
 } from '@tx5dr/contracts';
 import { CycleUtils, gridToCoordinates } from '@tx5dr/core';
 import { resolveRadioOperatorCurrentTransmissions } from '../components/radio/operators/radioOperatorPresentation';
+import type { LiveSignal } from './liveDecodes';
 
 const REMOTE_POINT_COLOR = '#60a5fa';
 const HOME_POINT_COLOR = '#f97316';
@@ -58,6 +59,8 @@ export interface GlobeArc {
   dashLength?: number;
   dashGap?: number;
   dashAnimateTime?: number;
+  /** Where the dashes start along the arc, as a share of its length. */
+  dashInitialGap?: number;
   /** In-progress arcs: the operator working this QSO. */
   operatorId?: string;
 }
@@ -712,4 +715,48 @@ export function mergeWorkedGridItems(lists: ReadonlyArray<readonly LogBookWorked
     }
   }
   return Array.from(byGrid.values());
+}
+
+/** A signal between other stations: a short sky-blue streak under the station's own red arcs. */
+const SIGNAL_FLIGHT_COLOR = '125, 211, 252';
+const SIGNAL_FLIGHT_ALPHA = 0.9;
+/** Towards an end placed only by its DXCC entity: fainter, a direction rather than a path. */
+const SIGNAL_FLIGHT_APPROXIMATE_ALPHA = 0.55;
+/** The streak's length, as a share of the arc. */
+const SIGNAL_FLIGHT_STREAK = 0.18;
+const SIGNAL_FLIGHT_STROKE_SCALE = 0.8;
+
+/**
+ * One flight of a signal along its arc: a single streak leaves the sender
+ * and runs off at the addressed station, then the arc can go. The streak
+ * starts just before the arc's start (`dashInitialGap`) with a gap longer
+ * than the arc behind it, so only one crosses; it is gone after `durationMs`.
+ */
+export function buildSignalFlightArc(signal: LiveSignal): { arc: GlobeArc; durationMs: number } {
+  const { from, to } = signal;
+  const distanceKm = haversineDistanceKm(from.lat, from.lng, to.lat, to.lng);
+  // Longer paths fly a little longer, never so long they hold up the next signal.
+  const crossMs = Math.round(1300 + Math.min(1, distanceKm / 20000) * 1200);
+  const alpha = SIGNAL_FLIGHT_ALPHA * (from.approximate || to.approximate ? SIGNAL_FLIGHT_APPROXIMATE_ALPHA : 1);
+  return {
+    arc: {
+      startLat: from.lat,
+      startLng: from.lng,
+      endLat: to.lat,
+      endLng: to.lng,
+      color: `rgba(${SIGNAL_FLIGHT_COLOR}, ${alpha.toFixed(3)})`,
+      altitude: getRenderedArcAltitude(distanceKm, false),
+      stroke: getArcStroke(distanceKm, true) * SIGNAL_FLIGHT_STROKE_SCALE,
+      dashLength: SIGNAL_FLIGHT_STREAK,
+      dashGap: 1,
+      dashInitialGap: 1,
+      dashAnimateTime: crossMs,
+      grid: '',
+      callsign: `${from.callsign} ${to.callsign}`,
+      startTime: 0,
+      mode: '',
+      frequency: 0,
+    },
+    durationMs: Math.round(crossMs * (1 + SIGNAL_FLIGHT_STREAK)),
+  };
 }

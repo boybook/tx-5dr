@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OperatorStatus, QSORecord } from '@tx5dr/contracts';
 import { gridToCoordinates } from '@tx5dr/core';
-import { buildInProgressQSOGlobeModel, buildPagedQSOGlobeModel, buildWholeLogGlobeModel, keepDatumObjects, type GlobeArc } from './logbookGlobe';
+import { buildInProgressQSOGlobeModel, buildPagedQSOGlobeModel, buildWholeLogGlobeModel, keepDatumObjects, buildSignalFlightArc, type GlobeArc } from './logbookGlobe';
 
 const keepArcObjects = (previous: ReadonlyMap<string, GlobeArc>, next: GlobeArc[]) => {
   const kept = keepDatumObjects(previous, next, ['color']);
@@ -258,5 +258,28 @@ describe('the whole logbook on the globe', () => {
     expect(model.arcs).toHaveLength(0);
     expect(model.remotePoints).toHaveLength(3);
     expect(model.homeRing).toBeNull();
+  });
+});
+
+describe('buildSignalFlightArc', () => {
+  const ja = { callsign: 'JA1ABC', lat: 35.7, lng: 139.7, approximate: false };
+  const w6 = { callsign: 'W6XYZ', lat: 34.0, lng: -118.2, approximate: false };
+  const alpha = (color: string) => Number(/([\d.]+)\)$/.exec(color)![1]);
+
+  it('flies one streak from the sender to the addressed station', () => {
+    const { arc, durationMs } = buildSignalFlightArc({ id: 's0|JA1ABC|W6XYZ', slotStartMs: 0, from: ja, to: w6 });
+    expect([arc.startLat, arc.endLat]).toEqual([ja.lat, w6.lat]);
+    // One streak: it starts just before the arc, and the gap behind it is longer than the arc.
+    expect(arc.dashGap! + arc.dashLength!).toBeGreaterThan(1);
+    expect(arc.dashInitialGap).toBeCloseTo(arc.dashGap! + arc.dashLength! - arc.dashLength!);
+    expect(durationMs).toBeGreaterThan(arc.dashAnimateTime!);
+  });
+
+  it('flies longer over longer paths and fainter towards an estimated end', () => {
+    const near = buildSignalFlightArc({ id: 'a', slotStartMs: 0, from: ja, to: { ...ja, callsign: 'HL1ABC', lat: 37.5, lng: 127 } });
+    const far = buildSignalFlightArc({ id: 'b', slotStartMs: 0, from: ja, to: w6 });
+    expect(far.durationMs).toBeGreaterThan(near.durationMs);
+    const estimated = buildSignalFlightArc({ id: 'c', slotStartMs: 0, from: ja, to: { ...w6, approximate: true } });
+    expect(alpha(estimated.arc.color)).toBeLessThan(alpha(far.arc.color));
   });
 });

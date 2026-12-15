@@ -134,6 +134,17 @@ export function getLiveStationOpacity(ageSlots: number): number {
   return 0.35;
 }
 
+/**
+ * Start of the newest slot whose decodes can be in. A slot's decodes arrive
+ * during the next slot, so the slot before the current period is the newest
+ * one. Counting periods up to now lets a quiet band still fade.
+ */
+function getCurrentSlotStart(view: LiveDecodeView, now: number): number {
+  const newest = view.slots[0]!.slotStartMs;
+  const elapsed = Math.max(0, now - newest);
+  return Math.max(newest, newest + (Math.floor(elapsed / view.slotMs) - 1) * view.slotMs);
+}
+
 export function buildLiveStations(
   view: LiveDecodeView | null,
   now: number,
@@ -142,12 +153,7 @@ export function buildLiveStations(
   excludedCallsigns: ReadonlySet<string> = new Set(),
 ): LiveStation[] {
   if (!view || view.slots.length === 0) return [];
-  // A slot's decodes arrive during the next slot, so the slot before the
-  // current period is the newest one. Counting periods up to now lets a
-  // quiet band still fade.
-  const newest = view.slots[0].slotStartMs;
-  const elapsed = Math.max(0, now - newest);
-  const currentSlotStart = Math.max(newest, newest + (Math.floor(elapsed / view.slotMs) - 1) * view.slotMs);
+  const currentSlotStart = getCurrentSlotStart(view, now);
   const stations = new Map<string, LiveStation>();
   // Newest first: the first decode seen of a station is its latest.
   for (const slot of view.slots) {
@@ -179,6 +185,79 @@ export function buildLiveStations(
     }
   }
   return Array.from(stations.values());
+}
+
+export interface LiveSignalEnd {
+  callsign: string;
+  lat: number;
+  lng: number;
+  /** Placed by its DXCC entity, not a locator. */
+  approximate: boolean;
+}
+
+/** One directed message between two other stations: a signal from `from` to `to`. */
+export interface LiveSignal {
+  /** The slot, the sender and the addressed station: the same message in every update of its slot. */
+  id: string;
+  slotStartMs: number;
+  from: LiveSignalEnd;
+  to: LiveSignalEnd;
+}
+
+/** Shorter than this the two ends meet (both placed at one entity's centre): no signal to show. */
+const LIVE_SIGNAL_MIN_KM = 100;
+
+/**
+ * Directed messages between other stations heard in the latest slots (a
+ * call, a report, a sign-off), oldest first. Each end is where the station's
+ * own decodes place it, a locator first; the addressed station, when not
+ * heard itself, falls back to where its callsign places it. Messages to or
+ * from `excludedCallsigns` (this station's operators) are left out: the live
+ * map draws its own QSOs.
+ */
+export function buildLiveSignals(
+  view: LiveDecodeView | null,
+  excludedCallsigns: ReadonlySet<string> = new Set(),
+): LiveSignal[] {
+  if (!view || view.slots.length === 0) return [];
+
+  // Where each heard station is; newest first, an older locator beats a newer estimate.
+  const placed = new Map<string, LiveSignalEnd>();
+  for (const slot of view.slots) {
+    for (const decode of slot.decodes) {
+      if (!decode.location) continue;
+      const known = placed.get(decode.callsign);
+      if (known && (!known.approximate || decode.location.precision === 'entity')) continue;
+      placed.set(decode.callsign, {
+        callsign: decode.callsign,
+        lat: decode.location.lat,
+        lng: decode.location.lng,
+        approximate: decode.location.precision === 'entity',
+      });
+    }
+  }
+
+  const signals: LiveSignal[] = [];
+  for (const slot of [...view.slots].reverse()) {
+    for (const decode of slot.decodes) {
+      const target = decode.targetCallsign;
+      if (!target || decode.messageType === 'cq' || target === decode.callsign) continue;
+      if (excludedCallsigns.has(decode.callsign) || excludedCallsigns.has(target)) continue;
+      const from = placed.get(decode.callsign);
+      const to = placed.get(target) ?? (decode.targetLocation
+        ? {
+            callsign: target,
+            lat: decode.targetLocation.lat,
+            lng: decode.targetLocation.lng,
+            approximate: decode.targetLocation.precision === 'entity',
+          }
+        : undefined);
+      if (!from || !to) continue;
+      if (getDistanceAndBearing(from, to).distanceKm < LIVE_SIGNAL_MIN_KM) continue;
+      signals.push({ id: `${slot.slotId}|${decode.callsign}|${target}`, slotStartMs: slot.slotStartMs, from, to });
+    }
+  }
+  return signals;
 }
 
 /** Great-circle distance (km) and initial short-path bearing (degrees from north). */

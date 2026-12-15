@@ -234,6 +234,7 @@
     "viewFlat": "平面地图",
     "layerLive": "正在听到的电台",
     "layerMessages": "发射内容气泡",
+    "layerLiveSignals": "其他电台之间的信号飞线",
     "autoView": "自动视角：跟随正在接收和通联的电台",
     "liveSummary": "正在听到 {{count}} 个电台，{{actionable}} 个值得呼叫",
     "liveLegendCq": "CQ",

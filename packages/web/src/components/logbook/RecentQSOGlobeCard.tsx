@@ -3,7 +3,7 @@ import { Button, ListBox, Popover, Select, Spinner, Tooltip } from '@heroui/reac
 import type { LogBookWorkedGridItem, OperatorStatus, QSORecord, StationInfo } from '@tx5dr/contracts';
 import { api, ApiError, getBandFromFrequency, gridToCoordinates } from '@tx5dr/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faCommentDots, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, faVideo, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightArrowLeft, faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faCommentDots, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, faVideo, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import Globe, { type GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +39,7 @@ import {
 import type { LiveSlot } from '../livemap/feed/liveFeedStore';
 import type { GlobeArcLabel, GlobeMarker } from '../../utils/globeMarkerLayer';
 import {
+  buildLiveSignals,
   buildLiveStations,
   getLiveStationOpacity,
   type LiveDecodeView,
@@ -69,6 +70,7 @@ import {
 import { usePersistedGlobeLayer } from '../../utils/globeLayerPreferences';
 import type { AutoViewSubject } from '../livemap/autoView';
 import { useGlobeAutoView } from '../livemap/useGlobeAutoView';
+import { useSignalFlights } from '../livemap/useSignalFlights';
 
 const logger = createLogger('RecentQSOGlobeCard');
 
@@ -253,6 +255,7 @@ const GlobeIconToggle: React.FC<{
 const getArcDashLength = (arc: object): number => (arc as GlobeArc).dashLength ?? 1;
 const getArcDashGap = (arc: object): number => (arc as GlobeArc).dashGap ?? 0;
 const getArcDashAnimateTime = (arc: object): number => (arc as GlobeArc).dashAnimateTime ?? 0;
+const getArcDashInitialGap = (arc: object): number => (arc as GlobeArc).dashInitialGap ?? 0;
 
 /** An arc's opacity fades with the QSO's age, and an in-progress arc's dashes move only while sending. */
 const ARC_MUTABLE_FIELDS: readonly (keyof GlobeArc)[] = ['color', 'dashAnimateTime'];
@@ -396,6 +399,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const hoverCardBodyRef = useRef<HTMLDivElement | null>(null);
   const markerLabelsRef = useRef<HTMLDivElement | null>(null);
   const [showLive, setShowLive] = usePersistedGlobeLayer(variant, 'live', true);
+  // Signals between other stations, flown once as they are heard: who is working whom. Off by default.
+  const [showLiveSignals, setShowLiveSignals] = usePersistedGlobeLayer(variant, 'liveSignals', false);
   /** A heard station pinned by a click; `autoCall` when it was a double click. */
   const [pinned, setPinned] = useState<{
     key: number;
@@ -1027,9 +1032,22 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     (arc: object) => (historyRecedes && recededArcColors.get(arc as GlobeArc)) || (arc as GlobeArc).color,
     [historyRecedes, recededArcColors],
   );
-  const visibleArcs = useMemo(() => !hasRenderableData || !showQsoHistory
-    ? inProgressArcs
-    : [...historyArcs, ...inProgressArcs], [hasRenderableData, showQsoHistory, historyArcs, inProgressArcs]);
+  // This station's own QSOs are its in-progress arcs; the signal layer shows the others'.
+  const stationCallsigns = useMemo(
+    () => new Set(operators.map(op => op.context?.myCall?.trim().toUpperCase() ?? '').filter(Boolean)),
+    [operators],
+  );
+  const signalsOn = isLive && showLiveSignals && running;
+  const liveSignals = useMemo(
+    () => (signalsOn ? buildLiveSignals(liveDecodes, stationCallsigns) : []),
+    [signalsOn, liveDecodes, stationCallsigns],
+  );
+  const signalFlightArcs = useSignalFlights(liveSignals, signalsOn);
+  const visibleArcs = useMemo(() => [
+    ...(hasRenderableData && showQsoHistory ? historyArcs : []),
+    ...signalFlightArcs,
+    ...inProgressArcs,
+  ], [hasRenderableData, showQsoHistory, historyArcs, signalFlightArcs, inProgressArcs]);
   /** Latest QSO with each worked grid, for its hover card. */
   const latestArcByGrid = useMemo(() => {
     const latest = new Map<string, GlobeArc>();
@@ -1494,6 +1512,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         arcDashLength={getArcDashLength}
         arcDashGap={getArcDashGap}
         arcDashAnimateTime={getArcDashAnimateTime}
+        arcDashInitialGap={getArcDashInitialGap}
         // An arc's shape is fixed by its own altitude, so globe.gl's transition
         // would only rebuild each new tube on every frame for a second.
         arcsTransitionDuration={0}
@@ -1683,6 +1702,13 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           icon={faCommentDots}
           label={t('globe.layerMessages')}
           onPress={() => setShowMessages(value => !value)}
+        />}
+
+        {isLive && <GlobeIconToggle
+          active={showLiveSignals}
+          icon={faArrowRightArrowLeft}
+          label={t('globe.layerLiveSignals')}
+          onPress={() => setShowLiveSignals(value => !value)}
         />}
 
         <GlobeIconToggle

@@ -234,6 +234,7 @@
     "viewFlat": "Flat map",
     "layerLive": "Stations heard now",
     "layerMessages": "What operators are sending",
+    "layerLiveSignals": "Signals between other stations",
     "autoView": "Auto view: follow the stations heard and worked",
     "liveSummary": "Hearing {{count}} stations, {{actionable}} worth calling",
     "liveLegendCq": "CQ",
