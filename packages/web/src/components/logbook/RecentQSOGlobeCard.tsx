@@ -3,7 +3,7 @@ import { Button, ListBox, Popover, Select, Spinner, Tooltip } from '@heroui/reac
 import type { LogBookWorkedGridItem, OperatorStatus, QSORecord, StationInfo } from '@tx5dr/contracts';
 import { api, ApiError, getBandFromFrequency, gridToCoordinates } from '@tx5dr/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faCommentDots, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpRightFromSquare, faCircleHalfStroke, faClockRotateLeft, faCommentDots, faEarListen, faEarthAsia, faMap, faTableCells, faTowerBroadcast, faVideo, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import Globe, { type GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
 import { useTranslation } from 'react-i18next';
@@ -67,6 +67,8 @@ import {
   type ReceptionThemeId,
 } from '../../utils/receptionThemes';
 import { usePersistedGlobeLayer } from '../../utils/globeLayerPreferences';
+import type { AutoViewSubject } from '../livemap/autoView';
+import { useGlobeAutoView } from '../livemap/useGlobeAutoView';
 
 const logger = createLogger('RecentQSOGlobeCard');
 
@@ -316,6 +318,10 @@ export interface RecentQSOGlobeCardProps {
   liveSlot?: LiveSlot | null;
   /** Calling a heard station from a pinned card; absent where the page cannot. */
   liveTargeting?: LiveTargeting | null;
+  /** Live map: the camera follows what is on air (see livemap/autoView.ts). */
+  autoView?: boolean;
+  /** Live map: shows the auto view toggle. */
+  onAutoViewChange?: (enabled: boolean) => void;
 }
 
 function formatUtcTime(timestamp?: number): string {
@@ -359,9 +365,15 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   liveDecodes = null,
   liveSlot = null,
   liveTargeting = null,
+  autoView = false,
+  onAutoViewChange,
 }) => {
   const { t } = useTranslation('logbook');
   const isLive = variant === 'live';
+  const autoViewOn = isLive && autoView;
+  // Auto-rotation would turn the globe away from the auto view.
+  const autoViewRef = useRef(autoViewOn);
+  autoViewRef.current = autoViewOn;
   const [stationInfo, setStationInfo] = useState<StationInfo | null>(null);
   const [globeWidth, setGlobeWidth] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -787,7 +799,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 
     const controls = globeRef.current.controls() as unknown as GlobeControls;
     // The flat map stays where the user put it.
-    controls.autoRotate = !flatRef.current;
+    controls.autoRotate = !flatRef.current && !autoViewRef.current;
     controls.autoRotateSpeed = 0.35;
     controls.enableZoom = true;
     controls.update?.();
@@ -1200,6 +1212,24 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     syncViewportState(view);
   }, getPanLimits);
 
+  // The auto view frames the QSOs in progress, else the stations heard; it
+  // rests while a card is pinned and on the flat map.
+  const autoViewSubject = useMemo<AutoViewSubject>(() => ({
+    home: globeModel.homePoint,
+    stations: [...liveStations, ...partnerStations.values()],
+    qsoPoints: inProgressArcs.flatMap(arc => [
+      { lat: arc.startLat, lng: arc.startLng },
+      { lat: arc.endLat, lng: arc.endLng },
+    ]),
+  }), [globeModel.homePoint, liveStations, partnerStations, inProgressArcs]);
+  useGlobeAutoView({
+    enabled: autoViewOn && running && globeView !== 'flat' && !pinned,
+    globeRef,
+    containerRef,
+    subject: autoViewSubject,
+    onView: syncViewportState,
+  });
+
   const describeMarker = (marker: GlobeMarker): string => {
     const data = marker.data as GlobeMarkerData;
     switch (data.kind) {
@@ -1484,7 +1514,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           }
 
           const controls = globeRef.current.controls() as unknown as GlobeControls;
-          controls.autoRotate = !flatRef.current;
+          controls.autoRotate = !flatRef.current && !autoViewRef.current;
           controls.autoRotateSpeed = 0.35;
           controls.update?.();
 
@@ -1652,6 +1682,13 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           icon={faCommentDots}
           label={t('globe.layerMessages')}
           onPress={() => setShowMessages(value => !value)}
+        />}
+
+        {isLive && onAutoViewChange && <GlobeIconToggle
+          active={autoView}
+          icon={faVideo}
+          label={t('globe.autoView')}
+          onPress={() => onAutoViewChange(!autoView)}
         />}
 
         <GlobeIconToggle
