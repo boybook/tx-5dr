@@ -11,6 +11,7 @@ import {
   interpolateView,
   isViewSettled,
 } from '../autoView';
+import { getFlatMapViewLimits } from '../../../utils/globeMapProjection';
 
 const FRAME = { fovDegrees: 50, aspect: 16 / 9 };
 const DEG = Math.PI / 180;
@@ -23,13 +24,13 @@ const heard = (point: { lat: number; lng: number }, ageSlots = 0) => ({ ...point
 
 describe('computeAutoView', () => {
   it('rests on the station when nothing is on air', () => {
-    expect(computeAutoView({ home: HANGZHOU, stations: [], qsoPoints: [] }, FRAME))
+    expect(computeAutoView({ home: HANGZHOU, stations: [], qsoArcs: [] }, FRAME))
       .toEqual({ ...HANGZHOU, altitude: AUTO_VIEW_HOME_ALTITUDE, focus: 'home' });
-    expect(computeAutoView({ home: null, stations: [], qsoPoints: [] }, FRAME)).toBeNull();
+    expect(computeAutoView({ home: null, stations: [], qsoArcs: [] }, FRAME)).toBeNull();
   });
 
   it('frames a QSO between its two ends', () => {
-    const view = computeAutoView({ home: HANGZHOU, stations: [heard(BUENOS_AIRES)], qsoPoints: [HANGZHOU, MOSCOW] }, FRAME)!;
+    const view = computeAutoView({ home: HANGZHOU, stations: [heard(BUENOS_AIRES)], qsoArcs: [{ start: HANGZHOU, end: MOSCOW }] }, FRAME)!;
     expect(view.focus).toBe('qso');
     // Half-way along the arc: as far from either end.
     expect(Math.abs(angleBetween(view, HANGZHOU) - angleBetween(view, MOSCOW))).toBeLessThan(0.01);
@@ -39,15 +40,15 @@ describe('computeAutoView', () => {
 
   it('looks along the arc of a QSO with the far side of the world', () => {
     const antipode = { lat: -HANGZHOU.lat, lng: HANGZHOU.lng - 180 };
-    const view = computeAutoView({ home: HANGZHOU, stations: [], qsoPoints: [HANGZHOU, antipode] }, FRAME)!;
+    const view = computeAutoView({ home: HANGZHOU, stations: [], qsoArcs: [{ start: HANGZHOU, end: antipode }] }, FRAME)!;
     expect(Number.isFinite(view.lat) && Number.isFinite(view.lng)).toBe(true);
     expect(view.altitude).toBe(AUTO_VIEW_MAX_ALTITUDE);
   });
 
   it('frames the bulk of the stations heard, not a lone far one, and keeps the station in view', () => {
     const japan = Array.from({ length: 12 }, (_, i) => heard({ lat: TOKYO.lat + (i % 3), lng: TOKYO.lng - (i % 4) }));
-    const withOutlier = computeAutoView({ home: HANGZHOU, stations: [...japan, heard(BUENOS_AIRES)], qsoPoints: [] }, FRAME)!;
-    const withoutOutlier = computeAutoView({ home: HANGZHOU, stations: japan, qsoPoints: [] }, FRAME)!;
+    const withOutlier = computeAutoView({ home: HANGZHOU, stations: [...japan, heard(BUENOS_AIRES)], qsoArcs: [] }, FRAME)!;
+    const withoutOutlier = computeAutoView({ home: HANGZHOU, stations: japan, qsoArcs: [] }, FRAME)!;
     expect(withOutlier.focus).toBe('reception');
     expect(angleBetween(withOutlier, withoutOutlier)).toBeLessThan(5 * DEG);
     expect(withOutlier.altitude).toBeCloseTo(withoutOutlier.altitude, 1);
@@ -55,10 +56,68 @@ describe('computeAutoView', () => {
     expect(angleBetween(withOutlier, TOKYO)).toBeLessThan(angleBetween(withOutlier, HANGZHOU));
   });
 
+  it('leaves out stations on the far side of the world', () => {
+    const americas = [heard({ lat: 40.7, lng: -74 }), heard({ lat: -22.9, lng: -43.2 }), heard({ lat: 41.9, lng: -87.6 })];
+    const japan = [heard(TOKYO), heard({ lat: 34.7, lng: 135.5 })];
+    const view = computeAutoView({ home: HANGZHOU, stations: [...japan, ...americas, heard(BUENOS_AIRES)], qsoArcs: [] }, FRAME)!;
+    const japanOnly = computeAutoView({ home: HANGZHOU, stations: japan, qsoArcs: [] }, FRAME)!;
+    expect(angleBetween(view, japanOnly)).toBeLessThan(1 * DEG);
+    expect(view.altitude).toBeCloseTo(japanOnly.altitude, 5);
+    // With only far stations heard, the view rests on the station.
+    expect(computeAutoView({ home: HANGZHOU, stations: [heard(BUENOS_AIRES)], qsoArcs: [] }, FRAME)!.focus).toBe('home');
+  });
+
   it('zooms out for stations heard far apart', () => {
-    const near = computeAutoView({ home: HANGZHOU, stations: [heard(TOKYO)], qsoPoints: [] }, FRAME)!;
-    const far = computeAutoView({ home: HANGZHOU, stations: [heard(TOKYO), heard(MOSCOW), heard({ lat: -33.9, lng: 151.2 })], qsoPoints: [] }, FRAME)!;
+    const near = computeAutoView({ home: HANGZHOU, stations: [heard(TOKYO)], qsoArcs: [] }, FRAME)!;
+    const far = computeAutoView({ home: HANGZHOU, stations: [heard(TOKYO), heard(MOSCOW), heard({ lat: -33.9, lng: 151.2 })], qsoArcs: [] }, FRAME)!;
     expect(far.altitude).toBeGreaterThan(near.altitude);
+  });
+});
+
+describe('computeAutoView on the flat map', () => {
+  const FLAT_MAX_ALTITUDE = getFlatMapViewLimits(0, FRAME.fovDegrees, FRAME.aspect).maxAltitude;
+  const inView = (view: { lat: number; lng: number; altitude: number }, point: { lat: number; lng: number }) => {
+    const halfHeight = view.altitude * Math.tan((FRAME.fovDegrees / 2) * DEG) / DEG;
+    const dLng = ((((point.lng - view.lng) % 360) + 540) % 360) - 180;
+    return Math.abs(point.lat - view.lat) <= halfHeight && Math.abs(dLng) <= halfHeight * FRAME.aspect;
+  };
+
+  it('frames the whole arc of a QSO, which bends towards the pole on the map', () => {
+    const view = computeAutoView({ home: HANGZHOU, stations: [], qsoArcs: [{ start: HANGZHOU, end: MOSCOW }] }, FRAME, 'flat')!;
+    expect(view.focus).toBe('qso');
+    expect(inView(view, HANGZHOU) && inView(view, MOSCOW)).toBe(true);
+    // The arc's highest point is north of both ends.
+    const top = { lat: 62, lng: 80 };
+    expect(inView(view, top)).toBe(true);
+  });
+
+  it('centres a QSO across the antimeridian on the short side', () => {
+    const honolulu = { lat: 21.3, lng: -157.9 };
+    const view = computeAutoView({ home: HANGZHOU, stations: [], qsoArcs: [{ start: HANGZHOU, end: honolulu }] }, FRAME, 'flat')!;
+    expect(Math.abs(view.lng)).toBeGreaterThan(150);
+    expect(inView(view, HANGZHOU) && inView(view, honolulu)).toBe(true);
+  });
+
+  it('frames the stations heard and keeps the station in view, within the map', () => {
+    const japan = Array.from({ length: 8 }, (_, i) => heard({ lat: TOKYO.lat + (i % 3), lng: TOKYO.lng - (i % 4) }));
+    const view = computeAutoView({ home: HANGZHOU, stations: [...japan, heard(BUENOS_AIRES)], qsoArcs: [] }, FRAME, 'flat')!;
+    expect(view.focus).toBe('reception');
+    expect(inView(view, HANGZHOU) && inView(view, TOKYO)).toBe(true);
+    expect(view.altitude).toBeLessThanOrEqual(FLAT_MAX_ALTITUDE);
+  });
+
+  it('never zooms out past the map or looks past its edges', () => {
+    const view = computeAutoView({ home: HANGZHOU, stations: [], qsoArcs: [{ start: HANGZHOU, end: BUENOS_AIRES }] }, FRAME, 'flat')!;
+    expect(view.altitude).toBeLessThanOrEqual(FLAT_MAX_ALTITUDE);
+    expect(Math.abs(view.lat)).toBeLessThanOrEqual(getFlatMapViewLimits(view.altitude, FRAME.fovDegrees, FRAME.aspect).maxCenterLatitude);
+  });
+
+  it('moves straight across the map', () => {
+    const from = { lat: 30, lng: 120, altitude: 1 };
+    const to = { lat: 50, lng: 160, altitude: 1 };
+    const middle = interpolateView(from, to, 0.5, 'flat');
+    expect(middle.lat).toBeCloseTo(40);
+    expect(middle.lng).toBeCloseTo(140);
   });
 });
 

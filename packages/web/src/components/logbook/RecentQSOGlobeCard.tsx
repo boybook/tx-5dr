@@ -1212,18 +1212,19 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     syncViewportState(view);
   }, getPanLimits);
 
-  // The auto view frames the QSOs in progress, else the stations heard; it
-  // rests while a card is pinned and on the flat map.
+  // The auto view frames the QSOs in progress, else the stations heard, on
+  // the globe and on the flat map; it rests while a card is pinned.
   const autoViewSubject = useMemo<AutoViewSubject>(() => ({
     home: globeModel.homePoint,
     stations: [...liveStations, ...partnerStations.values()],
-    qsoPoints: inProgressArcs.flatMap(arc => [
-      { lat: arc.startLat, lng: arc.startLng },
-      { lat: arc.endLat, lng: arc.endLng },
-    ]),
+    qsoArcs: inProgressArcs.map(arc => ({
+      start: { lat: arc.startLat, lng: arc.startLng },
+      end: { lat: arc.endLat, lng: arc.endLng },
+    })),
   }), [globeModel.homePoint, liveStations, partnerStations, inProgressArcs]);
   useGlobeAutoView({
-    enabled: autoViewOn && running && globeView !== 'flat' && !pinned,
+    enabled: autoViewOn && running && !pinned,
+    projection: globeView === 'flat' ? 'flat' : 'globe',
     globeRef,
     containerRef,
     subject: autoViewSubject,
@@ -1551,7 +1552,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 
       {/* Above the live legend (z-30, later in the page): the control bar's
           popovers open upwards over it. */}
-      <div className="absolute bottom-4 left-4 z-[35] flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-2 sm:bottom-5 sm:left-5 lg:bottom-6 lg:left-6">
+      <div className={`absolute bottom-4 left-4 z-[35] flex ${isLive && onAutoViewChange ? 'max-w-[calc(100%-11.5rem)]' : 'max-w-[calc(100%-8.5rem)]'} flex-wrap items-center gap-2 sm:bottom-5 sm:left-5 lg:bottom-6 lg:left-6`}>
         {!fillViewport && <button
           type="button"
           onClick={handleExpandedToggle}
@@ -1682,13 +1683,6 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           icon={faCommentDots}
           label={t('globe.layerMessages')}
           onPress={() => setShowMessages(value => !value)}
-        />}
-
-        {isLive && onAutoViewChange && <GlobeIconToggle
-          active={autoView}
-          icon={faVideo}
-          label={t('globe.autoView')}
-          onPress={() => onAutoViewChange(!autoView)}
         />}
 
         <GlobeIconToggle
@@ -1929,36 +1923,44 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         </div>
       )}
 
-      {/* How the whole map is drawn, apart from the layer toggles. */}
-      <div
-        role="radiogroup"
-        aria-label={t('globe.viewMode')}
-        className="absolute bottom-4 right-4 z-30 flex h-10 items-center gap-0.5 rounded-full border border-white/10 bg-[rgba(15,23,42,0.52)] p-1 shadow-[0_10px_30px_rgba(2,6,23,0.28)] backdrop-blur-md sm:bottom-5 sm:right-5 lg:bottom-6 lg:right-6"
-      >
-        {([
-          { view: 'globe', icon: faEarthAsia, short: '3D', label: t('globe.viewGlobe') },
-          { view: 'flat', icon: faMap, short: '2D', label: t('globe.viewFlat') },
-        ] as const).map((option) => {
-          const selected = globeView === option.view;
-          return (
-            <Tooltip key={option.view} delay={150} closeDelay={0}>
-              <Tooltip.Trigger<'button'>
-                render={(props) => <button {...props} type="button" />}
-                role="radio"
-                aria-checked={selected}
-                aria-label={option.label}
-                onClick={() => setGlobeView(option.view)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium tracking-wide transition-all duration-300 ${selected
-                  ? 'bg-[rgba(30,58,95,0.75)] text-[rgba(224,242,254,0.95)] shadow-[inset_0_0_0_1px_rgba(125,211,252,0.3)]'
-                  : 'text-[rgba(226,232,240,0.5)] hover:text-[rgba(226,232,240,0.85)]'}`}
-              >
-                <FontAwesomeIcon icon={option.icon} className="h-3 w-3" />
-                <span>{option.short}</span>
-              </Tooltip.Trigger>
-              <Tooltip.Content placement="top" className={GLOBE_TOOLTIP_CLASS}>{option.label}</Tooltip.Content>
-            </Tooltip>
-          );
-        })}
+      {/* How the map is viewed, apart from the layer toggles: the camera, then the projection. */}
+      <div className="absolute bottom-4 right-4 z-30 flex items-center gap-2 sm:bottom-5 sm:right-5 lg:bottom-6 lg:right-6">
+        {isLive && onAutoViewChange && <GlobeIconToggle
+          active={autoView}
+          icon={faVideo}
+          label={t('globe.autoView')}
+          onPress={() => onAutoViewChange(!autoView)}
+        />}
+        <div
+          role="radiogroup"
+          aria-label={t('globe.viewMode')}
+          className="flex h-10 items-center gap-0.5 rounded-full border border-white/10 bg-[rgba(15,23,42,0.52)] p-1 shadow-[0_10px_30px_rgba(2,6,23,0.28)] backdrop-blur-md"
+        >
+          {([
+            { view: 'globe', icon: faEarthAsia, short: '3D', label: t('globe.viewGlobe') },
+            { view: 'flat', icon: faMap, short: '2D', label: t('globe.viewFlat') },
+          ] as const).map((option) => {
+            const selected = globeView === option.view;
+            return (
+              <Tooltip key={option.view} delay={150} closeDelay={0}>
+                <Tooltip.Trigger<'button'>
+                  render={(props) => <button {...props} type="button" />}
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={option.label}
+                  onClick={() => setGlobeView(option.view)}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium tracking-wide transition-all duration-300 ${selected
+                    ? 'bg-[rgba(30,58,95,0.75)] text-[rgba(224,242,254,0.95)] shadow-[inset_0_0_0_1px_rgba(125,211,252,0.3)]'
+                    : 'text-[rgba(226,232,240,0.5)] hover:text-[rgba(226,232,240,0.85)]'}`}
+                >
+                  <FontAwesomeIcon icon={option.icon} className="h-3 w-3" />
+                  <span>{option.short}</span>
+                </Tooltip.Trigger>
+                <Tooltip.Content placement="top" className={GLOBE_TOOLTIP_CLASS}>{option.label}</Tooltip.Content>
+              </Tooltip>
+            );
+          })}
+        </div>
       </div>
 
       {hasDesktopOverlay && (
