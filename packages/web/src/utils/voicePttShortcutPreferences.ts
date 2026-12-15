@@ -49,8 +49,45 @@ export function normalizeVoicePttShortcutPreset(value: unknown): VoicePttShortcu
   return DEFAULT_VOICE_PTT_SHORTCUT_PRESET;
 }
 
-export function matchesVoicePttShortcut(code: string, preset: VoicePttShortcutPreset): boolean {
-  return code === preset;
+/**
+ * The key fields every Voice PTT shortcut source carries: window keyboard
+ * events, keys forwarded from plugin iframes, and desktop-shell commands.
+ */
+export interface VoicePttShortcutKeyInput {
+  code: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+
+export function hasVoicePttShortcutModifier(input: VoicePttShortcutKeyInput): boolean {
+  return input.altKey || input.ctrlKey || input.metaKey || input.shiftKey;
+}
+
+/**
+ * Whether a keydown may toggle Voice PTT. Presets are bare keys, so a key held
+ * with any modifier is somebody else's shortcut (for example Cmd+` cycles
+ * windows on macOS) and must neither key the transmitter nor be suppressed.
+ */
+export function matchesVoicePttShortcut(
+  input: VoicePttShortcutKeyInput,
+  preset: VoicePttShortcutPreset,
+): boolean {
+  return input.code === preset && !hasVoicePttShortcutModifier(input);
+}
+
+/**
+ * Whether a keyup ends the current shortcut press. A modifier pressed while the
+ * shortcut key is held must not strand the press guard, so the release of an
+ * accepted press matches with modifiers; otherwise the same rule as keydown.
+ */
+export function matchesVoicePttShortcutRelease(
+  input: VoicePttShortcutKeyInput,
+  preset: VoicePttShortcutPreset,
+  pressActive: boolean,
+): boolean {
+  return input.code === preset && (pressActive || !hasVoicePttShortcutModifier(input));
 }
 
 export function getVoicePttShortcutPreset(): VoicePttShortcutPreset {
