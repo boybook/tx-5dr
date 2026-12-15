@@ -24,6 +24,11 @@ export const LiveDecodeSchema = z.object({
   messageType: FT8MessageTypeSchema,
   /** Station the message is addressed to, for directed calls and reports. */
   targetCallsign: z.string().optional(),
+  /**
+   * Where the addressed station is, from its callsign alone (its DXCC entity,
+   * approximate); the map uses the station's own decode when it heard one.
+   */
+  targetLocation: LiveLocationSchema.optional(),
   snr: z.number(),
   dt: z.number(),
   /** Audio offset in Hz. */

@@ -234,6 +234,8 @@
     "viewFlat": "平面地図",
     "layerLive": "受信中の局",
     "layerMessages": "送信内容の吹き出し",
+    "layerLiveSignals": "他局同士の信号",
+    "autoView": "自動視点：受信中・交信中の局を追う",
     "liveSummary": "{{count}} 局を受信中、{{actionable}} 局が呼ぶ価値あり",
     "liveLegendCq": "CQ",
     "liveLegendBusy": "交信中",

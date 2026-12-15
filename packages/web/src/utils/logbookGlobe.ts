@@ -6,6 +6,7 @@ import type {
 } from '@tx5dr/contracts';
 import { CycleUtils, gridToCoordinates } from '@tx5dr/core';
 import { resolveRadioOperatorCurrentTransmissions } from '../components/radio/operators/radioOperatorPresentation';
+import type { LiveSignal } from './liveDecodes';
 
 const REMOTE_POINT_COLOR = '#60a5fa';
 const HOME_POINT_COLOR = '#f97316';
@@ -58,11 +59,15 @@ export interface GlobeArc {
   dashLength?: number;
   dashGap?: number;
   dashAnimateTime?: number;
+  /** Where the dashes start along the arc, as a share of its length. */
+  dashInitialGap?: number;
   /** In-progress arcs: the operator working this QSO. */
   operatorId?: string;
 }
 
 export interface GlobeRing {
+  /** Tells apart rings that are otherwise the same, so each starts its own pulse. */
+  id?: string;
   lat: number;
   lng: number;
   color: string[];
@@ -682,6 +687,11 @@ export function keepDatumObjects<T extends object>(
   const items = next.map((item) => {
     const identity: Partial<T> = { ...item };
     for (const field of mutable) delete identity[field];
+    // three-globe hangs its scene objects on a datum it draws (`__threeObjRing`, ...):
+    // not part of what the datum is, and costly to stringify.
+    for (const field of Object.keys(identity)) {
+      if (field.startsWith('__')) delete identity[field as keyof T];
+    }
     const base = JSON.stringify(identity);
     const occurrence = occurrences.get(base) ?? 0;
     occurrences.set(base, occurrence + 1);
@@ -712,4 +722,81 @@ export function mergeWorkedGridItems(lists: ReadonlyArray<readonly LogBookWorked
     }
   }
   return Array.from(byGrid.values());
+}
+
+/** A signal between other stations: a short sky-blue streak under the station's own red arcs. */
+const SIGNAL_FLIGHT_COLOR = '125, 211, 252';
+const SIGNAL_FLIGHT_ALPHA = 0.9;
+/** Towards an end placed only by its DXCC entity: fainter, a direction rather than a path. */
+const SIGNAL_FLIGHT_APPROXIMATE_ALPHA = 0.55;
+/** The streak's length, as a share of the arc. */
+const SIGNAL_FLIGHT_STREAK = 0.18;
+const SIGNAL_FLIGHT_STROKE_SCALE = 0.8;
+
+/**
+ * One flight of a signal along its arc: a single streak leaves the sender
+ * and runs off at the addressed station, then the arc can go. The streak
+ * starts just before the arc's start (`dashInitialGap`) with a gap longer
+ * than the arc behind it, so only one crosses; it is gone after `durationMs`.
+ * `pace` below 1 flies it faster, for a busy band.
+ */
+export function buildSignalFlightArc(signal: LiveSignal, pace = 1): { arc: GlobeArc; durationMs: number; landsAtMs: number } {
+  const { from, to } = signal;
+  const distanceKm = haversineDistanceKm(from.lat, from.lng, to.lat, to.lng);
+  // Longer paths fly a little longer, never so long they hold up the next signal.
+  const crossMs = Math.round((1300 + Math.min(1, distanceKm / 20000) * 1200) * pace);
+  const alpha = SIGNAL_FLIGHT_ALPHA * (from.approximate || to.approximate ? SIGNAL_FLIGHT_APPROXIMATE_ALPHA : 1);
+  return {
+    arc: {
+      startLat: from.lat,
+      startLng: from.lng,
+      endLat: to.lat,
+      endLng: to.lng,
+      color: `rgba(${SIGNAL_FLIGHT_COLOR}, ${alpha.toFixed(3)})`,
+      altitude: getRenderedArcAltitude(distanceKm, false),
+      stroke: getArcStroke(distanceKm, true) * SIGNAL_FLIGHT_STROKE_SCALE,
+      dashLength: SIGNAL_FLIGHT_STREAK,
+      dashGap: 1,
+      dashInitialGap: 1,
+      dashAnimateTime: crossMs,
+      grid: '',
+      callsign: `${from.callsign} ${to.callsign}`,
+      startTime: 0,
+      mode: '',
+      frequency: 0,
+    },
+    durationMs: Math.round(crossMs * (1 + SIGNAL_FLIGHT_STREAK)),
+    // The streak's head reaches the addressed station once it has crossed.
+    landsAtMs: crossMs,
+  };
+}
+
+/** Where a signal lands: one small ripple, a few degrees across, gone in under a second. */
+const SIGNAL_LANDING_RADIUS = 1.6;
+const SIGNAL_LANDING_SPEED = 2.4;
+
+/**
+ * The ripple where a signal reaches the addressed station: a single small
+ * ring in the flight's colour (`repeatPeriod` 0 sends it once), fainter
+ * towards a station placed only by its entity. Gone after `durationMs`.
+ */
+export function buildSignalLandingRing(signal: LiveSignal): { ring: GlobeRing; durationMs: number } {
+  const { to } = signal;
+  const alpha = SIGNAL_FLIGHT_ALPHA * (signal.from.approximate || to.approximate ? SIGNAL_FLIGHT_APPROXIMATE_ALPHA : 1);
+  return {
+    ring: {
+      id: signal.id,
+      lat: to.lat,
+      lng: to.lng,
+      color: [
+        `rgba(${SIGNAL_FLIGHT_COLOR}, ${alpha.toFixed(3)})`,
+        `rgba(${SIGNAL_FLIGHT_COLOR}, ${(alpha * 0.4).toFixed(3)})`,
+        `rgba(${SIGNAL_FLIGHT_COLOR}, 0)`,
+      ],
+      maxRadius: SIGNAL_LANDING_RADIUS,
+      propagationSpeed: SIGNAL_LANDING_SPEED,
+      repeatPeriod: 0,
+    },
+    durationMs: Math.round((SIGNAL_LANDING_RADIUS / SIGNAL_LANDING_SPEED) * 1000),
+  };
 }

@@ -18,6 +18,8 @@ export interface LiveDecodeFeedDeps {
   /** Every operator callsign of the station: their own transmissions are not "heard". */
   getStationCallsigns(): string[];
   getActiveSlotPacks(): SlotPack[];
+  /** The last locator a station sent (CQ or call) in recent slots, to place it when it is only addressed. */
+  resolveGrid?(callsign: string): string | undefined;
 }
 
 /**
@@ -43,9 +45,23 @@ export interface HeardStation {
   analysis?: LogbookAnalysis;
 }
 
-/** Heard stations of one slot; own transmissions and unparsable frames are left out. */
-export function buildHeardStations(slotPack: SlotPack, ownCallsigns: ReadonlySet<string>): HeardStation[] {
+/**
+ * Heard stations of one slot; own transmissions and unparsable frames are left
+ * out. An addressed station is placed by the locator it last sent
+ * (`resolveGrid`), else by its callsign.
+ */
+export function buildHeardStations(
+  slotPack: SlotPack,
+  ownCallsigns: ReadonlySet<string>,
+  resolveGrid?: (callsign: string) => string | undefined,
+): HeardStation[] {
   const byCallsign = new Map<string, HeardStation>();
+  // A pile-up calls one station many times in a slot: place it once.
+  const targetLocations = new Map<string, LiveLocation | undefined>();
+  const locateTarget = (target: string): LiveLocation | undefined => {
+    if (!targetLocations.has(target)) targetLocations.set(target, locateLiveStation(target, resolveGrid?.(target)));
+    return targetLocations.get(target);
+  };
   for (const frame of slotPack.frames) {
     // -999 marks this station's own transmitted frames.
     if (frame.snr === -999) continue;
@@ -62,15 +78,18 @@ export function buildHeardStations(slotPack: SlotPack, ownCallsigns: ReadonlySet
 
     const messageGrid = 'grid' in parsed && typeof parsed.grid === 'string' ? parsed.grid : undefined;
     const grid = frame.logbookAnalysis?.grid ?? messageGrid;
+    const targetCallsign = 'targetCallsign' in parsed && typeof parsed.targetCallsign === 'string'
+      ? parsed.targetCallsign.toUpperCase()
+      : undefined;
     // One entry per station and slot; a later decode window wins.
     byCallsign.set(callsign, {
       decode: {
         callsign,
         message: frame.message,
         messageType: parsed.type,
-        targetCallsign: 'targetCallsign' in parsed && typeof parsed.targetCallsign === 'string'
-          ? parsed.targetCallsign.toUpperCase()
-          : undefined,
+        targetCallsign,
+        // The grid in a message is the sender's, never the addressed station's.
+        targetLocation: targetCallsign ? locateTarget(targetCallsign) : undefined,
         snr: frame.snr,
         dt: frame.dt,
         freq: frame.freq,
@@ -103,9 +122,9 @@ export class LiveDecodeFeed {
 
     const analysed = await Promise.all(Array.from(groups.values(), async (group) => ({
       operatorIds: group,
-      stations: buildHeardStations(await this.deps.projectSlotPack(slotPack, group[0]), ownCallsigns),
+      stations: buildHeardStations(await this.deps.projectSlotPack(slotPack, group[0]), ownCallsigns, this.deps.resolveGrid),
     })));
-    const decodes = (analysed[0]?.stations ?? buildHeardStations(slotPack, ownCallsigns)).map(station => ({ ...station.decode }));
+    const decodes = (analysed[0]?.stations ?? buildHeardStations(slotPack, ownCallsigns, this.deps.resolveGrid)).map(station => ({ ...station.decode }));
     const byCallsign = new Map(decodes.map(decode => [decode.callsign, decode]));
     for (const group of analysed) {
       for (const { decode, analysis } of group.stations) {

@@ -6,6 +6,7 @@ import {
   type JudgedLiveDecode,
   type LiveSlot,
   getOperatorNeeds,
+  buildLiveSignals,
   buildLiveStations,
   getDistanceAndBearing,
   type LiveDecodeView,
@@ -153,5 +154,44 @@ describe('applyOperatorLens', () => {
     const first = applyLiveDecodesUpdate(null, { ...stationView().slots[0], slotStartMs: 0 });
     const second = applyLiveDecodesUpdate(first, { ...stationView().slots[0], slotId: 't', slotStartMs: 15_000 });
     expect(second.slots).toHaveLength(2);
+  });
+});
+
+describe('buildLiveSignals', () => {
+  const TOKYO = { lat: 35.7, lng: 139.7, precision: 'grid' as const };
+  const USA = { lat: 37.5, lng: -91.9, precision: 'entity' as const };
+  const LA = { lat: 34.0, lng: -118.2, precision: 'grid' as const };
+  const directed = (from: string, to: string, overrides: Partial<JudgedLiveDecode> = {}) => decode(from, {
+    message: `${to} ${from} -12`,
+    messageType: 'signal_report',
+    targetCallsign: to,
+    location: TOKYO,
+    targetLocation: USA,
+    ...overrides,
+  });
+
+  it('turns a directed message into a signal, placing a station not heard by its callsign', () => {
+    const [signal] = buildLiveSignals(view(slot(0, [directed('JA1ABC', 'W6XYZ')])));
+    expect(signal).toMatchObject({
+      id: 's0|JA1ABC|W6XYZ',
+      from: { callsign: 'JA1ABC', approximate: false },
+      to: { callsign: 'W6XYZ', lat: USA.lat, approximate: true },
+    });
+  });
+
+  it('places the addressed station where its own decode puts it, oldest slot first', () => {
+    const signals = buildLiveSignals(view(
+      slot(0, [directed('JA1ABC', 'W6XYZ')]),
+      slot(1, [directed('W6XYZ', 'JA1ABC', { location: LA, targetLocation: { lat: 36, lng: 138, precision: 'entity' } })]),
+    ));
+    expect(signals.map(signal => signal.id)).toEqual(['s0|JA1ABC|W6XYZ', 's1|W6XYZ|JA1ABC']);
+    expect(signals[0]?.to).toMatchObject({ lat: LA.lat, approximate: false });
+    expect(signals[1]?.to).toMatchObject({ lat: TOKYO.lat, approximate: false });
+  });
+
+  it("leaves out CQs, this station's own QSOs and ends that meet", () => {
+    expect(buildLiveSignals(view(slot(0, [decode('JA1ABC')])))).toEqual([]);
+    expect(buildLiveSignals(view(slot(0, [directed('JA1ABC', 'BG5DRB')])), new Set(['BG5DRB']))).toEqual([]);
+    expect(buildLiveSignals(view(slot(0, [directed('JA1ABC', 'JA2XYZ', { targetLocation: TOKYO })])))).toEqual([]);
   });
 });
