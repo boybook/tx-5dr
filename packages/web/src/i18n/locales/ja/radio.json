@@ -529,6 +529,8 @@
     "collapseStreamStates": "状態コントロールを折りたたむ",
     "forceStop": "すぐに送信を停止してください",
     "autoCallStatus": "自動呼出が有効です",
+    "autoCall": "自動呼出",
+    "autoCallOff": "自動呼出は無効です",
     "autoCallEnabledTitle": "自動呼出が有効です",
     "autoCallEnabledDesc": "{{count}} 個の自動呼出プラグインが PTT を制御可能。",
     "expandAutoCallControls": "自動呼出コントロールを展開",

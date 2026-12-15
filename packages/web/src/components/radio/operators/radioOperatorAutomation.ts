@@ -5,6 +5,12 @@ export function isTransmitControlPlugin(plugin: PluginStatus): boolean {
     && (plugin.capabilities?.includes('auto_call_control') ?? false);
 }
 
+export function hasAutoCallEntry(plugins: PluginStatus[], operatorId: string): boolean {
+  return plugins.some((plugin) => plugin.loaded && plugin.enabled && !plugin.autoDisabled
+    && isTransmitControlPlugin(plugin)
+    && (plugin.type !== 'strategy' || plugin.assignedOperatorIds?.includes(operatorId)));
+}
+
 export function isTransmitControlPluginAutoCallEnabled(plugin: PluginStatus, operatorId: string): boolean {
   return isTransmitControlPlugin(plugin)
     && (plugin.autoCallEnabledOperatorIds?.includes(operatorId) ?? false);

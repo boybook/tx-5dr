@@ -441,27 +441,26 @@ textarea.font-mono,
   will-change: background-position;
 }
 
-@keyframes auto-call-ptt-breath {
+/* Keep idle HeroUI controls on the same paint layer as the popover content. */
+.auto-call-popover :is(.button, .toggle-button, .close-button):not([data-pressed="true"]) {
+  transform: none;
+}
+
+@keyframes auto-call-breath {
   0%, 100% {
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger) 26%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 16%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger) 48%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 36%, transparent);
   }
 }
 
-.auto-call-ptt-breath {
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger) 26%, transparent);
-  animation: auto-call-ptt-breath 4.2s ease-in-out infinite;
-  will-change: box-shadow;
-}
-
-.auto-call-ptt-paused {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--warning) 24%, transparent);
+.auto-call-breath {
+  animation: auto-call-breath 4.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auto-call-ptt-breath {
+  .auto-call-breath {
     animation: none;
   }
 

@@ -529,6 +529,8 @@
     "collapseStreamStates": "Collapse state controls",
     "forceStop": "Force stop TX",
     "autoCallStatus": "Auto-call enabled",
+    "autoCall": "Auto-call",
+    "autoCallOff": "Auto-call is off",
     "autoCallEnabledTitle": "Auto-call is enabled",
     "autoCallEnabledDesc": "{{count}} auto-call plugin(s) can control PTT.",
     "expandAutoCallControls": "Expand auto-call controls",

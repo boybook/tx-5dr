@@ -4,6 +4,7 @@ import {
   getActiveTransmitControlPlugins,
   getPausedTransmitControlPlugins,
   hasActiveTransmitControlPlugin,
+  hasAutoCallEntry,
 } from './radioOperatorAutomation';
 
 function createPlugin(overrides: Partial<PluginStatus>): PluginStatus {
@@ -23,6 +24,22 @@ function createPlugin(overrides: Partial<PluginStatus>): PluginStatus {
 }
 
 describe('RadioOperator auto-call indicator', () => {
+  it('hides unavailable plugins but keeps settings reachable before auto-call starts', () => {
+    const plugin = createPlugin({
+      permissions: ['operator:transmit-control'],
+      capabilities: ['auto_call_control'],
+    });
+    expect(hasAutoCallEntry([], 'op1')).toBe(false);
+    expect(hasAutoCallEntry([
+      { ...plugin, enabled: false },
+      { ...plugin, loaded: false },
+      { ...plugin, autoDisabled: true },
+      { ...plugin, type: 'strategy', assignedOperatorIds: ['op2'] },
+      createPlugin({}),
+    ], 'op1')).toBe(false);
+    expect(hasAutoCallEntry([plugin], 'op1')).toBe(true);
+  });
+
   it('turns on only for transmit-control plugins enabled for the operator', () => {
     expect(hasActiveTransmitControlPlugin([
       createPlugin({

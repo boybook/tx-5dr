@@ -529,6 +529,8 @@
     "collapseStreamStates": "收起状态控制",
     "forceStop": "立即停止发射",
     "autoCallStatus": "自动起呼已开启",
+    "autoCall": "自动起呼",
+    "autoCallOff": "自动起呼未开启",
     "autoCallEnabledTitle": "自动起呼已开启",
     "autoCallEnabledDesc": "{{count}} 个自动起呼插件可控制 PTT。",
     "expandAutoCallControls": "展开自动起呼控制",

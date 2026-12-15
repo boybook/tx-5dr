@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { Button, Input, InputGroup, Popover, Spinner, Switch, TextField, Tooltip, type Selection } from "@heroui/react";
+import { Button, Input, InputGroup, Popover, Switch, TextField, Tooltip, type Selection } from "@heroui/react";
 import { useOutsidePressDismiss } from "../digital/useOutsidePressDismiss";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronRight, faWandMagicSparkles, faRepeat, faBook, faRotateLeft, faPause, faPlay } from '@fortawesome/free-solid-svg-icons';
+import { faChevronRight, faWandMagicSparkles, faRepeat, faBook, faRotateLeft } from '@fortawesome/free-solid-svg-icons';
 import { useConnection, useCurrentOperatorId, useOperators, useRadioModeState, useSlotPacks } from '../../../store/radioStore';
 import type { OperatorRuntimeSlot, OperatorStatus, PluginStatus, WSSetOperatorContextMessage } from '@tx5dr/contracts';
 import { CycleUtils } from '@tx5dr/core';
@@ -12,8 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../../utils/logger';
 import { operatorColorCss, useOperatorColors } from '../../../utils/operatorColors';
 import { OperatorPluginPanels } from '../../plugins/OperatorPluginPanels';
-import { AutomationSettingsPanel } from '../automation/AutomationSettingsPanel';
-import { resolvePluginLabel, resolvePluginLabelWithValues, resolvePluginName } from '../../../utils/pluginLocales';
+import { OperatorAutoCallButton } from './OperatorAutoCallButton';
+import { resolvePluginLabel, resolvePluginLabelWithValues } from '../../../utils/pluginLocales';
 import {
   getRadioOperatorProgressAnimation,
   shouldRadioOperatorPropsBeEqual,
@@ -36,8 +36,7 @@ import {
   type OperatorSlotShortcutFeedbackDetail,
 } from '../../../utils/operatorSlotShortcutFeedbackEvents';
 import { pickManualIdleFrequency } from './radioOperatorIdleFrequency';
-import { getActiveTransmitControlPlugins, getPausedTransmitControlPlugins } from './radioOperatorAutomation';
-import { pluginApi } from '../../../utils/pluginApi';
+import { hasAutoCallEntry } from './radioOperatorAutomation';
 import { OperatorQueueTable } from './OperatorQueueTable';
 import { shouldRenderOperatorQueue } from './operatorQueuePresentation';
 import {
@@ -68,8 +67,6 @@ type RuntimeSlotContents = Partial<Record<OperatorRuntimeSlot, string>>;
 
 const SLOT_CONTENT_DEBOUNCE_MS = 400;
 const SLOT_CONTENT_COOLDOWN_MS = 500;
-const AUTO_CALL_LONG_PRESS_MS = 450;
-const AUTO_CALL_POPOVER_CLOSE_DELAY_MS = 160;
 const OPERATOR_INPUT_GROUP_CLASS = 'h-8 min-h-8 w-full';
 const OPERATOR_INPUT_CLASS = 'min-w-0 py-0 text-sm sm:text-sm';
 
@@ -121,17 +118,6 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
 
   // 判断当前卡片是否被选中
   const isSelected = currentOperatorId === operatorStatus.id;
-  const activeTransmitControlPlugins = React.useMemo(
-    () => getActiveTransmitControlPlugins(pluginStatuses, operatorStatus.id),
-    [operatorStatus.id, pluginStatuses],
-  );
-  const pausedTransmitControlPlugins = React.useMemo(
-    () => getPausedTransmitControlPlugins(pluginStatuses, operatorStatus.id),
-    [operatorStatus.id, pluginStatuses],
-  );
-  const isAutoCallControlActive = activeTransmitControlPlugins.length > 0;
-  const isAutoCallControlPaused = !isAutoCallControlActive && pausedTransmitControlPlugins.length > 0;
-  const hasAutoCallControlStatus = isAutoCallControlActive || isAutoCallControlPaused;
 
   // 调试：渲染计数器
   const renderCountRef = React.useRef(0);
@@ -226,14 +212,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
 
   // 立即停止发射Popover状态
   const [isForceStopPopoverOpen, setIsForceStopPopoverOpen] = React.useState(false);
-  const [isAutoCallPopoverOpen, setIsAutoCallPopoverOpen] = React.useState(false);
-  const [isAutoCallPopoverExpanded, setIsAutoCallPopoverExpanded] = React.useState(false);
-  const [isUpdatingAutoCallPause, setIsUpdatingAutoCallPause] = React.useState(false);
   // 用户已点击"立即停止"后，防止 Popover 被自动重新打开（等待服务端确认）
   const hasRequestedForceStopRef = React.useRef(false);
-  const autoCallLongPressTimerRef = React.useRef<number | null>(null);
-  const autoCallPopoverCloseTimerRef = React.useRef<number | null>(null);
-  const suppressNextPttToggleRef = React.useRef(false);
 
   // 清除强制停止请求标记：
   // - isInActivePTT 变 false（服务端确认停止）
@@ -317,57 +297,12 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     const shouldShow = shouldShowForceStopPopover();
     if (shouldShow && !isForceStopPopoverOpen) {
       logger.debug('Auto-opening force stop popover');
-      setIsAutoCallPopoverOpen(false);
       setIsForceStopPopoverOpen(true);
     } else if (!shouldShow && isForceStopPopoverOpen) {
       logger.debug('Auto-closing force stop popover');
       setIsForceStopPopoverOpen(false);
     }
   }, [shouldShowForceStopPopover, isForceStopPopoverOpen]);
-
-  const clearAutoCallLongPressTimer = React.useCallback(() => {
-    if (autoCallLongPressTimerRef.current) {
-      window.clearTimeout(autoCallLongPressTimerRef.current);
-      autoCallLongPressTimerRef.current = null;
-    }
-  }, []);
-
-  const cancelAutoCallPopoverClose = React.useCallback(() => {
-    if (autoCallPopoverCloseTimerRef.current) {
-      window.clearTimeout(autoCallPopoverCloseTimerRef.current);
-      autoCallPopoverCloseTimerRef.current = null;
-    }
-  }, []);
-
-  const openAutoCallPopover = React.useCallback((expanded = false) => {
-    if (!hasAutoCallControlStatus || shouldShowForceStopPopover()) {
-      return;
-    }
-    cancelAutoCallPopoverClose();
-    setIsAutoCallPopoverExpanded(expanded);
-    setIsAutoCallPopoverOpen(true);
-  }, [cancelAutoCallPopoverClose, hasAutoCallControlStatus, shouldShowForceStopPopover]);
-
-  const scheduleAutoCallPopoverClose = React.useCallback(() => {
-    cancelAutoCallPopoverClose();
-    autoCallPopoverCloseTimerRef.current = window.setTimeout(() => {
-      setIsAutoCallPopoverOpen(false);
-      setIsAutoCallPopoverExpanded(false);
-      autoCallPopoverCloseTimerRef.current = null;
-    }, AUTO_CALL_POPOVER_CLOSE_DELAY_MS);
-  }, [cancelAutoCallPopoverClose]);
-
-  React.useEffect(() => () => {
-    clearAutoCallLongPressTimer();
-    cancelAutoCallPopoverClose();
-  }, [cancelAutoCallPopoverClose, clearAutoCallLongPressTimer]);
-
-  React.useEffect(() => {
-    if (!hasAutoCallControlStatus) {
-      setIsAutoCallPopoverOpen(false);
-      setIsAutoCallPopoverExpanded(false);
-    }
-  }, [hasAutoCallControlStatus]);
 
   // 同步服务端状态到本地
   // - 聚焦中的字段：保留本地值（用户正在输入）
@@ -1065,95 +1000,11 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     });
   };
 
-  const activeAutoCallPluginNames = activeTransmitControlPlugins
-    .slice(0, 3)
-    .map((plugin) => resolvePluginName(plugin.name, plugin.name));
-  const activeAutoCallExtraCount = Math.max(0, activeTransmitControlPlugins.length - activeAutoCallPluginNames.length);
-  const pausedAutoCallPluginNames = pausedTransmitControlPlugins
-    .slice(0, 3)
-    .map((plugin) => resolvePluginName(plugin.name, plugin.name));
-  const pausedAutoCallExtraCount = Math.max(0, pausedTransmitControlPlugins.length - pausedAutoCallPluginNames.length);
-  const autoCallPauseActionLabel = isAutoCallControlPaused
-    ? t('operator.resumeAllAutoCall', 'Resume all auto-call')
-    : t('operator.pauseAllAutoCall', 'Pause all auto-call');
-  const isPttPopoverOpen = isForceStopPopoverOpen || isAutoCallPopoverOpen;
-  const pttStatusWrapperClassName = 'inline-flex rounded-full';
-  const pttSwitchControlClassName = hasAutoCallControlStatus
-    ? (isAutoCallControlActive ? 'auto-call-ptt-breath' : 'auto-call-ptt-paused')
-    : undefined;
-
-  const handlePauseAllAutoCall = React.useCallback(async () => {
-    setIsUpdatingAutoCallPause(true);
-    try {
-      await pluginApi.pauseOperatorTransmitControlPlugins(operatorStatus.id);
-    } catch (err) {
-      logger.error('Failed to pause operator auto-call plugins', err);
-      addToast({
-        title: t('operator.autoCallPauseFailed', 'Failed to pause auto-call'),
-        description: err instanceof Error ? err.message : undefined,
-        color: 'danger',
-      });
-    } finally {
-      setIsUpdatingAutoCallPause(false);
-    }
-  }, [operatorStatus.id, t]);
-
-  const handleResumeAllAutoCall = React.useCallback(async () => {
-    setIsUpdatingAutoCallPause(true);
-    try {
-      await pluginApi.resumeOperatorTransmitControlPlugins(operatorStatus.id);
-    } catch (err) {
-      logger.error('Failed to resume operator auto-call plugins', err);
-      addToast({
-        title: t('operator.autoCallResumeFailed', 'Failed to resume auto-call'),
-        description: err instanceof Error ? err.message : undefined,
-        color: 'danger',
-      });
-    } finally {
-      setIsUpdatingAutoCallPause(false);
-    }
-  }, [operatorStatus.id, t]);
-
-  const handlePttPopoverOpenChange = (open: boolean) => {
-    if (open) {
-      return;
-    }
-
+  useOutsidePressDismiss(isForceStopPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], () => {
     setIsForceStopPopoverOpen(false);
-    setIsAutoCallPopoverOpen(false);
-    setIsAutoCallPopoverExpanded(false);
-  };
-
-  // The PTT popover is non-modal (hover-driven), so close it on an outside press here.
-  useOutsidePressDismiss(isPttPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], () => {
-    setIsForceStopPopoverOpen(false);
-    setIsAutoCallPopoverOpen(false);
-    setIsAutoCallPopoverExpanded(false);
   });
 
-  const handlePttPointerDown = (event: React.PointerEvent) => {
-    if (event.pointerType === 'mouse' || !hasAutoCallControlStatus || shouldShowForceStopPopover()) {
-      return;
-    }
-
-    clearAutoCallLongPressTimer();
-    autoCallLongPressTimerRef.current = window.setTimeout(() => {
-      suppressNextPttToggleRef.current = true;
-      openAutoCallPopover(false);
-      autoCallLongPressTimerRef.current = null;
-    }, AUTO_CALL_LONG_PRESS_MS);
-  };
-
-  const handlePttPointerEnd = () => {
-    clearAutoCallLongPressTimer();
-  };
-
   const handlePttValueChange = (isSelected: boolean) => {
-    if (suppressNextPttToggleRef.current) {
-      suppressNextPttToggleRef.current = false;
-      return;
-    }
-
     logger.debug('Switch value changed:', { isSelected, operatorId: operatorStatus.id });
     if (connection.state.radioService) {
       if (isSelected) {
@@ -1164,6 +1015,23 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
       }
     }
   };
+  const transmitSwitch = (
+    <Switch
+      isSelected={operatorStatus.isTransmitting}
+      onChange={handlePttValueChange}
+      className="[--switch-control-bg-checked:var(--danger)] [--switch-control-bg-checked-hover:var(--danger-hover)]"
+      isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
+      aria-label={t('operator.toggleTx')}
+    >
+      <Switch.Content>
+        <Switch.Control
+          title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
+        >
+          <Switch.Thumb />
+        </Switch.Control>
+      </Switch.Content>
+    </Switch>
+  );
 
   return (
     <div 
@@ -1281,174 +1149,25 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                 operatorId={operatorStatus.id}
               />
             </div>
-            <span className="text-sm text-muted">{t('control.ptt')}</span>
-          {/*
-            The PTT wrapper only anchors the popover below: it opens on hover,
-            long press or server state, never on a press. It stays outside the
-            Popover root so the Switch does not pick up the trigger's press
-            handlers, and is passed to Popover.Content as `triggerRef`.
-          */}
-            <div
-              ref={pttAnchorRef}
-              className={pttStatusWrapperClassName}
-              onMouseEnter={() => openAutoCallPopover(false)}
-              onMouseLeave={scheduleAutoCallPopoverClose}
-              onFocus={() => openAutoCallPopover(false)}
-              onPointerDown={handlePttPointerDown}
-              onPointerUp={handlePttPointerEnd}
-              onPointerCancel={handlePttPointerEnd}
-              onPointerLeave={handlePttPointerEnd}
-              onContextMenu={(event) => {
-                if (hasAutoCallControlStatus) {
-                  event.preventDefault();
-                }
-              }}
-              title={hasAutoCallControlStatus
-                ? (isAutoCallControlPaused
-                  ? t('operator.autoCallPausedTitle', 'Auto-call is paused')
-                  : t('operator.autoCallStatus', 'Auto-call enabled'))
-                : undefined}
-            >
-              <Switch
-                isSelected={operatorStatus.isTransmitting}
-                onChange={handlePttValueChange}
-                className="[--switch-control-bg-checked:var(--danger)] [--switch-control-bg-checked-hover:var(--danger-hover)]"
-                isDisabled={!connection.state.isConnected || (!operatorStatus.isTransmitting && Boolean(transmitGate))}
-                aria-label={t('operator.toggleTx')}
-              >
-                <Switch.Content>
-                  <Switch.Control
-                    className={pttSwitchControlClassName}
-                    title={transmitGate ? strategyLabel(transmitGate.reason) : undefined}
-                  >
-                    <Switch.Thumb />
-                  </Switch.Control>
-                </Switch.Content>
-              </Switch>
+            {hasAutoCallEntry(pluginStatuses, operatorStatus.id) && (
+              <OperatorAutoCallButton
+                operatorId={operatorStatus.id}
+                callsign={operatorCallsign}
+                plugins={pluginStatuses}
+                forceStopOpen={isForceStopPopoverOpen}
+                transmitSwitch={transmitSwitch}
+              />
+            )}
+            <span className="shrink-0 text-sm text-muted">{t('control.ptt')}</span>
+            <div ref={pttAnchorRef} className="inline-flex shrink-0 rounded-full">
+              {transmitSwitch}
             </div>
-            <Popover
-              isOpen={isPttPopoverOpen}
-              onOpenChange={handlePttPopoverOpenChange}
-            >
-              <Popover.Content
-                triggerRef={pttAnchorRef}
-                placement="top"
-                offset={10}
-                // Hover-driven: keep the page interactive and do not trap focus.
-                isNonModal
-                className="overflow-hidden p-0"
-                onMouseEnter={cancelAutoCallPopoverClose}
-                onMouseLeave={scheduleAutoCallPopoverClose}
-              >
-                <Popover.Dialog ref={pttPopoverDialogRef} aria-label={t('operator.toggleTx')} className="p-0 outline-none">
-                {isForceStopPopoverOpen ? (
-                  <div className="px-3 py-2">
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onPress={handleForceStop}
-                      fullWidth
-                    >
-                      {t('operator.forceStop')}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="w-[260px] p-2">
-                    <div className={isAutoCallControlPaused
-                      ? 'relative rounded-lg border border-warning/70 bg-warning-soft/70 px-3 py-2 pr-11 text-warning-soft-foreground dark:border-[#f7b34d]/70 dark:bg-[#241b10] dark:text-[#ffe4b5]'
-                      : 'relative rounded-lg border border-danger/60 bg-danger-soft/70 px-3 py-2 pr-11 text-danger-soft-foreground dark:border-[#ff6f9f]/70 dark:bg-[#21151b] dark:text-[#ffd6e2]'
-                    }>
-                      <Tooltip delay={0}>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant={isAutoCallControlPaused ? 'tertiary' : 'danger-soft'}
-                          className={`absolute right-2 top-2 h-7 w-7 min-w-7 rounded-full ${
-                            isAutoCallControlPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
-                          }`}
-                          isPending={isUpdatingAutoCallPause}
-                          aria-label={autoCallPauseActionLabel}
-                          onPress={() => {
-                            void (isAutoCallControlPaused ? handleResumeAllAutoCall() : handlePauseAllAutoCall());
-                          }}
-                        >
-                          {isUpdatingAutoCallPause ? (
-                            <Spinner size="sm" color="current" />
-                          ) : (
-                            <FontAwesomeIcon
-                              icon={isAutoCallControlPaused ? faPlay : faPause}
-                              className="text-[11px]"
-                            />
-                          )}
-                        </Button>
-                        <Tooltip.Content placement="left" offset={6}>{autoCallPauseActionLabel}</Tooltip.Content>
-                      </Tooltip>
-                      <div className={isAutoCallControlPaused
-                        ? 'text-xs font-semibold dark:!text-[#ffbd59]'
-                        : 'text-xs font-semibold dark:!text-[#ff8fb2]'
-                      }>
-                        {isAutoCallControlPaused
-                          ? t('operator.autoCallPausedTitle', 'Auto-call is paused')
-                          : t('operator.autoCallEnabledTitle', 'Auto-call is enabled')}
-                      </div>
-                      <div className={isAutoCallControlPaused
-                        ? 'mt-1 whitespace-nowrap text-[11px] leading-4 text-warning-soft-foreground/80 dark:!text-[#ffe4b5]'
-                        : 'mt-1 whitespace-nowrap text-[11px] leading-4 text-danger-soft-foreground/80 dark:!text-[#ffd6e2]'
-                      }>
-                        {isAutoCallControlPaused
-                          ? t('operator.autoCallPausedDesc', {
-                            count: pausedTransmitControlPlugins.length,
-                            defaultValue: `${pausedTransmitControlPlugins.length} auto-call plugin(s) paused.`,
-                          })
-                          : t('operator.autoCallEnabledDesc', {
-                            count: activeTransmitControlPlugins.length,
-                            defaultValue: `${activeTransmitControlPlugins.length} auto-call plugin(s) can control PTT.`,
-                          })}
-                      </div>
-                      {(isAutoCallControlPaused ? pausedAutoCallPluginNames : activeAutoCallPluginNames).length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {(isAutoCallControlPaused ? pausedAutoCallPluginNames : activeAutoCallPluginNames).map((name) => (
-                            <span key={name} className={isAutoCallControlPaused
-                              ? 'rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning-soft-foreground dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
-                              : 'rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-medium text-danger-soft-foreground dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
-                            }>
-                              {name}
-                            </span>
-                          ))}
-                          {(isAutoCallControlPaused ? pausedAutoCallExtraCount : activeAutoCallExtraCount) > 0 && (
-                            <span className={isAutoCallControlPaused
-                              ? 'rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning-soft-foreground dark:bg-[#f7b34d]/18 dark:!text-[#ffd186]'
-                              : 'rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-medium text-danger-soft-foreground dark:bg-[#ff6f9f]/20 dark:!text-[#ffb8cd]'
-                            }>
-                              +{isAutoCallControlPaused ? pausedAutoCallExtraCount : activeAutoCallExtraCount}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {!isAutoCallPopoverExpanded ? (
-                      <Button
-                        size="sm"
-                        variant={isAutoCallControlPaused ? 'tertiary' : 'danger-soft'}
-                        className={`mt-2 h-8 w-full justify-center text-xs ${
-                          isAutoCallControlPaused ? 'bg-warning-soft text-warning-soft-foreground' : ''
-                        }`}
-                        onPress={() => setIsAutoCallPopoverExpanded(true)}
-                      >
-                        {t('operator.expandAutoCallControls', 'Expand auto-call controls')}
-                      </Button>
-                    ) : (
-                      <div className="mt-2 max-h-[min(72vh,calc(100vh-5rem))] overflow-y-auto overflow-x-hidden overscroll-contain">
-                        <AutomationSettingsPanel
-                          operatorId={operatorStatus.id}
-                          filter="transmit-control"
-                          className="w-full"
-                          paddingClassName="p-0"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
+            <Popover isOpen={isForceStopPopoverOpen} onOpenChange={setIsForceStopPopoverOpen}>
+              <Popover.Content triggerRef={pttAnchorRef} placement="top" offset={10} isNonModal className="p-0">
+                <Popover.Dialog ref={pttPopoverDialogRef} aria-label={t('operator.forceStop')} className="px-3 py-2">
+                  <Button size="sm" variant="danger" onPress={handleForceStop} fullWidth>
+                    {t('operator.forceStop')}
+                  </Button>
                 </Popover.Dialog>
               </Popover.Content>
             </Popover>
