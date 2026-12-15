@@ -62,6 +62,20 @@ describe('buildHeardStations', () => {
     expect(station?.decode.targetLocation?.lng).toBeLessThan(-60);
     expect(buildHeardStations(slotPack([frame('CQ JA1ABC PM95')]), new Set())[0]?.decode.targetLocation).toBeUndefined();
   });
+
+  it('places the addressed station by the locator it last sent, looked up once per slot', () => {
+    const resolveGrid = vi.fn((callsign: string) => (callsign === 'W1AW' ? 'FN31' : undefined));
+    const stations = buildHeardStations(
+      slotPack([frame('W1AW JA1ABC PM95'), frame('W1AW JA2XYZ PM85'), frame('K1ABC JA3DEF PM74')]),
+      new Set(),
+      resolveGrid,
+    );
+    expect(stations[0]?.decode.targetLocation).toMatchObject({ precision: 'grid' });
+    expect(stations[0]?.decode.targetLocation?.lat).toBeCloseTo(41.5, 0);
+    // Not sent a locator lately: its entity.
+    expect(stations[2]?.decode.targetLocation).toMatchObject({ precision: 'entity' });
+    expect(resolveGrid).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('LiveDecodeFeed', () => {

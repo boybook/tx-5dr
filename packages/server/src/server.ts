@@ -541,6 +541,7 @@ export async function createServer() {
     getStationCallsigns: () => digitalRadioEngine.operatorManager.getOperatorsStatus()
       .flatMap(op => digitalRadioEngine.operatorManager.getOperator(op.id)?.config.myCallsign ?? []),
     getActiveSlotPacks: () => digitalRadioEngine.getActiveSlotPacks(),
+    resolveGrid: (callsign) => digitalRadioEngine.callsignTracker.getGrid(callsign),
   });
   // Live map access, from the token's current grants each time: revoked,
   // expired or narrowed tokens take effect at the next slot.
