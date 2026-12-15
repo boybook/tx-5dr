@@ -216,6 +216,7 @@
     "exitFullscreen": "Restore Size",
     "displayCount": "Globe Shows",
     "displayCountOption": "{{count}} QSOs",
+    "displayWholeLog": "Whole log",
     "layerWorkedGrids": "Worked grids",
     "layerQsoHistory": "QSO history",
     "bandFilter": "Band filter",

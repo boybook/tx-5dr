@@ -13,6 +13,7 @@ import { OperatorsContext } from '../../store/radio/contexts';
 import { useViewportHeightValue } from '../../hooks/useViewportHeight';
 import {
   buildPagedQSOGlobeModel,
+  buildWholeLogGlobeModel,
   buildInProgressQSOGlobeModel,
   getOperatorHomes,
   keepDatumObjects,
@@ -204,6 +205,8 @@ function getLiveMarkerStyle(station: LiveStation): Pick<GlobeMarker, 'shape' | '
 }
 
 const GLOBE_ALL_BANDS_KEY = '__all__';
+/** The globe's display-count choice that draws the whole logbook, one arc per grid. */
+const GLOBE_WHOLE_LOG_KEY = '__whole_log__';
 // Dark glass Select for the globe controls (explicit colours, see GLOBE_TOOLTIP_CLASS).
 const GLOBE_SELECT_TRIGGER_CLASS = 'h-10 min-h-10 w-full border-0 bg-transparent px-0 py-0 shadow-none hover:bg-transparent data-[hovered]:bg-transparent data-[open]:bg-transparent data-[focus-visible]:bg-transparent';
 const GLOBE_SELECT_VALUE_CLASS = 'text-sm text-[rgba(248,250,252,0.94)]';
@@ -365,6 +368,9 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   // On the live map the worked grids are the backdrop that makes new ones stand out.
   const [showWorkedGrids, setShowWorkedGrids] = usePersistedGlobeLayer(variant, 'workedGrids', isLive);
   const [showQsoHistory, setShowQsoHistory] = usePersistedGlobeLayer(variant, 'qsoHistory', true);
+  // The logbook globe can draw the whole log (one arc per grid) instead of the page.
+  const [wholeLogChoice, setWholeLogChoice] = usePersistedGlobeLayer(variant, 'wholeLog', false);
+  const showWholeLog = !isLive && wholeLogChoice;
   const [workedGridItems, setWorkedGridItems] = useState<LogBookWorkedGridItem[]>([]);
   const [workedGridLoading, setWorkedGridLoading] = useState(false);
   const [workedGridError, setWorkedGridError] = useState<string | null>(null);
@@ -420,9 +426,13 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const homeOperatorGrid = isLive
     ? operators.find(op => gridToCoordinates(op.context?.myGrid?.trim() ?? ''))?.context.myGrid
     : operatorGrid;
-  const globeModel = useMemo(
+  const pageModel = useMemo(
     () => buildPagedQSOGlobeModel(qsos, stationInfo, homeOperatorGrid),
     [qsos, stationInfo, homeOperatorGrid],
+  );
+  const globeModel = useMemo(
+    () => (showWholeLog ? buildWholeLogGlobeModel(workedGridItems, pageModel.homePoint) : pageModel),
+    [showWholeLog, workedGridItems, pageModel],
   );
   // The slot on the air, to tell each operator's transmit slots from its
   // receive slots. It comes from the station, timed by its calibrated clock
@@ -679,8 +689,10 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     });
   }, [inProgressModel, operators]);
 
+  // The grid summary feeds both the worked-grid overlay and the whole-log arcs.
+  const needWorkedGrids = showWorkedGrids || showWholeLog;
   useEffect(() => {
-    if (!showWorkedGrids) {
+    if (!needWorkedGrids) {
       return;
     }
 
@@ -766,7 +778,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [bandFilter, modeFilter, logBookId, logBookIds, isLive, showWorkedGrids, t]);
+  }, [bandFilter, modeFilter, logBookId, logBookIds, isLive, needWorkedGrids, t]);
 
   useEffect(() => {
     if (!globeRef.current || !globeModel.homePoint || loading) {
@@ -1010,6 +1022,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const latestArcByGrid = useMemo(() => {
     const latest = new Map<string, GlobeArc>();
     for (const arc of globeModel.arcs) {
+      // whole-log arcs stand for a grid, not one QSO
+      if (arc.startTime === 0) continue;
       const known = latest.get(arc.grid);
       if (!known || arc.startTime > known.startTime) latest.set(arc.grid, arc);
     }
@@ -1372,8 +1386,17 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     });
   };
   const handlePageSizeChange = (value: React.Key | React.Key[] | null) => {
+    if (value === GLOBE_WHOLE_LOG_KEY) {
+      if (!showWholeLog) logger.info('Page globe shows the whole logbook');
+      setWholeLogChoice(true);
+      return;
+    }
     const nextValue = value == null || Array.isArray(value) ? Number.NaN : Number(value);
-    if (!Number.isFinite(nextValue) || nextValue <= 0 || nextValue === pageSize) {
+    if (!Number.isFinite(nextValue) || nextValue <= 0) {
+      return;
+    }
+    setWholeLogChoice(false);
+    if (nextValue === pageSize) {
       return;
     }
 
@@ -1524,13 +1547,13 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         {!isLive && <div className="flex h-10 items-center rounded-full border border-white/10 bg-[rgba(15,23,42,0.52)] pl-4 pr-2 text-sm text-[rgba(226,232,240,0.84)] shadow-[0_10px_30px_rgba(2,6,23,0.28)] backdrop-blur-md transition-all duration-300 hover:border-white/20 hover:bg-[rgba(15,23,42,0.68)]">
           <Select
             aria-label={t('globe.displayCount')}
-            value={String(pageSize)}
+            value={showWholeLog ? GLOBE_WHOLE_LOG_KEY : String(pageSize)}
             className="w-[116px] min-w-[116px]"
             onChange={handlePageSizeChange}
           >
             <Select.Trigger className={GLOBE_SELECT_TRIGGER_CLASS}>
               <Select.Value className={GLOBE_SELECT_VALUE_CLASS}>
-                {t('globe.displayCountOption', { count: pageSize })}
+                {showWholeLog ? t('globe.displayWholeLog') : t('globe.displayCountOption', { count: pageSize })}
               </Select.Value>
               <Select.Indicator className={GLOBE_SELECT_INDICATOR_CLASS} />
             </Select.Trigger>
@@ -1547,6 +1570,14 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
                     <ListBox.ItemIndicator />
                   </ListBox.Item>
                 ))}
+                <ListBox.Item
+                  id={GLOBE_WHOLE_LOG_KEY}
+                  textValue={t('globe.displayWholeLog')}
+                  className={GLOBE_SELECT_ITEM_CLASS}
+                >
+                  {t('globe.displayWholeLog')}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
               </ListBox>
             </Select.Popover>
           </Select>

@@ -5,7 +5,15 @@ import { useCallback, useState, type Dispatch, type SetStateAction } from 'react
  * the logbook page each keep their own choice). Stored as one JSON object per
  * variant; unknown or unreadable values fall back to the default.
  */
-export type GlobeLayer = 'workedGrids' | 'qsoHistory' | 'terminator' | 'live' | 'reception' | 'messages';
+export type GlobeLayer =
+  | 'workedGrids'
+  | 'qsoHistory'
+  | 'terminator'
+  | 'live'
+  | 'reception'
+  | 'messages'
+  /** History arcs from the whole logbook (one per grid) instead of the current page. */
+  | 'wholeLog';
 
 const storageKey = (variant: string) => `tx5dr.globe.layers.${variant}`;
 
