@@ -3,10 +3,26 @@ import {
   DEFAULT_VOICE_PTT_SHORTCUT_PRESET,
   getVoicePttShortcutPreset,
   matchesVoicePttShortcut,
+  matchesVoicePttShortcutRelease,
   normalizeVoicePttShortcutPreset,
   resetVoicePttShortcutPreset,
   saveVoicePttShortcutPreset,
+  VOICE_PTT_SHORTCUT_PRESETS,
+  type VoicePttShortcutKeyInput,
 } from '../voicePttShortcutPreferences';
+
+const MODIFIERS = ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const;
+
+function key(code: string, modifiers: Partial<Omit<VoicePttShortcutKeyInput, 'code'>> = {}): VoicePttShortcutKeyInput {
+  return {
+    code,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...modifiers,
+  };
+}
 
 function createStorageMock(): Storage {
   const store = new Map<string, string>();
@@ -69,12 +85,35 @@ describe('voicePttShortcutPreferences utils', () => {
     expect(getVoicePttShortcutPreset()).toBe(DEFAULT_VOICE_PTT_SHORTCUT_PRESET);
   });
 
-  it('matches keyboard events by code', () => {
-    expect(matchesVoicePttShortcut('Backquote', 'Backquote')).toBe(true);
-    expect(matchesVoicePttShortcut('Home', 'Home')).toBe(true);
-    expect(matchesVoicePttShortcut('F1', 'F1')).toBe(true);
-    expect(matchesVoicePttShortcut('F8', 'F8')).toBe(true);
-    expect(matchesVoicePttShortcut('Space', 'Space')).toBe(true);
-    expect(matchesVoicePttShortcut('KeyA', 'F8')).toBe(false);
+  it('matches a bare press of every preset by code', () => {
+    for (const preset of VOICE_PTT_SHORTCUT_PRESETS) {
+      expect(matchesVoicePttShortcut(key(preset), preset)).toBe(true);
+    }
+    expect(matchesVoicePttShortcut(key('KeyA'), 'F8')).toBe(false);
+    expect(matchesVoicePttShortcut(key('Backquote'), 'F8')).toBe(false);
+  });
+
+  it('does not match OS shortcuts such as Cmd+`, Ctrl+` or Alt+`', () => {
+    expect(matchesVoicePttShortcut(key('Backquote', { metaKey: true }), 'Backquote')).toBe(false);
+    expect(matchesVoicePttShortcut(key('Backquote', { ctrlKey: true }), 'Backquote')).toBe(false);
+    expect(matchesVoicePttShortcut(key('Backquote', { altKey: true }), 'Backquote')).toBe(false);
+    expect(matchesVoicePttShortcut(key('Backquote', { shiftKey: true }), 'Backquote')).toBe(false);
+    expect(matchesVoicePttShortcut(key('Backquote', { metaKey: true, shiftKey: true }), 'Backquote')).toBe(false);
+  });
+
+  it('does not match any preset held with any modifier', () => {
+    for (const preset of VOICE_PTT_SHORTCUT_PRESETS) {
+      for (const modifier of MODIFIERS) {
+        expect(matchesVoicePttShortcut(key(preset, { [modifier]: true }), preset)).toBe(false);
+      }
+    }
+  });
+
+  it('releases an accepted press even when a modifier went down meanwhile', () => {
+    expect(matchesVoicePttShortcutRelease(key('Backquote'), 'Backquote', false)).toBe(true);
+    expect(matchesVoicePttShortcutRelease(key('Backquote'), 'Backquote', true)).toBe(true);
+    expect(matchesVoicePttShortcutRelease(key('Backquote', { metaKey: true }), 'Backquote', true)).toBe(true);
+    expect(matchesVoicePttShortcutRelease(key('Backquote', { metaKey: true }), 'Backquote', false)).toBe(false);
+    expect(matchesVoicePttShortcutRelease(key('KeyA'), 'Backquote', true)).toBe(false);
   });
 });

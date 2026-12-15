@@ -10,12 +10,14 @@ import {
   type PluginIframeKeyboardEvent,
 } from '../../utils/pluginIframeKeyboardEvents';
 import type { VoiceCaptureController } from '../../hooks/useVoiceCaptureController';
+import type { VoicePttShortcutCommandPayload } from '../../types/electron';
 import {
   type VoicePttShortcutPreset,
   VOICE_PTT_SHORTCUT_PRESETS,
   VOICE_PTT_SHORTCUT_CHANGED_EVENT,
   getVoicePttShortcutPreset,
   matchesVoicePttShortcut,
+  matchesVoicePttShortcutRelease,
   normalizeVoicePttShortcutPreset,
   saveVoicePttShortcutPreset,
 } from '../../utils/voicePttShortcutPreferences';
@@ -407,28 +409,29 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
   // Keyboard handler (configurable global shortcut)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!matchesVoicePttShortcut(e.code, shortcutPreset)) return;
+      if (!matchesVoicePttShortcut(e, shortcutPreset)) return;
       suppressShortcutEvent(e);
       shortcutHandlersRef.current.down(e.repeat);
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (!matchesVoicePttShortcut(e.code, shortcutPreset)) return;
+      if (!matchesVoicePttShortcutRelease(e, shortcutPreset, keyboardPressActiveRef.current)) return;
       suppressShortcutEvent(e);
       shortcutHandlersRef.current.up();
     };
 
     const handlePluginIframeKeyboard = (event: Event) => {
-      const { type, code, repeat } = (event as PluginIframeKeyboardEvent).detail;
-      if (!matchesVoicePttShortcut(code, shortcutPreset)) return;
-      suppressShortcutEvent(event);
-
-      if (type === 'keyup') {
+      const detail = (event as PluginIframeKeyboardEvent).detail;
+      if (detail.type === 'keyup') {
+        if (!matchesVoicePttShortcutRelease(detail, shortcutPreset, keyboardPressActiveRef.current)) return;
+        suppressShortcutEvent(event);
         shortcutHandlersRef.current.up();
         return;
       }
 
-      shortcutHandlersRef.current.down(repeat);
+      if (!matchesVoicePttShortcut(detail, shortcutPreset)) return;
+      suppressShortcutEvent(event);
+      shortcutHandlersRef.current.down(detail.repeat);
     };
 
     const resetKeyboardPress = () => {
@@ -463,18 +466,14 @@ export const VoicePTTButton: React.FC<VoicePTTButtonProps> = ({ voiceCaptureCont
       return undefined;
     }
 
-    const handleCommand = (payload: {
-      type: 'keydown' | 'keyup';
-      code: string;
-      repeat: boolean;
-    }) => {
-      if (!matchesVoicePttShortcut(payload.code, shortcutPreset)) return;
-
+    const handleCommand = (payload: VoicePttShortcutCommandPayload) => {
       if (payload.type === 'keyup') {
+        if (!matchesVoicePttShortcutRelease(payload, shortcutPreset, keyboardPressActiveRef.current)) return;
         shortcutHandlersRef.current.up();
         return;
       }
 
+      if (!matchesVoicePttShortcut(payload, shortcutPreset)) return;
       shortcutHandlersRef.current.down(payload.repeat);
     };
 

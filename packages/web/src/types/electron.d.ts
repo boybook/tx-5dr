@@ -32,7 +32,7 @@ interface VoicePttShortcutConfigPayload {
   preset: VoicePttShortcutPreset;
 }
 
-interface VoicePttShortcutCommandPayload {
+export interface VoicePttShortcutCommandPayload {
   type: 'keydown' | 'keyup';
   code: string;
   key: string;
