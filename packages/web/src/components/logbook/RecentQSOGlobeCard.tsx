@@ -259,6 +259,9 @@ const getArcDashInitialGap = (arc: object): number => (arc as GlobeArc).dashInit
 
 /** An arc's opacity fades with the QSO's age, and an in-progress arc's dashes move only while sending. */
 const ARC_MUTABLE_FIELDS: readonly (keyof GlobeArc)[] = ['color', 'dashAnimateTime'];
+const AUTO_ROTATE_SPEED = 0.35;
+/** A presentation backdrop (`keepRotating`): about four minutes a turn. */
+const BACKDROP_ROTATE_SPEED = 0.25;
 const NO_MUTABLE_FIELDS: readonly never[] = [];
 
 /** The datums with the objects they had in the previous render kept (see keepDatumObjects). */
@@ -325,6 +328,16 @@ export interface RecentQSOGlobeCardProps {
   autoView?: boolean;
   /** Live map: shows the auto view toggle. */
   onAutoViewChange?: (enabled: boolean) => void;
+  /**
+   * The map alone: no controls, legend, summary or top overlay. For embedding
+   * the live map in a presentation (`livemap.html?hud=off`); not offered in the UI.
+   */
+  hideHud?: boolean;
+  /**
+   * The globe keeps turning slowly whatever happens on it, with no auto view:
+   * a backdrop for a presentation (`livemap.html?rotate=slow`); not offered in the UI.
+   */
+  keepRotating?: boolean;
 }
 
 function formatUtcTime(timestamp?: number): string {
@@ -370,13 +383,18 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   liveTargeting = null,
   autoView = false,
   onAutoViewChange,
+  hideHud = false,
+  keepRotating = false,
 }) => {
   const { t } = useTranslation('logbook');
   const isLive = variant === 'live';
-  const autoViewOn = isLive && autoView;
+  // A presentation backdrop turns on its own, so the camera is not driven.
+  const autoViewOn = isLive && autoView && !keepRotating;
   // Auto-rotation would turn the globe away from the auto view.
   const autoViewRef = useRef(autoViewOn);
   autoViewRef.current = autoViewOn;
+  const keepRotatingRef = useRef(keepRotating);
+  keepRotatingRef.current = keepRotating;
   const [stationInfo, setStationInfo] = useState<StationInfo | null>(null);
   const [globeWidth, setGlobeWidth] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -431,6 +449,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     syncViewportState: syncSceneViewport,
     baseGlobeProps,
   } = useGlobeScene({ containerRef, active, daylight: showTerminator, markerLabelsRef, logLabel: 'Page globe' });
+  // The flat map stays where the user put it; the auto view drives the camera itself.
+  const shouldAutoRotate = () => !flatRef.current && (keepRotatingRef.current || !autoViewRef.current);
   const { settings: highlightSettings } = useDisplayNotificationSettings();
   const viewportHeight = useViewportHeightValue();
 
@@ -804,8 +824,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 
     const controls = globeRef.current.controls() as unknown as GlobeControls;
     // The flat map stays where the user put it.
-    controls.autoRotate = !flatRef.current && !autoViewRef.current;
-    controls.autoRotateSpeed = 0.35;
+    controls.autoRotate = shouldAutoRotate();
+    controls.autoRotateSpeed = keepRotatingRef.current ? BACKDROP_ROTATE_SPEED : AUTO_ROTATE_SPEED;
     controls.enableZoom = true;
     controls.update?.();
 
@@ -1042,7 +1062,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     () => (signalsOn ? buildLiveSignals(liveDecodes, stationCallsigns) : []),
     [signalsOn, liveDecodes, stationCallsigns],
   );
-  const signalFlightArcs = useSignalFlights(liveSignals, signalsOn);
+  const { arcs: signalFlightArcs, rings: signalLandingRings } = useSignalFlights(liveSignals, signalsOn);
   const visibleArcs = useMemo(() => [
     ...(hasRenderableData && showQsoHistory ? historyArcs : []),
     ...signalFlightArcs,
@@ -1125,14 +1145,15 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     const historyRings = showQsoHistory
       ? globeModel.rings
       : globeModel.homeRing ? [globeModel.homeRing] : [];
+    // Signal landings under the station's own rings, like their flights under its arcs.
     const rings = !hasRenderableData
-      ? inProgressModel.rings
-      : [...historyRings, ...inProgressModel.rings];
+      ? [...signalLandingRings, ...inProgressModel.rings]
+      : [...historyRings, ...signalLandingRings, ...inProgressModel.rings];
     // Reception rings come first so the in-progress rings draw above them.
     return visibleReceptionRings && (visibleReceptionRings.length > 0 || receptionPings.length > 0)
       ? [...visibleReceptionRings, ...receptionPings, ...rings]
       : rings;
-  }, [hasRenderableData, showQsoHistory, globeModel.rings, globeModel.homeRing, inProgressModel.rings, visibleReceptionRings, receptionPings]);
+  }, [hasRenderableData, showQsoHistory, globeModel.rings, globeModel.homeRing, signalLandingRings, inProgressModel.rings, visibleReceptionRings, receptionPings]);
   // The models rebuild their rings on every reload, operator update and
   // reception refresh; a new ring object starts an extra pulse at once.
   const shownRings = useKeptObjects(visibleRings);
@@ -1383,7 +1404,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       return;
     }
     const controls = globeRef.current?.controls() as GlobeControls | undefined;
-    if (controls) controls.autoRotate = false;
+    if (controls && !keepRotatingRef.current) controls.autoRotate = false;
     handleGlobeHoverEnd();
     const station = hit.station;
     setPinned({ key: Date.now() + Math.random(), station, anchor: hit.anchor, bounds: hit.bounds, autoCall });
@@ -1534,15 +1555,16 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           }
 
           const controls = globeRef.current.controls() as unknown as GlobeControls;
-          controls.autoRotate = !flatRef.current && !autoViewRef.current;
-          controls.autoRotateSpeed = 0.35;
+          controls.autoRotate = shouldAutoRotate();
+          controls.autoRotateSpeed = keepRotatingRef.current ? BACKDROP_ROTATE_SPEED : AUTO_ROTATE_SPEED;
           controls.update?.();
 
           syncViewportState(globeRef.current.pointOfView());
         }}
         onZoom={(pov) => {
           const controls = globeRef.current?.controls() as GlobeControls | undefined;
-          if (controls) {
+          // The user took the camera; a presentation backdrop keeps turning.
+          if (controls && !keepRotatingRef.current) {
             controls.autoRotate = false;
           }
           syncViewportState(pov);
@@ -1563,7 +1585,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         </div>
       )}
 
-      {topOverlay && (
+      {topOverlay && !hideHud && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-4 pt-4 sm:pt-5">
           <div className="pointer-events-auto max-w-full">{topOverlay}</div>
         </div>
@@ -1571,7 +1593,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 
       {/* Above the live legend (z-30, later in the page): the control bar's
           popovers open upwards over it. */}
-      <div className={`absolute bottom-4 left-4 z-[35] flex ${isLive && onAutoViewChange ? 'max-w-[calc(100%-11.5rem)]' : 'max-w-[calc(100%-8.5rem)]'} flex-wrap items-center gap-2 sm:bottom-5 sm:left-5 lg:bottom-6 lg:left-6`}>
+      <div className={`absolute bottom-4 left-4 z-[35] ${hideHud ? 'hidden' : 'flex'} ${isLive && onAutoViewChange ? 'max-w-[calc(100%-11.5rem)]' : 'max-w-[calc(100%-8.5rem)]'} flex-wrap items-center gap-2 sm:bottom-5 sm:left-5 lg:bottom-6 lg:left-6`}>
         {!fillViewport && <button
           type="button"
           onClick={handleExpandedToggle}
@@ -1908,7 +1930,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         <div ref={hoverCardBodyRef} className="globe-pop" data-open="false" />
       </div>
 
-      {(workedGridStatusText || (showLive && liveCounts.total > 0)) && (
+      {!hideHud && (workedGridStatusText || (showLive && liveCounts.total > 0)) && (
         <div className="pointer-events-none absolute bottom-16 left-4 z-30 flex flex-col items-start gap-1.5 sm:bottom-[4.5rem] sm:left-5 lg:bottom-[5rem] lg:left-6">
           {showLive && liveCounts.total > 0 && (
             <div className="flex items-center gap-3 rounded-full border border-white/10 bg-[rgba(2,6,23,0.46)] px-3 py-1.5 text-xs text-[rgba(226,232,240,0.7)] backdrop-blur-md">
@@ -1950,7 +1972,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       )}
 
       {/* How the map is viewed, apart from the layer toggles: the camera, then the projection. */}
-      <div className="absolute bottom-4 right-4 z-30 flex items-center gap-2 sm:bottom-5 sm:right-5 lg:bottom-6 lg:right-6">
+      <div className={`absolute bottom-4 right-4 z-30 ${hideHud ? 'hidden' : 'flex'} items-center gap-2 sm:bottom-5 sm:right-5 lg:bottom-6 lg:right-6`}>
         {isLive && onAutoViewChange && <GlobeIconToggle
           active={autoView}
           icon={faVideo}

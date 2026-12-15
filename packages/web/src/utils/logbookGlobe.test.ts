@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OperatorStatus, QSORecord } from '@tx5dr/contracts';
 import { gridToCoordinates } from '@tx5dr/core';
-import { buildInProgressQSOGlobeModel, buildPagedQSOGlobeModel, buildWholeLogGlobeModel, keepDatumObjects, buildSignalFlightArc, type GlobeArc } from './logbookGlobe';
+import { buildInProgressQSOGlobeModel, buildPagedQSOGlobeModel, buildWholeLogGlobeModel, keepDatumObjects, buildSignalFlightArc, buildSignalLandingRing, type GlobeArc } from './logbookGlobe';
 
 const keepArcObjects = (previous: ReadonlyMap<string, GlobeArc>, next: GlobeArc[]) => {
   const kept = keepDatumObjects(previous, next, ['color']);
@@ -203,6 +203,14 @@ describe('arc objects across model rebuilds', () => {
     expect(second.items[0]).toBe(first.items[0]);
     expect(second.items[1]).not.toBe(first.items[0]);
   });
+
+  it("ignores what three-globe hangs on a drawn datum", () => {
+    const ring = { lat: 35, lng: 139, color: ['a'], maxRadius: 1.6, propagationSpeed: 2.4, repeatPeriod: 0 };
+    const first = keepDatumObjects(new Map(), [ring]);
+    const drawn = Object.assign(ring, { __threeObjRing: { toJSON: () => { throw new Error('stringified'); } } });
+    const second = keepDatumObjects(first.byKey, [drawn]);
+    expect(second.items[0]).toBe(first.items[0]);
+  });
 });
 
 describe('red arcs', () => {
@@ -273,6 +281,23 @@ describe('buildSignalFlightArc', () => {
     expect(arc.dashGap! + arc.dashLength!).toBeGreaterThan(1);
     expect(arc.dashInitialGap).toBeCloseTo(arc.dashGap! + arc.dashLength! - arc.dashLength!);
     expect(durationMs).toBeGreaterThan(arc.dashAnimateTime!);
+  });
+
+  it('ripples once, small, where a signal lands', () => {
+    const { ring, durationMs } = buildSignalLandingRing({ id: 'a', slotStartMs: 0, from: ja, to: w6 });
+    expect([ring.lat, ring.lng]).toEqual([w6.lat, w6.lng]);
+    expect(ring.repeatPeriod).toBe(0);
+    expect(ring.maxRadius).toBeLessThan(3);
+    expect(durationMs).toBeLessThan(1000);
+    const flight = buildSignalFlightArc({ id: 'a', slotStartMs: 0, from: ja, to: w6 });
+    expect(flight.landsAtMs).toBeLessThan(flight.durationMs);
+  });
+
+  it('flies faster at a quicker pace', () => {
+    const calm = buildSignalFlightArc({ id: 'a', slotStartMs: 0, from: ja, to: w6 });
+    const busy = buildSignalFlightArc({ id: 'a', slotStartMs: 0, from: ja, to: w6 }, 0.6);
+    expect(busy.arc.dashAnimateTime).toBeCloseTo(calm.arc.dashAnimateTime! * 0.6, -1);
+    expect(busy.durationMs).toBeLessThan(calm.durationMs);
   });
 
   it('flies longer over longer paths and fainter towards an estimated end', () => {

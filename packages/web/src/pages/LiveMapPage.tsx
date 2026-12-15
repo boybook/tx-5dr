@@ -39,12 +39,16 @@ const LiveMapAuthGate: React.FC = () => {
     );
   }
 
-  const initialOperatorId = new URLSearchParams(window.location.search).get('operatorId') || undefined;
+  const params = new URLSearchParams(window.location.search);
+  const initialOperatorId = params.get('operatorId') || undefined;
+  // The map alone, for embedding in a presentation; not offered in the UI.
+  const hideHud = params.get('hud') === 'off';
+  const keepRotating = params.get('rotate') === 'slow';
   const authKey = state.jwt || 'anon';
   // A new session (login, logout) opens a new connection with its token.
   return (
     <LiveFeedProvider key={authKey}>
-      <LiveMapGlobe initialOperatorId={initialOperatorId} />
+      <LiveMapGlobe initialOperatorId={initialOperatorId} hideHud={hideHud} keepRotating={keepRotating} />
     </LiveFeedProvider>
   );
 };

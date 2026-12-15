@@ -13,6 +13,10 @@ import { liveMapPreferences } from './liveMapPreferences';
 interface LiveMapGlobeProps {
   /** Operator the lens starts on (`?operatorId=`); otherwise the last choice. */
   initialOperatorId?: string;
+  /** The map alone, for a presentation (`?hud=off`): see RecentQSOGlobeCard's `hideHud`. */
+  hideHud?: boolean;
+  /** A slowly turning backdrop (`?rotate=slow`): see RecentQSOGlobeCard's `keepRotating`. */
+  keepRotating?: boolean;
 }
 
 const EMPTY_QSOS: never[] = [];
@@ -23,7 +27,7 @@ const noop = () => {};
  * The live map: the feed seen through the operator lens, drawn by the shared
  * globe in its `live` variant. Must sit inside LiveFeedProvider.
  */
-const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId }) => {
+const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId, hideHud = false, keepRotating = false }) => {
   const view = useOperatorLens(initialOperatorId);
   const targeting = useLiveTargeting(view);
   const isAdmin = useHasMinRole(UserRole.ADMIN);
@@ -56,6 +60,8 @@ const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId }) => {
         liveTargeting={targeting}
         autoView={autoView}
         onAutoViewChange={changeAutoView}
+        hideHud={hideHud}
+        keepRotating={keepRotating}
         topOverlay={(
           <OperatorLensBar
             operators={view.operators}
@@ -65,7 +71,8 @@ const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId }) => {
           />
         )}
       />
-      <LiveMapBandNotice />
+      {!hideHud && <LiveMapBandNotice />}
+      {/* Kept without the HUD: a lost connection must still show. */}
       <LiveMapConnectionNotice />
     </div>
   );
