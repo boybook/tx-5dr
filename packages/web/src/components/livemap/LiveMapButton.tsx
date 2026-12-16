@@ -13,7 +13,7 @@ import { listQsosInProgress, summarizeLatestSlot } from './liveMapSummary';
 
 /** Operators and administrators only, as the map's feed is. */
 export function useCanOpenLiveMap(): boolean {
-  return useHasMinRole(UserRole.OPERATOR);
+  return useHasMinRole(UserRole.VIEWER);
 }
 
 /** Rows of QSOs listed before the rest are summed up as "+N". */
@@ -115,9 +115,10 @@ interface LiveMapButtonProps {
  */
 export const LiveMapButton: React.FC<LiveMapButtonProps> = ({ joined = false }) => {
   const { t } = useTranslation('logbook');
-  const canOperate = useCanOpenLiveMap();
+  const canOpen = useCanOpenLiveMap();
+  const canOperate = useHasMinRole(UserRole.OPERATOR);
   const [hovered, setHovered] = useState(false);
-  if (!canOperate) return null;
+  if (!canOpen) return null;
 
   return (
     <Tooltip delay={300} closeDelay={0}>
@@ -135,7 +136,7 @@ export const LiveMapButton: React.FC<LiveMapButtonProps> = ({ joined = false }) 
         {!joined && <span className="hidden font-medium sm:inline">{t('liveMap.open')}</span>}
       </Button>
       <Tooltip.Content placement="bottom start" className="rounded-xl bg-overlay p-0 text-foreground shadow-overlay">
-        <LiveMapCard />
+        {canOperate ? <LiveMapCard /> : <div className="p-3">{t('liveMap.title')}</div>}
       </Tooltip.Content>
     </Tooltip>
   );

@@ -43,7 +43,7 @@ function createSocket(): TestSocket {
   return socket as unknown as TestSocket;
 }
 
-function setup(options: { maxConnections?: number; targets?: boolean } = {}) {
+function setup(options: { maxConnections?: number; targets?: boolean; recent?: SlotPack[] } = {}) {
   const operators = [operator('op-1'), operator('op-2'), operator('op-3')];
   const engine = new EventEmitter() as EventEmitter & { operatorManager: unknown };
   engine.operatorManager = {
@@ -71,7 +71,7 @@ function setup(options: { maxConnections?: number; targets?: boolean } = {}) {
     projectSlotPack,
     getOperatorLogBookId: id => `book-${id}`,
     getStationCallsigns: () => Object.values(CALLSIGNS),
-    getActiveSlotPacks: () => [],
+    getActiveSlotPacks: () => options.recent ?? [],
   });
   const reception = new EventEmitter() as EventEmitter & Record<string, unknown>;
   const follows: Array<{ callsigns: string[]; released: boolean }> = [];
@@ -106,6 +106,49 @@ function setup(options: { maxConnections?: number; targets?: boolean } = {}) {
 const selectedFrame = { message: 'CQ JA1ABC PM95', snr: -8, dt: 0.1, freq: 1200, slotStartMs: 1_700_000_010_000 };
 
 describe('LiveWSServer connections', () => {
+  it('keeps snapshots and broadcasts receive-only and ignores targeting commands', async () => {
+    const pack = slotPack(['CQ JA1ABC PM95', 'CQ BG5DRB OL72', 'CQ W1AW FN31']);
+    pack.frames[0]!.logbookAnalysis = { grid: 'AA00' };
+    pack.frames[2]!.snr = -999;
+    const { server, engine, grants, follows, projectSlotPack, select, selectTarget, operators } = setup({ recent: [pack] });
+    grants.set('viewer', { allowed: true, receiveOnly: true });
+    const socket = createSocket();
+    server.addConnection(socket, { tokenId: 'viewer' });
+    await vi.waitFor(() => expect(socket.messages(WSMessageType.LIVE_DECODES)).toHaveLength(1));
+    engine.emit('operatorsList');
+    engine.emit('operatorStatusUpdate', operators[0]);
+    engine.emit('frequencyChanged', { frequency: 7074000, radioConnected: true });
+    engine.emit('slotPackUpdated', pack);
+    select(socket, { requestId: 'test', operatorId: 'op-1', callsign: 'JA1ABC', selectedFrame });
+    await vi.waitFor(() => expect(socket.messages(WSMessageType.LIVE_DECODES)).toHaveLength(2));
+    expect(socket.messages().map(m => m.type)).toEqual(['serverHandshakeComplete', 'frequencyChanged', 'liveDecodes', 'frequencyChanged', 'liveDecodes']);
+    expect(socket.messages()[0].data.supportedFeatures).toEqual([]);
+    expect(socket.messages(WSMessageType.FREQUENCY_CHANGED).map(m => m.data)).toEqual([{ frequency: 14074000 }, { frequency: 7074000 }]);
+    for (const { data } of socket.messages(WSMessageType.LIVE_DECODES)) {
+      expect(data.decodes).toHaveLength(1);
+      expect(data.decodes[0].location.lat).toBeGreaterThan(35);
+      expect(data.decodes[0].analysisByOperator).toBeUndefined();
+    }
+    expect(projectSlotPack).not.toHaveBeenCalled();
+    expect(follows).toEqual([]);
+    expect(selectTarget).not.toHaveBeenCalled();
+    grants.delete('viewer');
+    engine.emit('slotStart', {});
+    expect(socket.close).toHaveBeenCalledOnce();
+  });
+
+  it('reserves an operator connection and closes a downgraded session', () => {
+    const { server, grants, engine } = setup({ maxConnections: 2 });
+    grants.set('viewer', { allowed: true, receiveOnly: true });
+    expect(server.addConnection(createSocket(), { tokenId: 'viewer' })).not.toBeNull();
+    expect(server.addConnection(createSocket(), { tokenId: 'viewer' })).toBeNull();
+    const admin = createSocket();
+    expect(server.addConnection(admin, { tokenId: 'admin' })).not.toBeNull();
+    grants.set('admin', { allowed: true, receiveOnly: true });
+    engine.emit('slotStart', {});
+    expect(admin.close).toHaveBeenCalledOnce();
+  });
+
   it('refuses tokens that do not allow the map, and maps beyond the limit', () => {
     const { server } = setup({ maxConnections: 1 });
     const invalid = createSocket();

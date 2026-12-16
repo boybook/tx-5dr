@@ -158,6 +158,16 @@ describe('logbook globe GPU overlays', () => {
     expect(mocks.getLogBookWorkedGrids).toHaveBeenCalledOnce();
   });
 
+  it('keeps viewer maps usable without private location, operator or logbook data', async () => {
+    const rendered = render(<RecentQSOGlobeCard {...props} variant="viewer" logBookId="" />);
+    await act(async () => {});
+    expect(rendered.getByLabelText('globe.layerLiveSignals').getAttribute('aria-pressed')).toBe('true');
+    expect(rendered.queryByLabelText('globe.layerWorkedGrids')).toBeNull();
+    expect(rendered.queryByLabelText('globe.layerMessages')).toBeNull();
+    expect(rendered.queryByText('globe.missingHomeCurrentPage')).toBeNull();
+    expect(mocks.getLogBookWorkedGrids).not.toHaveBeenCalled();
+  });
+
   it('omits history and QSO count controls on the standalone live map', async () => {
     const rendered = render(<RecentQSOGlobeCard {...props} variant="live" logBookId="" />);
     await act(async () => {});

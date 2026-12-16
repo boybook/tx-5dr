@@ -23,7 +23,7 @@ const LogbookLiveGlobe: React.FC<LogbookLiveGlobeProps> = ({
   const view = useOperatorLens(initialOperatorId);
   const targeting = useLiveTargeting(view);
   const liveSlot = useLiveFeed(state => state.slot);
-  const [autoView, setAutoView] = React.useState(liveMapPreferences.getAutoView);
+  const [autoView, setAutoView] = React.useState(() => liveMapPreferences.getAutoView());
   const changeAutoView = React.useCallback((enabled: boolean) => {
     setAutoView(enabled);
     liveMapPreferences.setAutoView(enabled);

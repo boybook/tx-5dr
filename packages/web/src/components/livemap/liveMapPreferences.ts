@@ -29,7 +29,6 @@ export const liveMapPreferences = {
   setLens: (value: string) => write(LENS_KEY, value),
   getLastCaller: () => read(LAST_CALLER_KEY),
   setLastCaller: (operatorId: string) => write(LAST_CALLER_KEY, operatorId),
-  /** The camera following what is on air; off unless chosen. */
-  getAutoView: () => read(AUTO_VIEW_KEY) === 'on',
-  setAutoView: (enabled: boolean) => write(AUTO_VIEW_KEY, enabled ? 'on' : 'off'),
+  getAutoView: (viewer = false) => viewer ? read(`${AUTO_VIEW_KEY}.viewer`) !== 'off' : read(AUTO_VIEW_KEY) === 'on',
+  setAutoView: (enabled: boolean, viewer = false) => write(viewer ? `${AUTO_VIEW_KEY}.viewer` : AUTO_VIEW_KEY, enabled ? 'on' : 'off'),
 };

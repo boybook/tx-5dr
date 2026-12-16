@@ -162,7 +162,7 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
         ['--globe-pop-shift' as string]: '-4px',
       }}
       role="dialog"
-      aria-label={t('globe.callDialog', { callsign: station.callsign })}
+      aria-label={targeting ? t('globe.callDialog', { callsign: station.callsign }) : station.callsign}
     >
       <div
         ref={(element) => {
@@ -204,7 +204,7 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
             </div>
           )}
           <div className="flex items-center gap-2">
-            <Button
+            {targeting && <Button
               size="sm"
               variant="primary"
               isDisabled={!canCall || state.kind === 'called' || state.kind === 'queued'}
@@ -215,7 +215,7 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
                 ? <Spinner size="sm" color="current" />
                 : <FontAwesomeIcon icon={state.kind === 'called' || state.kind === 'queued' ? faCheck : faReply} className="h-3 w-3" />}
               {t('globe.callAction', { callsign: station.callsign })}
-            </Button>
+            </Button>}
             <button
               type="button"
               onClick={onClose}
@@ -225,7 +225,7 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
               <FontAwesomeIcon icon={faXmark} className="h-3 w-3" />
             </button>
           </div>
-          <p
+          {targeting && <p
             role="status"
             className={`mt-2 text-[11px] leading-snug ${state.kind === 'failed'
               ? 'text-[rgb(251,191,36)]'
@@ -246,7 +246,7 @@ const LiveTargetCard: React.FC<LiveTargetCardProps> = ({ station, home, anchor, 
                   : state.kind === 'failed'
                     ? state.message
                     : hint ?? t('globe.callDoubleClickHint')}
-          </p>
+          </p>}
         </div>
       </div>
     </div>

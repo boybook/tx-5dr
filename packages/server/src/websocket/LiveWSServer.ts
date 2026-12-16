@@ -29,7 +29,7 @@ const logger = createLogger('LiveWSServer');
 export const LIVE_CLOSE_CODES = {
   /** The token is missing, invalid, revoked or expired. */
   unauthenticated: 4001,
-  /** The token no longer allows the live map (role below operator). */
+  /** Access to this map session has changed. */
   forbidden: 4003,
   /** Too many live maps are open on this station. */
   tooMany: 4429,
@@ -77,7 +77,8 @@ const SOCKET_OPEN = 1;
 /** What a connection's token allows right now. */
 export type LiveAccessDecision =
   /** `operatorIds: null`: every operator (administrators, or authentication off). */
-  | { allowed: true; operatorIds: readonly string[] | null }
+  | { allowed: true; receiveOnly?: false; operatorIds: readonly string[] | null }
+  | { allowed: true; receiveOnly: true }
   | { allowed: false; code: number; reason: string };
 
 /**
@@ -85,7 +86,7 @@ export type LiveAccessDecision =
  * revoked or narrowed token takes effect at the next slot.
  */
 export interface LiveAccess {
-  /** `tokenId` is undefined when authentication is off. */
+  /** `tokenId` is undefined for anonymous or no-auth sessions. */
   resolve(tokenId: string | undefined): LiveAccessDecision;
   /** Whether the token may manage (call with) this operator. */
   canManageOperator(tokenId: string | undefined, operatorId: string): boolean;
@@ -121,6 +122,7 @@ interface LiveConnection {
   ws: LiveSocket;
   handler: WSMessageHandler;
   tokenId?: string;
+  receiveOnly: boolean;
   /** Operators the token covers; null for every operator. */
   scope: ReadonlySet<string> | null;
   /** Reception interest in the visible operators' callsigns. */
@@ -160,11 +162,13 @@ export class LiveWSServer {
       denyLiveSocket(ws, decision.code, decision.reason);
       return null;
     }
-    if (this.connections.size >= this.maxConnections) {
+    // Reserve the last slot for an operator.
+    const limit = decision.receiveOnly ? Math.max(0, this.maxConnections - 1) : this.maxConnections;
+    if (this.connections.size >= limit) {
       logger.warn('Refused a live map connection: too many open', { open: this.connections.size });
       denyLiveSocket(ws, LIVE_CLOSE_CODES.tooMany, 'Too many live map connections', {
         current: this.connections.size,
-        limit: this.maxConnections,
+        limit,
       });
       return null;
     }
@@ -175,7 +179,8 @@ export class LiveWSServer {
       ws,
       handler: new WSMessageHandler(),
       tokenId: params.tokenId,
-      scope: toScope(decision.operatorIds),
+      receiveOnly: !!decision.receiveOnly,
+      scope: toScope(decision.receiveOnly ? [] : decision.operatorIds),
       selectingTarget: false,
     };
     ws.on('message', (raw: unknown) => {
@@ -189,12 +194,12 @@ export class LiveWSServer {
 
     // The features tell the page which commands this server accepts.
     this.send(conn, WSMessageType.SERVER_HANDSHAKE_COMPLETE, {
-      supportedFeatures: this.options.targetCommands ? [LIVE_SELECT_TARGET_FEATURE] : [],
+      supportedFeatures: !conn.receiveOnly && this.options.targetCommands ? [LIVE_SELECT_TARGET_FEATURE] : [],
     });
     this.sendFrequencyState(conn);
     this.sendCurrentSlot(conn);
     this.sendOperatorsList(conn);
-    if (this.options.reception) {
+    if (!conn.receiveOnly && this.options.reception) {
       conn.receptionFollow = this.options.reception.follow(this.resolveCallsigns(conn));
       this.sendReceptionSnapshot(conn);
     }
@@ -246,6 +251,14 @@ export class LiveWSServer {
         denyLiveSocket(conn.ws, decision.code, decision.reason);
         continue;
       }
+      // Never upgrade an anonymous socket or reuse an operator's cached data
+      // after a downgrade. A new session must start with a clean snapshot.
+      if (!!decision.receiveOnly !== conn.receiveOnly) {
+        this.removeConnection(conn.id);
+        denyLiveSocket(conn.ws, LIVE_CLOSE_CODES.forbidden, 'Session changed');
+        continue;
+      }
+      if (decision.receiveOnly) continue;
       const scope = toScope(decision.operatorIds);
       if (!sameScope(conn.scope, scope)) {
         conn.scope = scope;
@@ -275,12 +288,14 @@ export class LiveWSServer {
     });
     // The map follows the station's band: a change clears its stations.
     this.engine.on('frequencyChanged', (state: FrequencyState) => {
-      for (const conn of this.connections.values()) this.send(conn, WSMessageType.FREQUENCY_CHANGED, state);
+      this.refreshAccess();
+      for (const conn of this.connections.values()) this.sendFrequencyState(conn, state);
     });
     // The slot on the air, timed by the engine's calibrated clock: the map
     // tells each operator's transmit slots from its receive slots by it,
     // as the operator cards do, whatever the viewer's own clock says.
     this.engine.on('slotStart', (slotInfo: SlotInfo) => {
+      this.refreshAccess();
       for (const conn of this.connections.values()) this.send(conn, WSMessageType.SLOT_START, slotInfo);
     });
     this.engine.on('slotPackUpdated', (slotPack: SlotPack) => {
@@ -291,10 +306,10 @@ export class LiveWSServer {
     });
   }
 
-  private sendFrequencyState(conn: LiveConnection): void {
+  private sendFrequencyState(conn: LiveConnection, changed?: FrequencyState): void {
     try {
-      const state = this.options.getFrequencyState?.();
-      if (state) this.send(conn, WSMessageType.FREQUENCY_CHANGED, state);
+      const state = changed ?? this.options.getFrequencyState?.();
+      if (state) this.send(conn, WSMessageType.FREQUENCY_CHANGED, conn.receiveOnly ? { frequency: state.frequency } : state);
     } catch (error) {
       logger.warn('Failed to read the frequency for a live map', error);
     }
@@ -310,6 +325,7 @@ export class LiveWSServer {
   }
 
   private sendOperatorsList(conn: LiveConnection): void {
+    if (conn.receiveOnly) return;
     this.send(conn, WSMessageType.OPERATORS_LIST, { operators: this.visibleOperators(conn) });
   }
 
@@ -420,6 +436,7 @@ export class LiveWSServer {
   // ===== Commands =====
 
   private handleClientMessage(conn: LiveConnection, raw: unknown): void {
+    if (conn.receiveOnly) return;
     const text = typeof raw === 'string' ? raw : Buffer.isBuffer(raw) ? raw.toString('utf8') : null;
     if (text === null || text.length > MAX_CLIENT_MESSAGE_CHARS) {
       logger.warn('Ignoring an oversized or binary live map message', { connectionId: conn.id });

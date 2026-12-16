@@ -24,31 +24,22 @@ const MacTitlebar: React.FC = () => (
 );
 
 const LiveMapAuthGate: React.FC = () => {
-  const { t } = useTranslation('logbook');
   const { state, requiresLogin } = useAuth();
   const canOperate = useHasMinRole(UserRole.OPERATOR);
 
   if (!state.initialized || !state.sessionResolved) return null;
-  if (requiresLogin) return <LoginPage />;
-  // The station feed is for operators: viewers are refused by the server.
-  if (!canOperate) {
-    return (
-      <div className="app-viewport-height flex w-full items-center justify-center bg-background px-6 text-center text-sm text-muted">
-        {t('liveMap.operatorsOnly')}
-      </div>
-    );
-  }
+  if (requiresLogin || !state.role) return <LoginPage />;
 
   const params = new URLSearchParams(window.location.search);
   const initialOperatorId = params.get('operatorId') || undefined;
   // The map alone, for embedding in a presentation; not offered in the UI.
   const hideHud = params.get('hud') === 'off';
   const keepRotating = params.get('rotate') === 'slow';
-  const authKey = state.jwt || 'anon';
+  const authKey = `${state.role}:${state.jwt || 'anon'}`;
   // A new session (login, logout) opens a new connection with its token.
   return (
     <LiveFeedProvider key={authKey}>
-      <LiveMapGlobe initialOperatorId={initialOperatorId} hideHud={hideHud} keepRotating={keepRotating} />
+      <LiveMapGlobe receiveOnly={!canOperate} initialOperatorId={initialOperatorId} hideHud={hideHud} keepRotating={keepRotating} />
     </LiveFeedProvider>
   );
 };

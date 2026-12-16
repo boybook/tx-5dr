@@ -11,6 +11,7 @@ import { useLiveFeed } from './feed/LiveFeedProvider';
 import { liveMapPreferences } from './liveMapPreferences';
 
 interface LiveMapGlobeProps {
+  receiveOnly?: boolean;
   /** Operator the lens starts on (`?operatorId=`); otherwise the last choice. */
   initialOperatorId?: string;
   /** The map alone, for a presentation (`?hud=off`): see RecentQSOGlobeCard's `hideHud`. */
@@ -27,42 +28,42 @@ const noop = () => {};
  * The live map: the feed seen through the operator lens, drawn by the shared
  * globe in its `live` variant. Must sit inside LiveFeedProvider.
  */
-const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ initialOperatorId, hideHud = false, keepRotating = false }) => {
-  const view = useOperatorLens(initialOperatorId);
+const LiveMapGlobe: React.FC<LiveMapGlobeProps> = ({ receiveOnly = false, initialOperatorId, hideHud = false, keepRotating = false }) => {
+  const view = useOperatorLens(receiveOnly ? 'all' : initialOperatorId);
   const targeting = useLiveTargeting(view);
   const isAdmin = useHasMinRole(UserRole.ADMIN);
   const liveSlot = useLiveFeed(state => state.slot);
-  const [autoView, setAutoView] = React.useState(liveMapPreferences.getAutoView);
+  const [autoView, setAutoView] = React.useState(() => liveMapPreferences.getAutoView(receiveOnly));
   const changeAutoView = React.useCallback((enabled: boolean) => {
     setAutoView(enabled);
-    liveMapPreferences.setAutoView(enabled);
-  }, []);
+    liveMapPreferences.setAutoView(enabled, receiveOnly);
+  }, [receiveOnly]);
 
   return (
     <div className="relative h-full w-full">
       <LazyLogbookGlobe
-        variant="live"
+        variant={receiveOnly ? 'viewer' : 'live'}
         fillViewport
         logBookId=""
-        logBookIds={view.logBookIds}
+        logBookIds={receiveOnly ? undefined : view.logBookIds}
         qsos={EMPTY_QSOS}
         loading={false}
         bandFilter={view.band}
         pageSize={0}
         pageSizeOptions={EMPTY_PAGE_SIZES}
         onPageSizeChange={noop}
-        operators={view.lensOperators}
+        operators={receiveOnly ? undefined : view.lensOperators}
         operatorColors={view.colors}
-        reception={view.reception}
+        reception={receiveOnly ? null : view.reception}
         canEnableReception={isAdmin}
         liveDecodes={view.liveDecodes}
         liveSlot={liveSlot}
-        liveTargeting={targeting}
+        liveTargeting={receiveOnly ? null : targeting}
         autoView={autoView}
         onAutoViewChange={changeAutoView}
         hideHud={hideHud}
         keepRotating={keepRotating}
-        topOverlay={(
+        topOverlay={!receiveOnly && (
           <OperatorLensBar
             operators={view.operators}
             colors={view.colors}

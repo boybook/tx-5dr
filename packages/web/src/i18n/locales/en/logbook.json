@@ -236,6 +236,7 @@
     "layerMessages": "What operators are sending",
     "layerLiveSignals": "Signals between other stations",
     "autoView": "Auto view: follow the stations heard and worked",
+    "viewerSummary": "Stations heard: {{count}}",
     "liveSummary": "Hearing {{count}} stations, {{actionable}} worth calling",
     "liveLegendCq": "CQ",
     "liveLegendBusy": "In QSO",
@@ -839,12 +840,11 @@
     "lensLabel": "Operator view",
     "lensAll": "All",
     "lensBusy": "In a QSO",
-    "operatorsOnly": "The live map needs operator or administrator access.",
     "status": {
       "connecting": "Connecting to live data…",
       "reconnecting": "Connection lost, reconnecting…",
       "unauthenticated": "Your session has ended. Sign in again, then reload this window.",
-      "forbidden": "This account may not use the live map (operator or administrator access is needed).",
+      "forbidden": "Live map access has changed. Reload this window.",
       "capacity": "Too many live maps are open on this station. Close another live map window first.",
       "closed": "The live connection to the station was closed.",
       "reload": "Reload"

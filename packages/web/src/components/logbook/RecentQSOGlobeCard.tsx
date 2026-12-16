@@ -281,7 +281,7 @@ export interface RecentQSOGlobeCardProps {
    * `live`: the live map, what is on air now (heard stations, reception
    * feedback, QSOs in progress), over the worked grids of `logBookIds`.
    */
-  variant?: 'logbook' | 'live';
+  variant?: 'logbook' | 'live' | 'viewer';
   logBookId: string;
   /** Live map: logbooks whose worked grids are shown together. */
   logBookIds?: readonly string[];
@@ -390,6 +390,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 }) => {
   const { t } = useTranslation('logbook');
   const isLogbook = variant === 'logbook';
+  const receiveOnly = variant === 'viewer';
   const isLive = !isLogbook || liveMapEnabled;
   // A presentation backdrop turns on its own, so the camera is not driven.
   const autoViewOn = isLive && autoView && !keepRotating;
@@ -402,7 +403,8 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const [globeWidth, setGlobeWidth] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
   // On the live map the worked grids are the backdrop that makes new ones stand out.
-  const [showWorkedGrids, setShowWorkedGrids] = usePersistedGlobeLayer(variant, 'workedGrids', !isLogbook);
+  const [workedGridsEnabled, setShowWorkedGrids] = usePersistedGlobeLayer(variant, 'workedGrids', variant === 'live');
+  const showWorkedGrids = !receiveOnly && workedGridsEnabled;
   const [showQsoHistory, setShowQsoHistory] = usePersistedGlobeLayer(variant, 'qsoHistory', true);
   // The logbook globe can draw the whole log (one arc per grid) instead of the page.
   const [wholeLogChoice, setWholeLogChoice] = usePersistedGlobeLayer(variant, 'wholeLog', false);
@@ -421,7 +423,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const markerLabelsRef = useRef<HTMLDivElement | null>(null);
   const [showLive, setShowLive] = usePersistedGlobeLayer(variant, 'live', true);
   // Signals between other stations, flown once as they are heard: who is working whom. Off by default.
-  const [showLiveSignals, setShowLiveSignals] = usePersistedGlobeLayer(variant, 'liveSignals', false);
+  const [showLiveSignals, setShowLiveSignals] = usePersistedGlobeLayer(variant, 'liveSignals', receiveOnly);
   /** A heard station pinned by a click; `autoCall` when it was a double click. */
   const [pinned, setPinned] = useState<{
     key: number;
@@ -459,7 +461,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 
 
   const operatorsCtx = useContext(OperatorsContext);
-  const operators = isLive ? (operatorsProp ?? operatorsCtx?.operators ?? EMPTY_OPERATORS) : EMPTY_OPERATORS;
+  const operators = isLive && !receiveOnly ? (operatorsProp ?? operatorsCtx?.operators ?? EMPTY_OPERATORS) : EMPTY_OPERATORS;
   // Without a station location the station point falls back to an operator's
   // grid: on the live map the first operator in the lens that has one.
   const homeOperatorGrid = !isLogbook
@@ -908,7 +910,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   // update, in bursts while a sync runs, and hiding the history each time
   // would flash every arc and marker off and on.
   // The live map needs only the station point; it has no history to wait for.
-  const shouldShowStatusOverlay = isLive ? !globeModel.homePoint && stationInfo !== null : !hasRenderableData;
+  const shouldShowStatusOverlay = !receiveOnly && (isLive ? !globeModel.homePoint && stationInfo !== null : !hasRenderableData);
   const statusMessage = isLive
     ? t('globe.missingHomeCurrentPage')
     : loading
@@ -1726,12 +1728,12 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           onPress={() => setShowQsoHistory(value => !value)}
         />}
 
-        <GlobeIconToggle
+        {!receiveOnly && <GlobeIconToggle
           active={showWorkedGrids}
           icon={faTableCells}
           label={t('globe.layerWorkedGrids')}
           onPress={handleWorkedGridToggle}
-        />
+        />}
 
         {isLive && <GlobeIconToggle
           active={showLive}
@@ -1740,7 +1742,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
           onPress={() => setShowLive(value => !value)}
         />}
 
-        {isLive && <GlobeIconToggle
+        {isLive && !receiveOnly && <GlobeIconToggle
           active={showMessages}
           icon={faCommentDots}
           label={t('globe.layerMessages')}
@@ -1923,10 +1925,10 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       </div>
 
       {!hideHud && (workedGridStatusText || (showLive && liveCounts.total > 0)) && (
-        <div className="pointer-events-none absolute bottom-full left-0 mb-2 flex flex-col items-start gap-1.5">
+        <div className="pointer-events-none absolute bottom-full left-0 mb-2 flex w-max max-w-[calc(100vw-3rem)] flex-col items-start gap-1.5">
           {showLive && liveCounts.total > 0 && (
-            <div className="flex items-center gap-3 rounded-full border border-white/10 bg-[rgba(2,6,23,0.46)] px-3 py-1.5 text-xs text-[rgba(226,232,240,0.7)] backdrop-blur-md">
-              <span>{t('globe.liveSummary', { count: liveCounts.total, actionable: liveCounts.actionable })}</span>
+            <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-white/10 bg-[rgba(2,6,23,0.46)] px-3 py-1.5 text-xs text-[rgba(226,232,240,0.7)] backdrop-blur-md">
+              <span>{t(receiveOnly ? 'globe.viewerSummary' : 'globe.liveSummary', { count: liveCounts.total, actionable: liveCounts.actionable })}</span>
               <span className="flex items-center gap-2.5">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rotate-45 rounded-[1px] bg-[rgba(226,232,240,0.85)]" aria-hidden="true" />

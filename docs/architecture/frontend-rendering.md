@@ -114,6 +114,17 @@ when its element is offscreen or the document is hidden, and resumes when both
 are visible. Pausing drawing does not stop data synchronization or discard
 camera state.
 
+## Live map and logbook
+
+The logbook keeps its HTTP history and `/api/ws/logbook` notifications while
+its optional live overlay runs `/api/ws/live` only in the QSO view. The
+standalone map uses the same feed and never mounts the logbook table.
+Public viewing (when allowed) and authenticated viewers receive only on-air
+decodes, timing and frequency. The server excludes TX, private locator sources,
+operator state, logbook analysis, reception feedback and commands for both
+initial snapshots and updates. Changing between viewer and operator requires
+a fresh connection. Viewer layer preferences are independent of operator views.
+
 ## Styles and theme colors
 
 The web app uses HeroUI v3. `src/index.css` imports Tailwind, then

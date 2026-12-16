@@ -124,7 +124,13 @@ export class LiveDecodeFeed {
       operatorIds: group,
       stations: buildHeardStations(await this.deps.projectSlotPack(slotPack, group[0]), ownCallsigns, this.deps.resolveGrid),
     })));
-    const decodes = (analysed[0]?.stations ?? buildHeardStations(slotPack, ownCallsigns, this.deps.resolveGrid)).map(station => ({ ...station.decode }));
+    // Without an operator, use only received frames and on-air locators, never
+    // logbook enrichment or the station's private callsign tracker.
+    const stations = analysed[0]?.stations ?? buildHeardStations({
+      ...slotPack,
+      frames: slotPack.frames.filter(frame => !frame.operatorId).map(frame => ({ ...frame, logbookAnalysis: undefined })),
+    }, ownCallsigns);
+    const decodes = stations.map(station => ({ ...station.decode }));
     const byCallsign = new Map(decodes.map(decode => [decode.callsign, decode]));
     for (const group of analysed) {
       for (const { decode, analysis } of group.stations) {

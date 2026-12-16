@@ -236,6 +236,7 @@
     "layerMessages": "送信内容の吹き出し",
     "layerLiveSignals": "他局同士の信号",
     "autoView": "自動視点：受信中・交信中の局を追う",
+    "viewerSummary": "{{count}} 局を受信中",
     "liveSummary": "{{count}} 局を受信中、{{actionable}} 局が呼ぶ価値あり",
     "liveLegendCq": "CQ",
     "liveLegendBusy": "交信中",
@@ -839,12 +840,11 @@
     "lensLabel": "オペレーター表示",
     "lensAll": "すべて",
     "lensBusy": "QSO 中",
-    "operatorsOnly": "ライブマップにはオペレーターまたは管理者の権限が必要です。",
     "status": {
       "connecting": "ライブデータに接続中…",
       "reconnecting": "接続が切れました。再接続中…",
       "unauthenticated": "セッションが終了しました。再度サインインしてからこのウィンドウを再読み込みしてください。",
-      "forbidden": "このアカウントはライブマップを使用できません（オペレーターまたは管理者の権限が必要です）。",
+      "forbidden": "ライブマップのアクセス権が変更されました。再読み込みしてください。",
       "capacity": "この局で開かれているライブマップが多すぎます。他のライブマップを閉じてください。",
       "closed": "局とのライブ接続が切断されました。",
       "reload": "再読み込み"
