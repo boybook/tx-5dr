@@ -841,18 +841,10 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         const fastShutdown = isProcessShuttingDown();
         logger.info(`Disconnecting: ${reason || 'user request'}`);
 
-        this.stopFrequencyMonitoring();
-        // The CAT session that carried the TX shift is gone; a new session
-        // restores the saved RX frequency during bootstrap.
-        this.txDialOffset.reset();
-
-        // 先主动清理连接资源
-        if (this.connection) {
-          try { await this.connection.disconnect(reason); } catch {}
-          this.cleanupConnectionListeners();
-          this.connection = null;
-          this.connectionGeneration += 1;
-        }
+        // 先拆除整个会话（频率监控、能力轮询/绑定、连接）。状态机的 DISCONNECT
+        // 迁移不会回调 doDisconnect，且 isDisconnecting 期间 handleStateChange
+        // 也不会走 cleanupAfterDisconnect，所以这里是用户断开的唯一清理点。
+        await this.doDisconnect(reason);
 
         // 然后通知状态机
         if (this.radioActor) {
@@ -2728,7 +2720,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
   }
 
   /**
-   * 执行断开（状态机回调，内部不触发事件）
+   * 拆除当前会话（disconnect / internalDisconnect 共用，内部不触发事件）
    */
   private async doDisconnect(reason?: string): Promise<void> {
     logger.info(`Executing disconnect: ${reason || ''}`);

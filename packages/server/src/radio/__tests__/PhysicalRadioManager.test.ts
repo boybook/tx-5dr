@@ -12,6 +12,8 @@ import { RadioError, RadioErrorCode, RadioErrorSeverity } from '../../utils/erro
 import { RadioConnectionFactory } from '../connections/RadioConnectionFactory.js';
 import { RadioConnectionState, RadioConnectionType } from '../connections/IRadioConnection.js';
 import { getHamlibRigMetadata } from '../connections/hamlib/HamlibMetadata.js';
+import type { RadioCapabilityManager } from '../RadioCapabilityManager.js';
+import type { CapabilityDefinition, RadioCapabilityBindings } from '../capabilities/types.js';
 
 vi.mock('../connections/hamlib/HamlibMetadata.js', () => ({ getHamlibRigMetadata: vi.fn(), listHamlibRigs: vi.fn().mockResolvedValue([]) }));
 
@@ -152,6 +154,65 @@ describe('PhysicalRadioManager', () => {
     release.resolve();
     await stopped;
     expect(finished).toBe(true);
+  });
+
+  it('stops capability polling and frequency monitoring on a user-initiated disconnect', async () => {
+    vi.useFakeTimers();
+    try {
+      const readState = vi.fn(async () => ({ supported: true, availability: 'available' as const, value: 7 }));
+      const disposeBindings = vi.fn();
+      const pollingDefinition: CapabilityDefinition = {
+        id: 'level',
+        descriptor: {
+          id: 'level', category: 'audio', valueType: 'number', range: { min: 0, max: 100 },
+          readable: true, writable: false, updateMode: 'polling', pollIntervalMs: 10_000,
+          labelI18nKey: 'test.level', hasSurfaceControl: false,
+        },
+        probeSupport: async () => ({ supported: true, source: 'backend-declared' }),
+        readState,
+      };
+      const bindings: RadioCapabilityBindings = {
+        definitions: [pollingDefinition],
+        groups: [],
+        subscribe: () => disposeBindings,
+      };
+      const getFrequency = vi.fn().mockResolvedValue(14_074_000);
+      const connection = {
+        getType: vi.fn().mockReturnValue(RadioConnectionType.HAMLIB),
+        getCapabilityBindings: () => bindings,
+        isCriticalOperationActive: vi.fn().mockReturnValue(false),
+        getFrequency,
+        setKnownFrequency: vi.fn(),
+        disconnect: vi.fn().mockResolvedValue(undefined),
+        off: vi.fn(),
+      };
+      const testManager = asTestManager(manager);
+      testManager.radioActor = null;
+      testManager.connection = connection;
+      vi.spyOn(manager, 'isConnected').mockReturnValue(true);
+      // The real capability runtime, so its own connection reference and timers are exercised.
+      await (testManager.capabilityManager as unknown as RadioCapabilityManager).onConnected(connection as never);
+      testManager.startFrequencyMonitoring();
+
+      const initialCapabilityReads = readState.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(readState.mock.calls.length).toBeGreaterThan(initialCapabilityReads);
+      expect(getFrequency).toHaveBeenCalled();
+
+      await manager.disconnect('test complete');
+      const capabilityReads = readState.mock.calls.length;
+      const frequencyReads = getFrequency.mock.calls.length;
+
+      expect(connection.disconnect).toHaveBeenCalledTimes(1);
+      expect(disposeBindings).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(readState).toHaveBeenCalledTimes(capabilityReads);
+      expect(getFrequency).toHaveBeenCalledTimes(frequencyReads);
+      expect(manager.getCapabilitySnapshot()).toEqual({ descriptors: [], capabilities: [] });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ignores a retired ICOM request error after the mutation gate has finished', () => {
