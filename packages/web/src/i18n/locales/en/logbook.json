@@ -847,7 +847,8 @@
       "forbidden": "Live map access has changed. Reload this window.",
       "capacity": "Too many live maps are open on this station. Close another live map window first.",
       "closed": "The live connection to the station was closed.",
-      "reload": "Reload"
+      "reload": "Reload",
+      "disable": "Turn off live"
     },
     "bandChanged": "Switched to {{band}}"
   }

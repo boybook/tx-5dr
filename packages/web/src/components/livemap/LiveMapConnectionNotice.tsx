@@ -17,13 +17,35 @@ const FINAL_STATUS_KEYS: Partial<Record<LiveConnectionStatus, string>> = {
  * connects or reconnects (the last data stays shown), a message once the
  * server refused the map.
  */
-const LiveMapConnectionNotice: React.FC = () => {
+interface LiveMapConnectionNoticeProps {
+  /** Logbook overlay: keep history usable and let the caller disable live mode. */
+  blocking?: boolean;
+  onDisable?: () => void;
+}
+
+const LiveMapConnectionNotice: React.FC<LiveMapConnectionNoticeProps> = ({ blocking = true, onDisable }) => {
   const { t } = useTranslation('logbook');
   const status = useLiveFeed(state => state.status);
   if (status === 'live') return null;
 
   const finalKey = FINAL_STATUS_KEYS[status];
   if (finalKey) {
+    if (!blocking) {
+      return (
+        <div className="pointer-events-auto absolute right-4 top-4 z-40 sm:right-5 sm:top-5">
+          <div role="alert" className="flex max-w-sm items-center gap-3 rounded-xl border border-white/10 bg-[rgba(15,23,42,0.85)] px-3 py-2 text-xs text-[rgba(226,232,240,0.9)] shadow-xl backdrop-blur-md">
+            <span>{t(finalKey)}</span>
+            <button
+              type="button"
+              onClick={onDisable}
+              className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-[rgba(224,242,254,0.9)] transition-colors hover:border-white/30"
+            >
+              {t('liveMap.status.disable')}
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.55)] px-6 backdrop-blur-xs">
         <div role="alert" className="max-w-sm rounded-2xl border border-white/10 bg-[rgba(15,23,42,0.85)] px-5 py-4 text-center text-sm text-[rgba(226,232,240,0.9)] shadow-xl">

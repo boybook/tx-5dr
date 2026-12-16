@@ -2491,7 +2491,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             </AnimatedLogbookGlobe>
             {liveMapActive && <>
               <LiveMapBandNotice />
-              <LiveMapConnectionNotice />
+              <LiveMapConnectionNotice blocking={false} onDisable={() => setLiveMapEnabled(false)} />
             </>}
           </div>
         </LiveFeedProvider>
