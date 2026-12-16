@@ -825,6 +825,7 @@
   "liveMap": {
     "title": "Live map",
     "open": "Live map",
+    "enableInLogbook": "Show live activity",
     "card": {
       "openHint": "Opens in a new window",
       "latestSlot": "Latest slot",

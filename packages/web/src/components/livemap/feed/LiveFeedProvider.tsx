@@ -9,6 +9,8 @@ const LiveFeedContext = createContext<LiveFeedClient | null>(null);
 interface LiveFeedProviderProps {
   /** A client to use instead of the default socket (tests, storybook). */
   client?: LiveFeedClient;
+  /** Keep the provider mounted while allowing pages to opt into the socket. */
+  enabled?: boolean;
   children: React.ReactNode;
 }
 
@@ -17,12 +19,16 @@ interface LiveFeedProviderProps {
  * Components read the feed through {@link useLiveFeed} and act through
  * {@link useLiveFeedActions}; none of them touches the socket.
  */
-export const LiveFeedProvider: React.FC<LiveFeedProviderProps> = ({ client, children }) => {
+export const LiveFeedProvider: React.FC<LiveFeedProviderProps> = ({ client, enabled = true, children }) => {
   const [feedClient] = useState(() => client ?? new LiveFeedClient());
   useEffect(() => {
+    if (!enabled) {
+      feedClient.stop();
+      return;
+    }
     feedClient.start();
     return () => feedClient.stop();
-  }, [feedClient]);
+  }, [enabled, feedClient]);
   return <LiveFeedContext.Provider value={feedClient}>{children}</LiveFeedContext.Provider>;
 };
 

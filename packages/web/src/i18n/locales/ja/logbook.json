@@ -825,6 +825,7 @@
   "liveMap": {
     "title": "ライブマップ",
     "open": "ライブマップ",
+    "enableInLogbook": "ライブ交信を表示",
     "card": {
       "openHint": "新しいウィンドウで開く",
       "latestSlot": "最新スロット",

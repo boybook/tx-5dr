@@ -34,6 +34,7 @@ let intersection: IntersectionObserverCallback;
 let disconnect: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   disconnect = vi.fn();
   vi.stubGlobal('IntersectionObserver', class {
     constructor(callback: IntersectionObserverCallback) { intersection = callback; }
@@ -139,6 +140,30 @@ describe('logbook globe GPU overlays', () => {
     // Toggling overlays never replaces the layer list, so globe.gl keeps the meshes.
     expect((mocks.props.customLayerData as ShellLayer[])[0]).toBe(gridLayer);
   });
+
+  it('keeps history controls and the same worked grids across live overlay changes', async () => {
+    mocks.getLogBookWorkedGrids.mockResolvedValue({
+      success: true,
+      data: { items: [{ grid: 'PM01', count: 3, confirmedCount: 1 }], meta: { total: 1 } },
+    });
+    const rendered = render(<RecentQSOGlobeCard {...props} liveMapEnabled />);
+    expect(rendered.getByLabelText('globe.layerLive')).toBeTruthy();
+    expect(rendered.getByLabelText('globe.displayCount')).toBeTruthy();
+    fireEvent.click(rendered.getByLabelText('globe.layerQsoHistory'));
+    await act(async () => { fireEvent.click(rendered.getByLabelText('globe.layerWorkedGrids')); });
+    expect(mocks.getLogBookWorkedGrids).toHaveBeenCalledWith('fixture', {});
+    rendered.rerender(<RecentQSOGlobeCard {...props} />);
+    expect(rendered.getByLabelText('globe.layerQsoHistory').getAttribute('aria-pressed')).toBe('false');
+    expect(rendered.getByText('globe.legendConfirmed')).toBeTruthy();
+    expect(mocks.getLogBookWorkedGrids).toHaveBeenCalledOnce();
+  });
+
+  it('omits history and QSO count controls on the standalone live map', async () => {
+    const rendered = render(<RecentQSOGlobeCard {...props} variant="live" logBookId="" />);
+    await act(async () => {});
+    expect(rendered.queryByLabelText('globe.layerQsoHistory')).toBeNull();
+    expect(rendered.queryByLabelText('globe.displayCount')).toBeNull();
+  });
 });
 
 describe('logbook globe hover panels', () => {
@@ -200,15 +225,12 @@ describe('logbook globe live stations', () => {
 describe('logbook page globe', () => {
   const props = { logBookId: 'fixture', qsos: [], loading: false, pageSize: 25, pageSizeOptions: [25, 50], onPageSizeChange: () => {} };
 
-  it('shows history only and opens the live map from its button', async () => {
-    const onOpenLiveMap = vi.fn();
-    const rendered = render(<RecentQSOGlobeCard {...props} onOpenLiveMap={onOpenLiveMap} />);
+  it('shows history only without the removed standalone live map button', async () => {
+    const rendered = render(<RecentQSOGlobeCard {...props} />);
     await act(async () => {});
     expect(rendered.queryByLabelText('globe.layerLive')).toBeNull();
     expect(rendered.getByLabelText('globe.layerQsoHistory')).toBeTruthy();
-
-    act(() => { fireEvent.click(rendered.getByText('globe.openLiveMap')); });
-    expect(onOpenLiveMap).toHaveBeenCalledOnce();
+    expect(rendered.queryByText('globe.openLiveMap')).toBeNull();
   });
 });
 

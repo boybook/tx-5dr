@@ -50,8 +50,7 @@ import { useSyncProviderStatuses } from './useSyncProviderStatuses';
 import { PluginIframeHost } from '../plugins/PluginIframeHost';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '../../utils/logger';
-import LogbookGlobe from './LazyLogbookGlobe';
-import { openLiveMapWindow } from '../../utils/windowManager';
+import LogbookLiveGlobe from './LogbookLiveGlobe';
 import { LOGBOOK_BAND_OPTIONS } from './logbookBands';
 import LogbookRecoveryModal from './LogbookRecoveryModal';
 import { getAuthHeaders, getStoredJwt } from '../../utils/authHeaders';
@@ -59,6 +58,9 @@ import { QrzCallsignLink } from '../common/QrzCallsignLink';
 import { useHasMinRole } from '../../store/authStore';
 import { createPrefixedClientId } from '../../utils/clientId';
 import { CLIENT_BUILD_VERSION } from '../../utils/clientBuildVersion';
+import { LiveFeedProvider } from '../livemap/feed/LiveFeedProvider';
+import LiveMapConnectionNotice from '../livemap/LiveMapConnectionNotice';
+import LiveMapBandNotice from '../livemap/LiveMapBandNotice';
 import {
   isLogbookHealthOperationError,
   resolveLogbookViewPolicy,
@@ -202,6 +204,8 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const [isGridSearchExpanded, setIsGridSearchExpanded] = useState(false);
   const [dxccViewMode, setDxccViewMode] = useState<DxccViewMode>('mixed');
+  const [liveMapEnabled, setLiveMapEnabled] = useState(false);
+  const liveMapActive = liveMapEnabled && logbookView === 'qsos';
 
   // 编辑 Modal 状态
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -2463,24 +2467,34 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
       )}
 
       {viewPolicy.showLogbookContent && (
-        <AnimatedLogbookGlobe visible={logbookView === 'qsos'}>
-          {drawingActive => <LogbookGlobe
-            active={drawingActive}
-            onOpenLiveMap={() => openLiveMapWindow({ operatorId: operatorId || undefined })}
-            logBookId={effectiveLogBookId}
-            operatorGrid={operatorGrid}
-            qsos={qsos}
-            loading={loading}
-            bandFilter={filters.band}
-            modeFilter={filters.mode}
-            onBandFilterChange={(band) => handleFilterChange('band', band)}
-            pageSize={itemsPerPage}
-            pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
-            onPageSizeChange={handleItemsPerPageChange}
-            desktopLeftOverlay={desktopGlobeTitleOverlay}
-            desktopRightOverlay={desktopDxccOverlay}
-          />}
-        </AnimatedLogbookGlobe>
+        <LiveFeedProvider enabled={liveMapActive}>
+          <div className="relative">
+            <AnimatedLogbookGlobe visible={logbookView === 'qsos'}>
+              {drawingActive => <LogbookLiveGlobe
+                liveEnabled={liveMapActive}
+                initialOperatorId={operatorId || undefined}
+                active={drawingActive}
+                onLiveMapEnabledChange={setLiveMapEnabled}
+                logBookId={effectiveLogBookId}
+                operatorGrid={operatorGrid}
+                qsos={qsos}
+                loading={loading}
+                bandFilter={filters.band}
+                modeFilter={filters.mode}
+                onBandFilterChange={(band) => handleFilterChange('band', band)}
+                pageSize={itemsPerPage}
+                pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
+                onPageSizeChange={handleItemsPerPageChange}
+                desktopLeftOverlay={desktopGlobeTitleOverlay}
+                desktopRightOverlay={desktopDxccOverlay}
+              />}
+            </AnimatedLogbookGlobe>
+            {liveMapActive && <>
+              <LiveMapBandNotice />
+              <LiveMapConnectionNotice />
+            </>}
+          </div>
+        </LiveFeedProvider>
       )}
 
       {viewPolicy.showLogbookContent && logbookView === 'review' && (

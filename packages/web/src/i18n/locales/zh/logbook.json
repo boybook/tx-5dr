@@ -825,6 +825,7 @@
   "liveMap": {
     "title": "实时地图",
     "open": "实时地图",
+    "enableInLogbook": "显示实时通联",
     "card": {
       "openHint": "点击在新窗口打开",
       "latestSlot": "最近时隙",
