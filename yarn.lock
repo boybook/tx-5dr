@@ -2286,7 +2286,7 @@ __metadata:
     fast-jwt: "npm:^6.3.6"
     fastify: "npm:^5.12.8"
     fastify-plugin: "npm:^5.1.0"
-    hamlib: "npm:0.7.9"
+    hamlib: "npm:0.8.0"
     icom-wlan-node: "npm:0.8.1"
     mqtt: "npm:^5.16.1"
     node-datachannel: "npm:0.32.3"
@@ -5045,14 +5045,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"hamlib@npm:0.7.9":
-  version: 0.7.9
-  resolution: "hamlib@npm:0.7.9"
+"hamlib@npm:0.8.0":
+  version: 0.8.0
+  resolution: "hamlib@npm:0.8.0"
   dependencies:
     node-addon-api: "npm:^4.3.0"
     node-gyp: "npm:latest"
     node-gyp-build: "npm:^4.8.0"
-  checksum: 10c0/0c9720193b28cd5f6f154b61f2fff96083a90c7b47e4622e7ee7d81432d8a68fcdccb16f3d866af9c1c2a2cc0d7091940a76519b5b72e0eff4ed8c011fe0e50a
+  checksum: 10c0/55c668bb4579e31998d129f63ea126a836a17a16c1eb58db1cb6765a657abcf74069f2f8d5ec3f26a5e6fb86c206342e84811b82a04908ce399b4b7ab3d1a1e3
   conditions: (os=linux | os=darwin | os=win32) & (cpu=x64 | cpu=arm64)
   languageName: node
   linkType: hard
