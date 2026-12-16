@@ -189,14 +189,13 @@ build_package() {
     rm -f "$OUTPUT_DIR"/tx5dr*"${VERSION}"*"${ARCH}"*."${format}" 2>/dev/null || true
 
     # Package names differ between deb (Debian/Ubuntu) and rpm (Fedora/RHEL)
-    local alsa_dep nginx_dep hamlib_dep pulse_dep
+    # No Hamlib dependency: the hamlib npm package bundles libhamlib.so.5.
+    local alsa_dep nginx_dep pulse_dep
     if [[ "$format" == "rpm" ]]; then
         alsa_dep="alsa-lib"
-        hamlib_dep="hamlib"
         pulse_dep="pulseaudio-libs"
     else
         alsa_dep="libasound2"
-        hamlib_dep="libhamlib4"
         pulse_dep="libpulse0"
     fi
 
@@ -216,7 +215,6 @@ build_package() {
         --depends "nginx" \
         --depends "$alsa_dep" \
         --depends "$pulse_dep" \
-        --depends "$hamlib_dep" \
         --depends "unzip" \
         --after-install "$PROJECT_ROOT/linux/postinstall.sh" \
         --before-remove "$PROJECT_ROOT/linux/preremove.sh" \

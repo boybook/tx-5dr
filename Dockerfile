@@ -34,8 +34,6 @@ RUN apt-get update && apt-get install -y \
     libjack-jackd2-dev \
     libxi-dev \
     libxext-dev \
-    libhamlib-dev \
-    libhamlib4 \
     git \
     wget \
     && rm -rf /var/lib/apt/lists/* \
@@ -152,7 +150,6 @@ RUN apt-get update && apt-get install -y \
     libjack-jackd2-0 \
     libxi6 \
     libxext6 \
-    libhamlib4 \
     udev \
     nginx \
     supervisor \

@@ -52,7 +52,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libasound2-dev libpulse-dev \
-            libhamlib-dev libhamlib4 \
             libopus-dev \
             build-essential python3-dev pkg-config \
             ruby-dev rpm

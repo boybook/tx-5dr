@@ -14,7 +14,7 @@ if command -v apt-get >/dev/null 2>&1; then
 
   export DEBIAN_FRONTEND=noninteractive
   $sudo_cmd apt-get update
-  $sudo_cmd apt-get install -y --no-install-recommends build-essential ca-certificates git libasound2-dev libhamlib-dev libhamlib4 libjack-jackd2-dev libopus-dev libpulse-dev libx11-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev pkg-config python3 python3-dev
+  $sudo_cmd apt-get install -y --no-install-recommends build-essential ca-certificates git libasound2-dev libjack-jackd2-dev libopus-dev libpulse-dev libx11-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev pkg-config python3 python3-dev
 fi
 
 corepack enable

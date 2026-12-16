@@ -226,7 +226,7 @@ yarn package:deb     # Server deb package (requires fpm)
 
 ```bash
 sudo apt-get install -y \
-  libasound2-dev libpulse-dev libhamlib-dev \
+  libasound2-dev libpulse-dev \
   build-essential python3-dev pkg-config \
   libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev
 ```
