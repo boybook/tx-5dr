@@ -113,7 +113,7 @@
   },
   {
     "name": "hamlib",
-    "version": "0.7.9",
+    "version": "0.8.0",
     "license": "LGPL-2.1",
     "url": "https://hamlib.github.io",
     "category": "backend"
