@@ -15,6 +15,14 @@ const OperatorGridSchema = z
   .transform(sanitizeGridInput)
   .pipe(z.string().min(4, '网格坐标至少4位').max(8, '网格坐标不能超过8位'));
 
+export const IdleFrequencyRangeSchema = z.object({
+  minHz: z.number().int().min(0).max(3000),
+  maxHz: z.number().int().min(0).max(3000),
+}).refine(range => range.minHz < range.maxHz);
+export type IdleFrequencyRange = z.infer<typeof IdleFrequencyRangeSchema>;
+export const DEFAULT_IDLE_FREQUENCY_RANGE = { minHz: 600, maxHz: 2300 } as const;
+export const IdleFrequencyResultSchema = z.object({ frequency: z.number().int().min(1).max(3000).nullable() });
+
 // 操作员配置 Schema (重命名以避免冲突)
 export const RadioOperatorConfigSchema = z.object({
   id: z.string().min(1, '操作员ID不能为空'),
@@ -23,6 +31,7 @@ export const RadioOperatorConfigSchema = z.object({
   myGrid: OperatorGridSchema.optional(),
   frequency: z.number().min(0).max(1000000000, '频率必须在0-1GHz之间').default(1000), // 音频偏移频率（Hz），默认1000Hz，创建时自动分配不重复值
   maxConcurrentStreams: z.number().int().min(1).max(5).optional(),
+  idleFrequencyRange: IdleFrequencyRangeSchema.optional(),
   transmitCycles: z.array(z.number().min(0).max(1)).default([0]), // 0=偶数周期，1=奇数周期
   mode: ModeDescriptorSchema.optional(),
   logBookId: z.string().optional(), // 连接的日志本ID，如果未指定则使用默认日志本

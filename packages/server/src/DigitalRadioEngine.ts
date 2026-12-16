@@ -13,6 +13,7 @@ import {
   type ModeDescriptor,
   type SlotInfo,
   type SlotPack,
+  DEFAULT_IDLE_FREQUENCY_RANGE,
   type SlotPackFrequencyContext,
   type DigitalRadioEngineEvents,
   type DecodeWorkerTelemetrySnapshot,
@@ -55,6 +56,7 @@ import { SlotPackManager } from './slot/SlotPackManager.js';
 import { IncompleteQsoService } from './log/IncompleteQsoService.js';
 import { ConfigManager } from './config/config-manager.js';
 import { SpectrumScheduler } from './audio/SpectrumScheduler.js';
+import { IdleFrequency } from './audio/IdleFrequency.js';
 import { AudioMixer } from './audio/AudioMixer.js';
 import { RadioOperatorManager } from './operator/RadioOperatorManager.js';
 import { printAppPaths } from './utils/debug-paths.js';
@@ -253,6 +255,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
   private realEncodeQueue: WSJTXEncodeWorkQueue;
   private slotPackManager: SlotPackManager;
   private spectrumScheduler: SpectrumScheduler;
+  private readonly idleFrequency = new IdleFrequency();
   private audioMixer: AudioMixer;
   private radioManager: PhysicalRadioManager;
   private frequencyManager: FrequencyManager;
@@ -351,7 +354,16 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     const initialFrequency = ConfigManager.getInstance().getLastSelectedFrequency();
     this.slotPackManager.setFrequencyContext(initialFrequency);
     this.on('frequencyChanged', (data) => {
+      if (data.frequency !== this.slotPackManager.getFrequencyContext()?.frequency) this.idleFrequency.reset();
       this.slotPackManager.setFrequencyContext(data);
+    });
+    this.slotPackManager.on('slotPacksCleared', () => this.idleFrequency.reset());
+    this.on('modeChanged', () => this.idleFrequency.reset());
+    this.audioStreamManager.on('started', () => this.idleFrequency.reset());
+    this.audioStreamManager.on('stopped', () => this.idleFrequency.reset());
+    this.audioStreamManager.on('audioData', () => {
+      if (!this.slotClock?.isRunning || !['FT8', 'FT4'].includes(this.currentMode.name)) return;
+      void this.idleFrequency.observe(this.audioStreamManager.getAudioProvider(), this.currentMode, this.isTransmitBusy());
     });
     this.audioMixer = new AudioMixer({ mixingWindowMs: 100, now: () => this.clockSource.now() });
     this.radioManager = new PhysicalRadioManager();
@@ -496,14 +508,15 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       getRadioPowerState: (profileId) => this.getLatestRadioPowerState(profileId),
       setRadioPower: (state, options) => this.setPluginRadioPower(state, options),
       getLatestSlotPack: () => this.slotPackManager.getLatestSlotPack(),
+      getIdleFrequencyRange: id => ConfigManager.getInstance().getOperatorConfig(id)?.idleFrequencyRange,
       findBestTransmitFrequency: (slotId, minFreq, maxFreq, guardBandwidth, additionalOccupiedFrequenciesHz) => (
-        this.slotPackManager.findBestTransmitFrequency(
-          slotId,
+        this.slotClock?.isRunning ? this.idleFrequency.recommend(
+          this.slotPackManager.getSlotPack(slotId), this.currentMode, this.clockSource.now(),
           minFreq,
           maxFreq,
           guardBandwidth,
           additionalOccupiedFrequenciesHz,
-        )
+        ) : undefined
       ),
       setOperatorAudioFrequency: async (operatorId, frequency, commandToken) => {
         await this._operatorManager.updateOperatorContext(operatorId, { frequency }, {
@@ -641,6 +654,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     this.spectrumScheduler.applyPreset(spectrumSettings.preset, 0, spectrumSettings.customSettings);
     // IF-mode audio waterfall uses Blackman-Harris + baseline flatten (decode path unchanged).
     this.audioStreamManager.on('inputSignalTypeChanged', (inputSignalType) => {
+      this.idleFrequency.reset();
       this.spectrumScheduler.setInputSignalType(inputSignalType);
     });
     this.spectrumScheduler.setInputSignalType(this.audioStreamManager.getInputSignalType());
@@ -717,7 +731,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     this.tuneToneController = new TuneToneController({
       radioManager: this.radioManager,
       physicalTxCoordinator: this.physicalTxCoordinator,
-      isTransmitBusy: () => this.isTransmitBusyForTuneTone(),
+      isTransmitBusy: () => this.isTransmitBusy(),
       getOperatorToneHz: (operatorId) => this.resolveTuneToneFrequency(operatorId),
       getRadioTune: () => getRadioTunePort(this.radioManager.getActiveConnection()),
       getCWKeyer: () => this.engineMode === 'cw' ? this.getCWKeyerManager() : null,
@@ -3025,7 +3039,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       : null;
   }
 
-  private isTransmitBusyForTuneTone(): boolean {
+  private isTransmitBusy(): boolean {
     return this.transmissionPipeline.getIsPTTActive()
       || this.unifiedVoicePttActive
       || this.physicalPttActive;
@@ -3338,6 +3352,26 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
 
   public getSquelchStatus(): SquelchStatus {
     return this.squelchStatusMonitor.getSnapshot();
+  }
+
+  public async pickIdleFrequency(id: string): Promise<number | null> {
+    const operator = this.operatorManager.getOperatorById(id);
+    const config = ConfigManager.getInstance().getOperatorConfig(id);
+    if (!operator || !config || !this.slotClock?.isRunning) return null;
+    const { minHz, maxHz } = config.idleFrequencyRange ?? DEFAULT_IDLE_FREQUENCY_RANGE;
+    const now = this.clockSource.now();
+    const { slotMs } = this.currentMode;
+    const end = Math.floor(now / slotMs) * slotMs;
+    const packs = this.slotPackManager.getActiveSlotPacks(end - 2 * slotMs + 1, end - 1);
+    const latestRx = packs.filter(pack => !pack.frames.some(frame => frame.snr === -999))
+      .sort((a, b) => b.startMs - a.startMs)[0];
+    const reserved = this.operatorManager.getAllOperators().filter(other => other !== operator)
+      .map(other => other.config.frequency);
+    const frequency = this.idleFrequency.recommend(latestRx ?? null, this.currentMode, now,
+      minHz, maxHz, 100, reserved, operator.getTransmitCycles());
+    if (frequency === undefined) return null;
+    await this.operatorManager.updateOperatorContext(id, { frequency }, { source: 'manual' });
+    return frequency;
   }
 
   public getCurrentSlotInfo(): SlotInfo | null {

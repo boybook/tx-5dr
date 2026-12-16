@@ -1,4 +1,4 @@
-import { rttyRadioMode } from '@tx5dr/contracts';
+import { DEFAULT_IDLE_FREQUENCY_RANGE, rttyRadioMode } from '@tx5dr/contracts';
 import path from 'path';
 import { createSocket } from 'node:dgram';
 import { createRequire } from 'node:module';
@@ -1482,11 +1482,12 @@ export class PluginContextFactory {
           return null;
         }
 
+        const range = (operatorId && deps.getIdleFrequencyRange?.(operatorId)) || DEFAULT_IDLE_FREQUENCY_RANGE;
         const result = deps.findBestTransmitFrequency(
           slotId,
-          options?.minHz,
-          options?.maxHz,
-          options?.guardHz,
+          options?.minHz ?? range.minHz,
+          options?.maxHz ?? range.maxHz,
+          options?.guardHz ?? 100,
           getOtherOperatorAudioFrequenciesHz(slotId),
         );
         if (typeof result !== 'number' || !Number.isFinite(result)) {

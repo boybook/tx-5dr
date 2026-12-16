@@ -17,6 +17,27 @@ The Web UI uses one shared spectrum component and interaction model, but range
 defaults and persisted manual ranges are selected by the level domain. Missing
 level metadata on legacy `radio-sdr` frames is interpreted as `raw` / `Level`.
 
+## Digital idle-frequency selection
+
+The Host backs `ctx.band.findIdleTransmitFrequency` with one station-wide
+in-memory observation of the time-aligned RX ring. Audio arrivals drive
+overlapping Hann FFTs without a display subscription, viewport, preset or
+display-level processing. Slot identity uses station time, not FFT completion
+time. Mode, tuning and input changes invalidate the observations.
+
+Autocall uses the immediately preceding, sufficiently sampled RX slot. The
+operator wand requests selection and application through the operator-scoped
+POST endpoint. It uses the latest completed slot (one earlier after local TX),
+even when there are no decodes, and targets the operator's TX cycles.
+The Host averages linear power within each slot and weights
+recent observations of the upcoming TX parity more heavily. Missing, silent
+and local TX slots are not evidence of idle spectrum. A candidate must fit
+the mode's tone span and margins and respect decoded offsets and other
+operators' reservations. No usable window means no recommendation, not a
+request to cancel the call. Both paths use the operator's `idleFrequencyRange`
+(600–2300 Hz by default). It does not constrain direct frequency entry. The
+plugin controls opt-in; the plugin context reserves recommendations synchronously.
+
 ## SDR interaction modes
 
 Radio SDR session state declares a source-owned `viewMode`: `wide` for TCI IQ

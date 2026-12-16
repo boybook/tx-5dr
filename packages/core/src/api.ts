@@ -134,7 +134,7 @@ import type {
   BootstrapPhaseId,
   StationIdentity,
 } from '@tx5dr/contracts';
-import { sanitizeCallsignInput, sanitizeGridInput } from '@tx5dr/contracts';
+import { IdleFrequencyResultSchema, sanitizeCallsignInput, sanitizeGridInput } from '@tx5dr/contracts';
 
 // ========== 错误处理 ==========
 
@@ -1496,6 +1496,11 @@ export const api = {
    */
   async getOperator(id: string, apiBase?: string): Promise<RadioOperatorDetailResponse> {
     return apiRequest<RadioOperatorDetailResponse>(`/operators/${encodeURIComponent(id)}`, undefined, apiBase);
+  },
+
+  async pickIdleFrequency(id: string, apiBase?: string) {
+    const result = await apiRequest<unknown>(`/operators/${encodeURIComponent(id)}/idle-frequency`, { method: 'POST' }, apiBase);
+    return IdleFrequencyResultSchema.parse(result).frequency;
   },
 
   /**

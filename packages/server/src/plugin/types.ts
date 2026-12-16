@@ -243,6 +243,7 @@ export interface PluginManagerDeps {
     options?: { profileId?: string; autoEngine?: boolean },
   ) => Promise<RadioPowerResponse>;
   getLatestSlotPack: (operatorId?: string) => import('@tx5dr/contracts').SlotPack | null;
+  getIdleFrequencyRange?: (operatorId: string) => import('@tx5dr/contracts').IdleFrequencyRange | undefined;
   findBestTransmitFrequency?: (
     slotId: string,
     minFreq?: number,

@@ -92,6 +92,7 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
     startOperator?: boolean;
     autoReplyToCQ?: boolean;
     operatorFrequency?: number;
+    idleFrequencyRange?: { minHz: number; maxHz: number };
     pluginConfigs?: Record<string, { enabled: boolean; settings: Record<string, unknown> }>;
     operatorPluginSettings?: Record<string, Record<string, unknown>>;
     analyzeCallsign?: (callsign: string, grid?: string) => LogbookAnalysis | null | Promise<LogbookAnalysis | null>;
@@ -147,6 +148,7 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
       getRadioConnected: () => true,
       getLatestSlotPack: () => null,
       findBestTransmitFrequency: options?.findBestTransmitFrequency,
+      getIdleFrequencyRange: id => id === operator.config.id ? options?.idleFrequencyRange : undefined,
       setOperatorAudioFrequency: async (operatorId, frequency) => {
         if (operatorId === operator.config.id) {
           operator.config.frequency = frequency;
@@ -677,8 +679,8 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
 
     expect(observedCalls).toEqual([{
       slotId: sourceSlotInfo.id,
-      minFreq: 300,
-      maxFreq: 2800,
+      minFreq: 600,
+      maxFreq: 2300,
       guardBandwidth: 100,
       additionalOccupiedFrequenciesHz: [],
     }]);
@@ -699,11 +701,10 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
       pluginConfigs: {
         'watched-callsign-autocall': { enabled: true, settings: {} },
       },
+      idleFrequencyRange: { minHz: 1700, maxHz: 1900 },
       operatorPluginSettings: {
         'autocall-idle-frequency': {
           autoSelectIdleFrequency: true,
-          idleFrequencyMinHz: 1700,
-          idleFrequencyMaxHz: 1900,
         },
         'watched-callsign-autocall': {
           watchList: ['JA1AAA'],
@@ -732,59 +733,6 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
       slotId: sourceSlotInfo.id,
       minFreq: 1700,
       maxFreq: 1900,
-      guardBandwidth: 100,
-      additionalOccupiedFrequenciesHz: [],
-    }]);
-    expect(operator.config.frequency).toBe(1825);
-    expect(operator.isTransmitting).toBe(true);
-  });
-
-  it('falls back to the default idle-frequency range when the configured range is invalid', async () => {
-    const observedCalls: Array<{
-      slotId: string;
-      minFreq?: number;
-      maxFreq?: number;
-      guardBandwidth?: number;
-      additionalOccupiedFrequenciesHz?: readonly number[];
-    }> = [];
-    const { eventEmitter, operator } = await createHarness({
-      operatorFrequency: 1000,
-      pluginConfigs: {
-        'watched-callsign-autocall': { enabled: true, settings: {} },
-      },
-      operatorPluginSettings: {
-        'autocall-idle-frequency': {
-          autoSelectIdleFrequency: true,
-          idleFrequencyMinHz: 3200,
-          idleFrequencyMaxHz: 300,
-        },
-        'watched-callsign-autocall': {
-          watchList: ['JA1AAA'],
-          triggerMode: 'cq',
-          autocallPriority: 100,
-          workedCallsignSkipDays: 0,
-        },
-      },
-      findBestTransmitFrequency: (slotId, minFreq, maxFreq, guardBandwidth, additionalOccupiedFrequenciesHz) => {
-        observedCalls.push({ slotId, minFreq, maxFreq, guardBandwidth, additionalOccupiedFrequenciesHz });
-        return 1825;
-      },
-    });
-
-    const sourceSlotInfo = createSlotInfo(75_000);
-    const slotInfo = createSlotInfo(90_000);
-    const slotPack = createSlotPack(sourceSlotInfo, [
-      { message: 'CQ JA1AAA PM95', freq: 1100 },
-      { message: 'CQ DX1BBB OO01', freq: 1500 },
-    ]);
-
-    eventEmitter.emit('slotStart', slotInfo, slotPack);
-    await flushAsyncWork();
-
-    expect(observedCalls).toEqual([{
-      slotId: sourceSlotInfo.id,
-      minFreq: 300,
-      maxFreq: 2800,
       guardBandwidth: 100,
       additionalOccupiedFrequenciesHz: [],
     }]);

@@ -2,8 +2,8 @@ import * as React from 'react';
 import { Button, Input, InputGroup, Popover, Switch, TextField, Tooltip, type Selection } from "@heroui/react";
 import { useOutsidePressDismiss } from "../digital/useOutsidePressDismiss";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronRight, faWandMagicSparkles, faRepeat, faBook, faRotateLeft } from '@fortawesome/free-solid-svg-icons';
-import { useConnection, useCurrentOperatorId, useOperators, useRadioModeState, useSlotPacks } from '../../../store/radioStore';
+import { faChevronRight, faRepeat, faBook, faRotateLeft } from '@fortawesome/free-solid-svg-icons';
+import { useConnection, useCurrentOperatorId, useOperators, useRadioModeState } from '../../../store/radioStore';
 import type { OperatorRuntimeSlot, OperatorStatus, PluginStatus, WSSetOperatorContextMessage } from '@tx5dr/contracts';
 import { CycleUtils } from '@tx5dr/core';
 import { openLogbookWindow, openPluginPageWindow } from '../../../utils/windowManager';
@@ -35,7 +35,7 @@ import {
   OPERATOR_SLOT_SHORTCUT_FEEDBACK_EVENT,
   type OperatorSlotShortcutFeedbackDetail,
 } from '../../../utils/operatorSlotShortcutFeedbackEvents';
-import { pickManualIdleFrequency } from './radioOperatorIdleFrequency';
+import { IdleFrequencyButton } from './IdleFrequencyButton';
 import { hasAutoCallEntry } from './radioOperatorAutomation';
 import { OperatorQueueTable } from './OperatorQueueTable';
 import { shouldRenderOperatorQueue } from './operatorQueuePresentation';
@@ -93,7 +93,6 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
   const { t } = useTranslation('radio');
   const connection = useConnection();
   const radio = useRadioModeState();
-  const slotPacks = useSlotPacks();
   const { operators } = useOperators();
   const { currentOperatorId, setCurrentOperatorId } = useCurrentOperatorId();
   const operatorCallsign = operatorStatus.context.myCall || 'N0CALL';
@@ -911,95 +910,6 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     currentSlotMs,
   ]);
 
-  // 选择空闲频率
-  const pickIdleFrequency = () => {
-    const mode = radio.currentMode;
-    if (!mode) {
-      addToast({
-        title: t('operator.cannotPickFreq'),
-        description: t('operator.cannotPickFreqDesc'),
-        color: 'warning'
-      });
-      return;
-    }
-
-    const transmitCycles = localTransmitCycles && localTransmitCycles.length > 0 ? localTransmitCycles : [0];
-
-    const candidates = [...(slotPacks.state.slotPacks || [])]
-      .filter(sp => {
-        const cycleMatch = CycleUtils.isOperatorTransmitCycleFromMs(transmitCycles, sp.startMs, mode.slotMs);
-        return cycleMatch && sp.frames && sp.frames.length > 0;
-      })
-      .sort((a, b) => b.endMs - a.endMs);
-
-    if (candidates.length === 0) {
-      addToast({
-        title: t('operator.noSlot'),
-        description: t('operator.noSlotDesc'),
-        color: 'warning'
-      });
-      return;
-    }
-
-    const midFreq = pickManualIdleFrequency({
-      slotPacks: slotPacks.state.slotPacks || [],
-      operators,
-      operatorId: operatorStatus.id,
-      transmitCycles,
-      slotMs: mode.slotMs,
-    });
-
-    if (typeof midFreq !== 'number' || !Number.isFinite(midFreq)) {
-      addToast({
-        title: t('operator.calcFailed'),
-        description: t('operator.calcFailedDesc'),
-        color: 'danger'
-      });
-      return;
-    }
-
-    // 按钮触发：立即更新本地 + 立即发送 + 冷却保护
-    const clampedFreq = Math.max(1, Math.min(3000, midFreq));
-    setFrequencyRaw(clampedFreq.toString());
-    const newContext = { ...localContext, frequency: clampedFreq };
-    setLocalContext(newContext);
-    // 取消防抖，立即发送
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    doSendContext(newContext);
-    // 进入冷却保护，防止服务端旧值覆盖
-    delete cooldownBufferRef.current['frequency'];
-    setCooldownFields(prev => {
-      const next = new Set(prev);
-      next.add('frequency');
-      return next;
-    });
-    setTimeout(() => {
-      setCooldownFields(prev => {
-        if (!prev.has('frequency')) return prev;
-        const next = new Set(prev);
-        next.delete('frequency');
-        return next;
-      });
-      const buffered = cooldownBufferRef.current['frequency'];
-      if (buffered !== undefined) {
-        setLocalContext(prev => {
-          if (prev.frequency === buffered) return prev;
-          return { ...prev, frequency: buffered as number };
-        });
-        setFrequencyRaw(buffered.toString());
-        delete cooldownBufferRef.current['frequency'];
-      }
-    }, 500);
-    addToast({
-      title: t('operator.freqSelected'),
-      description: `${midFreq} Hz`,
-      color: 'success'
-    });
-  };
-
   useOutsidePressDismiss(isForceStopPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], () => {
     setIsForceStopPopoverOpen(false);
   });
@@ -1419,20 +1329,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               </InputGroup.Prefix>
               <InputGroup.Input className={OPERATOR_INPUT_CLASS} placeholder={t('control.frequency')} />
               <InputGroup.Suffix className="pl-0 pr-1">
-                <Tooltip delay={0}>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    isIconOnly
-                    className="min-w-0 h-6 w-6 rounded-sm text-muted/75 hover:text-foreground"
-                    onPress={pickIdleFrequency}
-                    isDisabled={!connection.state.isConnected}
-                    aria-label={t('operator.autoFrequency')}
-                  >
-                    <FontAwesomeIcon icon={faWandMagicSparkles} />
-                  </Button>
-                  <Tooltip.Content placement="top" offset={6}>{t('operator.autoPickFreq')}</Tooltip.Content>
-                </Tooltip>
+                <IdleFrequencyButton key={operatorStatus.id} operatorId={operatorStatus.id} disabled={!connection.state.isConnected} />
               </InputGroup.Suffix>
             </InputGroup>
           </TextField>

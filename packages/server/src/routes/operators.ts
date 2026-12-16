@@ -16,6 +16,7 @@ import {
   RadioOperatorListResponseSchema,
   RadioOperatorDetailResponseSchema,
   RadioOperatorActionResponseSchema,
+  IdleFrequencyResultSchema,
   CreateRadioOperatorRequestSchema,
   UpdateRadioOperatorRequestSchema,
   type CreateRadioOperatorRequest,
@@ -194,6 +195,13 @@ export async function operatorRoutes(fastify: FastifyInstance) {
 
       throw RadioError.from(error, RadioErrorCode.INVALID_OPERATION);
     }
+  });
+
+  fastify.post<{ Params: { id: string } }>('/:id/idle-frequency', {
+    preHandler: [requireOperatorAbility(req => (req.params as { id: string }).id)],
+  }, async request => {
+    const frequency = await engine.pickIdleFrequency(request.params.id);
+    return IdleFrequencyResultSchema.parse({ frequency });
   });
 
   // 更新操作员配置（需要操作员访问权限）
