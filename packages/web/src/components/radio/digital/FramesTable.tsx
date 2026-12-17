@@ -114,6 +114,7 @@ interface FramesTableProps {
   enableCallsignPopover?: boolean; // 是否启用呼号信息浮层（hover国旗区域弹出）
   scrollToBottomTrigger?: number; // 外部触发滚动到底部（递增时触发）
   showGroupHeader?: boolean; // 是否在周期组前显示轻量上下文标题
+  groupHeaderMessageCount?: boolean; // 左侧时隙标题显示该时隙的消息数
   shouldShowGroupHeader?: (group: FrameGroup, index: number, groups: FrameGroup[]) => boolean;
   groupHeaderBand?: string | null; // 当前波段，用于截图上下文
   groupHeaderMode?: string | null; // 当前模式名，如 "FT8"
@@ -289,11 +290,12 @@ const formatGroupHeaderTime = (startMs: number): string => {
   return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
 };
 
-const formatGroupHeaderLabel = (
+export const formatGroupHeaderLabel = (
   group: FrameGroup,
   t: (key: string, options?: Record<string, string>) => string,
   band?: string | null,
   mode?: string | null,
+  includeMessageCount = false,
 ): string => {
   const timeLabel = formatGroupHeaderTime(group.startMs);
   const context = group.frequencyContext;
@@ -302,12 +304,20 @@ const formatGroupHeaderLabel = (
       ? `${(context.frequency / 1_000_000).toFixed(3)} MHz`
       : context.description;
     const parts = [frequencyLabel, context.band, context.mode, timeLabel].filter(Boolean);
-    return parts.length > 0
-      ? t('common:framesTable.startedAt', { context: parts.join(' · ') })
+    const contextLabel = parts.join(' · ');
+    if (includeMessageCount) {
+      const countLabel = t('common:framesTable.messageCount', { count: String(group.messages.length) });
+      return [contextLabel, countLabel].filter(Boolean).join(' · ');
+    }
+    return contextLabel
+      ? t('common:framesTable.startedAt', { context: contextLabel })
       : timeLabel;
   }
 
   const parts = [timeLabel, band, mode].filter(Boolean);
+  if (includeMessageCount) {
+    parts.push(t('common:framesTable.messageCount', { count: String(group.messages.length) }));
+  }
   return parts.join(' · ');
 };
 
@@ -557,7 +567,7 @@ const EMPTY_CALLSIGNS: string[] = [];
 
 // ─── 主组件 ─────────────────────────────────
 
-export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, className = '', onRowDoubleClick, myCallsigns = EMPTY_CALLSIGNS, targetCallsigns = EMPTY_CALLSIGNS, targetCallsign = '', onMessageHover, showLogbookAnalysisVisuals = true, enableCallsignPopover = false, scrollToBottomTrigger, showGroupHeader = false, shouldShowGroupHeader: shouldShowGroupHeaderPredicate, groupHeaderBand = null, groupHeaderMode = null, queueCallsignOrder = EMPTY_QUEUE_CALLSIGN_ORDER, strategyName, strategyMessagePresentation, enableSorting = false, distanceOriginGrid }) => {
+export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, className = '', onRowDoubleClick, myCallsigns = EMPTY_CALLSIGNS, targetCallsigns = EMPTY_CALLSIGNS, targetCallsign = '', onMessageHover, showLogbookAnalysisVisuals = true, enableCallsignPopover = false, scrollToBottomTrigger, showGroupHeader = false, groupHeaderMessageCount = false, shouldShowGroupHeader: shouldShowGroupHeaderPredicate, groupHeaderBand = null, groupHeaderMode = null, queueCallsignOrder = EMPTY_QUEUE_CALLSIGN_ORDER, strategyName, strategyMessagePresentation, enableSorting = false, distanceOriginGrid }) => {
   const { t, i18n } = useTranslation();
   const isZh = i18n.language === 'zh';
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
@@ -892,7 +902,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                   <div className="pt-1">
                     {shouldShowGroupHeader && (!shouldShowGroupHeaderPredicate || shouldShowGroupHeaderPredicate(group, vItem.index, sortedGroups)) && (
                       <div className={`ml-1 truncate ${isNarrow ? 'px-2' : 'px-3'} pb-0.5 text-[10px] font-mono leading-4 tracking-[0.08em] text-muted/80`}>
-                        {formatGroupHeaderLabel(group, t, groupHeaderBand, groupHeaderMode)}
+                        {formatGroupHeaderLabel(group, t, groupHeaderBand, groupHeaderMode, groupHeaderMessageCount)}
                       </div>
                     )}
 

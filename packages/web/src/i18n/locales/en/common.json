@@ -148,7 +148,8 @@
     "sortDistanceDescending": "Sort by distance descending",
     "sortReset": "Clear {{field}} sorting",
     "scrollToBottom": "Scroll to bottom",
-    "startedAt": "Started at {{context}}"
+    "startedAt": "Started at {{context}}",
+    "messageCount": "{{count}} messages"
   },
   "callsignPopover": {
     "grid": "Grid",

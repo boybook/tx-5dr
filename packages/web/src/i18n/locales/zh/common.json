@@ -148,7 +148,8 @@
     "sortDistanceDescending": "按距离倒序排列",
     "sortReset": "取消{{field}}排序",
     "scrollToBottom": "点击滚动到底部",
-    "startedAt": "开始于 {{context}}"
+    "startedAt": "开始于 {{context}}",
+    "messageCount": "{{count}}条"
   },
   "callsignPopover": {
     "grid": "网格",

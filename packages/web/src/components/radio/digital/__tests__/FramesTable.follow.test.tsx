@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FramesTable, type FrameGroup } from '../FramesTable';
+import { FramesTable, formatGroupHeaderLabel, type FrameGroup } from '../FramesTable';
 
 function group(startMs: number, messages: string[]): FrameGroup {
   return {
@@ -10,6 +10,25 @@ function group(startMs: number, messages: string[]): FrameGroup {
     messages: messages.map(message => ({ utc: '12:00:00', db: -10, dt: 0.1, freq: 1000, message })),
   };
 }
+
+it('formats slot and frequency group headers with distinct semantics', () => {
+  const currentGroup = {
+    ...group(Date.UTC(2026, 11, 17, 6, 26, 45), ['CQ A', 'CQ B']),
+    frequencyContext: { frequency: 21_074_000, band: '15m', mode: 'FT8' },
+  };
+  const translate = (key: string, options?: Record<string, string>) => (
+    key === 'common:framesTable.startedAt'
+      ? `开始于 ${options?.context ?? ''}`
+      : `${options?.count ?? ''}条`
+  );
+
+  expect(formatGroupHeaderLabel(currentGroup, translate)).toBe(
+    '开始于 21.074 MHz · 15m · FT8 · 2026-12-17 06:26:45 UTC',
+  );
+  expect(formatGroupHeaderLabel(currentGroup, translate, null, null, true)).toBe(
+    '21.074 MHz · 15m · FT8 · 2026-12-17 06:26:45 UTC · 2条',
+  );
+});
 
 function mountTable() {
   vi.useFakeTimers();

@@ -159,6 +159,7 @@ export const SlotPacksMessageDisplay: React.FC<SlotPacksMessageDisplayProps> = R
       enableCallsignPopover
       scrollToBottomTrigger={scrollToBottomTrigger}
       showGroupHeader
+      groupHeaderMessageCount
       groupHeaderBand={groupHeaderBand}
       groupHeaderMode={radio.currentMode?.name ?? null}
       enableSorting
