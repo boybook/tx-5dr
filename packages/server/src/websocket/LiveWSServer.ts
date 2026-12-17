@@ -68,7 +68,7 @@ export function denyLiveSocket(
 }
 
 /** Live maps open at once; each one costs logbook analysis every slot. */
-export const DEFAULT_MAX_LIVE_CONNECTIONS = 16;
+export const DEFAULT_MAX_LIVE_CONNECTIONS = 128;
 /** Client messages are small commands; anything larger is dropped unread. */
 const MAX_CLIENT_MESSAGE_CHARS = 4096;
 /** `WebSocket.OPEN` */
