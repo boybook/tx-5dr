@@ -317,7 +317,7 @@ describe('PhysicalTxCoordinator', () => {
       .resolves.toEqual(expect.any(String));
   });
 
-  it('keeps the audio fault held across a failed PTT stop and a later successful retry', async () => {
+  it('keeps the audio fault held until a failed PTT stop is successfully retried', async () => {
     const stop = deferred<void>();
     const { coordinator } = createHarness({ pttStopSequence: [stop.promise, Promise.resolve()] });
     const monitor = new TxFaultMonitor({ coordinator, stopTransmitAutomation: vi.fn(), canReleaseAudioHold: () => true });
@@ -331,7 +331,8 @@ describe('PhysicalTxCoordinator', () => {
     expect(coordinator.getSnapshot().phase).toBe('unknown');
     await coordinator.retryUnknownStop('retry');
     expect(coordinator.getSnapshot().phase).toBe('idle');
-    expect(coordinator.getTransmitHoldReason()).not.toBeNull();
+    expect(coordinator.getTransmitHoldReason()).toBeNull();
+    expect(monitor.getStatus()).toMatchObject({ active: false, recovered: true });
     expect(monitor.getStatus().signals).toContain('ptt-release-unconfirmed');
   });
 

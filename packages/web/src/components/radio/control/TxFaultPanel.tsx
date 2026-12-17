@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Popover, Spinner, Tooltip } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
@@ -28,12 +28,18 @@ type UsbState = 'ok' | 'broken' | 'reconnecting' | 'restored';
  */
 export function TxFaultPanel({ className = '' }: { className?: string }) {
   const { pttStatus, txFault } = usePTTState();
+  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const pttUnconfirmed = pttStatus.isTransmitting && pttStatus.phase === 'unknown';
-  if (!txFault.active && !pttUnconfirmed) return null;
-  return <TxFaultPanelBody pttUnconfirmed={pttUnconfirmed} className={className} />;
+  useEffect(() => {
+    if (txFault.active) setDismissedAt(null);
+  }, [txFault.active, txFault.detectedAt]);
+  const hasIncident = txFault.signals.length > 0;
+  const dismissed = txFault.recovered && dismissedAt === txFault.detectedAt;
+  if ((!hasIncident || dismissed) && !pttUnconfirmed) return null;
+  return <TxFaultPanelBody pttUnconfirmed={pttUnconfirmed} className={className} onDismiss={() => setDismissedAt(txFault.detectedAt)} />;
 }
 
-function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boolean; className: string }) {
+function TxFaultPanelBody({ pttUnconfirmed, className, onDismiss }: { pttUnconfirmed: boolean; className: string; onDismiss: () => void }) {
   const { t, i18n } = useTranslation('radio');
   const { txFault } = usePTTState();
   const { radioConnected, radioConnectionStatus } = useRadioConnectionState();
@@ -47,6 +53,45 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
   const time = txFault.detectedAt
     ? new Date(txFault.detectedAt).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
     : null;
+
+  if (txFault.recovered && !txFault.active && !pttUnconfirmed) {
+    return (
+      <section
+        role="status"
+        data-testid="tx-fault-panel"
+        className={`@container rounded-xl border border-success/30 bg-surface text-xs text-foreground shadow-sm ${className}`}
+      >
+        <div className="flex items-start gap-2.5 rounded-t-xl bg-linear-to-r from-success/10 to-transparent px-3 py-2.5">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success-soft text-success-soft-foreground dark:text-success">
+            <CheckGlyph />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold leading-6">{t('txFault.recoveredTitle')}</h3>
+            <p className="text-pretty leading-5 text-foreground/80">{t('txFault.recoveredDetail')}</p>
+          </div>
+          <Button isIconOnly size="sm" variant="ghost" aria-label={t('txFault.dismiss')}
+            className="-me-1 -mt-1 shrink-0 text-muted hover:text-foreground" onPress={onDismiss}>
+            <Glyph><path d="M4 4l8 8M12 4l-8 8" /></Glyph>
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-separator px-3 py-1.5">
+          <span className="text-muted tabular-nums">
+            {t('txFault.history')}{time && ` · ${time}`}{repeated && ` ×${txFault.recentOccurrences}`}
+          </span>
+          <div className="order-last flex basis-full flex-wrap gap-1 @min-[30rem]:order-none @min-[30rem]:basis-auto">
+            {txFault.signals.map(signal => (
+              <SignalChip key={signal} signal={signal} deviceName={txFault.audioDeviceName} resolved />
+            ))}
+          </div>
+          {linkLost && (
+            <TipsPopover emphasized={false}>
+              <StationDiagram usbState={usbState} linkLost={linkLost} pttUnconfirmed={false} />
+            </TipsPopover>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -85,7 +130,6 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
         </div>
       )}
 
-      {/* Diagram and steps sit side by side when there is room and stack otherwise. */}
       <div className="grid gap-2.5 p-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="rounded-lg bg-surface-secondary px-1">
@@ -98,7 +142,12 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
         </div>
         <div className="flex min-w-0 flex-col justify-center">
           {canResolve
-            ? <ResolutionSteps pttUnconfirmed={pttUnconfirmed} radioConnected={radioConnected} faultActive={txFault.active} />
+            ? <ResolutionSteps
+                pttUnconfirmed={pttUnconfirmed}
+                radioConnected={radioConnected}
+                faultActive={txFault.active}
+                canUnlock={!txFault.signals.includes('radio-connection-lost')}
+              />
             : <p className="text-muted">{t('txFault.action.noPermission')}</p>}
         </div>
       </div>
@@ -106,7 +155,7 @@ function TxFaultPanelBody({ pttUnconfirmed, className }: { pttUnconfirmed: boole
   );
 }
 
-function TipsPopover({ emphasized }: { emphasized: boolean }) {
+function TipsPopover({ emphasized, children }: { emphasized: boolean; children?: ReactNode }) {
   const { t } = useTranslation('radio');
   return (
     <Popover>
@@ -121,6 +170,7 @@ function TipsPopover({ emphasized }: { emphasized: boolean }) {
       <Popover.Content placement="top" className="w-[380px] max-w-[92vw]">
         <Popover.Dialog aria-label={t('txFault.tips.title')} className="p-2">
         <Popover.Arrow />
+        {children}
         <div className="grid w-full grid-cols-2 gap-1.5 text-xs">
           <Tip icon={<PowerGlyph />} title={t('txFault.tips.power.title')} detail={t('txFault.tips.power.detail')} />
           <Tip icon={<ChokeGlyph />} title={t('txFault.tips.choke.title')} detail={t('txFault.tips.choke.detail')} />
@@ -133,7 +183,7 @@ function TipsPopover({ emphasized }: { emphasized: boolean }) {
   );
 }
 
-function SignalChip({ signal, deviceName }: { signal: TxFaultSignal; deviceName: string | null }) {
+function SignalChip({ signal, deviceName, resolved = false }: { signal: TxFaultSignal; deviceName: string | null; resolved?: boolean }) {
   const { t } = useTranslation('radio');
   const detail = signal === 'audio-output-lost' && deviceName
     ? t('txFault.signalDetail.audio-output-lost-named', { name: deviceName })
@@ -143,9 +193,11 @@ function SignalChip({ signal, deviceName }: { signal: TxFaultSignal; deviceName:
       <Tooltip.Trigger<'span'>
         render={(props) => <span {...props} />}
         tabIndex={0}
-        className="flex cursor-default items-center gap-1 rounded-full border border-separator bg-surface px-2 py-0.5 text-foreground"
+        className={resolved
+          ? 'cursor-default rounded-md bg-surface-secondary px-1.5 py-0.5 text-foreground/75'
+          : 'flex cursor-default items-center gap-1 rounded-full border border-separator bg-surface px-2 py-0.5 text-foreground'}
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-danger" />
+        {!resolved && <span className="h-1.5 w-1.5 rounded-full bg-danger" />}
         {t(`txFault.signal.${signal}`)}
       </Tooltip.Trigger>
       <Tooltip.Content className="max-w-64 whitespace-normal text-xs leading-snug">{detail}</Tooltip.Content>
@@ -165,10 +217,11 @@ function Tip({ icon, title, detail }: { icon: ReactNode; title: string; detail: 
   );
 }
 
-function ResolutionSteps({ pttUnconfirmed, radioConnected, faultActive }: {
+function ResolutionSteps({ pttUnconfirmed, radioConnected, faultActive, canUnlock }: {
   pttUnconfirmed: boolean;
   radioConnected: boolean;
   faultActive: boolean;
+  canUnlock: boolean;
 }) {
   const { t } = useTranslation('radio');
   const [confirming, setConfirming] = useState(false);
@@ -255,7 +308,7 @@ function ResolutionSteps({ pttUnconfirmed, radioConnected, faultActive }: {
               variant={pttUnconfirmed ? 'secondary' : 'primary'}
               className="h-7"
               isPending={busy === 'ack'}
-              isDisabled={pttUnconfirmed || busy !== null}
+              isDisabled={pttUnconfirmed || !canUnlock || busy !== null}
               onPress={() => void unlock()}
             >
               {busy === 'ack' ? <Spinner size="sm" color="current" /> : <LockGlyph open className="h-3.5 w-3.5" />}

@@ -511,12 +511,14 @@ export const TxFaultSignalSchema = z.enum(['radio-connection-lost', 'audio-outpu
 export type TxFaultSignal = z.infer<typeof TxFaultSignalSchema>;
 
 /**
- * Transmission fault state owned by the server. While `active`, every transmit
- * path is held until an operator acknowledges the fault; presentation and
- * wording belong to the client.
+ * Transmission fault state owned by the server. While `active`, unsafe
+ * transmission remains held. A recovered incident remains available for the
+ * client to present until the user dismisses it.
  */
 export const TxFaultStatusSchema = z.object({
   active: z.boolean(),
+  /** The current incident recovered automatically and is no longer holding TX. */
+  recovered: z.boolean().default(false),
   /** Epoch ms of the first signal of the current fault. */
   detectedAt: z.number().nullable(),
   signals: z.array(TxFaultSignalSchema),

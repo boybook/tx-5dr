@@ -43,15 +43,19 @@ RECONNECTING）立即停止 PTT，并发出一次 `radioDisconnectedDuringTransm
 发射故障由 `TxFaultMonitor` 独占。物理发射窗口内（PTT 非 `idle`，或刚回到 `idle`
 5 秒内）出现电台连接被动丢失（进入 RECONNECTING；主动 `disconnect()` 不计入）、发射音频设备丢失（`device-loss` /
 `driver-failure`）或 PTT-off 未确认，即判定为一次发射故障（典型原因是射频回授）：
-在 `PhysicalTxCoordinator` 上设置发射保持（所有来源的新租约被拒绝），并停止全部操作员、
-放弃自动恢复意图。故障上报先于 `RadioBridge` 保存恢复意图，因此重连后不会自动恢复发射；
-期间启动操作员会被明确拒绝。故障状态（`TxFaultStatus`：信号、发生时间、30 分钟内次数、
-丢失的音频设备）经 `txFaultChanged` 广播，并在初始状态中下发给后连入的客户端。仅发射音频丢失时，
-同一运行周期内原设备的新输出流就绪、电台在线且物理发射回到 `idle` 后自动解除保持，不重启操作员。若同时发生
-电台断连或曾进入 `unknown`，即使随后恢复也必须人工确认。手动解除由
-操作员经 `POST /api/radio/tx-fault/acknowledge` 解除；PTT-off 仍未确认时拒绝解除，需先走
-上面的 PTT 确认流程。接收与重连不受影响。前端在 RadioControl 中常驻展示故障面板，文案由前端
-本地化。
+`PhysicalTxCoordinator` 拒绝所有来源的新发射租约，操作员也不能在锁定期间启动。
+纯发射音频输出丢失时，已运行的数字操作员保持启用，保持期间的发射请求被丢弃。
+CAT 断连时，`RadioBridge` 通过 `RadioOperatorManager` 保存已运行的数字操作员意图，
+重连后在完整时隙边界重新校验并恢复仍有效的意图。PTT 进入 `unknown` 时停止自动化并取消恢复意图。
+
+链路故障自动解锁要求物理发射回到 `idle`，且本次中断的链路均已恢复。CAT 需要重连成功并完成
+PTT-off 安全检查，音频需要原设备的新输出流就绪。重连期间引擎暂停导致音频进入 `IDLE` 时，
+保留故障输出流编号。单独的 PTT 未确认故障需先完成上面的 PTT 确认流程，再经
+`POST /api/radio/tx-fault/acknowledge` 手动解锁。
+
+`TxFaultStatus` 经 `txFaultChanged` 广播，并在初始状态中下发给后连入的客户端。`active` 表示
+当前发射锁定，`recovered` 表示已自动解锁。恢复后保留故障信号、发生时间、30 分钟内次数及
+丢失的音频设备，供 RadioControl 展示。关闭恢复提示只影响当前页面。
 
 资源管理器尝试停止全部已启动资源后汇总抛出失败，保留失败资源供重试，并禁止清空
 其注册。超时的停止仍由同一 Promise 持有；重试等待原操作结束，不并发再次调用

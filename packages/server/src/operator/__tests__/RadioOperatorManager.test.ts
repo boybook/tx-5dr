@@ -350,6 +350,28 @@ describe('Hamlib automation recovery', () => {
     expect(operator.isTransmitting).toBe(true);
   });
 
+  it('keeps an active operator armed while a transmit hold drops queued frames', async () => {
+    let holdReason: string | null = null;
+    const { manager, eventEmitter } = createManager({
+      logBook: { id: 'log', name: 'Held', provider: { hasWorkedCallsign: vi.fn().mockResolvedValue(false) } },
+      getTransmitHoldReason: () => holdReason,
+    });
+    await manager.addOperator({ id: 'op-held-active', myCallsign: 'N0CALL', myGrid: 'AA00', frequency: 1500, transmitCycles: [0] });
+    const operator = manager.getOperator('op-held-active')!;
+    manager.start();
+    manager.startOperator(operator.config.id);
+
+    holdReason = 'unacknowledged transmit fault';
+    eventEmitter.emit('requestTransmit', { operatorId: operator.config.id, transmission: 'CQ N0CALL AA00' } as any);
+    expect(operator.isTransmitting).toBe(true);
+    expect((manager as any).pendingTransmissions).toHaveLength(0);
+
+    holdReason = null;
+    eventEmitter.emit('requestTransmit', { operatorId: operator.config.id, transmission: 'CQ N0CALL AA00' } as any);
+    expect((manager as any).pendingTransmissions).toHaveLength(1);
+    manager.stop();
+  });
+
   it('accepts an explicit start during recovery while maintenance still withholds frames', async () => {
     const { manager, operator, eventEmitter } = await recoveryFixture();
     expect(() => manager.startOperator(operator.config.id)).not.toThrow();

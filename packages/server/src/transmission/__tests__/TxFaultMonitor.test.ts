@@ -46,11 +46,12 @@ describe('TxFaultMonitor', () => {
     if (first === 'audio') h.setPhase('idle');
     else h.reconnect();
     expect(h.canReleaseAudioHold).toHaveBeenCalledWith('USB', 1);
+    expect(h.stopTransmitAutomation).not.toHaveBeenCalled();
     expect(h.coordinator.setTransmitHold).toHaveBeenLastCalledWith(null);
-    expect(h.changes.at(-1)).toMatchObject({ active: false, recentOccurrences: 1, signals: [] });
+    expect(h.changes.at(-1)).toMatchObject({ active: false, recovered: true, recentOccurrences: 1, signals: ['audio-output-lost'] });
   });
 
-  it.each(['radio', 'unknown', 'unready', 'engine-stop'])('keeps the hold on %s', reason => {
+  it.each(['radio', 'unknown', 'unready'])('keeps the hold on %s', reason => {
     const h = createHarness();
     h.setPhase('active');
     h.monitor.reportAudioDeviceLost(output);
@@ -58,13 +59,20 @@ describe('TxFaultMonitor', () => {
     if (reason === 'radio') h.monitor.reportRadioConnectionLost();
     if (reason === 'unknown') h.setPhase('unknown');
     if (reason === 'unready') h.canReleaseAudioHold.mockReturnValue(false);
-    if (reason === 'engine-stop') {
-      h.monitor.reportAudioStatus(AudioSidecarStatus.IDLE);
-      h.reconnect();
-    }
-    h.setPhase('idle');
+    if (reason !== 'unknown') h.setPhase('idle');
     expect(h.monitor.getStatus().active).toBe(true);
     expect(h.coordinator.setTransmitHold).not.toHaveBeenCalledWith(null);
+  });
+
+  it('keeps audio recovery evidence across an engine-sidecar IDLE transition', () => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.monitor.reportAudioDeviceLost(output);
+    h.monitor.reportAudioStatus(AudioSidecarStatus.IDLE);
+    h.setPhase('idle');
+    h.reconnect();
+    expect(h.monitor.getStatus()).toMatchObject({ active: false, recovered: true });
+    expect(h.coordinator.setTransmitHold).toHaveBeenLastCalledWith(null);
   });
 
   it('checks the latest failed stream when output drops again before PTT release', () => {
@@ -90,7 +98,7 @@ describe('TxFaultMonitor', () => {
     expect(h.monitor.getStatus().signals).toEqual(['audio-output-lost', 'radio-connection-lost']);
   });
 
-  it('holds transmit and stops automation when the radio link drops while keyed', () => {
+  it('holds transmit when the radio link drops while keyed', () => {
     const h = createHarness();
     h.setPhase('active');
 
@@ -98,14 +106,35 @@ describe('TxFaultMonitor', () => {
 
     expect(h.monitor.getStatus()).toEqual({
       active: true,
+      recovered: false,
       detectedAt: h.now(),
       signals: ['radio-connection-lost'],
       recentOccurrences: 1,
       audioDeviceName: null,
     });
     expect(h.coordinator.setTransmitHold).toHaveBeenCalledWith('unacknowledged transmit fault');
-    expect(h.stopTransmitAutomation).toHaveBeenCalledOnce();
+    expect(h.stopTransmitAutomation).not.toHaveBeenCalled();
     expect(h.changes).toHaveLength(1);
+  });
+
+  it('stops an active operator if PTT becomes unconfirmed after an audio fault', () => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.monitor.reportAudioDeviceLost(output);
+    h.monitor.reportRadioConnectionLost();
+    h.setPhase('unknown');
+    expect(h.stopTransmitAutomation).toHaveBeenCalledOnce();
+  });
+
+  it('auto-recovers a radio fault after reconnect and confirmed PTT release', () => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.monitor.reportRadioConnectionLost();
+    h.setPhase('idle');
+    h.monitor.reportRadioConnectionRestored();
+    expect(h.coordinator.setTransmitHold).toHaveBeenLastCalledWith(null);
+    expect(h.monitor.getStatus()).toMatchObject({ active: false, recovered: true, signals: ['radio-connection-lost'] });
+    expect(h.stopTransmitAutomation).not.toHaveBeenCalled();
   });
 
   it('attributes a loss just after unkeying to the transmission, but not a later one', () => {
@@ -153,7 +182,6 @@ describe('TxFaultMonitor', () => {
   it('refuses acknowledgement until PTT release is resolved, then releases the hold', () => {
     const h = createHarness();
     h.setPhase('active');
-    h.monitor.reportRadioConnectionLost();
     h.setPhase('unknown');
 
     expect(() => h.monitor.acknowledge()).toThrow('PTT release is unconfirmed');
@@ -171,7 +199,7 @@ describe('TxFaultMonitor', () => {
     h.setPhase('active');
     h.monitor.reportRadioConnectionLost();
     h.setPhase('idle');
-    h.monitor.acknowledge();
+    h.monitor.reportRadioConnectionRestored();
 
     h.advance(60_000);
     h.setPhase('active');
@@ -179,7 +207,7 @@ describe('TxFaultMonitor', () => {
     expect(h.monitor.getStatus().recentOccurrences).toBe(2);
 
     h.setPhase('idle');
-    h.monitor.acknowledge();
+    h.monitor.reportRadioConnectionRestored();
     h.advance(TX_FAULT_RECENT_WINDOW_MS + 1);
     h.setPhase('active');
     h.monitor.reportRadioConnectionLost();

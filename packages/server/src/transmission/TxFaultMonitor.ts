@@ -22,7 +22,7 @@ export interface TxFaultCoordinator {
 
 export interface TxFaultMonitorDeps {
   coordinator: TxFaultCoordinator;
-  /** Stops transmit automation and discards any saved intent to resume it. */
+  /** Stops automation for faults that are unsafe to recover automatically. */
   stopTransmitAutomation: () => void;
   canReleaseAudioHold: (deviceName: string, failedGeneration: number) => boolean;
   now?: () => number;
@@ -37,13 +37,18 @@ interface TxFaultMonitorEvents {
  * physical transmit window: a CAT connection or the TX audio device lost while
  * keyed (or just after) usually means RF is getting back into the station's
  * USB wiring, and transmitting again repeats the fault. A detected fault holds
- * every transmit path and stops automation. Only isolated audio loss can self-clear;
- * receiving and reconnecting continue.
+ * every transmit path. The CAT bridge owns its reconnect recovery, while an
+ * uncertain PTT release stops automation. An isolated audio loss keeps an
+ * already active operator armed and can self-clear; receiving and reconnecting continue.
  */
 export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
   private readonly now: () => number;
   private active = false;
+  private recovered = false;
+  private automationStopRequested = false;
   private failedOutputGeneration: number | null = null;
+  private radioConnectionLost = false;
+  private pttReleaseUnconfirmed = false;
   private detectedAt: number | null = null;
   private signals: TxFaultSignal[] = [];
   private audioDeviceName: string | null = null;
@@ -68,6 +73,7 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     const now = this.now();
     return {
       active: this.active,
+      recovered: this.recovered,
       detectedAt: this.detectedAt,
       signals: [...this.signals],
       recentOccurrences: this.faultHistory.filter(at => now - at <= TX_FAULT_RECENT_WINDOW_MS).length,
@@ -78,7 +84,13 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
   /** The radio CAT connection was lost without the operator asking for it. */
   reportRadioConnectionLost(): void {
     if (!this.active && !this.isWithinTransmitWindow()) return;
+    this.radioConnectionLost = true;
     this.addSignal('radio-connection-lost');
+  }
+
+  reportRadioConnectionRestored(): void {
+    this.radioConnectionLost = false;
+    this.tryAutoRecover();
   }
 
   /** An audio device needs a restart (device loss or driver failure). */
@@ -94,17 +106,22 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
   }
 
   reportAudioStatus(status: AudioSidecarStatus): void {
-    // A new engine/profile must never inherit the previous session's recovery.
-    if (status === AudioSidecarStatus.IDLE || status === AudioSidecarStatus.DISABLED) this.failedOutputGeneration = null;
-    if (status === AudioSidecarStatus.CONNECTED) this.tryClearAudioFault();
+    // Engine restart is part of the CAT/PTT recovery path. Keep the failed
+    // output generation across the sidecar's IDLE transition so the new output
+    // stream can complete the same incident after the radio becomes safe.
+    if (status === AudioSidecarStatus.DISABLED) this.failedOutputGeneration = null;
+    if (status === AudioSidecarStatus.CONNECTED) this.tryAutoRecover();
   }
 
-  private tryClearAudioFault(): void {
-    if (this.failedOutputGeneration === null || !this.audioDeviceName) return;
-    if (this.signals.length !== 1 || this.signals[0] !== 'audio-output-lost') return;
+  private tryAutoRecover(): void {
+    if (!this.active || this.radioConnectionLost || this.pttReleaseUnconfirmed) return;
     if (this.deps.coordinator.getSnapshot().phase !== 'idle') return;
-    if (!this.deps.canReleaseAudioHold(this.audioDeviceName, this.failedOutputGeneration)) return;
-    this.releaseHold('audio-recovered');
+    if (this.signals.includes('audio-output-lost')) {
+      if (this.failedOutputGeneration === null || !this.audioDeviceName
+        || !this.deps.canReleaseAudioHold(this.audioDeviceName, this.failedOutputGeneration)) return;
+    }
+    if (!this.signals.includes('radio-connection-lost') && !this.signals.includes('audio-output-lost')) return;
+    this.releaseHold('auto-recovered');
   }
 
   /**
@@ -113,7 +130,8 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
    */
   acknowledge(): boolean {
     if (!this.active) return false;
-    if (this.deps.coordinator.getSnapshot().phase === 'unknown') {
+    if (this.pttReleaseUnconfirmed || this.radioConnectionLost
+      || this.deps.coordinator.getSnapshot().phase === 'unknown') {
       throw new RadioError({
         code: RadioErrorCode.INVALID_STATE,
         message: 'Transmit fault cannot be acknowledged while PTT release is unconfirmed',
@@ -125,12 +143,18 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     return true;
   }
 
-  private releaseHold(reason: 'acknowledged' | 'audio-recovered'): void {
+  private releaseHold(reason: 'acknowledged' | 'auto-recovered'): void {
     this.active = false;
+    this.recovered = reason === 'auto-recovered';
+    this.automationStopRequested = false;
     this.failedOutputGeneration = null;
-    this.detectedAt = null;
-    this.signals = [];
-    this.audioDeviceName = null;
+    this.radioConnectionLost = false;
+    this.pttReleaseUnconfirmed = false;
+    if (!this.recovered) {
+      this.detectedAt = null;
+      this.signals = [];
+      this.audioDeviceName = null;
+    }
     this.deps.coordinator.setTransmitHold(null);
     logger.info('Transmit hold released', { reason });
     this.emit('changed', this.getStatus());
@@ -140,11 +164,13 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     if (snapshot.phase === 'idle') {
       if (this.keyed) this.lastUnkeyedAt = this.now();
       this.keyed = false;
-      this.tryClearAudioFault();
+      this.pttReleaseUnconfirmed = false;
+      this.tryAutoRecover();
       return;
     }
     this.keyed = true;
-    if (snapshot.phase === 'unknown') this.addSignal('ptt-release-unconfirmed');
+    this.pttReleaseUnconfirmed = snapshot.phase === 'unknown';
+    if (this.pttReleaseUnconfirmed) this.addSignal('ptt-release-unconfirmed');
   }
 
   private isWithinTransmitWindow(): boolean {
@@ -156,11 +182,12 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     if (!this.active) {
       const now = this.now();
       this.active = true;
+      this.recovered = false;
       this.detectedAt = now;
       this.signals = [];
       this.faultHistory = [...this.faultHistory.filter(at => now - at <= TX_FAULT_RECENT_WINDOW_MS), now];
       this.deps.coordinator.setTransmitHold(TRANSMIT_HOLD_REASON);
-      this.deps.stopTransmitAutomation();
+      this.stopAutomationForHardFault(signal);
       logger.warn('Transmit fault detected; transmit held', {
         signal,
         recentOccurrences: this.faultHistory.length,
@@ -168,9 +195,16 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     } else if (this.signals.includes(signal)) {
       return;
     } else {
+      this.stopAutomationForHardFault(signal);
       logger.info('Transmit fault signal added', { signal });
     }
     this.signals.push(signal);
     this.emit('changed', this.getStatus());
+  }
+
+  private stopAutomationForHardFault(signal: TxFaultSignal): void {
+    if (signal !== 'ptt-release-unconfirmed' || this.automationStopRequested) return;
+    this.automationStopRequested = true;
+    this.deps.stopTransmitAutomation();
   }
 }

@@ -1708,6 +1708,10 @@
     "titleUnconfirmed": "無線機の送信停止を確認できません",
     "cause": "RF 回り込みの疑い",
     "causeUnconfirmed": "PTT オフが確認されていません",
+    "recoveredTitle": "送信経路が自動復旧しました",
+    "recoveredDetail": "PTT オフを確認し、送信ロックを解除しました。有効なオペレーターは次の完全なスロットから交信を再開できます。",
+    "history": "障害履歴",
+    "dismiss": "閉じる",
     "locked": "送信ロック中",
     "repeated": "30 分以内に {{count}} 回目。対策前に送信すると再発する可能性が高いです",
     "diagram": {

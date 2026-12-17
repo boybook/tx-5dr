@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   pttStatus: { isTransmitting: false, operatorIds: [] as string[], phase: undefined as string | undefined },
   txFault: {
     active: false,
+    recovered: false,
     detectedAt: null as number | null,
     signals: [] as string[],
     recentOccurrences: 0,
@@ -48,7 +49,7 @@ import { TxFaultPanel } from '../TxFaultPanel';
 
 beforeEach(() => {
   mocks.pttStatus = { isTransmitting: false, operatorIds: [], phase: undefined };
-  mocks.txFault = { active: false, detectedAt: null, signals: [], recentOccurrences: 0, audioDeviceName: null };
+  mocks.txFault = { active: false, recovered: false, detectedAt: null, signals: [], recentOccurrences: 0, audioDeviceName: null };
   mocks.radioConnected = true;
   mocks.canResolve = true;
   mocks.acknowledgeTxFault.mockClear();
@@ -64,20 +65,19 @@ describe('TxFaultPanel', () => {
   });
 
   it('unlocks transmission once PTT is confirmed released', async () => {
-    mocks.txFault = { active: true, detectedAt: Date.now(), signals: ['radio-connection-lost'], recentOccurrences: 2, audioDeviceName: null };
+    mocks.txFault = { active: true, recovered: false, detectedAt: Date.now(), signals: ['radio-connection-lost'], recentOccurrences: 2, audioDeviceName: null };
     render(<TxFaultPanel />);
 
     expect(screen.getByTestId('tx-fault-panel')).toBeTruthy();
     expect(screen.getByText('txFault.signal.radio-connection-lost')).toBeTruthy();
     expect(screen.getByText('×2')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'txFault.action.unlock' }));
-    await waitFor(() => expect(mocks.acknowledgeTxFault).toHaveBeenCalledTimes(1));
+    expect((screen.getByRole('button', { name: 'txFault.action.unlock' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('keeps unlock disabled while PTT-off is unconfirmed, and asks before recording it offline', async () => {
     mocks.pttStatus = { isTransmitting: true, operatorIds: [], phase: 'unknown' };
-    mocks.txFault = { active: true, detectedAt: Date.now(), signals: ['ptt-release-unconfirmed'], recentOccurrences: 1, audioDeviceName: null };
+    mocks.txFault = { active: true, recovered: false, detectedAt: Date.now(), signals: ['ptt-release-unconfirmed'], recentOccurrences: 1, audioDeviceName: null };
     mocks.radioConnected = false;
     render(<TxFaultPanel />);
 
@@ -89,11 +89,36 @@ describe('TxFaultPanel', () => {
   });
 
   it('shows no actions to a user who may not resolve the fault', () => {
-    mocks.txFault = { active: true, detectedAt: Date.now(), signals: ['audio-output-lost'], recentOccurrences: 1, audioDeviceName: 'USB Audio' };
+    mocks.txFault = { active: true, recovered: false, detectedAt: Date.now(), signals: ['audio-output-lost'], recentOccurrences: 1, audioDeviceName: 'USB Audio' };
     mocks.canResolve = false;
     render(<TxFaultPanel />);
 
     expect(screen.getByText('txFault.action.noPermission')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'txFault.action.unlock' })).toBeNull();
+  });
+
+  it('shows the recovered incident as history with troubleshooting on demand', async () => {
+    mocks.txFault = { active: false, recovered: true, detectedAt: Date.now(), signals: ['audio-output-lost', 'radio-connection-lost', 'ptt-release-unconfirmed'], recentOccurrences: 2, audioDeviceName: 'USB Audio' };
+    render(<TxFaultPanel />);
+    expect(screen.getByRole('status').textContent).toContain('txFault.recoveredDetail');
+    expect(screen.getByText(/txFault.history/).textContent).toContain('×2');
+    expect(screen.getByText('txFault.signal.ptt-release-unconfirmed')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'txFault.diagram.label' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'txFault.tips.title' }));
+    expect(await screen.findByRole('img', { name: 'txFault.diagram.label' })).toBeTruthy();
+  });
+
+  it('dismisses only the recovery notice and shows a subsequent PTT warning', () => {
+    mocks.txFault = { active: false, recovered: true, detectedAt: Date.now(), signals: ['radio-connection-lost'], recentOccurrences: 1, audioDeviceName: null };
+    const { rerender } = render(<TxFaultPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'txFault.dismiss' }));
+    expect(screen.queryByTestId('tx-fault-panel')).toBeNull();
+    expect(mocks.acknowledgeTxFault).not.toHaveBeenCalled();
+    mocks.pttStatus = { isTransmitting: true, operatorIds: [], phase: 'unknown' };
+    rerender(<TxFaultPanel />);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'txFault.action.retryRelease' })).toBeTruthy();
+    expect(screen.queryByText('txFault.recoveredTitle')).toBeNull();
   });
 });

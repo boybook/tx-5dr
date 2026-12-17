@@ -152,6 +152,7 @@ export const initialRadioState: RadioState = {
   },
   txFault: {
     active: false,
+    recovered: false,
     detectedAt: null,
     signals: [],
     recentOccurrences: 0,

@@ -37,7 +37,8 @@ export interface RadioBridgeDeps {
   operatorManager: RadioOperatorManager;
   getTransmissionPipeline: () => TransmissionPipeline;
   physicalTxCoordinator?: PhysicalTxCoordinator;
-  txFaultMonitor?: Pick<TxFaultMonitor, 'reportRadioConnectionLost'>;
+  txFaultMonitor?: Pick<TxFaultMonitor, 'reportRadioConnectionLost'>
+    & Partial<Pick<TxFaultMonitor, 'reportRadioConnectionRestored'>>;
   getEngineLifecycle: () => EngineLifecycle;
   getEngineMode: () => EngineMode;
   getCurrentModeName?: () => string;
@@ -335,6 +336,7 @@ export class RadioBridge {
       return;
     }
 
+    this.deps.txFaultMonitor?.reportRadioConnectionRestored?.();
     await this.resumeAutomationAfterReconnect();
   }
 
@@ -365,6 +367,7 @@ export class RadioBridge {
     }
     logger.info('Physical TX lease recovered after reconnect; resuming');
     this.leaseRecoveryAttempt = 0;
+    this.deps.txFaultMonitor?.reportRadioConnectionRestored?.();
     await this.resumeAutomationAfterReconnect();
   }
 
@@ -585,12 +588,14 @@ export class RadioBridge {
     const lifecycle = this.deps.getEngineLifecycle();
 
     if (attempt === 1) {
-      // Report before saving recovery intents: a transmit fault cancels them.
+      // Report before saving recovery intents so the transmit hold fences all
+      // new frames while the active digital operators are captured.
       this.deps.txFaultMonitor?.reportRadioConnectionLost();
       if (lifecycle.getIsRunning()) {
         this._wasRunningBeforeDisconnect = true;
       }
-      operatorManager.stopAllOperators(true);
+      if (typeof operatorManager.beginRadioRecovery === 'function') operatorManager.beginRadioRecovery();
+      else operatorManager.stopAllOperators(true);
       await this.stopTransmissionForConnectionLoss('Radio connection lost during transmission');
       if (lifecycle.getIsRunning()) {
         lifecycle.sendRadioDisconnected('Radio disconnected, auto-reconnecting');

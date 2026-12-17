@@ -1708,6 +1708,10 @@
     "titleUnconfirmed": "Can't confirm the radio stopped transmitting",
     "cause": "Likely RF in the shack",
     "causeUnconfirmed": "PTT-off was not confirmed",
+    "recoveredTitle": "Transmit link restored",
+    "recoveredDetail": "PTT released. TX unlocked. Active operators can resume at the next full slot.",
+    "history": "Incident",
+    "dismiss": "Close",
     "locked": "TX locked",
     "repeated": "{{count}} times in 30 min; transmitting before fixing it will likely repeat this",
     "diagram": {

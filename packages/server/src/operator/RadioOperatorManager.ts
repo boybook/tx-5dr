@@ -2514,7 +2514,8 @@ export class RadioOperatorManager {
   /** Maintenance or an unconfirmed radio recovery withholds every transmit path. */
   private get transmissionGateReason(): string | null {
     if (this.transmissionMaintenanceReason) return this.transmissionMaintenanceReason;
-    return this.radioRecovery?.resumeAt === null ? RADIO_RECOVERY_MAINTENANCE_REASON : null;
+    if (this.radioRecovery?.resumeAt === null) return RADIO_RECOVERY_MAINTENANCE_REASON;
+    return this.getTransmitHoldReason();
   }
 
   private captureRecoveryIntent(operatorId: string, operator: RadioOperator): void {
