@@ -8,7 +8,10 @@ import {
 import { NotificationSoundPlayer } from './notificationSoundPlayer';
 import { useQsoNotificationController } from './useQsoNotificationController';
 
+import { useActivitySupport } from './useActivitySupport';
+
 function useClientNotificationController() {
+  const activity = useActivitySupport();
   const qso = useQsoNotificationController();
   const [preferences, setPreferences] = useState(getClientNotificationPreferences);
   const [player] = useState(() => new NotificationSoundPlayer());
@@ -59,8 +62,8 @@ function useClientNotificationController() {
     return saved;
   }, [player, update]);
 
-  return useMemo(() => ({ preferences, qso, player, soundStatus, update, setReplyEnabled }),
-    [preferences, qso, player, soundStatus, update, setReplyEnabled]);
+  return useMemo(() => ({ preferences, qso, player, soundStatus, update, setReplyEnabled, activity }),
+    [preferences, qso, player, soundStatus, update, setReplyEnabled, activity]);
 }
 
 const ClientNotificationContext = createContext<ReturnType<typeof useClientNotificationController> | null>(null);

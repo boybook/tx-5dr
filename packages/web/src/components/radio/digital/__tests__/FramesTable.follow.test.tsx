@@ -18,15 +18,15 @@ it('formats slot and frequency group headers with distinct semantics', () => {
   };
   const translate = (key: string, options?: Record<string, string>) => (
     key === 'common:framesTable.startedAt'
-      ? `开始于 ${options?.context ?? ''}`
-      : `${options?.count ?? ''}条`
+      ? `Started at ${options?.context ?? ''}`
+      : `${options?.count ?? ''} messages`
   );
 
   expect(formatGroupHeaderLabel(currentGroup, translate)).toBe(
-    '开始于 21.074 MHz · 15m · FT8 · 2026-12-17 06:26:45 UTC',
+    'Started at 21.074 MHz · 15m · FT8 · 2026-12-17 06:26:45 UTC',
   );
   expect(formatGroupHeaderLabel(currentGroup, translate, null, null, true)).toBe(
-    '21.074 MHz · 15m · FT8 · 2026-12-17 06:26:45 UTC · 2条',
+    '21.074 MHz · 15m · FT8 · 2026-12-17 06:26:45 UTC · 2 messages',
   );
 });
 

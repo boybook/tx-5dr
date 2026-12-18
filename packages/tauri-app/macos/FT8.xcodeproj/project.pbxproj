@@ -1,0 +1,183 @@
+{
+  "archiveVersion": "1",
+  "objectVersion": "56",
+  "classes": {},
+  "objects": {
+    "00000000000000000000000A": {
+      "isa": "PBXFileReference",
+      "path": "Shared.swift",
+      "lastKnownFileType": "sourcecode.swift",
+      "sourceTree": "<group>"
+    },
+    "00000000000000000000000C": {
+      "isa": "PBXFileReference",
+      "path": "Widget.swift",
+      "lastKnownFileType": "sourcecode.swift",
+      "sourceTree": "<group>"
+    },
+    "00000000000000000000000D": {
+      "isa": "PBXFileReference",
+      "path": "RadioWidget.appex",
+      "lastKnownFileType": "wrapper.app-extension",
+      "sourceTree": "BUILT_PRODUCTS_DIR"
+    },
+    "00000000000000000000000F": {
+      "isa": "PBXFileReference",
+      "path": "Extension.plist",
+      "lastKnownFileType": "text.plist.xml",
+      "sourceTree": "<group>"
+    },
+    "000000000000000000000010": {
+      "isa": "PBXFileReference",
+      "path": "Sandbox.plist",
+      "lastKnownFileType": "text.plist.xml",
+      "sourceTree": "<group>"
+    },
+    "000000000000000000000011": {
+      "isa": "PBXGroup",
+      "children": [
+        "00000000000000000000000A",
+        "00000000000000000000000C",
+        "00000000000000000000000F",
+        "000000000000000000000010",
+        "00000000000000000000000D"
+      ],
+      "sourceTree": "<group>"
+    },
+    "000000000000000000000012": {
+      "isa": "XCBuildConfiguration",
+      "name": "Debug",
+      "buildSettings": {
+        "PRODUCT_NAME": "RadioWidget",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.tx5dr.app.RadioWidget",
+        "INFOPLIST_FILE": "Extension.plist",
+        "SKIP_INSTALL": "YES",
+        "APPLICATION_EXTENSION_API_ONLY": "YES"
+      }
+    },
+    "000000000000000000000013": {
+      "isa": "XCBuildConfiguration",
+      "name": "Release",
+      "buildSettings": {
+        "PRODUCT_NAME": "RadioWidget",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.tx5dr.app.RadioWidget",
+        "INFOPLIST_FILE": "Extension.plist",
+        "SKIP_INSTALL": "YES",
+        "APPLICATION_EXTENSION_API_ONLY": "YES"
+      }
+    },
+    "000000000000000000000014": {
+      "isa": "XCConfigurationList",
+      "buildConfigurations": [
+        "000000000000000000000012",
+        "000000000000000000000013"
+      ],
+      "defaultConfigurationName": "Release",
+      "defaultConfigurationIsVisible": "0"
+    },
+    "000000000000000000000015": {
+      "isa": "PBXBuildFile",
+      "fileRef": "00000000000000000000000A"
+    },
+    "000000000000000000000016": {
+      "isa": "PBXBuildFile",
+      "fileRef": "00000000000000000000000C"
+    },
+    "000000000000000000000017": {
+      "isa": "PBXSourcesBuildPhase",
+      "files": [
+        "000000000000000000000015",
+        "000000000000000000000016"
+      ],
+      "buildActionMask": "2147483647",
+      "runOnlyForDeploymentPostprocessing": "0"
+    },
+    "000000000000000000000018": {
+      "isa": "PBXFrameworksBuildPhase",
+      "files": [],
+      "buildActionMask": "2147483647",
+      "runOnlyForDeploymentPostprocessing": "0"
+    },
+    "000000000000000000000019": {
+      "isa": "PBXResourcesBuildPhase",
+      "files": [],
+      "buildActionMask": "2147483647",
+      "runOnlyForDeploymentPostprocessing": "0"
+    },
+    "00000000000000000000001A": {
+      "isa": "PBXNativeTarget",
+      "name": "RadioWidget",
+      "productName": "RadioWidget",
+      "productReference": "00000000000000000000000D",
+      "productType": "com.apple.product-type.app-extension",
+      "dependencies": [],
+      "buildRules": [],
+      "buildConfigurationList": "000000000000000000000014",
+      "buildPhases": [
+        "000000000000000000000017",
+        "000000000000000000000018",
+        "000000000000000000000019"
+      ]
+    },
+    "000000000000000000000027": {
+      "isa": "XCBuildConfiguration",
+      "name": "Debug",
+      "buildSettings": {
+        "SDKROOT": "macosx",
+        "MACOSX_DEPLOYMENT_TARGET": "14.0",
+        "SWIFT_VERSION": "5.0",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "CODE_SIGN_IDENTITY": "-",
+        "CODE_SIGN_ENTITLEMENTS": "Sandbox.plist",
+        "ENABLE_APP_SANDBOX": "YES",
+        "MARKETING_VERSION": "1.0",
+        "CURRENT_PROJECT_VERSION": "5",
+        "ALWAYS_SEARCH_USER_PATHS": "NO",
+        "ENABLE_HARDENED_RUNTIME": "YES"
+      }
+    },
+    "000000000000000000000028": {
+      "isa": "XCBuildConfiguration",
+      "name": "Release",
+      "buildSettings": {
+        "SDKROOT": "macosx",
+        "MACOSX_DEPLOYMENT_TARGET": "14.0",
+        "SWIFT_VERSION": "5.0",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "CODE_SIGN_IDENTITY": "-",
+        "CODE_SIGN_ENTITLEMENTS": "Sandbox.plist",
+        "ENABLE_APP_SANDBOX": "YES",
+        "MARKETING_VERSION": "1.0",
+        "CURRENT_PROJECT_VERSION": "5",
+        "ALWAYS_SEARCH_USER_PATHS": "NO",
+        "ENABLE_HARDENED_RUNTIME": "YES"
+      }
+    },
+    "000000000000000000000029": {
+      "isa": "XCConfigurationList",
+      "buildConfigurations": [
+        "000000000000000000000027",
+        "000000000000000000000028"
+      ],
+      "defaultConfigurationName": "Release",
+      "defaultConfigurationIsVisible": "0"
+    },
+    "00000000000000000000002A": {
+      "isa": "PBXProject",
+      "mainGroup": "000000000000000000000011",
+      "compatibilityVersion": "Xcode 14.0",
+      "developmentRegion": "en",
+      "knownRegions": [
+        "en",
+        "Base"
+      ],
+      "targets": [
+        "00000000000000000000001A"
+      ],
+      "projectDirPath": "",
+      "projectRoot": "",
+      "buildConfigurationList": "000000000000000000000029"
+    }
+  },
+  "rootObject": "00000000000000000000002A"
+}

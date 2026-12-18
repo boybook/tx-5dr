@@ -1,0 +1,94 @@
+[
+  {
+    "phase": "cq",
+    "tx": true,
+    "call": "JA1XYZ",
+    "label": "CQ",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  },
+  {
+    "phase": "listen",
+    "tx": false,
+    "call": "JA1XYZ",
+    "label": "CQ",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08",
+    "decoded": "Decoded this slot \u00b7 12"
+  },
+  {
+    "phase": "call",
+    "tx": true,
+    "call": "JA1XYZ",
+    "label": "TX",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  },
+  {
+    "phase": "wait",
+    "tx": false,
+    "call": "JA1XYZ",
+    "label": "RX",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08",
+    "decoded": "Decoded this slot \u00b7 12"
+  },
+  {
+    "phase": "reply",
+    "tx": false,
+    "call": "JA1XYZ",
+    "label": "RX",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  },
+  {
+    "phase": "report",
+    "tx": true,
+    "call": "JA1XYZ",
+    "label": "R-08",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  },
+  {
+    "phase": "closing",
+    "tx": true,
+    "call": "JA1XYZ",
+    "label": "RR73",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  },
+  {
+    "phase": "logged",
+    "tx": false,
+    "call": "JA1XYZ",
+    "label": "LOG",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  },
+  {
+    "phase": "failed",
+    "tx": false,
+    "call": "JA1XYZ",
+    "label": "LOG?",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  },
+  {
+    "phase": "unknown",
+    "tx": false,
+    "call": "JA1XYZ",
+    "label": "PTT?",
+    "frequency": "14.074 MHz",
+    "deadline": 1234567890000,
+    "message": "JA1XYZ BG5ABC R-08"
+  }
+]

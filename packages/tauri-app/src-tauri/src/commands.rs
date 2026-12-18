@@ -784,3 +784,23 @@ pub async fn bridge_stations_trust_certificate(
         .await?;
     crate::windows::open_station_by_id(&app, &id).await
 }
+
+#[tauri::command]
+pub async fn bridge_ft8_activity(
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    action: String,
+    snapshot: Option<crate::live_activity::Snapshot>,
+) -> Result<i32, String> {
+    let meta = require_authorized(&state, &window, Capability::AppLifecycle)?;
+    if window.label() != "main" || meta.kind != SenderKind::Embedded || meta.is_plugin_page {
+        return Err("bridge_call_denied:ft8_activity".into());
+    }
+    let input = match (action.as_str(), snapshot) {
+        ("probe" | "stop", None) => action,
+        ("preview", None) if !state.is_quitting.load(std::sync::atomic::Ordering::SeqCst) => action,
+        ("update", Some(value)) if !state.is_quitting.load(std::sync::atomic::Ordering::SeqCst) => value.encode()?,
+        _ => return Err("invalid_activity".into()),
+    };
+    crate::live_activity::send(input).await
+}

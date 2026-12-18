@@ -84,3 +84,21 @@ describe('client notification event subscription', () => {
     cleanup();
   });
 });
+
+it('delivers the first live reply to the activity with sound off, excluding sync and duplicates', () => {
+  const client = new WSClient({ url: 'ws://localhost:4000' });
+  const sound = vi.fn();
+  const activity = { reply: vi.fn(), logged: vi.fn() };
+  const cleanup = subscribeClientNotificationEvents(client, () => ({
+    callsigns: ['BG5DRB'], mode: 'FT8', replyEnabled: false, slotPacks: [], syncing: false,
+  }), sound, activity);
+  client.emitWSEvent('slotPackUpdated', pack(0));
+  client.emitWSEvent('handshakeComplete', {} as never);
+  client.emitWSEvent('slotPackUpdated', pack(30000));
+  client.emitWSEvent('slotPackUpdated', pack(30000, 'JA2ABC'));
+  client.emitWSEvent('slotPackUpdated', pack(30000, 'JA2ABC'));
+  expect(activity.reply).toHaveBeenCalledTimes(1);
+  expect(activity.reply).toHaveBeenCalledWith('BG5DRB:JA2ABC', 'BG5DRB JA2ABC PM95');
+  expect(sound).not.toHaveBeenCalled();
+  cleanup();
+});

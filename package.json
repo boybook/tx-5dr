@@ -8,6 +8,11 @@
   ],
   "scripts": {
     "dev": "node scripts/dev-runtime.js web",
+    "dev:app:activity": "TX5DR_ACTIVITY_DEV=1 node scripts/dev-runtime.js app",
+    "activity:build": "yarn workspace @tx5dr/tauri-app tauri activity-build",
+    "activity:preview": "bash scripts/preview-macos-activity.sh --demo",
+    "activity:doctor": "node scripts/check-macos-live-activity.mjs --doctor",
+    "activity:check": "node scripts/check-macos-live-activity.mjs",
     "dev:app": "node scripts/dev-runtime.js app",
     "build": "turbo run build",
     "preview": "yarn workspace @tx5dr/web preview",

@@ -57,3 +57,9 @@ describe('client notification preferences', () => {
     expect(dispatchEvent).not.toHaveBeenCalled();
   });
 });
+
+it('defaults new and legacy preferences to on and respects an explicit opt-out', () => {
+  expect(DEFAULT_CLIENT_NOTIFICATION_PREFERENCES.ft8Activity).toBe(true);
+  expect(decodeClientNotificationPreferences({ version: 1 }).ft8Activity).toBe(true);
+  expect(decodeClientNotificationPreferences({ version: 1, ft8Activity: false }).ft8Activity).toBe(false);
+});

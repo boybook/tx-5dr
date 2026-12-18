@@ -50,7 +50,7 @@ export class ReplyNotificationTracker {
     this.syncing = false;
   }
 
-  consume(pack: SlotPack, callsigns: readonly string[], live: boolean): ReplyReceivedEvent | null {
+  consume(pack: SlotPack, callsigns: readonly string[], live: boolean, onFirst?: (pair: string, message: string) => void): ReplyReceivedEvent | null {
     if (!Number.isFinite(pack.startMs)) return null;
     const key = `${pack.slotId}:${pack.startMs}`;
     let slot = this.slots.get(key);
@@ -72,7 +72,10 @@ export class ReplyNotificationTracker {
       slot.messages.add(message);
       for (const pair of getDirectedReplyPairs(message, callsigns)) {
         const previous = this.lastSeen.get(pair);
-        if (previous === undefined || pack.startMs - previous >= REARM_MS) firstReply = true;
+        if (previous === undefined || pack.startMs - previous >= REARM_MS) {
+          firstReply = true;
+          if (canNotify) onFirst?.(pair, message);
+        }
         this.lastSeen.delete(pair);
         this.lastSeen.set(pair, Math.max(previous ?? -Infinity, pack.startMs));
       }

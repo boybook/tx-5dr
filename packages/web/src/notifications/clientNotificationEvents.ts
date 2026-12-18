@@ -16,6 +16,10 @@ export function subscribeClientNotificationEvents(
   client: Pick<WSClient, 'onWSEvent' | 'offWSEvent' | 'isReady'>,
   snapshot: () => NotificationEventSnapshot,
   deliver: (event: ClientNotificationEvent) => void,
+  activity?: {
+    reply(pair: string, message: string): void;
+    logged(operatorId: string, record: QSORecord): void;
+  },
 ): () => void {
   const replies = new ReplyNotificationTracker();
   let ready = client.isReady;
@@ -28,8 +32,8 @@ export function subscribeClientNotificationEvents(
     if (!parsed.success) return;
     const current = snapshot();
     const digital = current.mode === 'FT8' || current.mode === 'FT4';
-    const event = replies.consume(parsed.data, current.callsigns, ready && digital && current.replyEnabled);
-    if (event) deliver(event);
+    const event = replies.consume(parsed.data, current.callsigns, ready && digital && (current.replyEnabled || !!activity), activity?.reply);
+    if (event && current.replyEnabled) deliver(event);
   };
   const handleReset = (data: unknown) => {
     const phase = data && typeof data === 'object' && 'phase' in data ? data.phase : undefined;
@@ -47,7 +51,9 @@ export function subscribeClientNotificationEvents(
   const handleQso = (data: unknown) => {
     if (!ready || !data || typeof data !== 'object' || !('qsoRecord' in data)) return;
     const parsed = QSORecordSchema.safeParse(data.qsoRecord);
-    if (parsed.success) deliver({ type: 'qsoLogged', record: parsed.data });
+    if (!parsed.success) return;
+    if ('operatorId' in data && typeof data.operatorId === 'string') activity?.logged(data.operatorId, parsed.data);
+    deliver({ type: 'qsoLogged', record: parsed.data });
   };
 
   client.onWSEvent('slotPackUpdated', handlePack);

@@ -9,7 +9,7 @@ export const REQUIRED_RELEASE_JOBS = Object.freeze([
   'verify', 'docker / build', 'android / Build Android Runtime (Linux arm64)',
   'server / Build Server Package (Linux arm64)', 'server / Build Server Package (Linux amd64)',
   'app / build (windows-2022, win32, x64, tx-5dr-windows-x64)',
-  'app / build (macos-latest, darwin, arm64, tx-5dr-macos-arm64)',
+  'app / build (xcode-27, darwin, arm64, tx-5dr-macos-arm64)',
   'app / build (macos-15-intel, darwin, x64, tx-5dr-macos-x64)',
   'app / build (ubuntu-22.04, linux, x64, tx-5dr-linux-x64)',
   'app / build (ubuntu-22.04-arm, linux, arm64, tx-5dr-linux-arm64)',

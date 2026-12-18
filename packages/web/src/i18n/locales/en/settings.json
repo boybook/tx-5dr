@@ -585,6 +585,19 @@
       "question": "Question"
     }
   },
+  "ft8Activity": {
+    "decoded": "Decoded this slot · {{count}}",
+    "waitingSlot": "Waiting for slot sync",
+    "title": "FT8 Live Activity",
+    "description": "Show the selected FT8 operator on the Dynamic Island. The microphone may leave room for one icon.",
+    "ready": "Ready",
+    "active": "Live",
+    "preview": "Demo running",
+    "dismissed": "Dismissed for this session",
+    "failed": "Could not start. Retry in the foreground.",
+    "test": "Test Island",
+    "denied": "Allow Live Activities in System Settings."
+  },
   "qsoNotifications": {
     "title": "QSO System Notifications",
     "description": "Show a system-level notification when a QSO is logged. Notifications only fire while the page is in the background to avoid duplicating the foreground UI.",

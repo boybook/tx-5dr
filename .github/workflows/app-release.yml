@@ -27,7 +27,7 @@ jobs:
             arch: x64
             artifact_name: tx-5dr-windows-x64
 
-          - os: macos-latest
+          - os: xcode-27
             platform: darwin
             arch: arm64
             artifact_name: tx-5dr-macos-arm64
@@ -168,6 +168,12 @@ jobs:
             echo "Xcode 26+ is required to compile the app icon (icons/AppIcon.icon)." >&2
             exit 1
           fi
+
+      - name: Require the FT8 SDK for the Apple Silicon package
+        if: matrix.platform == 'darwin' && matrix.arch == 'arm64'
+        run: |
+          echo 'TX5DR_FT8_ACTIVITY=required' >> "$GITHUB_ENV"
+          bash scripts/test-macos-activity.sh
 
       - name: Verify macOS signing secrets (release builds)
         if: matrix.platform == 'darwin' && !inputs.verify_only
@@ -469,6 +475,25 @@ jobs:
           fi
 
           ls -lh release-artifacts/
+
+      - name: Verify FT8 in the application and updater archive
+        if: matrix.platform == 'darwin' && matrix.arch == 'arm64'
+        env:
+          REQUIRE_DEVELOPER_ID: ${{ !inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          app=packages/tauri-app/src-tauri/target/release/bundle/macos/TX-5DR.app
+          node scripts/check-macos-live-activity.mjs "$app"
+          unpack=$(mktemp -d)
+          tar -xzf release-artifacts/*-macos-arm64.app.tar.gz -C "$unpack"
+          node scripts/check-macos-live-activity.mjs "$unpack/TX-5DR.app"
+          for file in Frameworks/libFT8.dylib PlugIns/RadioWidget.appex/Contents/MacOS/RadioWidget; do
+            cmp "$app/Contents/$file" "$unpack/TX-5DR.app/Contents/$file"
+          done
+          if [[ "$REQUIRE_DEVELOPER_ID" == true ]]; then
+            spctl --assess --type execute --verbose "$app"
+            xcrun stapler validate "$app"
+          fi
 
       - name: Upload artifacts (attempt 1)
         id: upload_artifacts_attempt_1

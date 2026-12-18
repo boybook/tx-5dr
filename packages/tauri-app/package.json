@@ -5,9 +5,9 @@
   "description": "TX-5DR Desktop Application Shell (Tauri v2)",
   "author": "BG5DRB",
   "scripts": {
-    "dev": "tauri dev",
+    "dev": "node scripts/tauri.mjs dev",
     "build": "echo 'Use root package:tauri or tauri build directly'",
-    "tauri": "tauri",
+    "tauri": "node scripts/tauri.mjs",
     "lint": "cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml"
   },

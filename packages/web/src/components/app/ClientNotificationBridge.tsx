@@ -6,6 +6,7 @@ import { useClientNotifications } from '../../notifications/ClientNotificationPr
 import { getClientNotificationPreferences } from '../../notifications/clientNotificationPreferences';
 import { subscribeClientNotificationEvents } from '../../notifications/clientNotificationEvents';
 import { getHiddenOperatorIds } from '../../utils/operatorPreferences';
+import { useFt8Activity } from '../../notifications/useFt8Activity';
 
 export function ClientNotificationBridge() {
   const { t } = useTranslation('toast');
@@ -13,6 +14,7 @@ export function ClientNotificationBridge() {
   const { operators } = useOperators();
   const radio = useRadioModeState();
   const { state: slots } = useSlotPacks();
+  const activity = useFt8Activity();
   const { player } = useClientNotifications();
   const current = useRef({ operators, radio, slots, t });
   current.current = { operators, radio, slots, t };
@@ -52,8 +54,8 @@ export function ClientNotificationBridge() {
         window.focus();
         notification.close();
       };
-    });
-  }, [connection.radioService, player]);
+    }, activity);
+  }, [connection.radioService, player, activity]);
 
   useTxFaultSystemNotification();
 

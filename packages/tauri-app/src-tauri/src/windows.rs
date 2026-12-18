@@ -707,6 +707,9 @@ fn attach_station_window_events(
             }
         }
         WindowEvent::Destroyed => {
+            if label == "main" {
+                tauri::async_runtime::spawn(crate::live_activity::send("stop".into()));
+            }
             if let Some(state) = app_clone.try_state::<AppState>() {
                 state.unregister_window(&label);
                 sync_open_stations(&app_clone, None);
