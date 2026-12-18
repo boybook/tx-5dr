@@ -1,4 +1,4 @@
-import type { HamlibConfig, SerialConfig, SerialConnectionConfig } from '@tx5dr/contracts';
+import type { HamlibConfig, PttMethod, SerialConfig, SerialConnectionConfig } from '@tx5dr/contracts';
 
 const SERIAL_CONFIG_TO_BACKEND_TOKEN: Record<keyof SerialConfig, string> = {
   data_bits: 'serial_data_bits',
@@ -98,4 +98,24 @@ export function normalizeHamlibConfig(config: HamlibConfig): HamlibConfig {
     ...normalizedConfig,
     serial: normalizeSerialConnectionConfig(config.serial),
   };
+}
+
+/**
+ * Android USB serial devices reach Linux through a PTY. Linux PTYs do not
+ * implement modem-control ioctls, so DTR/RTS cannot be forwarded to the USB
+ * bridge; use CAT PTT when the configured radio connection supports it.
+ */
+export function resolveHamlibPttMethod(
+  config: Pick<HamlibConfig, 'type' | 'pttMethod'>,
+  options: { runtimeFlavor?: string } = {},
+): PttMethod {
+  const requested = config.pttMethod ?? 'cat';
+  if (
+    options.runtimeFlavor === 'android-bridge'
+    && config.type === 'serial'
+    && (requested === 'dtr' || requested === 'rts')
+  ) {
+    return 'cat';
+  }
+  return requested;
 }
