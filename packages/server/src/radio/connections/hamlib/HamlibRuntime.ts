@@ -27,7 +27,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { SustainedConditionLog } from '../../../utils/sustained-log.js';
 import { isProcessShuttingDown } from '../../../utils/process-shutdown.js';
 import { isRecoverableOptionalRadioError } from '../../optionalRadioError.js';
-import { buildBackendConfig } from '../../hamlibConfigUtils.js';
+import { buildBackendConfig, resolveHamlibPttMethod } from '../../hamlibConfigUtils.js';
 import {
   darwinCalloutPathFromDialin,
   isSameDarwinSerialDevice,
@@ -732,9 +732,26 @@ export class HamlibRuntime
       });
     }
 
-    const effectiveConfig = config.type === 'serial'
+    let effectiveConfig = config.type === 'serial'
       ? await this.resolveSerialDevicePath(config)
       : config;
+
+    const configuredPttMethod = effectiveConfig.pttMethod ?? 'cat';
+    const resolvedPttMethod = resolveHamlibPttMethod(effectiveConfig, {
+      runtimeFlavor: process.env.TX5DR_RUNTIME_FLAVOR,
+    });
+    if (resolvedPttMethod !== configuredPttMethod) {
+      logger.warn('Android serial bridge cannot drive DTR/RTS through a PTY; using CAT PTT', {
+        configuredPttMethod,
+        resolvedPttMethod,
+        port: effectiveConfig.type === 'serial' ? effectiveConfig.serial?.path : undefined,
+      });
+      effectiveConfig = {
+        ...effectiveConfig,
+        pttMethod: resolvedPttMethod,
+        pttPort: undefined,
+      };
+    }
 
     // 验证必需参数
     if (effectiveConfig.type === 'network' && (!effectiveConfig.network || !effectiveConfig.network.host || !effectiveConfig.network.port)) {

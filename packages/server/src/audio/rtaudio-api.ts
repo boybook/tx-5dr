@@ -1,9 +1,8 @@
-import audify from 'audify';
 import { createLogger } from '../utils/logger.js';
 
-const { RtAudio } = audify;
+type RtAudioConstructor = typeof import('audify').RtAudio;
 /** The device boundary shared by enumeration and normal audio streams. */
-export type RtAudioInstance = Pick<InstanceType<typeof RtAudio>,
+export type RtAudioInstance = Pick<InstanceType<RtAudioConstructor>,
   'getDevices' | 'getDefaultInputDevice' | 'getDefaultOutputDevice' |
   'openStream' | 'closeStream' | 'start' | 'stop' | 'isStreamOpen' |
   'isStreamRunning' | 'write' | 'clearOutputQueue' | 'getApi' |
@@ -116,11 +115,36 @@ function isRequestedApiActive(requestedApi: number, actualApi: string | null): b
   }
 }
 
-function instantiate(api: number): RtAudioInstance {
-  return new RtAudio(api);
+async function loadRtAudioConstructor(): Promise<RtAudioConstructor> {
+  try {
+    const mod = await import('audify') as {
+      RtAudio?: RtAudioConstructor;
+      default?: { RtAudio?: RtAudioConstructor };
+    };
+    const resolved = mod.default ?? mod;
+    if (typeof resolved.RtAudio !== 'function') {
+      throw new Error('audify RtAudio export is missing');
+    }
+    return resolved.RtAudio;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const wrapped = new Error(`Failed to load audify RtAudio native module: ${detail}`) as Error & {
+      code?: unknown;
+      cause?: unknown;
+    };
+    if (error && typeof error === 'object' && 'code' in error) {
+      wrapped.code = (error as { code?: unknown }).code;
+    }
+    wrapped.cause = error;
+    throw wrapped;
+  }
 }
 
-function chooseLinuxAutoApi(log: LoggerLike): number {
+function instantiate(RtAudioCtor: RtAudioConstructor, api: number): RtAudioInstance {
+  return new RtAudioCtor(api);
+}
+
+function chooseLinuxAutoApi(RtAudioCtor: RtAudioConstructor, log: LoggerLike): number {
   // Prefer the sound-server layer first. On PipeWire systems, PulseAudio
   // compatibility exposes the shared PipeWire graph and avoids ALSA hw busy
   // false-negatives during device probing.
@@ -133,7 +157,7 @@ function chooseLinuxAutoApi(log: LoggerLike): number {
 
   for (const api of candidates) {
     try {
-      const instance = instantiate(api);
+      const instance = instantiate(RtAudioCtor, api);
       const actualApi = getActualApiName(instance) ?? API_DISPLAY_NAMES[api] ?? String(api);
       const count = getDeviceCount(instance);
       log.debug('Probed RtAudio backend candidate', {
@@ -155,7 +179,7 @@ function chooseLinuxAutoApi(log: LoggerLike): number {
   return RTAUDIO_API_UNSPECIFIED;
 }
 
-function chooseRtAudioApi(log: LoggerLike): number {
+function chooseRtAudioApi(RtAudioCtor: RtAudioConstructor, log: LoggerLike): number {
   if (process.platform === 'win32') {
     return RTAUDIO_API_WINDOWS_WASAPI;
   }
@@ -167,7 +191,7 @@ function chooseRtAudioApi(log: LoggerLike): number {
   }
 
   if (process.platform === 'linux') {
-    return chooseLinuxAutoApi(log);
+    return chooseLinuxAutoApi(RtAudioCtor, log);
   }
 
   return RTAUDIO_API_UNSPECIFIED;
@@ -178,9 +202,9 @@ export function resetRtAudioApiSelectionForTests(): void {
   cachedDescription = null;
 }
 
-export function getSelectedRtAudioApi(log: LoggerLike = logger): number {
+function getSelectedRtAudioApi(RtAudioCtor: RtAudioConstructor, log: LoggerLike = logger): number {
   if (cachedApi === null) {
-    cachedApi = chooseRtAudioApi(log);
+    cachedApi = chooseRtAudioApi(RtAudioCtor, log);
     cachedDescription = API_DISPLAY_NAMES[cachedApi] ?? String(cachedApi);
     log.info('Selected RtAudio backend', {
       backend: cachedDescription,
@@ -203,14 +227,15 @@ export function describeConfiguredRtAudioBackend(): string {
   return 'auto';
 }
 
-export function createRtAudioInstance(options: {
+export async function createRtAudioInstance(options: {
   logger?: LoggerLike;
   purpose?: string;
-} = {}): RtAudioInstance {
+} = {}): Promise<RtAudioInstance> {
   if (deviceFactory) return deviceFactory();
   const log = options.logger ?? logger;
-  const api = getSelectedRtAudioApi(log);
-  const instance = instantiate(api);
+  const RtAudioCtor = await loadRtAudioConstructor();
+  const api = getSelectedRtAudioApi(RtAudioCtor, log);
+  const instance = instantiate(RtAudioCtor, api);
   const actualApi = getActualApiName(instance);
   log.debug('Created RtAudio instance', {
     purpose: options.purpose,
