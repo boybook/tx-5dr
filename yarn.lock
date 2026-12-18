@@ -2216,6 +2216,7 @@ __metadata:
     bonjour-service: "npm:^1.4.4"
     eslint: "npm:^8.57.1"
     node-forge: "npm:^1.4.2"
+    tsx: "npm:^4.23.15"
     typescript: "npm:5.8.3"
     vitest: "npm:^4.1.12"
     zod: "npm:^4.6.7"

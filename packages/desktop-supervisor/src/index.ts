@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { configureFileLogger, createLogger } from './utils/logger.js';
+import { configureFileLogger, createLogger, getSupervisorStderrMode } from './utils/logger.js';
 import { startControlServer } from './controlServer.js';
 import { DesktopSupervisor } from './supervisor.js';
 
@@ -25,7 +25,12 @@ async function main(): Promise<void> {
   const externalDevServer = process.env.TX5DR_DEV_EXTERNAL_SERVER === '1';
   const locale = process.env.TX5DR_LOCALE || process.env.LANG || 'en';
 
-  configureFileLogger({ level: isPackaged ? 'info' : 'debug' });
+  const stderrMode = getSupervisorStderrMode({
+    isPackaged,
+    isTTY: process.stderr.isTTY === true,
+    forceStderr: process.env.TX5DR_SUPERVISOR_STDERR === '1',
+  });
+  configureFileLogger({ level: isPackaged ? 'info' : 'debug', stderr: stderrMode });
   logger.info('Desktop supervisor starting', {
     pid: process.pid,
     isPackaged,

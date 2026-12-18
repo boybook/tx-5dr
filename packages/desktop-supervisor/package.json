@@ -25,6 +25,7 @@
     "@types/node": "^20.0.0",
     "@types/node-forge": "^1",
     "eslint": "^8.57.1",
+    "tsx": "^4.23.15",
     "typescript": "5.8.3",
     "vitest": "^4.1.12"
   }

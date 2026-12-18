@@ -9,7 +9,11 @@ The desktop application splits into a thin Tauri v2 native shell (`packages/taur
 and a pure-Node desktop supervisor (`packages/desktop-supervisor`) connected over a
 loopback HTTP+SSE Control RPC secured with a per-launch random Bearer token and a
 parent-PID watchdog. The supervisor owns the browser gateway (`client-tools`) and its
-startup readiness checks. In development (`yarn dev:app`), `scripts/dev-runtime.js`
+startup readiness checks.
+
+The desktop supervisor treats its file log as the primary diagnostic sink in packaged builds. It writes normal packaged logs to `app.log` and uses stderr as a fallback when the file sink cannot be written. Packaged launches connected to an interactive terminal, or launches with `TX5DR_SUPERVISOR_STDERR=1`, retain normal stderr output for live debugging. Development launches continue to write to both sinks. A stderr failure disables that sink without affecting file logging or the stdout readiness handshake. Linux Server, Docker and Android use their own server or runtime logging paths and do not load the desktop supervisor.
+
+In development (`yarn dev:app`), `scripts/dev-runtime.js`
 starts the backend (`tsx watch`), Vite HMR, the `desktop-supervisor` TypeScript watcher, and
 `tauri dev`; the supervisor attaches to the external backend ready file and Vite dev
 server before launching `client-tools/src/proxy.js` on a dedicated gateway port
