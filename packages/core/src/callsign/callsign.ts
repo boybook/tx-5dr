@@ -1367,16 +1367,10 @@ function toDegrees(radians: number): number {
  * @returns 位置信息
  */
 export function parseFT8LocationInfo(message: string): FT8LocationInfo {
-  const senderCallsign = FT8MessageParser.parseDecodedSenderCallsign(message);
-  const callsignInfo = senderCallsign ? getCallsignInfo(senderCallsign) : undefined;
-
+  const sender = FT8MessageParser.parseDecodedSender(message);
+  if (!sender) return {};
+  const callsignInfo = getCallsignInfo(sender.callsign);
   if (!callsignInfo) return {};
-
-  const parsedMessage = FT8MessageParser.parseMessage(message);
-  const grid = (parsedMessage.type === 'cq' || parsedMessage.type === 'call')
-    && parsedMessage.senderCallsign === senderCallsign
-    ? parsedMessage.grid
-    : undefined;
 
   return {
     callsign: callsignInfo.callsign,
@@ -1388,7 +1382,7 @@ export function parseFT8LocationInfo(message: string): FT8LocationInfo {
     state: callsignInfo.state,
     stateConfidence: callsignInfo.stateConfidence,
     entityCode: callsignInfo.entityCode,
-    grid,
+    grid: sender.grid,
   };
 }
 

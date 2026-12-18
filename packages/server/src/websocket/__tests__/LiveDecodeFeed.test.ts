@@ -34,6 +34,15 @@ describe('locateLiveStation', () => {
 });
 
 describe('buildHeardStations', () => {
+  it('places only the known partial sender and preserves the unknown protocol type', () => {
+    const stations = buildHeardStations(slotPack([
+      frame('<...> JE3GUG PM74'), frame('JA7RL/04 <...> RR73'), frame('<...> BG5DRB 73'),
+    ]), new Set(['BG5DRB']));
+    expect(stations.map(station => station.decode)).toMatchObject([{
+      callsign: 'JE3GUG', messageType: 'unknown', targetCallsign: undefined, location: { precision: 'entity' },
+    }]);
+  });
+
   it('keeps heard stations once per slot and leaves out own and transmitted frames', () => {
     const stations = buildHeardStations(slotPack([
       frame('CQ JA1ABC PM95', { snr: -8 }),

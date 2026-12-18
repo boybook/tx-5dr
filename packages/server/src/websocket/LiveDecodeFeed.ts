@@ -65,19 +65,18 @@ export function buildHeardStations(
   for (const frame of slotPack.frames) {
     // -999 marks this station's own transmitted frames.
     if (frame.snr === -999) continue;
-    let parsed: ReturnType<typeof FT8MessageParser.parseMessage>;
+    let sender: ReturnType<typeof FT8MessageParser.parseDecodedSender>;
     try {
-      parsed = FT8MessageParser.parseMessage(frame.message);
+      sender = FT8MessageParser.parseDecodedSender(frame.message);
     } catch {
       continue;
     }
-    const callsign = 'senderCallsign' in parsed && typeof parsed.senderCallsign === 'string'
-      ? parsed.senderCallsign.toUpperCase()
-      : undefined;
-    if (!callsign || ownCallsigns.has(callsign)) continue;
+    if (!sender) continue;
+    const callsign = sender.callsign.toUpperCase();
+    if (ownCallsigns.has(callsign)) continue;
 
-    const messageGrid = 'grid' in parsed && typeof parsed.grid === 'string' ? parsed.grid : undefined;
-    const grid = frame.logbookAnalysis?.grid ?? messageGrid;
+    const { parsed } = sender;
+    const grid = frame.logbookAnalysis?.grid ?? sender.grid;
     const targetCallsign = 'targetCallsign' in parsed && typeof parsed.targetCallsign === 'string'
       ? parsed.targetCallsign.toUpperCase()
       : undefined;

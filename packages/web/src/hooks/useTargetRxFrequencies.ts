@@ -43,22 +43,11 @@ export function buildTargetRxFrequencies(
     for (const slotPack of recentSlotPacks) {
       // 在该 SlotPack 的所有 frames 中查找
       for (const frame of slotPack.frames) {
-        // 解析FT8消息
-        const parsed = FT8MessageParser.parseMessage(frame.message);
-
-        // 检查解析结果是否包含senderCallsign字段
-        // （UNKNOWN和CUSTOM类型没有此字段）
-        if (!('senderCallsign' in parsed)) {
-          continue;
-        }
-
-        // 只有当发送者是目标呼号时才记录频率
-        if (parsed.senderCallsign === targetCall) {
-          // 排除自己发送的消息（我的TX消息不应被标记为RX）
-          if (parsed.senderCallsign !== operator.context.myCall) {
-            foundFrequency = frame.freq;
-            break;
-          }
+        if (frame.snr === -999) continue;
+        const sender = FT8MessageParser.parseDecodedSenderCallsign(frame.message);
+        if (sender === targetCall && sender !== operator.context.myCall) {
+          foundFrequency = frame.freq;
+          break;
         }
       }
 

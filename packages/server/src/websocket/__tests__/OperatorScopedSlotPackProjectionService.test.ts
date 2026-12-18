@@ -85,6 +85,24 @@ describe('OperatorScopedSlotPackProjectionService', () => {
     expect(rawSlotPack.frames[0]).not.toHaveProperty('logbookAnalysis');
   });
 
+  it('analyzes only a known partial sender without inferring a grid or changing the raw slot', async () => {
+    const analyzeCallsign = vi.fn().mockResolvedValue({ dxccId: 339 });
+    const service = new OperatorScopedSlotPackProjectionService({
+      callsignTracker: { getGrid: vi.fn() } as any,
+      logManager: {
+        getOperatorLogBook: vi.fn().mockResolvedValue({ provider: { analyzeCallsign } }),
+      } as any,
+    });
+    const raw = createSlotPack('<...> JE3GUG PM74', { frequency: 21_074_000, band: '15m', mode: 'FT8' });
+    raw.frames.push({ ...raw.frames[0]!, message: 'JA7RL/04 <...> RR73' });
+    const projected = await service.projectSlotPack(raw, 'op-ja');
+    expect(analyzeCallsign).toHaveBeenCalledTimes(1);
+    expect(analyzeCallsign).toHaveBeenCalledWith('JE3GUG', undefined, { band: '15m' });
+    expect(projected.frames[0]?.logbookAnalysis).toMatchObject({ callsign: 'JE3GUG', dxccId: 339 });
+    expect(projected.frames[1]?.logbookAnalysis).toBeUndefined();
+    expect(raw.frames[0]?.logbookAnalysis).toBeUndefined();
+  });
+
   it('returns a raw projection without operator analysis when no operator is selected', async () => {
     const analyzeCallsign = vi.fn();
     const service = new OperatorScopedSlotPackProjectionService({

@@ -80,6 +80,17 @@ describe('buildTargetRxFrequencies', () => {
     ], slotPacks)).toEqual([]);
   });
 
+  it('marks a known partial sender and skips the addressed station and TX frames', () => {
+    const result = buildTargetRxFrequencies([createOperator({ id: 'op-1', targetCall: 'JE3GUG' })], [
+      createSlotPack([
+        createFrame('JE3GUG <...> RR73', 900),
+        { ...createFrame('CQ JE3GUG PM74', 950), snr: -999 },
+        createFrame('<...> JE3GUG PM74', 2403),
+      ]),
+    ]);
+    expect(result).toEqual([{ operatorId: 'op-1', callsign: 'JE3GUG', frequency: 2403 }]);
+  });
+
   it('skips inactive operators', () => {
     const result = buildTargetRxFrequencies([
       createOperator({ id: 'op-1', isActive: false, targetCall: 'K1ABC' }),

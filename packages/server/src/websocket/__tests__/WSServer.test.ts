@@ -611,6 +611,25 @@ describe('WSServer security filtering', () => {
     }));
   });
 
+  it('filters partial echoes of the selected operator but keeps messages addressed to it', async () => {
+    const { connection } = createTestConnection('conn-echo');
+    connection.setSelectedOperatorId('op-a');
+    const server = Object.create(WSServer.prototype) as any;
+    server.digitalRadioEngine = {
+      operatorManager: { getOperator: () => ({ config: { myCallsign: 'BG5AAA' } }) },
+    };
+    server.slotPackProjectionService = { projectSlotPack: async (pack: SlotPack) => pack };
+    const pack = createSlotPack(1);
+    const frame = pack.frames[0]!;
+    pack.frames = [
+      { ...frame, message: '<...> BG5AAA PM00' },
+      { ...frame, message: 'BG5AAA <...> RR73' },
+      { ...frame, message: 'CQ BG5AAA PM00', snr: -999 },
+    ];
+    const result = await server.customizeSlotPackForClient(connection, pack);
+    expect(result.frames).toEqual(pack.frames.slice(1));
+  });
+
   it('redacts operator identity from public slot packs and tx logs', async () => {
     const { connection, sent } = createTestConnection('conn-public');
     connection.setPublicViewer();

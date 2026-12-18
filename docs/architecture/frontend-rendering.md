@@ -72,6 +72,16 @@ notification and image-paper providers remain outside the loading boundaries.
 are cleaned up even while the incoming module is still loading. Local view
 state retains the same lifetime as the corresponding mode or open dialog.
 
+Core's `FT8MessageParser.parseDecodedSender` owns sender identity for passive
+views and logbook analysis. `parseDecodedSenderCallsign` is its callsign-only
+form. The message panel uses `resolveFrameCallsign` for filtering and manual
+selection even when operator analysis is absent. For `<...> JE3GUG PM74`, the
+sender is known while the protocol type remains `unknown` and the frame supplies
+no trusted grid. For `JE3GUG <...> RR73`, only the addressee is known. Never
+scan for the first recognizable callsign. Automatic replies and QSO transitions
+still require protocol parsing and the partial-decode guard. Test both directions
+at the consuming view as well as in Core, with and without operator analysis.
+
 Decoded frame groups are derived during rendering, rather than copied into
 state by an effect. `createSlotPackFrameProjector` owns a `WeakMap` for one
 slot-duration/filter configuration. Unchanged immutable `SlotPack` objects reuse

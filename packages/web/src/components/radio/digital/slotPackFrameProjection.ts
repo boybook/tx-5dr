@@ -1,8 +1,9 @@
 import type { SlotPack } from '@tx5dr/contracts';
 import {
-  CycleUtils, FT8MessageParser, evaluateCallsignFilter, evaluateDxccBlocklist,
+  CycleUtils, evaluateCallsignFilter, evaluateDxccBlocklist,
   parseFT8LocationInfo, resolveGridLocation, type CallsignFilterRule,
 } from '@tx5dr/core';
+import { resolveFrameCallsign } from './frameCallsign';
 import type { FrameDisplayMessage, FrameGroup } from './FramesTable';
 
 interface ProjectionOptions {
@@ -23,10 +24,7 @@ export function createSlotPackFrameProjector(options: ProjectionOptions) {
     for (const frame of pack.frames) {
       if (frame.snr === -999) continue;
       if (options.filterRules.length > 0 || options.dxccBlockEnabled) {
-        const parsed = FT8MessageParser.parseMessage(frame.message);
-        const sender = frame.logbookAnalysis?.callsign
-          ?? (parsed && 'senderCallsign' in parsed ? parsed.senderCallsign : undefined)
-          ?? '';
+        const sender = resolveFrameCallsign(frame);
         if (options.filterRules.length > 0 && sender && !evaluateCallsignFilter(sender, options.filterRules)) continue;
         if (!evaluateDxccBlocklist({
           dxccBlockEnabled: options.dxccBlockEnabled,

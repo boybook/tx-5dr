@@ -2714,10 +2714,7 @@ export class WSServer extends WSMessageHandler {
       }
 
       try {
-        const parsedMessage = FT8MessageParser.parseMessage(frame.message);
-        const senderCallsign = 'senderCallsign' in parsedMessage
-          ? parsedMessage.senderCallsign
-          : undefined;
+        const senderCallsign = FT8MessageParser.parseDecodedSenderCallsign(frame.message);
         if (senderCallsign && myOperatorCallsigns.has(senderCallsign.toUpperCase())) {
           logger.debug(`filtered own message for connection ${connection.getId()}: "${frame.message}" (${senderCallsign})`);
           return false;

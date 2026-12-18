@@ -98,27 +98,11 @@ export class OperatorScopedSlotPackProjectionService {
     operatorId: string,
     band: string,
   ): Promise<LogbookAnalysis | undefined> {
-    const parsedMessage = FT8MessageParser.parseMessage(frame.message);
+    const sender = FT8MessageParser.parseDecodedSender(frame.message);
+    if (!sender) return undefined;
 
-    let callsign: string | undefined;
-    let grid: string | undefined;
-
-    if ('senderCallsign' in parsedMessage && typeof parsedMessage.senderCallsign === 'string') {
-      callsign = parsedMessage.senderCallsign;
-    }
-
-    if (parsedMessage.type === 'cq' || parsedMessage.type === 'call') {
-      grid = parsedMessage.grid;
-    }
-
-    if (!callsign) {
-      return undefined;
-    }
-
-    if (!grid) {
-      grid = this.deps.callsignTracker.getGrid(callsign);
-    }
-
+    const { callsign } = sender;
+    const grid = sender.grid || this.deps.callsignTracker.getGrid(callsign);
     const logBook = await this.deps.logManager.getOperatorLogBook(operatorId);
     if (!logBook) {
       return undefined;

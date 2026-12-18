@@ -40,12 +40,14 @@ export class FT8MessageParser {
    * 不会通过扫描 token 猜测发送者。该身份可用于被动展示或操作员显式
    * 选择，但部分解码报文本身仍不得驱动自动回复或 QSO 协议状态。
    */
-  static parseDecodedSenderCallsign(raw: string): string | undefined {
+  static parseDecodedSender(raw: string): { callsign: string; grid?: string; parsed: FT8Message } | undefined {
     const parsed = this.parseMessage(raw);
     if ('senderCallsign' in parsed
         && typeof parsed.senderCallsign === 'string'
         && !this.isUndecodedCallsignPlaceholder(parsed.senderCallsign)) {
-      return parsed.senderCallsign;
+      const grid = parsed.type === FT8MessageType.CQ || parsed.type === FT8MessageType.CALL
+        ? parsed.grid : undefined;
+      return { callsign: parsed.senderCallsign, grid, parsed };
     }
 
     const parts = raw.trim().toUpperCase().split(/\s+/);
@@ -67,7 +69,12 @@ export class FT8MessageParser {
       return undefined;
     }
 
-    return senderCallsign;
+    // 部分报文只确认发送者身份，不从后缀推断网格或协议状态。
+    return { callsign: senderCallsign, parsed };
+  }
+
+  static parseDecodedSenderCallsign(raw: string): string | undefined {
+    return this.parseDecodedSender(raw)?.callsign;
   }
 
   /**

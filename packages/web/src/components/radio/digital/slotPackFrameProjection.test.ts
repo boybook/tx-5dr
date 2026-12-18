@@ -14,6 +14,25 @@ function pack(startMs: number, message = 'CQ JA1AAA PM95'): SlotPack {
 }
 
 describe('slot pack display projection', () => {
+  it.each([
+    { mode: 'prefix', filterRules: parseCallsignFilterRules(['JE', 'JA'], 'blocklist') },
+    { mode: 'DXCC', dxccBlockEnabled: true, blockedDxccEntityCodes: ['339'] },
+  ])('filters known partial senders by $mode without matching the addressee', (filter) => {
+    const source = pack(15000, '<...> JE3GUG PM74');
+    source.frequencyContext = { frequency: 21_074_000, mode: 'FT8', band: '15m' };
+    const frame = source.frames[0];
+    source.frames.push(
+      { ...frame, message: '... JA2ING RR73' },
+      { ...frame, logbookAnalysis: { callsign: 'JE3GUG', dxccId: 339 } },
+      { ...frame, message: 'JA7RL/04 <...> RR73' },
+      { ...frame, message: 'JA2GHP 9M2MAD +14' },
+    );
+    const visible = createSlotPackFrameProjector(options)([source])[0].messages;
+    expect(visible[0].locationCallsign).toBe('JE3GUG');
+    const filtered = createSlotPackFrameProjector({ ...options, ...filter })([source]);
+    expect(filtered[0].messages.map(row => row.message)).toEqual(['JA7RL/04 <...> RR73', 'JA2GHP 9M2MAD +14']);
+  });
+
   it('keeps unchanged historical groups and rows when one slot is revised', () => {
     const project = createSlotPackFrameProjector(options);
     const old = pack(15000);
