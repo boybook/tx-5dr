@@ -270,6 +270,7 @@
         : {}),
       ...(has('appLifecycle')
         ? {
+            ft8Activity: (action, snapshot) => invoke("bridge_ft8_activity", { action, snapshot }),
             quit: () => invoke('bridge_app_quit'),
             restart: () => invoke('bridge_app_restart'),
           }

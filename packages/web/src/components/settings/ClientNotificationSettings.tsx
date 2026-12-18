@@ -3,13 +3,14 @@ import { Button, Label, ListBox, Select, Slider, Spinner, Switch, Tooltip } from
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlay, faSliders, faVolumeHigh } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
+import { activityStates } from '../../notifications/useActivitySupport';
 import { useClientNotifications } from '../../notifications/ClientNotificationProvider';
 import { NOTIFICATION_SOUND_IDS, type NotificationSoundId } from '../../notifications/clientNotificationPreferences';
 import { openSystemNotificationSettings } from '../../notifications/notificationDriver';
 
 export function ClientNotificationSettings() {
   const { t } = useTranslation('settings');
-  const { preferences, qso, player, soundStatus, update, setReplyEnabled } = useClientNotifications();
+  const { activity, preferences, qso, player, soundStatus, update, setReplyEnabled } = useClientNotifications();
   const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +63,29 @@ export function ClientNotificationSettings() {
           </Switch.Content>
         </Switch>
       </div>
+      {activity?.code !== undefined && activity.code !== 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium">{t('ft8Activity.title')}</div>
+              <p className="text-xs text-muted">{t('ft8Activity.description')}</p>
+            </div>
+            <Switch className="shrink-0" aria-label={t('ft8Activity.title')} isSelected={!!preferences.ft8Activity}
+              isDisabled={activity.code === 2 && !preferences.ft8Activity}
+              onChange={enabled => saveResult(update({ ft8Activity: enabled }))}>
+              <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>
+            </Switch>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span role="status" className="text-xs text-muted">
+              {t(`ft8Activity.${activityStates[activity.code] ?? 'failed'}`)}
+            </span>
+            <Button size="sm" variant="tertiary" isDisabled={activity.code > 1} onPress={() => void activity.preview()}>
+              {t('ft8Activity.test')}
+            </Button>
+          </div>
+        </div>
+      )}
       {qsoState.status === 'needs-permission' && (
         <Button size="sm" variant="tertiary" onPress={() => void toggleQso(true)} isPending={pending}>
           {pending && <Spinner size="sm" color="current" />}

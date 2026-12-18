@@ -50,3 +50,37 @@ update channel. Read state is scoped by product, channel and build identity.
 An available stable-channel migration is shown inside the update page and does
 not light the badge for an up-to-date nightly subscription. Dismissing that prompt
 does not mark future updates as read or change the subscribed channel.
+
+## FT8 Live Activity on macOS
+
+The embedded main window can display one read-only activity for its selected,
+visible operator. It shares live reply deduplication with sound and observes
+operator-scoped log additions independently of notification permission. Actual
+digital PTT ownership drives TX. The strategy switch only arms the session.
+Changing modes, losing the connection, closing the window or disabling the
+preference ends the activity. The minimal layout uses distinct symbols because
+the microphone privacy indicator can occupy the primary presentation.
+
+The Apple Silicon desktop build embeds a signed WidgetKit extension and a
+Swift bridge when macOS SDK 27.3 or later is available. The Rust command loads
+the bridge only from the app bundle. Both Swift targets keep the macOS 14
+minimum and gate ActivityKit on 27.3. `TX5DR_FT8_ACTIVITY=0` omits these components
+at build time. Plain `tauri dev` has no embedded extension.
+
+The Swift bridge limits presentation to macOS 27.3+ on explicitly supported
+PROLED XDR MacBook Pro models with the built-in display active. Add new verified
+identifiers to `IslandHardware` and its contract test. Capability is checked
+before enabling the preference or preview. Unsupported devices do not use a
+menu-bar fallback. A missing preference defaults to enabled, while an explicit
+false is preserved. The user's system permission remains authoritative.
+
+`yarn dev:app:activity` uses the development server with a separate signed
+`com.tx5dr.app.dev` bundle. Restart it after Swift or Rust changes. `yarn activity:preview` runs a local-only demo. `yarn activity:doctor` inspects the
+registered extension, while `yarn activity:check` verifies the release bundle.
+A test request never drives PTT. A real activity preempts the 15-second demo.
+Dismissing a live activity suppresses requests until the session is stopped.
+
+On arm64 release CI, `TX5DR_FT8_ACTIVITY=required` makes the SDK and native
+components mandatory. `auto` permits local builds with older SDKs. `disabled`
+is the explicit opt-out. Check both the app and the extracted update payload
+before upload. The numeric build number is shared between app and extension.

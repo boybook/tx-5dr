@@ -17,6 +17,7 @@
           "bridge_fs_select_directory",
           "bridge_fs_save_file",
           "bridge_app_get_version",
+          "bridge_ft8_activity",
           "bridge_app_get_build_info",
           "bridge_app_quit",
           "bridge_app_restart",

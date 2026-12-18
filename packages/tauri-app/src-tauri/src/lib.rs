@@ -1,5 +1,6 @@
 mod bridge_policy;
 mod commands;
+mod live_activity;
 mod power;
 mod shortcuts;
 mod state;
@@ -43,6 +44,7 @@ pub async fn graceful_quit(app: &AppHandle, relaunch: bool) {
     }
 
     unregister_all(app);
+    let _ = live_activity::send("stop".into()).await;
     for (_, win) in app.webview_windows() {
         let _ = win.destroy();
     }
@@ -81,6 +83,7 @@ pub fn run() {
             commands::bridge_fs_select_directory,
             commands::bridge_fs_save_file,
             commands::bridge_app_get_version,
+            commands::bridge_ft8_activity,
             commands::bridge_app_get_build_info,
             commands::bridge_app_quit,
             commands::bridge_app_restart,

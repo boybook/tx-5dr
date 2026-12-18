@@ -585,6 +585,19 @@
       "question": "询问音"
     }
   },
+  "ft8Activity": {
+    "decoded": "本周期已解码 {{count}} 条",
+    "waitingSlot": "等待时隙同步",
+    "title": "FT8 实时活动",
+    "description": "在灵动岛显示当前操作员的 FT8 状态。麦克风使用时可能只显示图标。",
+    "ready": "就绪",
+    "active": "正在显示",
+    "preview": "模拟演示中",
+    "dismissed": "已关闭，本次通联不再显示",
+    "failed": "启动失败，请回到前台重试",
+    "test": "测试灵动岛",
+    "denied": "请在系统设置中允许实时活动。"
+  },
   "qsoNotifications": {
     "title": "QSO 系统提醒",
     "description": "记录 QSO 时，在系统级通知中心弹出提醒。仅在页面不在前台时触发，避免和当前界面提示重复。",

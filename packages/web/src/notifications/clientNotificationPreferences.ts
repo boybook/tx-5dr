@@ -12,6 +12,7 @@ export type NotificationSoundId = typeof NOTIFICATION_SOUND_IDS[number];
 
 export interface ClientNotificationPreferences {
   version: 1;
+  ft8Activity?: boolean;
   qsoEnabled: boolean;
   replyEnabled: boolean;
   replySound: NotificationSoundId;
@@ -20,6 +21,7 @@ export interface ClientNotificationPreferences {
 
 export const DEFAULT_CLIENT_NOTIFICATION_PREFERENCES: ClientNotificationPreferences = {
   version: 1,
+  ft8Activity: true,
   qsoEnabled: false,
   replyEnabled: true,
   replySound: 'glass',
@@ -32,6 +34,7 @@ export function decodeClientNotificationPreferences(value: unknown): ClientNotif
   const input = value as Record<string, unknown>;
   return {
     version: 1,
+    ft8Activity: typeof input.ft8Activity === 'boolean' ? input.ft8Activity : defaults.ft8Activity,
     qsoEnabled: input.qsoEnabled === true,
     replyEnabled: typeof input.replyEnabled === 'boolean' ? input.replyEnabled : defaults.replyEnabled,
     replySound: NOTIFICATION_SOUND_IDS.includes(input.replySound as NotificationSoundId)

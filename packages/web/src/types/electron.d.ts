@@ -179,6 +179,7 @@ interface ElectronAPI {
     }): Promise<{ canceled: boolean; filePath?: string }>;
   };
   app?: {
+    ft8Activity?(action: 'probe' | 'preview' | 'stop' | 'update', snapshot?: import('../notifications/ft8Activity').Snapshot): Promise<number>;
     getVersion?(): Promise<string>;
     getBuildInfo?(): Promise<unknown>;
     quit?(): Promise<void>;

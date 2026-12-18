@@ -77,9 +77,24 @@ jobs:
         run: yarn test --concurrency=1 --filter='!@tx5dr/server'
       - name: Test native server directly
         run: yarn workspace @tx5dr/server test
-      - run: node --test scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/plugin-market-gate.test.mjs scripts/tests/app-packaging-audit.test.mjs scripts/tests/windows-installer-hooks.test.mjs scripts/tests/check-macos-minimum-version.test.mjs scripts/tests/check-linux-glibc.test.mjs scripts/tests/linux-desktop-packages.test.mjs scripts/tests/runtime-links.test.mjs
+      - run: node --test scripts/tests/activity-policy.test.mjs scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/plugin-market-gate.test.mjs scripts/tests/app-packaging-audit.test.mjs scripts/tests/windows-installer-hooks.test.mjs scripts/tests/check-macos-minimum-version.test.mjs scripts/tests/check-linux-glibc.test.mjs scripts/tests/linux-desktop-packages.test.mjs scripts/tests/runtime-links.test.mjs
+  activity:
+    needs: plan
+    if: needs.plan.outputs.verify == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: bash scripts/test-macos-activity.sh
+      - run: node scripts/tauri.mjs activity-build
+        working-directory: packages/tauri-app
   app:
-    needs: [plan, verify]
+    needs: [plan, verify, activity]
     if: needs.plan.outputs.build == 'true'
     uses: ./.github/workflows/app-release.yml
     with:
