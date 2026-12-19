@@ -167,6 +167,21 @@
     configurable: false,
   });
 
+  // Native window corner radius in points, pushed in by window_corners.rs (macOS)
+  // after each page load and when the window enters or leaves full screen.
+  // Null elsewhere. Listeners re-read on `resize`, as for the zoom factor.
+  let windowCornerRadius = null;
+  Object.defineProperty(window, '__TX5DR_SET_WINDOW_CORNER_RADIUS__', {
+    value: (radius) => {
+      if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < 0) return;
+      if (radius === windowCornerRadius) return;
+      windowCornerRadius = radius;
+      window.dispatchEvent(new Event('resize'));
+    },
+    writable: false,
+    configurable: false,
+  });
+
   // Under page zoom, WebKit (macOS/Linux) lays out a subframe whose document
   // loaded while the frame had no renderer (display:none on the iframe or an
   // ancestor, as a loading placeholder does) at 1/zoom of its box: once shown,
@@ -323,6 +338,7 @@
           }
         : {}),
       getZoomFactor: () => pageZoomFactor,
+      getCornerRadius: () => windowCornerRadius,
     };
   }
 

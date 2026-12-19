@@ -12,7 +12,8 @@ export const MAC_TRAFFIC_LIGHT_RESERVED_PT = 88;
 /** Height, in window points, of the toolbar row that holds the traffic lights. */
 export const MAC_TITLEBAR_ROW_PT = 48;
 
-function readZoomFactor(): number {
+/** Page zoom factor the desktop shell reports; 1 in browsers. */
+export function readZoomFactor(): number {
   const zoomFactor = window.electronAPI?.window?.getZoomFactor?.();
   return typeof zoomFactor === 'number' && Number.isFinite(zoomFactor) && zoomFactor > 0
     ? zoomFactor

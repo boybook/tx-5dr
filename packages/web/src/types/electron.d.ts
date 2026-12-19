@@ -207,6 +207,8 @@ interface ElectronAPI {
     openSpectrumWindow?(): Promise<void>;
     onSpectrumWindowClosed?(callback: () => void): () => void;
     getZoomFactor?(): number;
+    /** Native window corner radius in points (macOS desktop app), or null. */
+    getCornerRadius?(): number | null;
   };
   shell?: {
     openExternal?(url: string): Promise<void>;

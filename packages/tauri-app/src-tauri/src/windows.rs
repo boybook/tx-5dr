@@ -79,7 +79,11 @@ fn apply_platform_window_defaults<'a>(
                 PageLoadEvent::Started => {
                     let _ = window.set_zoom(factor);
                 }
-                PageLoadEvent::Finished => crate::zoom::apply_to_window(&window, factor),
+                PageLoadEvent::Finished => {
+                    crate::zoom::apply_to_window(&window, factor);
+                    #[cfg(target_os = "macos")]
+                    crate::window_corners::push(&window, true);
+                }
             }
         });
     }

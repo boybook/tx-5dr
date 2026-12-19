@@ -8,6 +8,8 @@ mod state;
 mod supervisor;
 mod tray;
 mod updater;
+#[cfg(target_os = "macos")]
+mod window_corners;
 mod windows;
 mod zoom;
 
@@ -215,6 +217,24 @@ pub fn run() {
                 }
             }
         }
+        // Entering or leaving full screen resizes the window and squares or
+        // rounds its corners; live resizing is deduplicated in window_corners.
+        #[cfg(target_os = "macos")]
+        RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Resized(_),
+            ..
+        } => {
+            if let Some(window) = app_handle.get_webview_window(&label) {
+                window_corners::push(&window, false);
+            }
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Destroyed,
+            ..
+        } => window_corners::forget(&label),
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {
             has_visible_windows: false,
