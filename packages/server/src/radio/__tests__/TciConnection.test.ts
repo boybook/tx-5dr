@@ -28,30 +28,8 @@ describe('TciConnection', () => {
       await expect(connection.getSplitEnabled()).rejects.toThrow(/split/i);
       server.broadcast('SPLIT_ENABLE:0,true;');
       await vi.waitFor(async () => expect(await connection.getSplitEnabled()).toBe(true));
-      await expect(connection.readTxPath()).resolves.toEqual({ state: 'split' });
       server.broadcast('SPLIT_ENABLE:0,false;');
       await vi.waitFor(async () => expect(await connection.getSplitEnabled()).toBe(false));
-      await expect(connection.readTxPath()).resolves.toEqual({ state: 'simplex' });
-    } finally {
-      await connection.disconnect();
-    }
-  });
-
-  it('actively queries split_enable from readTxPath when startup did not push the selected TRX', async () => {
-    server = new MockTciServer({ startupCommands: [
-      'PROTOCOL:2.0;', 'DEVICE:Mock ExpertSDR3;', 'VFO:0,0,7074000;', 'TRX:0,false;', 'READY:true;',
-    ] });
-    await server.start();
-    const endpoint = new URL(server.url());
-    const connection = new TciConnection();
-    try {
-      await connection.connect({ type: 'tci', tci: {
-        host: endpoint.hostname, port: Number(endpoint.port), dialect: 'auto', autoDiscoverPorts: false,
-        receiver: 0, trx: 0, vfo: 0, audioEnabled: false, audioSampleRate: 12000,
-      } });
-      const readPath = connection.readTxPath();
-      server.broadcast('SPLIT_ENABLE:0,false;');
-      await expect(readPath).resolves.toEqual({ state: 'simplex' });
     } finally {
       await connection.disconnect();
     }

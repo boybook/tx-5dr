@@ -16,9 +16,6 @@ import { ConfigManager } from '../config/config-manager.js';
 import { ProfileManager } from '../config/ProfileManager.js';
 import { DdsFrequencyRequestSchema, HamlibConfigSchema, SetDdsFrequencyResponseSchema, SetRadioFrequencyRequestSchema, UserRole, WriteCapabilityGroupPayloadSchema, WriteCapabilityPayloadSchema } from '@tx5dr/contracts';
 import { requireAbility, requireAbilityFor, requireRole } from '../auth/authPlugin.js';
-import { TxPathConfirmationSchema } from '@tx5dr/contracts';
-import { AuthManager } from '../auth/AuthManager.js';
-import { buildAbility, cannotWithData } from '../auth/ability.js';
 import type { HamlibConfig } from '@tx5dr/contracts';
 import serialport from 'serialport';
 const { SerialPort } = serialport;
@@ -1302,29 +1299,6 @@ export async function radioRoutes(fastify: FastifyInstance) {
       logger.info('Unconfirmed PTT release resolved by operator request', { outcome });
     }
     return reply.send({ success: true, outcome });
-  });
-
-  // An operator authorization does not acknowledge a fault or grant PTT.
-  fastify.post('/tx-path/confirm', { preHandler: [requireAbility('execute', 'RadioControl')] }, async (req, reply) => {
-    const parsed = TxPathConfirmationSchema.safeParse(req.body);
-    if (!parsed.success || !req.authUser) return reply.code(400).send({ success: false });
-    const { tokenId, exp } = req.authUser;
-    const { rxHz, txHz } = parsed.data;
-    const auth = AuthManager.getInstance();
-    const allowed = (operatorId: string) => {
-      if (tokenId === '__local__') return !auth.isAuthEnabled();
-      if (Date.now() >= exp * 1000 || !auth.isTokenStillValid(tokenId)) return false;
-      const permissions = auth.getTokenCurrentPermissions(tokenId);
-      if (!permissions) return false;
-      const ability = buildAbility(permissions);
-      return ability.can('execute', 'RadioControl')
-        && !cannotWithData(ability, 'manage', 'Operator', { id: operatorId })
-        && !cannotWithData(ability, 'execute', 'RadioFrequency', { frequency: rxHz })
-        && !cannotWithData(ability, 'execute', 'RadioFrequency', { frequency: txHz ?? rxHz });
-    };
-    const confirmed = await radioManager.confirmTxPath(parsed.data, allowed);
-    if (!confirmed) return reply.code(409).send({ success: false, message: 'TX path confirmation no longer valid' });
-    return reply.send({ success: true });
   });
 
   // Acknowledge a transmit fault (suspected RF feedback) and release the transmit hold.

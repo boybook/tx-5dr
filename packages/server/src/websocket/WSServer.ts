@@ -818,9 +818,6 @@ export class WSServer extends WSMessageHandler {
     this.digitalRadioEngine.on('txFaultChanged', (data) => {
       this.broadcast(WSMessageType.TX_FAULT_CHANGED, data);
     });
-    this.digitalRadioEngine.on('txReadinessChanged', data => {
-      this.broadcast(WSMessageType.TX_READINESS_CHANGED, data);
-    });
 
     this.digitalRadioEngine.on('tuneToneStatusChanged', (data) => {
       logger.debug('tune tone status changed', { active: data.active, toneHz: data.toneHz, error: data.error });
@@ -2123,7 +2120,6 @@ export class WSServer extends WSMessageHandler {
 
     try {
       connection.send(WSMessageType.TX_FAULT_CHANGED, this.digitalRadioEngine.getTxFaultStatus());
-      connection.send(WSMessageType.TX_READINESS_CHANGED, this.digitalRadioEngine.getRadioManager().getTxReadiness());
     } catch (error) {
       logger.error('failed to send transmit fault status', error);
     }

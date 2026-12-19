@@ -1,58 +1,79 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
-import { api } from '@tx5dr/core';
+import { getBandFromFrequency } from '@tx5dr/core';
 import { useCan } from '../../../store/authStore';
-import { useCapabilityDescriptor, useCapabilityState, usePTTState, useRadioConnectionState } from '../../../store/radioStore';
+import {
+  useCapabilityDescriptor,
+  useCapabilityState,
+  useRadioConnectionState,
+  useRadioModeState,
+} from '../../../store/radioStore';
 import { useCapabilityWriter } from '../../../radio-capability/CapabilityRegistry';
 import { isCapabilityInteractive } from '../../../radio-capability/availability';
 import { formatFrequencyMHz } from '../../../utils/frequencyMHz';
-import { addToast } from '../../../utils/toast';
 
+/**
+ * Advisory, non-blocking reminder shown only when the radio explicitly reports
+ * Split is active so the operator can verify TX frequency or turn Split off.
+ */
 export function TxReadinessPanel() {
   const { t } = useTranslation('radio');
-  const { txReadiness: status } = usePTTState();
-  const { radioConfig } = useRadioConnectionState();
+  const { radioConnected } = useRadioConnectionState();
+  const { currentRadioFrequency, operatingState } = useRadioModeState();
   const canControl = useCan('execute', 'RadioControl');
   const split = useCapabilityState('split_enabled');
   const descriptor = useCapabilityDescriptor('split_enabled');
   const write = useCapabilityWriter();
-  const [pending, setPending] = useState(false);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
 
-  if (status?.state === 'manual' || (radioConfig?.type === 'none' && status?.state !== 'blocked')) {
-    return <div className="mb-2 text-xs text-muted">{t('txReadiness.manual')}</div>;
-  }
-  if (status?.state !== 'blocked' || !status.reason) return null;
-  const { rxHz, txHz, confirmationId } = status;
-  const canConfirm = canControl && !!confirmationId && !!rxHz && (
-    (status.reason === 'unexpected-split' && !!txHz) || (status.reason === 'split-unobservable' && !txHz)
-  );
-  const canDisable = status.reason === 'unexpected-split' && isCapabilityInteractive(split, canControl, !!descriptor?.writable);
+  const isSplitActive = radioConnected
+    && split?.supported === true
+    && split.availability !== 'unavailable'
+    && split.value === true;
 
-  const confirm = async () => {
-    if (!rxHz || !confirmationId || pending) return;
-    setPending(true);
-    try {
-      await api.confirmTxPath({ rxHz, txHz, confirmationId });
-    } catch {
-      addToast({ title: t('txReadiness.confirmFailed'), color: 'danger' });
-    } finally {
-      setPending(false);
+  useEffect(() => {
+    if (!isSplitActive) {
+      setDismissedKey(null);
     }
-  };
+  }, [isSplitActive]);
+
+  if (!isSplitActive) return null;
+
+  const rxHz = operatingState?.observedFrequency ?? currentRadioFrequency ?? undefined;
+  const rawTxHz = split.meta?.txFrequency;
+  const txHz = typeof rawTxHz === 'number' && Number.isFinite(rawTxHz) && rawTxHz > 0 ? rawTxHz : undefined;
+  const rxBand = rxHz !== undefined ? getBandFromFrequency(rxHz) : null;
+  const txBand = txHz !== undefined ? getBandFromFrequency(txHz) : null;
+  const crossBand = Boolean(rxBand && txBand && rxBand !== txBand);
+
+  const noticeKey = `${rxHz ?? ''}:${txHz ?? ''}:${crossBand ? 'cross' : 'split'}`;
+  if (dismissedKey === noticeKey) return null;
+
+  const canDisable = isCapabilityInteractive(split, canControl, !!descriptor?.writable);
 
   return (
-    <div role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-warning/10 p-2 text-xs">
+    <div
+      role="status"
+      className={`mb-2 flex flex-wrap items-center gap-2 rounded-md p-2 text-xs ${crossBand ? 'bg-warning/20' : 'bg-warning/10'}`}
+    >
       <div className="min-w-0 flex-1 basis-44">
-        <strong>{t('txReadiness.blocked')}</strong>{' '}{t(`txReadiness.${status.reason}`)}
-        {rxHz && <div className="tabular-nums">RX {formatFrequencyMHz(rxHz)} MHz{txHz ? ` · TX ${formatFrequencyMHz(txHz)} MHz` : ''}</div>}
+        <strong>{t(crossBand ? 'txReadiness.splitCrossBandTitle' : 'txReadiness.splitActiveTitle')}</strong>{' '}
+        {t(crossBand ? 'txReadiness.splitCrossBandHint' : 'txReadiness.splitActiveHint')}
+        {rxHz !== undefined && (
+          <div className="tabular-nums">
+            RX {formatFrequencyMHz(rxHz)} MHz{txHz !== undefined ? ` · TX ${formatFrequencyMHz(txHz)} MHz` : ''}
+          </div>
+        )}
       </div>
-      {canDisable && <Button size="sm" variant="secondary" onPress={() => write('split_enabled', false)}>{t('txReadiness.disable')}</Button>}
-      {canConfirm && (
-        <Button size="sm" variant="secondary" isPending={pending} onPress={() => void confirm()}>
-          {t(txHz ? 'txReadiness.confirm' : 'txReadiness.verify')}
+      {canDisable && (
+        <Button size="sm" variant="secondary" onPress={() => write('split_enabled', false)}>
+          {t('txReadiness.disable')}
         </Button>
       )}
+      <Button size="sm" variant="ghost" onPress={() => setDismissedKey(noticeKey)}>
+        {t('txReadiness.dismiss')}
+      </Button>
     </div>
   );
 }

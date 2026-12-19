@@ -374,7 +374,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     this.operatorIntentCoordinator = new OperatorIntentCoordinator();
     this.physicalTxCoordinator = new PhysicalTxCoordinator({
       isRadioConnected: () => this.radioManager.isConnected(),
-      setPTT: (active, validatePath) => this.radioManager.setPTT(active, validatePath),
+      setPTT: (active) => this.radioManager.setPTT(active),
       playAudio: (audioData, sampleRate, options) => (
         this.audioStreamManager.playAudio(audioData, sampleRate, options)
       ),
@@ -383,16 +383,6 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       getAudioPlaybackReadiness: (kind) => this.audioStreamManager.getAudioPlaybackReadiness(kind),
       isAudioPlaying: (kind) => this.audioStreamManager.isPlaying(kind),
       setTxDialOffset: (shiftHz) => this.radioManager.setTxDialOffset(shiftHz),
-      prepareDigitalTx: async (operators, shiftHz) => {
-        const mode = this.currentMode.name;
-        const validate = await this.radioManager.prepareDigitalTx(shiftHz, operators);
-        return (currentOperators) => {
-          if (this.isModeSwitchPending() || this.engineMode !== 'digital' || mode !== this.currentMode.name) {
-            throw new Error('Operating mode changed during digital TX preparation');
-          }
-          validate(currentOperators);
-        };
-      },
       clearTxDialOffset: () => this.radioManager.clearTxDialOffset(),
       now: () => this.clockSource.now(),
     });
@@ -407,7 +397,6 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       now: () => this.clockSource.now(),
     });
     this.txFaultMonitor.on('changed', (status) => this.emit('txFaultChanged', status));
-    this.radioManager.on('txReadinessChanged', status => this.emit('txReadinessChanged', status));
     this.on('audioSidecarStatusChanged', (status) => {
       this.txFaultMonitor.reportAudioStatus(status.status);
     });
@@ -2047,7 +2036,6 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
   }
 
   private async runWithModeChangeGate(operation: () => Promise<void>): Promise<void> {
-    this.radioManager.invalidateTxPath?.();
     this._operatorManager.enterTransmissionMaintenance('mode change');
     try {
       await this.stopTuneTone('mode changed');

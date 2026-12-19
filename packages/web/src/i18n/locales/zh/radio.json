@@ -1704,17 +1704,12 @@
     }
   },
   "txReadiness": {
-    "blocked": "自动发射已暂停。",
-    "frequency-unconfirmed": "工作频率或电台连接已变化，请重新核对。",
-    "unexpected-split": "电台已开启异频，请核对发射频率。",
-    "split-unknown": "未能读取异频状态，需要重新读取。",
-    "split-unobservable": "设备不支持查询异频，请在电台上核对。",
-    "dial-restore-pending": "正在等待确认原接收频率已恢复。",
-    "manual": "无自动异频保护，请人工核对收发频率。",
+    "splitActiveTitle": "电台已开启异频。",
+    "splitActiveHint": "请核对当前发射频率。",
+    "splitCrossBandTitle": "检测到跨波段异频。",
+    "splitCrossBandHint": "收发不在同一波段，请核对发射频率与天线。",
     "disable": "关闭异频",
-    "confirm": "确认当前异频",
-    "verify": "我已核对电台同频收发",
-    "confirmFailed": "无法确认，请检查权限和当前电台状态。"
+    "dismiss": "忽略"
   },
   "txFault": {
     "title": "发射时电台链路中断",

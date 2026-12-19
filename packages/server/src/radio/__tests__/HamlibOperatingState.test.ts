@@ -55,8 +55,7 @@ describe('Hamlib operating-state device observations', () => {
     const playAudio = vi.fn();
     const tx = new PhysicalTxCoordinator({
       isRadioConnected: () => radio.isConnected(),
-      prepareDigitalTx: (operators, shift) => radio.prepareDigitalTx(shift, operators),
-      setPTT: (active, validate) => radio.setPTT(active, validate),
+      setPTT: (active) => radio.setPTT(active),
       setTxDialOffset: shift => radio.setTxDialOffset(shift),
       clearTxDialOffset: () => radio.clearTxDialOffset(),
       playAudio, stopCurrentPlayback: vi.fn(async () => 0),
@@ -68,94 +67,15 @@ describe('Hamlib operating-state device observations', () => {
     return { radio, start, tx, playAudio };
   }
 
-  it.each(['operator', 'permission', 'retune', 'other-dial'] as const)('invalidates a reviewed path on %s change', async change => {
-    const { radio, start } = await connectStation();
-    try {
-      rig.split = true;
-      await expect(start()).rejects.toThrow('unexpected-split');
-      const target = { confirmationId: radio.getTxReadiness().confirmationId!, rxHz: 14_074_000, txHz: 21_074_000 };
-      let allowed = true;
-      expect(await radio.confirmTxPath(target, () => allowed)).toBe(true);
-      if (change === 'permission') allowed = false;
-      if (change === 'retune') await radio.applyOperatingState({ frequency: 7_074_000 });
-      if (change === 'other-dial') rig.dials.VFOB.frequency = 21_075_000;
-      await expect(start(change === 'operator' ? 'other' : 'op')).rejects.toThrow('unexpected-split');
-      expect(await radio.confirmTxPath(target, () => true)).toBe(false);
-      expect(rig.activations).toEqual([]);
-    } finally {
-      await radio.disconnect();
-    }
-  });
-
-  it('refuses audio from another operator on a previously approved physical lease', async () => {
-    const { radio, start, tx, playAudio } = await connectStation();
-    try {
-      rig.split = true;
-      await expect(start()).rejects.toThrow('unexpected-split');
-      const target = { confirmationId: radio.getTxReadiness().confirmationId!, rxHz: 14_074_000, txHz: 21_074_000 };
-      expect(await radio.confirmTxPath(target, id => id === 'op')).toBe(true);
-      const id = await start();
-      const result = await tx.playAudioOnLease(id, {
-        audioData: new Float32Array(12), sampleRate: 12_000, playbackKind: 'digital', operatorIds: ['other'],
-      });
-      expect(result.success).toBe(false);
-      expect(playAudio).not.toHaveBeenCalled();
-      expect(rig.ptt).toBe(false);
-    } finally {
-      await radio.disconnect();
-    }
-  });
-
-  it('rejects a retune between path observation and PTT without a pulse', async () => {
-    const { radio, tx } = await connectStation();
-    try {
-      await expect(tx.acquireLease({
-        source: 'digital', reason: 'queued retune', operatorIds: ['op'],
-        validateStart: async () => { await radio.applyOperatingState({ frequency: 7_074_000 }); },
-      })).rejects.toThrow('frequency-unconfirmed');
-      expect(rig.activations).toEqual([]);
-      expect(tx.getSnapshot().phase).toBe('idle');
-    } finally {
-      await radio.disconnect();
-    }
-  });
-
-  it('gates a digital lease against the independent TX dial and rechecks the approved pair', async () => {
+  it('rejects a failed Fake It dial shift without a PTT pulse, then recovers on the next lease', async () => {
     const { radio, start, tx } = await connectStation();
     try {
-      rig.split = true;
-      await expect(start()).rejects.toThrow('unexpected-split');
-      expect(rig.activations).toEqual([]);
-      const { confirmationId } = radio.getTxReadiness();
-      const target = { confirmationId: confirmationId!, rxHz: 14_074_000, txHz: 21_074_000 };
-      expect(await radio.confirmTxPath(target, () => false)).toBe(false);
-      expect(await radio.confirmTxPath(target, id => id === 'op')).toBe(true);
-      expect(await radio.confirmTxPath(target, () => true)).toBe(false);
-      const lease = await start();
-      await tx.releaseLease(lease, 'done');
-      expect(rig.activations).toEqual([{ vfo: 'VFOB', frequency: 21_074_000, mode: 'USB' }]);
-      await expect(start('other')).rejects.toThrow('unexpected-split');
-      rig.dials.VFOB.frequency = 21_075_000;
-      await expect(start()).rejects.toThrow('unexpected-split');
-      expect(rig.activations).toHaveLength(1);
-    } finally {
-      await radio.disconnect();
-    }
-  });
-
-  it('rejects an unknown Split and a failed shift without a PTT pulse, then recovers', async () => {
-    const { radio, start, tx } = await connectStation();
-    try {
-      const split = vi.spyOn(rig, 'getSplit').mockRejectedValueOnce(new Error('Protocol error'));
-      await expect(start()).rejects.toThrow('split-unknown');
-      expect(radio.getTxReadiness().confirmationId).toBeUndefined();
       rig.ignoreFrequencyWrite = true;
       await expect(start('op', 681)).rejects.toThrow('TX dial offset was not applied');
       expect(rig.activations).toEqual([]);
       rig.ignoreFrequencyWrite = false;
       const lease = await start('op', 681);
       await tx.releaseLease(lease, 'done');
-      expect(split).toHaveBeenCalledTimes(3);
       expect(rig.activations).toEqual([{ vfo: 'VFOA', frequency: 14_074_681, mode: 'USB' }]);
       expect(rig.dials.VFOA.frequency).toBe(14_074_000);
       expect(rig.ptt).toBe(false);
@@ -164,8 +84,24 @@ describe('Hamlib operating-state device observations', () => {
     }
   });
 
-  // Calibrate the observer below the TX lease. These are simulated adapter
-  // calls, not assertions that an automatic frame would be allowed to key.
+  it('does not block a digital lease when Split is active or Split status is unsupported', async () => {
+    const { radio, start, tx } = await connectStation();
+    try {
+      vi.spyOn(rig, 'getSplit').mockRejectedValueOnce(new Error('Feature not available'));
+      const lease1 = await start();
+      await tx.releaseLease(lease1, 'done');
+      expect(rig.activations).toHaveLength(1);
+
+      rig.split = true;
+      const lease2 = await start();
+      await tx.releaseLease(lease2, 'done');
+      expect(rig.activations).toHaveLength(2);
+    } finally {
+      await radio.disconnect();
+    }
+  });
+
+  // Calibrate the observer below the TX lease.
   it.each([
     { split: false, vfo: 'VFOA', frequency: 14_074_000 },
     { split: true, vfo: 'VFOB', frequency: 21_074_000 },
@@ -250,83 +186,6 @@ describe('Hamlib operating-state device observations', () => {
     expect(rig.dials.VFOB).toEqual({ frequency: 21_074_000, mode: 'CW' });
     await rig.setFrequency(7_030_000);
     expect(rig.dials.VFOB.frequency).toBe(21_074_000);
-  });
-
-  it.each(['Feature not available', 'Feature not implemented'])('exposes manual verification when Split query is unsupported (%s), while still re-checking live', async (message) => {
-    const { radio, start, tx } = await connectStation();
-    try {
-      const splitSpy = vi.spyOn(rig, 'getSplit').mockRejectedValue(new Error(message));
-      await expect(start()).rejects.toThrow('split-unobservable');
-      const readiness = radio.getTxReadiness();
-      expect(readiness).toMatchObject({ state: 'blocked', reason: 'split-unobservable', rxHz: 14_074_000 });
-      expect(readiness.confirmationId).toBeDefined();
-      expect(readiness.txHz).toBeUndefined();
-
-      const confirmed = await radio.confirmTxPath(
-        { confirmationId: readiness.confirmationId!, rxHz: 14_074_000 },
-        () => true,
-      );
-      expect(confirmed).toBe(true);
-      expect(radio.getTxReadiness()).toMatchObject({ state: 'manual', rxHz: 14_074_000 });
-
-      const lease = await start();
-      await tx.releaseLease(lease, 'done');
-      expect(rig.activations).toHaveLength(1);
-
-      // Even after manual verification, a subsequent live read that reports Split must immediately block.
-      splitSpy.mockRestore();
-      rig.split = true;
-      await expect(start()).rejects.toThrow('unexpected-split');
-      expect(rig.activations).toHaveLength(1);
-    } finally {
-      await radio.disconnect();
-    }
-  });
-
-  it.each(['Protocol error', 'Timeout', 'Invalid parameter', 'Command rejected'])('does not expose manual override on transient Split error (%s)', async (message) => {
-    const { radio, start } = await connectStation();
-    try {
-      vi.spyOn(rig, 'getSplit').mockRejectedValueOnce(new Error(message));
-      await expect(start()).rejects.toThrow('split-unknown');
-      expect(radio.getTxReadiness()).toMatchObject({ state: 'blocked', reason: 'split-unknown', rxHz: 14_074_000 });
-      expect(radio.getTxReadiness().confirmationId).toBeUndefined();
-      expect(rig.activations).toEqual([]);
-    } finally {
-      await radio.disconnect();
-    }
-  });
-
-  it('falls back across Split TX VFO candidates and preserves unexpected-split if TX frequency cannot be read', async () => {
-    const { radio, start } = await connectStation();
-    try {
-      rig.split = true;
-      const getSplitFreq = vi.spyOn(rig, 'getSplitFreq')
-        .mockRejectedValueOnce(new Error('Invalid parameter'))
-        .mockResolvedValueOnce(21_074_000);
-      await expect(start()).rejects.toThrow('unexpected-split');
-      expect(getSplitFreq).toHaveBeenCalledTimes(2);
-      expect(radio.getTxReadiness()).toMatchObject({
-        state: 'blocked',
-        reason: 'unexpected-split',
-        rxHz: 14_074_000,
-        txHz: 21_074_000,
-      });
-      expect(radio.getTxReadiness().confirmationId).toBeDefined();
-
-      // When all TX VFO candidates fail, keep unexpected-split (not split-unknown) without manual confirm.
-      getSplitFreq.mockRejectedValue(new Error('Feature not available'));
-      await expect(start()).rejects.toThrow('unexpected-split');
-      expect(radio.getTxReadiness()).toMatchObject({
-        state: 'blocked',
-        reason: 'unexpected-split',
-        rxHz: 14_074_000,
-      });
-      expect(radio.getTxReadiness().txHz).toBeUndefined();
-      expect(radio.getTxReadiness().confirmationId).toBeUndefined();
-      expect(rig.activations).toEqual([]);
-    } finally {
-      await radio.disconnect();
-    }
   });
 
   it('disables Hamlib internal C cache by default while respecting an explicit cache_timeout override', async () => {

@@ -116,7 +116,6 @@ export const PTTContext = createContext<{
   pttStatus: RadioState['pttStatus'];
   tuneToneStatus: RadioState['tuneToneStatus'];
   txFault: RadioState['txFault'];
-  txReadiness: RadioState['txReadiness'];
   voicePttLock: VoicePTTLock | null;
 } | undefined>(undefined);
 

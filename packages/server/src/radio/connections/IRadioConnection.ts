@@ -22,18 +22,6 @@ export interface AudioFrameMeta {
 }
 
 /**
- * Fresh Split/TX-path observation used to gate automatic digital transmission.
- * - `simplex`: confirmed single-dial TX/RX (Split disabled).
- * - `split`: confirmed Split enabled, with optional observed TX frequency.
- * - `unsupported`: the radio/protocol explicitly does not support Split readback.
- * Transient errors (timeouts, protocol errors, invalid parameters) throw instead.
- */
-export type TxPathObservation =
-  | { state: 'simplex' }
-  | { state: 'split'; txHz?: number }
-  | { state: 'unsupported' };
-
-/**
  * 电台连接类型
  */
 export enum RadioConnectionType {
@@ -828,8 +816,6 @@ export interface IRadioConnection extends EventEmitter<IRadioConnectionEvents> {
   setVfo?(vfo: string): Promise<void>;
   getSupportedVfos?(): Promise<string[]>;
   getSplitEnabled?(): Promise<boolean>;
-  /** A fresh, serialized observation, never joined to an earlier poll. */
-  readTxPath?(): Promise<TxPathObservation>;
   setSplitEnabled?(enabled: boolean): Promise<void>;
   /** 获取当前 TX 频率（Split 开启时）。Split 关闭时返回 null。 */
   getSplitFrequency?(): Promise<number | null>;

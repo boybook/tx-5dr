@@ -1,59 +1,82 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { TxReadiness } from '@tx5dr/contracts';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TxReadinessPanel } from '../TxReadinessPanel';
 
 const fixture = vi.hoisted(() => ({
-  readiness: { state: 'unchecked' } as TxReadiness,
+  radioConnected: true,
+  rxHz: 14_074_000 as number | null,
+  split: { supported: true, value: true, meta: { txFrequency: 21_074_000 } } as {
+    supported: boolean;
+    availability?: string;
+    value: boolean | null;
+    meta?: { txFrequency?: number | null };
+  } | undefined,
+  writable: true,
   canControl: true,
   write: vi.fn(),
-  confirm: vi.fn(async () => ({ success: true })),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@tx5dr/core', () => ({ api: { confirmTxPath: fixture.confirm } }));
 vi.mock('../../../../store/authStore', () => ({ useCan: () => fixture.canControl }));
 vi.mock('../../../../radio-capability/CapabilityRegistry', () => ({ useCapabilityWriter: () => fixture.write }));
 vi.mock('../../../../store/radioStore', () => ({
-  usePTTState: () => ({ txReadiness: fixture.readiness }),
-  useRadioConnectionState: () => ({ radioConfig: { type: 'serial' } }),
-  useCapabilityDescriptor: () => ({ writable: true }),
-  useCapabilityState: () => ({ supported: true, value: true }),
+  useRadioConnectionState: () => ({ radioConnected: fixture.radioConnected }),
+  useRadioModeState: () => ({ currentRadioFrequency: fixture.rxHz, operatingState: null }),
+  useCapabilityDescriptor: () => ({ writable: fixture.writable }),
+  useCapabilityState: () => fixture.split,
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fixture.radioConnected = true;
+  fixture.rxHz = 14_074_000;
+  fixture.split = { supported: true, value: true, meta: { txFrequency: 21_074_000 } };
+  fixture.writable = true;
   fixture.canControl = true;
-  fixture.readiness = { state: 'blocked', reason: 'unexpected-split', rxHz: 14_074_000, txHz: 21_074_000, confirmationId: 'review' };
 });
 afterEach(cleanup);
 
-it('submits the observed pair without changing the radio', async () => {
+it('shows a non-blocking cross-band Split reminder with a disable button', () => {
   render(<TxReadinessPanel />);
-  fireEvent.click(screen.getByRole('button', { name: 'txReadiness.confirm' }));
-  await waitFor(() => expect(fixture.confirm).toHaveBeenCalledWith({ rxHz: 14_074_000, txHz: 21_074_000, confirmationId: 'review' }));
-  expect(fixture.write).not.toHaveBeenCalled();
-});
-
-it('only offers to disable Split when TX is unreadable', () => {
-  fixture.readiness.txHz = undefined;
-  render(<TxReadinessPanel />);
-  expect(screen.getAllByRole('button')).toHaveLength(1);
+  const notice = screen.getByRole('status');
+  expect(notice.textContent).toContain('txReadiness.splitCrossBandTitle');
+  expect(notice.textContent).toContain('RX 14.074 MHz · TX 21.074 MHz');
   fireEvent.click(screen.getByRole('button', { name: 'txReadiness.disable' }));
   expect(fixture.write).toHaveBeenCalledWith('split_enabled', false);
-  expect(fixture.confirm).not.toHaveBeenCalled();
 });
 
-it('does not offer an override on transient read errors', () => {
-  fixture.readiness.reason = 'split-unknown';
+it('shows a milder reminder for same-band Split and lets the user dismiss it', () => {
+  fixture.split = { supported: true, value: true, meta: { txFrequency: 14_076_000 } };
   render(<TxReadinessPanel />);
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('txReadiness.splitActiveTitle');
+  fireEvent.click(screen.getByRole('button', { name: 'txReadiness.dismiss' }));
+  expect(screen.queryByRole('status')).toBeNull();
 });
 
-it('keeps the reason visible without granting controls to viewers', () => {
+it('stays hidden when Split is off, unsupported, unavailable, or disconnected', () => {
+  fixture.split = { supported: false, value: null };
+  const { rerender } = render(<TxReadinessPanel />);
+  expect(screen.queryByRole('status')).toBeNull();
+
+  fixture.split = { supported: true, value: false };
+  rerender(<TxReadinessPanel />);
+  expect(screen.queryByRole('status')).toBeNull();
+
+  fixture.split = { supported: true, availability: 'unavailable', value: true };
+  rerender(<TxReadinessPanel />);
+  expect(screen.queryByRole('status')).toBeNull();
+
+  fixture.split = { supported: true, value: true };
+  fixture.radioConnected = false;
+  rerender(<TxReadinessPanel />);
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+it('hides the disable button for read-only viewers while keeping the reminder dismissible', () => {
   fixture.canControl = false;
   render(<TxReadinessPanel />);
-  expect(screen.getByRole('status').textContent).toContain('txReadiness.unexpected-split');
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('txReadiness.splitCrossBandTitle');
+  expect(screen.queryByRole('button', { name: 'txReadiness.disable' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'txReadiness.dismiss' })).toBeDefined();
 });

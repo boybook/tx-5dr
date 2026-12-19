@@ -212,7 +212,6 @@ export class HamlibConnection extends EventEmitter<IRadioConnectionEvents> imple
   getMaxRit(): ReturnType<HamlibRuntime['getMaxRit']> { return this.invoke('getMaxRit', []) as ReturnType<HamlibRuntime['getMaxRit']>; }
   getMaxXit(): ReturnType<HamlibRuntime['getMaxXit']> { return this.invoke('getMaxXit', []) as ReturnType<HamlibRuntime['getMaxXit']>; }
   getSplitEnabled(): ReturnType<HamlibRuntime['getSplitEnabled']> { return this.invoke('getSplitEnabled', []) as ReturnType<HamlibRuntime['getSplitEnabled']>; }
-  readTxPath(): ReturnType<HamlibRuntime['readTxPath']> { return this.invoke('readTxPath', []) as ReturnType<HamlibRuntime['readTxPath']>; }
   setSplitEnabled(enabled: boolean): ReturnType<HamlibRuntime['setSplitEnabled']> { return this.invoke('setSplitEnabled', [enabled]) as ReturnType<HamlibRuntime['setSplitEnabled']>; }
   getSplitFrequency(): ReturnType<HamlibRuntime['getSplitFrequency']> { return this.invoke('getSplitFrequency', []) as ReturnType<HamlibRuntime['getSplitFrequency']>; }
   setSplitFrequency(txFrequency: number): ReturnType<HamlibRuntime['setSplitFrequency']> { return this.invoke('setSplitFrequency', [txFrequency]) as ReturnType<HamlibRuntime['setSplitFrequency']>; }
