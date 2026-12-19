@@ -27,7 +27,7 @@ export interface PowerCapableRigEntry {
 export const POWER_CAPABLE_RIGS: ReadonlyArray<PowerCapableRigEntry> = [
   // Icom modern transceivers (CI-V 0x18 command)
   { mfg: /^icom$/i, model: /^IC-?705$/i, supportedStates: ['off', 'standby', 'operate'] },
-  { mfg: /^icom$/i, model: /^IC-?7300$/i, supportedStates: ['off', 'standby', 'operate'] },
+  { mfg: /^icom$/i, model: /^IC-?7300(\s*MK2)?$/i, supportedStates: ['off', 'standby', 'operate'] },
   { mfg: /^icom$/i, model: /^IC-?7610$/i, supportedStates: ['off', 'standby', 'operate'] },
   { mfg: /^icom$/i, model: /^IC-?7100$/i, supportedStates: ['off', 'standby', 'operate'] },
   { mfg: /^icom$/i, model: /^IC-?7851$/i, supportedStates: ['off', 'standby', 'operate'] },

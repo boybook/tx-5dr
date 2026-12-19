@@ -14,6 +14,19 @@ describe('radio power support', () => {
     expect(decision.supportedStates).toEqual(['off']);
   });
 
+  it('exposes physical power controls for Icom IC-7300 and IC-7300MK2', () => {
+    for (const [rigModel, modelName] of [[3073, 'IC-7300'], [3094, 'IC-7300MK2']] as const) {
+      const decision = decidePowerSupport(
+        { type: 'serial', serial: { path: 'COM5', rigModel } },
+        { mfgName: 'Icom', modelName },
+      );
+
+      expect(decision.canPowerOn).toBe(true);
+      expect(decision.canPowerOff).toBe(true);
+      expect(decision.supportedStates).toEqual(['off', 'standby', 'operate']);
+    }
+  });
+
   it('keeps response schema aligned with the physical target and runtime state', () => {
     expect(() =>
       RadioPowerResponseSchema.parse({
