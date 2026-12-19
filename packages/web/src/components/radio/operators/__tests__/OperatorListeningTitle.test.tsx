@@ -7,7 +7,7 @@ import { OperatorListeningTitle } from '../OperatorListeningTitle';
 
 const i18n = createInstance();
 beforeAll(async () => {
-  await i18n.init({ lng: 'zh', resources: { zh: { radio: { operator: { listening: '{{callsign}} 监听中...' } } } }, interpolation: { escapeValue: false } });
+  await i18n.init({ lng: 'en', resources: { en: { radio: { operator: { listening: '{{callsign}} listening...' } } } }, interpolation: { escapeValue: false } });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -23,14 +23,14 @@ function renderWithWidths(available: number, needed: number) {
 describe('OperatorListeningTitle', () => {
   it('shows the full listening text when it fits', () => {
     const { container } = renderWithWidths(200, 150);
-    expect(container.querySelector('.block')?.textContent).toBe('BG5DRB 监听中...');
+    expect(container.querySelector('.block')?.textContent).toBe('BG5DRB listening...');
     expect(container.firstElementChild?.getAttribute('title')).toBeNull();
   });
 
   it('falls back to the callsign only when the text does not fit', () => {
     const { container } = renderWithWidths(100, 150);
     expect(container.querySelector('.block')?.textContent).toBe('BG5DRB');
-    expect(container.firstElementChild?.getAttribute('title')).toBe('BG5DRB 监听中...');
-    expect(screen.getByText('BG5DRB 监听中...', { selector: '.sr-only' })).toBeTruthy();
+    expect(container.firstElementChild?.getAttribute('title')).toBe('BG5DRB listening...');
+    expect(screen.getByText('BG5DRB listening...', { selector: '.sr-only' })).toBeTruthy();
   });
 });
