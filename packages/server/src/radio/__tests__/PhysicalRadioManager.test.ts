@@ -1704,6 +1704,69 @@ describe('PhysicalRadioManager', () => {
     }
   });
 
+  it.each([
+    { probeMs: 40_200, timeout: undefined, succeeds: true },
+    { probeMs: 101_000, timeout: undefined, succeeds: false },
+    { probeMs: 40_200, timeout: '30000', succeeds: false },
+  ])('bounds NET rigctl startup with a $probeMs ms probe and timeout $timeout', async ({ probeMs, timeout, succeeds }) => {
+    vi.stubEnv('TX5DR_CONNECT_TIMEOUT_MS', timeout);
+    vi.useFakeTimers();
+    const access = asTestManager(manager);
+    access.radioActor = null;
+    const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+    const probeSupport = vi.fn(async () => {
+      await delay(probeMs);
+      return false;
+    });
+    const bindings: RadioCapabilityBindings = {
+      definitions: [{
+        id: 'level',
+        descriptor: {
+          id: 'level', category: 'audio', valueType: 'number', readable: true, writable: false,
+          updateMode: 'polling', pollIntervalMs: 10_000, labelI18nKey: 'test.level', hasSurfaceControl: false,
+        },
+        probeSupport,
+      }],
+      groups: [],
+      subscribe: () => () => {},
+    };
+    const connection = {
+      on: vi.fn(),
+      off: vi.fn(),
+      connect: () => delay(22_000),
+      disconnect: vi.fn(),
+      getType: () => RadioConnectionType.HAMLIB,
+      isHealthy: () => true,
+      setPTT: vi.fn(),
+      getTunerCapabilities: async () => ({ supported: false }),
+      getCapabilityBindings: () => bindings,
+      getFrequency: async () => 7_074_000,
+      startBackgroundTasks: vi.fn(),
+    };
+    vi.spyOn(RadioConnectionFactory, 'create').mockReturnValue(connection as never);
+    vi.spyOn(access.configManager, 'getLastSelectedFrequency').mockReturnValue(null);
+    vi.spyOn(access.configManager, 'getLastVoiceFrequency').mockReturnValue(null);
+    const connected = vi.fn();
+    manager.on('connected', connected);
+    try {
+      const result = manager.applyConfig({
+        type: 'network', network: { host: '127.0.0.1', port: 4532 },
+      } as HamlibConfig).then(() => 'connected', error => error.message);
+      await vi.advanceTimersByTimeAsync(22_000);
+      expect(probeSupport).toHaveBeenCalledOnce();
+      expect(connected).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(probeMs);
+      expect(await result).toBe(succeeds ? 'connected' : 'waiting for connection timed out');
+      expect(connected).toHaveBeenCalledTimes(succeeds ? 1 : 0);
+      expect(connection.startBackgroundTasks).toHaveBeenCalledTimes(succeeds ? 1 : 0);
+      if (!succeeds) expect(connection.disconnect).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.useRealTimers();
+      if (manager.isConnected()) await manager.disconnect('test cleanup');
+    }
+  });
+
   it('completes conservative post-connect bootstrap before emitting connected', async () => {
     const order: string[] = [];
     const testManager = asTestManager(manager);

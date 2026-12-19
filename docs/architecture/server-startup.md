@@ -103,6 +103,11 @@ WebSocket 状态快照和其他模式仍可用；图像 HTTP 操作返回 503，
 5. `PhysicalRadioManager` 发出 `connected`
 6. `RadioBridge` 投影连接状态，并在需要时恢复运行态
 
+NET rigctl 的首次连接和手动重连默认等待 120 秒，涵盖建链、工作状态恢复和能力探测。
+服务端可通过 `TX5DR_CONNECT_TIMEOUT_MS` 指定正整数毫秒数。其他连接类型默认等待 30 秒。
+等待超时时，仍处于 connecting 的同一会话转回 disconnected，底层资源按会话队列释放。
+迟到的初始化结果不能激活后台任务或发出 connected 事件。
+
 ## 3. Bootstrap 与 Activation
 
 ### 3.1 Bootstrap
