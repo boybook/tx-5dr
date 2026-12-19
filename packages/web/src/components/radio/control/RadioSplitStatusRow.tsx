@@ -61,16 +61,20 @@ export function RadioSplitStatusRow() {
             <span className="text-muted/60" aria-hidden="true">·</span>
             <span
               className={`font-mono tabular-nums ${
-                crossBand ? 'font-medium text-warning' : 'text-foreground/85'
+                crossBand ? 'font-medium text-warning-soft-foreground dark:text-warning' : 'text-foreground/85'
               }`}
             >
-              <span className={`mr-1 font-sans font-semibold ${crossBand ? 'text-warning' : 'text-danger/80'}`}>
+              <span
+                className={`mr-1 font-sans font-semibold ${
+                  crossBand ? 'text-warning-soft-foreground dark:text-warning' : 'text-danger/80'
+                }`}
+              >
                 {t('splitStatus.txLabel')}
               </span>
               {formatFrequencyMHz(txHz)} MHz{txBand ? ` ${txBand}` : ''}
             </span>
             {crossBand && (
-              <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium leading-none text-warning">
+              <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium leading-none text-warning-soft-foreground dark:bg-warning/15 dark:text-warning">
                 {t('splitStatus.crossBand')}
               </span>
             )}

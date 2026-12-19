@@ -2712,7 +2712,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
             <Tooltip delay={0}>
               <Tooltip.Trigger<'span'>
                 render={(props) => <span {...props} />}
-                className="flex items-center px-1 text-warning"
+                className="flex items-center px-1 text-warning-soft-foreground dark:text-warning"
                 role="status"
                 aria-label={frequencyConfirmationWarning}
               >
