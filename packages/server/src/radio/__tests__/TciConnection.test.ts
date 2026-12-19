@@ -288,7 +288,32 @@ describe('TciConnection', () => {
     await connection.disconnect('test complete');
   });
 
+  it('shows power and SWR for a recognised dialect before the first TX frame', async () => {
+    server = new MockTciServer();
+    await server.start();
+    const endpoint = new URL(server.url());
+    const connection = new TciConnection();
+    const capabilityFrames: MeterCapabilities[] = [];
+    connection.on('meterCapabilitiesChanged', (data) => capabilityFrames.push(data));
+    await connection.connect({
+      type: 'tci',
+      tci: {
+        host: endpoint.hostname, port: Number(endpoint.port), dialect: 'auto', autoDiscoverPorts: true,
+        receiver: 0, trx: 0, vfo: 0, audioEnabled: true, audioSampleRate: 12000,
+      },
+    });
+    connection.startBackgroundTasks();
+    await waitFor(() => capabilityFrames.length > 0);
+
+    expect(connection.getMeterCapabilities()).toEqual({
+      strength: true, swr: true, alc: false, power: true, powerWatts: true,
+    });
+    await connection.disconnect('test complete');
+    expect(connection.getMeterCapabilities()).toMatchObject({ power: false, swr: false });
+  });
+
   it('discovers meter capabilities from real frames and clears stale or unkeyed readings', async () => {
+    // An unrecognised dialect declares no meters, so they appear only once seen.
     server = new MockTciServer({ echoUnknown: false });
     await server.start();
     const endpoint = new URL(server.url());
@@ -303,7 +328,7 @@ describe('TciConnection', () => {
       tci: {
         host: endpoint.hostname,
         port: Number(endpoint.port),
-        dialect: 'auto',
+        dialect: 'generic-observed',
         autoDiscoverPorts: true,
         receiver: 0,
         trx: 0,
