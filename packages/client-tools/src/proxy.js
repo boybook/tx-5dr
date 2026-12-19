@@ -71,13 +71,7 @@ function readPublicUrls(port) {
   }
 }
 
-const originalConsole = {
-  log: console.log.bind(console),
-  info: console.info.bind(console),
-  warn: console.warn.bind(console),
-  error: console.error.bind(console),
-  debug: console.debug.bind(console),
-};
+const MAX_LOG_BYTES = 5 * 1024 * 1024;
 
 function formatLogArgs(args) {
   return args.map((arg) => {
@@ -92,40 +86,58 @@ function formatLogArgs(args) {
 }
 
 function writeFileLog(level, args) {
-  if (!LOG_FILE) return;
+  if (!LOG_FILE) return false;
   try {
     fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
     const line = `[${new Date().toISOString()}] [${level.padEnd(5)}] ${formatLogArgs(args)}\n`;
+    const bytes = Buffer.byteLength(line);
+    if (bytes > MAX_LOG_BYTES) return false;
+    const size = fs.statSync(LOG_FILE, { throwIfNoEntry: false })?.size ?? 0;
+    if (size + bytes > MAX_LOG_BYTES) {
+      const previous = LOG_FILE.replace(/(?:\.log)?$/, '.old.log');
+      fs.renameSync(LOG_FILE, previous);
+    }
     fs.appendFileSync(LOG_FILE, line, 'utf-8');
+    return true;
   } catch {
-    // Avoid recursive logging if the log file cannot be written.
+    return false;
   }
 }
 
-function installFileLogger() {
-  console.log = (...args) => {
-    originalConsole.log(...args);
-    writeFileLog('INFO', args);
-  };
-  console.info = (...args) => {
-    originalConsole.info(...args);
-    writeFileLog('INFO', args);
-  };
-  console.warn = (...args) => {
-    originalConsole.warn(...args);
-    writeFileLog('WARN', args);
-  };
-  console.error = (...args) => {
-    originalConsole.error(...args);
-    writeFileLog('ERROR', args);
-  };
-  console.debug = (...args) => {
-    originalConsole.debug(...args);
-    writeFileLog('DEBUG', args);
+function createOutput(stream) {
+  let enabled = true;
+  stream.on('error', () => { enabled = false; });
+  return (method, args) => {
+    if (!enabled) return;
+    try {
+      method(...args);
+    } catch {
+      enabled = false;
+    }
   };
 }
 
-installFileLogger();
+const stdout = createOutput(process.stdout);
+const stderr = createOutput(process.stderr);
+const reportError = console.error.bind(console);
+
+function installFileLogger(method, level, output) {
+  const original = console[method].bind(console);
+  console[method] = (...args) => {
+    writeFileLog(level, args);
+    output(original, args);
+  };
+}
+
+installFileLogger('log', 'INFO', stdout);
+installFileLogger('info', 'INFO', stdout);
+installFileLogger('warn', 'WARN', stderr);
+installFileLogger('error', 'ERROR', stderr);
+installFileLogger('debug', 'DEBUG', stdout);
+
+function reportProcessError(...args) {
+  if (!writeFileLog('ERROR', args)) stderr(reportError, args);
+}
 
 const MIME = new Map(Object.entries({
   '.html': 'text/html; charset=utf-8',
@@ -699,11 +711,12 @@ function shutdown() {
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+process.once('disconnect', shutdown);
 
 process.on('uncaughtException', (err) => {
-  console.error('[client-tools] uncaught exception:', err);
+  reportProcessError('[client-tools] uncaught exception:', err);
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[client-tools] unhandled rejection:', reason);
+  reportProcessError('[client-tools] unhandled rejection:', reason);
 });

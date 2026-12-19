@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DesktopSettingsStore,
   DESKTOP_SETTINGS_FILE,
@@ -51,6 +51,29 @@ describe('DesktopSettingsStore', () => {
     expect(normalizeDesktopSettings({ pageZoom: 'big' }).pageZoom).toBeUndefined();
     expect(normalizeDesktopSettings({}).pageZoom).toBeUndefined();
   });
+});
+
+it('prevents a pending gateway restart from spawning after shutdown', async () => {
+  const dir = await makeTempDir();
+  for (const key of ['CONFIG', 'DATA', 'LOGS', 'CACHE']) {
+    vi.stubEnv(`TX5DR_${key}_DIR`, dir);
+  }
+  vi.stubEnv('TX5DR_APP_GATEWAY_PORT', '48076');
+  const supervisor = new DesktopSupervisor({
+    isPackaged: false,
+    externalDevServer: true,
+    resourcesRoot: dir,
+    projectRoot: path.resolve(__dirname, '../../../..'),
+  });
+  try {
+    const restart = supervisor.restartWebGateway();
+    await supervisor.shutdown();
+    await restart;
+    expect(await fs.readdir(dir)).not.toContain('client-tools-ready.json');
+  } finally {
+    await supervisor.stopAllChildren();
+    vi.unstubAllEnvs();
+  }
 });
 
 describe('ControlServer', () => {
