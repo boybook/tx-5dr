@@ -36,7 +36,7 @@ async function fetchText(url) {
 }
 
 function renderDataModule(csvText) {
-  return `/* eslint-disable */\n// Generated from BigCTY cty.csv by scripts/sync-cty-data.mjs.\n// Keep this module as a raw-data bridge for browser bundles and tests.\n\nconst ctyCsvText = ${JSON.stringify(csvText)};\n\nexport default ctyCsvText;\n`;
+  return `/* eslint-disable */\n// Generated from BigCTY cty.csv by scripts/sync-cty-data.mjs.\n// Keep this module as a raw-data bridge for browser bundles and tests.\n// Do not hand-edit: local additions BigCTY lacks (e.g. China's BR series) live in\n// cty-runtime.ts, which resolvers read instead of this raw text.\n\nconst ctyCsvText = ${JSON.stringify(csvText)};\n\nexport default ctyCsvText;\n`;
 }
 
 async function writeTextFile(path, text) {

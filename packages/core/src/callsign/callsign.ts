@@ -7,6 +7,7 @@ import { getGridBounds, sanitizeGridInput } from '@tx5dr/contracts';
 import { FT8MessageParser } from '../parser/ft8-message-parser.js';
 import ctyCsvText from './cty-data.js';
 import { CtyIndex, parseCTYCsv, type CtyLookupRecord } from './cty.js';
+import { runtimeCtyCsvText } from './cty-runtime.js';
 import { CTY_ENTITY_METADATA } from './cty-metadata.js';
 
 // 中文地名映射表
@@ -690,8 +691,8 @@ class ChinaCallsignParser {
       return null;
     }
 
-    // 解析呼号结构
-    const match = callsign.match(/^B([GHIDABCEFKL])([0-9])([A-Z]{2,3})$/);
+    // 解析呼号结构；电台类型只由 CHINA_STATION_TYPES 判定，避免两处列表不一致
+    const match = callsign.match(/^B([A-Z])([0-9])([A-Z]{2,3})$/);
     if (!match) {
       return null;
     }
@@ -950,7 +951,7 @@ class DXCCIndex {
   private index?: CtyIndex;
 
   private get ctyIndex(): CtyIndex {
-    return this.index ??= new CtyIndex(parseCTYCsv(ctyCsvText), 'bigcty-runtime');
+    return this.index ??= new CtyIndex(parseCTYCsv(runtimeCtyCsvText), 'bigcty-runtime');
   }
 
   private readonly entityLRU = new LRU<string, DXCCResolutionResult>(5000);

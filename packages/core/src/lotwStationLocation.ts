@@ -1,5 +1,5 @@
 import dxccData from './callsign/dxcc.json' with { type: 'json' };
-import ctyCsvText from './callsign/cty-data.js';
+import { runtimeCtyCsvText } from './callsign/cty-runtime.js';
 import { CtyIndex, parseCTYCsv } from './callsign/cty.js';
 import { gridToCoordinates } from './callsign/callsign.js';
 
@@ -214,7 +214,7 @@ const CHINA_GRID_BOUNDS: Array<{ code: string; latMin: number; latMax: number; l
 ];
 
 function getCtyIndex(): CtyIndex {
-  ctyIndex ??= new CtyIndex(parseCTYCsv(ctyCsvText), 'cty-runtime');
+  ctyIndex ??= new CtyIndex(parseCTYCsv(runtimeCtyCsvText), 'cty-runtime');
   return ctyIndex;
 }
 

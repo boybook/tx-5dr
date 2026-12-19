@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractPrefix, getCallsignInfo, parseFT8LocationInfo, resolveDXCCEntity } from '../src/callsign/callsign.js';
+import { withChinaSeriesSupplement } from '../src/callsign/cty-runtime.js';
 
 test('日本呼号基础国家解析', () => {
   const a = getCallsignInfo('JF1TPR');
@@ -432,6 +433,8 @@ test('中国 3 位后缀边界呼号应正确识别省份', () => {
     { callsign: 'BA4PZZ', expectedZh: '中国·山东', expectedEn: 'China·Shandong' },
     { callsign: 'BD7ZZA', expectedZh: '中国·海南', expectedEn: 'China·Hainan' },
     { callsign: 'BH0LZZ', expectedZh: '中国·西藏', expectedEn: 'China·Tibet' },
+    { callsign: 'BR5HZA', expectedZh: '中国·浙江', expectedEn: 'China·Zhejiang' },
+    { callsign: 'BR3AA', expectedZh: '中国·天津', expectedEn: 'China·Tianjin' },
   ];
 
   for (const { callsign, expectedZh, expectedEn } of cases) {
@@ -444,4 +447,26 @@ test('中国 3 位后缀边界呼号应正确识别省份', () => {
   const unassigned = getCallsignInfo('BG1YAA');
   assert.equal(unassigned?.country, 'China');
   assert.equal(unassigned?.countryZh, '中国');
+});
+
+test('BigCTY 未收录的中国 B 字头系列（如 BR）应识别为中国并解析省份', () => {
+  const info = getCallsignInfo('BR5HZA');
+  assert.equal(info?.country, 'China');
+  assert.equal(info?.countryZh, '中国·浙江');
+
+  // 0 区、9 区沿用 BA 系列的 CQ/ITU 分区覆盖
+  const area0 = resolveDXCCEntity('BR0AA', Date.UTC(2026, 11, 19));
+  assert.equal(area0.entity?.entityCode, 318);
+
+  // 台湾前缀不受影响
+  assert.equal(getCallsignInfo('BV2AA')?.countryZh, '中国台湾');
+});
+
+test('中国系列补充只追加 BigCTY 缺失的系列', () => {
+  const row = 'BY,China,318,AS,24,44,36.00,-102.00,-8.0,BA BA0(23)[42] BR BR0(23)[42];';
+  const patched = withChinaSeriesSupplement(`1A,Sov Mil Order of Malta,246,EU,15,28,41.90,-12.43,-1.0,1A;\r\n${row}\r\n`);
+  const chinaLine = patched.split('\r\n')[1];
+  assert.equal(chinaLine.match(/\bBR\b/g)?.length, 1, 'BR 已存在时不应重复追加');
+  assert.match(chinaLine, / BK BK0\(23\)\[42\] BK9\(23\)\[43\];$/);
+  assert.ok(patched.startsWith('1A,Sov Mil Order of Malta'));
 });
