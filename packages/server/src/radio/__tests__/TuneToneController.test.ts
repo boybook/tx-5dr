@@ -316,10 +316,12 @@ describe('Hamlib CW Morse tune', () => {
     if (rootDir) await rm(rootDir, { recursive: true, force: true });
   });
 
-  it('advertises the fallback only for capable Hamlib without a key port', async () => {
+  it('advertises the fallback for capable Hamlib and ICOM WLAN connections without a key port', async () => {
     const { controller, connection } = await setup();
     expect(controller.getStatus().method).toBe('cw-morse');
     connection.getType.mockReturnValueOnce(RadioConnectionType.ICOM_WLAN);
+    expect(controller.getStatus().method).toBe('cw-morse');
+    connection.getType.mockReturnValueOnce(RadioConnectionType.TCI);
     expect(controller.getStatus().method).toBe('cw-key');
     connection.supportsCWMessageKeyer.mockReturnValue(false);
     await expect(controller.start()).rejects.toThrow('CW serial key port is not configured');
@@ -328,6 +330,17 @@ describe('Hamlib CW Morse tune', () => {
     vi.mocked(config.getRadioConfig).mockReturnValue({ ...config.getRadioConfig(), cwKeyPort: '/dev/cw' });
     expect(controller.getStatus().method).toBe('cw-key');
     expect(connection.sendCWMessage).not.toHaveBeenCalled();
+  });
+
+  it('runs simulated CW Morse tune over ICOM WLAN without a key port', async () => {
+    const { controller, connection, physicalTxCoordinator } = await setup(20);
+    connection.getType.mockReturnValue(RadioConnectionType.ICOM_WLAN);
+    await controller.start();
+    expect(controller.getStatus()).toMatchObject({ method: 'cw-morse', active: true, toneHz: null });
+    expect(connection.sendCWMessage).toHaveBeenCalledWith('TT', 20);
+    await controller.stop();
+    expect(connection.stopCWMessage).toHaveBeenCalledTimes(1);
+    expect(physicalTxCoordinator.getSnapshot().phase).toBe('idle');
   });
 
   it('paces T batches at configured WPM on one self-keyed lease and times out at 15 seconds', async () => {

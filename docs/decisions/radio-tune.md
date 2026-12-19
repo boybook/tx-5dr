@@ -7,7 +7,8 @@ Status: accepted
 `TuneToneController` owns manual tune. When the connection provides its own tune
 function (`supportsRadioTune()`), the radio generates the carrier at its tune
 power. Otherwise CW holds the configured straight key (`cw-key`) or uses
-Hamlib Morse simulation (`cw-morse`) when no key port is configured. Other modes
+CAT Morse simulation (`cw-morse`) on capable Hamlib or ICOM WLAN connections
+when no key port is configured. Other modes
 key PTT and transmit a sine tone at the normal drive.
 `TuneToneStatus.method` reports the method in use, or the next one while idle.
 
@@ -23,8 +24,9 @@ Only TCI implements radio-owned tune (`TUNE`; tune power is the `tune_power` cap
 - CW tune borrows the active profile's serial key through `CWKeyerManager` under
   the existing tune lease. A configured key that fails to open never triggers
   a different transmission method. CW never falls back to audio.
-- With no key port, only Hamlib with CW text support and send/stop operations
-  offers simulation. The panel warns before starting that repeated `T` characters
+- With no key port, Hamlib and ICOM WLAN connections with CW text support and
+  send/stop operations offer simulation. The panel warns before starting that
+  repeated `T` characters
   have gaps. Pace short batches at the configured WPM, never overlap writes,
   and stop on the original connection. Do not resume on a replacement session.
 - Self-keyed leases drive TX meter visibility after key-down (for CAT messages,

@@ -384,7 +384,9 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
     const radio = this.getRadioManager?.();
     if (!radio?.isConnected()) return null;
     const connection = radio.getActiveConnection();
-    return connection?.getType() === RadioConnectionType.HAMLIB && connection.supportsCWMessageKeyer?.()
+    const type = connection?.getType();
+    return (type === RadioConnectionType.HAMLIB || type === RadioConnectionType.ICOM_WLAN)
+      && connection?.supportsCWMessageKeyer?.()
       && connection.sendCWMessage && connection.stopCWMessage ? connection : null;
   }
 

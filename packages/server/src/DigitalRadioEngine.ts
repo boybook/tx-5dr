@@ -738,6 +738,12 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       emitStatus: (status) => this.emit('tuneToneStatusChanged', status),
     });
     this.on('modeChanged', () => this.tuneToneController.refreshStatus());
+    const refreshKeyerAndTuneStatus = () => {
+      this.cwKeyerManager?.refreshRuntimeState();
+      this.tuneToneController.refreshStatus();
+    };
+    this.on('profileChanged', refreshKeyerAndTuneStatus);
+    this.on('profileListUpdated', refreshKeyerAndTuneStatus);
     this.on('radioStatusChanged', () => {
       this.squelchStatusMonitor.reevaluate();
       this.physicalPttMonitor.reevaluate();
