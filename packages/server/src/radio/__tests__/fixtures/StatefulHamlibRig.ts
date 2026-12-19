@@ -1,5 +1,5 @@
 // External Hamlib boundary only. Never derive the selected TX dial from the
-// application's requested frequency, operating-state result or readiness.
+// application's requested frequency or operating-state result.
 type Vfo = 'VFOA' | 'VFOB';
 type Dial = { frequency: number; mode: string };
 

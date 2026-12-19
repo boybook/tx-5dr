@@ -39,19 +39,20 @@ function readTxFrequencyFromCapability(state: CapabilityState | undefined): numb
 /**
  * Coordinates hardware Split state across engine mode switches within a single
  * radio connection session:
- * - Snapshots Voice/CW/RTTY Split state in memory before leaving those modes
- *   and restores it when returning during the same radio session.
+ * - Snapshots Voice/CW/RTTY Split state in memory (bound to connectionGeneration)
+ *   before leaving those modes and restores it when returning during the same session.
  * - Automatically returns the radio to simplex when entering digital mode,
  *   tuning in digital mode, or observing Split enabled while in digital mode
  *   (guarded against write loops on read-only/failing rigs and mid-PTT writes).
- * - Resets all in-memory snapshots on radio disconnect or profile changes so
- *   stale Split state never leaks across sessions.
+ * - Resets all in-memory snapshots on radio disconnect, profile changes, or
+ *   connection generation changes so stale Split state never leaks across sessions.
  */
 export class ModeSplitCoordinator {
   private savedSplitByMode: Partial<Record<UserSplitMode, SavedModeSplitState>> = {};
+  private savedGeneration: number | null = null;
   private transitionDepth = 0;
   private lastObservedSplitEnabled: boolean | null = null;
-  private autoDisableInFlight = false;
+  private inFlightAutoDisable: Promise<boolean> | null = null;
   private autoDisableAttemptedWhileActive = false;
   private pendingDigitalSimplexAfterTx = false;
 
@@ -60,6 +61,7 @@ export class ModeSplitCoordinator {
   reset(reason: string): void {
     const hadSaved = Object.keys(this.savedSplitByMode).length > 0;
     this.savedSplitByMode = {};
+    this.savedGeneration = null;
     this.lastObservedSplitEnabled = null;
     this.autoDisableAttemptedWhileActive = false;
     this.pendingDigitalSimplexAfterTx = false;
@@ -69,6 +71,7 @@ export class ModeSplitCoordinator {
   }
 
   getSavedModeSplit(mode: UserSplitMode): SavedModeSplitState | undefined {
+    this.syncGeneration();
     const saved = this.savedSplitByMode[mode];
     return saved ? { ...saved } : undefined;
   }
@@ -79,14 +82,17 @@ export class ModeSplitCoordinator {
    * before entering digital mode (so mode writes on rigs like FT-891 succeed).
    */
   async beforeModeSwitch(fromMode: EngineMode, toMode: EngineMode): Promise<void> {
+    this.syncGeneration();
     this.transitionDepth += 1;
     if (!this.deps.isRadioConnected()) {
       return;
     }
 
+    const generation = this.deps.getConnectionGeneration();
     if (isUserSplitMode(fromMode) && fromMode !== toMode) {
       const snapshot = await this.captureCurrentSplitSnapshot();
-      if (snapshot) {
+      if (snapshot && this.deps.getConnectionGeneration() === generation) {
+        this.savedGeneration = generation;
         this.savedSplitByMode[fromMode] = snapshot;
         if (snapshot.enabled) {
           logger.info('Saved Split state before leaving mode', {
@@ -105,30 +111,45 @@ export class ModeSplitCoordinator {
   }
 
   /**
-   * Call in a finally block after a mode switch completes (or fails).
-   * Restores saved Split for Voice/CW/RTTY after frequency & radio mode are applied.
+   * Apply post-switch Split restoration for the target mode while transition
+   * protection is still active. Pair with `endModeSwitch()` in a finally block.
+   */
+  async completeModeSwitch(toMode: EngineMode): Promise<void> {
+    this.syncGeneration();
+    if (!this.deps.isRadioConnected()) {
+      return;
+    }
+
+    if (toMode === 'digital') {
+      this.autoDisableAttemptedWhileActive = false;
+      this.pendingDigitalSimplexAfterTx = false;
+      const cached = this.deps.getCachedSplitState();
+      if (cached?.supported === true && cached.availability !== 'unavailable' && cached.value === true) {
+        await this.ensureDigitalSimplex('mode-switch-to-digital-verify');
+      }
+      return;
+    }
+
+    if (isUserSplitMode(toMode)) {
+      await this.restoreModeSplit(toMode);
+    }
+  }
+
+  /** Release the mode-switch transition guard started by `beforeModeSwitch()`. */
+  endModeSwitch(): void {
+    this.transitionDepth = Math.max(0, this.transitionDepth - 1);
+  }
+
+  /**
+   * Convenience wrapper for callers that complete and release a mode switch in one step.
    */
   async afterModeSwitch(toMode: EngineMode, succeeded: boolean): Promise<void> {
     try {
-      if (!succeeded || !this.deps.isRadioConnected()) {
-        return;
-      }
-
-      if (toMode === 'digital') {
-        this.autoDisableAttemptedWhileActive = false;
-        this.pendingDigitalSimplexAfterTx = false;
-        const cached = this.deps.getCachedSplitState();
-        if (cached?.supported === true && cached.availability !== 'unavailable' && cached.value === true) {
-          await this.ensureDigitalSimplex('mode-switch-to-digital-verify');
-        }
-        return;
-      }
-
-      if (isUserSplitMode(toMode)) {
-        await this.restoreModeSplit(toMode);
+      if (succeeded) {
+        await this.completeModeSwitch(toMode);
       }
     } finally {
-      this.transitionDepth = Math.max(0, this.transitionDepth - 1);
+      this.endModeSwitch();
     }
   }
 
@@ -136,6 +157,7 @@ export class ModeSplitCoordinator {
    * Restore a previously saved Split state for a user-split mode (also used during rollback).
    */
   async restoreModeSplit(mode: UserSplitMode): Promise<void> {
+    this.syncGeneration();
     if (!this.deps.isRadioConnected()) {
       return;
     }
@@ -175,7 +197,7 @@ export class ModeSplitCoordinator {
     }
 
     const live = await this.captureCurrentSplitSnapshot();
-    if (live?.enabled) {
+    if (live?.enabled && this.deps.getConnectionGeneration() === generation) {
       await this.deps.setSplitEnabled(false);
     }
   }
@@ -184,6 +206,10 @@ export class ModeSplitCoordinator {
    * Ensure the radio is in simplex before digital tuning or after deferred TX.
    */
   async ensureDigitalSimplex(reason: string): Promise<boolean> {
+    this.syncGeneration();
+    if (this.inFlightAutoDisable) {
+      return this.inFlightAutoDisable;
+    }
     if (!this.deps.isRadioConnected()) {
       return false;
     }
@@ -211,26 +237,7 @@ export class ModeSplitCoordinator {
       return false;
     }
 
-    this.autoDisableInFlight = true;
-    try {
-      const disabled = await this.deps.setSplitEnabled(false);
-      if (disabled) {
-        this.lastObservedSplitEnabled = false;
-        this.autoDisableAttemptedWhileActive = false;
-        this.pendingDigitalSimplexAfterTx = false;
-        logger.info('Automatically disabled radio Split in digital mode', {
-          reason,
-          previousTxFrequency: snapshot.txFrequency,
-        });
-      } else {
-        this.lastObservedSplitEnabled = true;
-        this.autoDisableAttemptedWhileActive = true;
-        this.pendingDigitalSimplexAfterTx = false;
-      }
-      return disabled;
-    } finally {
-      this.autoDisableInFlight = false;
-    }
+    return this.runDisableSplit(reason, generation, snapshot.txFrequency);
   }
 
   /**
@@ -239,6 +246,7 @@ export class ModeSplitCoordinator {
    * observation) while guarding against command loops on read-only/failing rigs.
    */
   handleCapabilityState(state: CapabilityState): void {
+    this.syncGeneration();
     if (state.id !== 'split_enabled') {
       return;
     }
@@ -258,7 +266,7 @@ export class ModeSplitCoordinator {
     const wasAlreadyActive = this.lastObservedSplitEnabled === true;
     this.lastObservedSplitEnabled = true;
 
-    if (this.deps.getEngineMode() !== 'digital' || this.transitionDepth > 0 || this.autoDisableInFlight) {
+    if (this.deps.getEngineMode() !== 'digital' || this.transitionDepth > 0 || this.inFlightAutoDisable) {
       return;
     }
     if (this.deps.isTransmitting()) {
@@ -271,35 +279,11 @@ export class ModeSplitCoordinator {
 
     const generation = this.deps.getConnectionGeneration();
     const previousTxFrequency = readTxFrequencyFromCapability(state);
-    this.autoDisableInFlight = true;
     this.autoDisableAttemptedWhileActive = true;
 
-    void (async () => {
-      try {
-        if (
-          this.deps.getEngineMode() !== 'digital'
-          || this.transitionDepth > 0
-          || !this.deps.isRadioConnected()
-          || this.deps.isTransmitting()
-          || this.deps.getConnectionGeneration() !== generation
-        ) {
-          this.autoDisableAttemptedWhileActive = false;
-          return;
-        }
-        const disabled = await this.deps.setSplitEnabled(false);
-        if (disabled) {
-          this.lastObservedSplitEnabled = false;
-          this.autoDisableAttemptedWhileActive = false;
-          this.pendingDigitalSimplexAfterTx = false;
-          logger.info('Automatically disabled radio Split in digital mode', {
-            reason: 'capability-observed-split',
-            previousTxFrequency,
-          });
-        }
-      } finally {
-        this.autoDisableInFlight = false;
-      }
-    })();
+    void this.runDisableSplit('capability-observed-split', generation, previousTxFrequency, {
+      requireDigitalMode: true,
+    });
   }
 
   handleCapabilityList(data: { capabilities?: CapabilityState[] } | null | undefined): void {
@@ -310,6 +294,7 @@ export class ModeSplitCoordinator {
   }
 
   handlePttStateChanged(isTransmitting: boolean): void {
+    this.syncGeneration();
     if (
       !isTransmitting
       && this.pendingDigitalSimplexAfterTx
@@ -318,6 +303,55 @@ export class ModeSplitCoordinator {
     ) {
       this.pendingDigitalSimplexAfterTx = false;
       void this.ensureDigitalSimplex('post-tx-deferred');
+    }
+  }
+
+  private runDisableSplit(
+    reason: string,
+    generation: number,
+    previousTxFrequency: number | undefined,
+    options?: { requireDigitalMode?: boolean },
+  ): Promise<boolean> {
+    const task = (async (): Promise<boolean> => {
+      if (
+        (options?.requireDigitalMode && (this.deps.getEngineMode() !== 'digital' || this.transitionDepth > 0))
+        || !this.deps.isRadioConnected()
+        || this.deps.isTransmitting()
+        || this.deps.getConnectionGeneration() !== generation
+      ) {
+        this.autoDisableAttemptedWhileActive = false;
+        return false;
+      }
+
+      const disabled = await this.deps.setSplitEnabled(false);
+      if (disabled) {
+        this.lastObservedSplitEnabled = false;
+        this.autoDisableAttemptedWhileActive = false;
+        this.pendingDigitalSimplexAfterTx = false;
+        logger.info('Automatically disabled radio Split in digital mode', {
+          reason,
+          previousTxFrequency,
+        });
+      } else {
+        this.lastObservedSplitEnabled = true;
+        this.autoDisableAttemptedWhileActive = true;
+        this.pendingDigitalSimplexAfterTx = false;
+      }
+      return disabled;
+    })().finally(() => {
+      if (this.inFlightAutoDisable === task) {
+        this.inFlightAutoDisable = null;
+      }
+    });
+
+    this.inFlightAutoDisable = task;
+    return task;
+  }
+
+  private syncGeneration(): void {
+    const currentGeneration = this.deps.getConnectionGeneration();
+    if (this.savedGeneration !== null && this.savedGeneration !== currentGeneration) {
+      this.reset('connection-generation-changed');
     }
   }
 

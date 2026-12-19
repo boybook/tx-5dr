@@ -2590,7 +2590,6 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     }
 
     let targetModeStaged = false;
-    let switchSucceeded = false;
     try {
       await this.modeSplitCoordinator?.beforeModeSwitch(previousEngineMode, targetEngineMode);
       this.assertModeSwitchProfile(configManager, expectedProfileId);
@@ -2635,6 +2634,8 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
         await configManager.setLastDigitalModeName(targetMode.name);
       }
 
+      await this.modeSplitCoordinator?.completeModeSwitch(targetEngineMode);
+
       this.emitModeAndStatusSnapshot();
       if (shouldResumeAfterSwitch) {
         this.emitStatusSnapshot();
@@ -2646,7 +2647,6 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       this.resetVoicePttState();
       this.squelchStatusMonitor.reevaluate();
       this.physicalPttMonitor.reevaluate();
-      switchSucceeded = true;
       logger.info(`Engine mode switched to ${targetEngineMode}/${targetMode.name}`);
     } catch (error) {
       const profileChanged = expectedProfileId !== undefined
@@ -2666,7 +2666,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       }
       throw error;
     } finally {
-      await this.modeSplitCoordinator?.afterModeSwitch(targetEngineMode, switchSucceeded);
+      this.modeSplitCoordinator?.endModeSwitch();
     }
   }
 

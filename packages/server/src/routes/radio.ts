@@ -855,6 +855,10 @@ export async function radioRoutes(fastify: FastifyInstance) {
 
     if (engineMode === 'digital') {
       await engine.ensureDigitalSimplexForTuning?.();
+      if (engine.isModeSwitchPending() || effectiveMode !== engine.getCurrentMode().name
+        || profileId !== configManager.getActiveProfileId() || generation !== radioManager.getConnectionGeneration()) {
+        return reply.code(409).send({ success: false, message: 'Operating context changed during tuning' });
+      }
     }
 
     // 在同一个关键区间内切换频率/模式，避免被后台轮询插入。

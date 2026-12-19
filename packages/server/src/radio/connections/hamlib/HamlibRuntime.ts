@@ -792,7 +792,7 @@ export class HamlibRuntime
 
       // Disable Hamlib's 1s internal C cache unless explicitly configured:
       // Hamlib 5's split cache can return a default simplex reading within the
-      // cache window after an error, and TX-path / dial readbacks must query
+      // cache window after an error, and Split / dial readbacks must query
       // the device live rather than returning cached state.
       if (
         typeof rig.setConf === 'function'

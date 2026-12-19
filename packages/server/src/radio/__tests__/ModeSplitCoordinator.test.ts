@@ -261,4 +261,58 @@ describe('ModeSplitCoordinator', () => {
       expect(h.setSplitEnabled).not.toHaveBeenCalled();
     }
   });
+
+  it('invalidates saved snapshots automatically when connectionGeneration advances without an explicit reset', async () => {
+    const h = createHarness({
+      engineMode: 'voice',
+      generation: 1,
+      liveSplit: { supported: true, enabled: true, txFrequency: 14_210_000 },
+    });
+
+    await h.coordinator.beforeModeSwitch('voice', 'digital');
+    h.state.engineMode = 'digital';
+    await h.coordinator.afterModeSwitch('digital', true);
+    expect(h.coordinator.getSavedModeSplit('voice')).toEqual({
+      enabled: true,
+      txFrequency: 14_210_000,
+    });
+
+    // Connection generation advances (e.g. reconnect / profile switch) without calling reset()
+    h.state.generation = 2;
+    h.setSplitEnabled.mockClear();
+    h.setSplitFrequency.mockClear();
+
+    expect(h.coordinator.getSavedModeSplit('voice')).toBeUndefined();
+    await h.coordinator.beforeModeSwitch('digital', 'voice');
+    h.state.engineMode = 'voice';
+    await h.coordinator.afterModeSwitch('voice', true);
+    expect(h.setSplitEnabled).not.toHaveBeenCalled();
+    expect(h.setSplitFrequency).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates concurrent ensureDigitalSimplex calls against an in-flight auto-disable', async () => {
+    let resolveWrite!: (ok: boolean) => void;
+    const h = createHarness({
+      engineMode: 'digital',
+      liveSplit: { supported: true, enabled: true, txFrequency: 21_074_000 },
+    });
+    h.setSplitEnabled.mockImplementationOnce(() => new Promise<boolean>((resolve) => {
+      resolveWrite = resolve;
+    }));
+
+    h.coordinator.handleCapabilityState({
+      id: 'split_enabled',
+      supported: true,
+      availability: 'available',
+      value: true,
+      updatedAt: Date.now(),
+      meta: { txFrequency: 21_074_000 },
+    });
+    const tuningEnsure = h.coordinator.ensureDigitalSimplex('digital-frequency-tune');
+    expect(h.setSplitEnabled).toHaveBeenCalledTimes(1);
+
+    resolveWrite(true);
+    await expect(tuningEnsure).resolves.toBe(true);
+    expect(h.setSplitEnabled).toHaveBeenCalledTimes(1);
+  });
 });
