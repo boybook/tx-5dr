@@ -42,6 +42,15 @@ import {
   saveVoiceKeyerSlotShortcutPreset,
 } from '../../utils/voiceKeyerShortcutPreferences';
 import { VOICE_KEYER_RECORDING_AUDIO_CONSTRAINTS } from '../../audio/audioRuntime';
+import {
+  holdCaptureAudioSession,
+  holdPlaybackAudioSession,
+  releaseCaptureAudioSession,
+  releasePlaybackAudioSession,
+} from '../../utils/webAudioSession';
+
+const VOICE_KEYER_RECORDING_SESSION = 'voice-keyer-recording';
+const VOICE_KEYER_PREVIEW_SESSION = 'voice-keyer-preview';
 
 const logger = createLogger('VoiceKeyerCard');
 const TARGET_SAMPLE_RATE = 16000;
@@ -376,6 +385,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
     }
+    releasePlaybackAudioSession(VOICE_KEYER_PREVIEW_SESSION);
     setPreviewLoadingSlotId(null);
     setPreviewPlayingSlotId(null);
   }, []);
@@ -396,6 +406,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
       // ignore
     }
     session.stream.getTracks().forEach(track => track.stop());
+    releaseCaptureAudioSession(VOICE_KEYER_RECORDING_SESSION);
     await session.audioContext.close().catch(() => undefined);
 
     if (!upload || !callsign) return;
@@ -425,6 +436,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
   const startRecording = useCallback(async (slotId: string) => {
     if (!canOperate || recordingSlotId) return;
     stopPreview();
+    holdCaptureAudioSession(VOICE_KEYER_RECORDING_SESSION);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: VOICE_KEYER_RECORDING_AUDIO_CONSTRAINTS,
@@ -458,6 +470,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
       lastMeterUpdateRef.current = performance.now();
       setRecordingSlotId(slotId);
     } catch (error) {
+      releaseCaptureAudioSession(VOICE_KEYER_RECORDING_SESSION);
       logger.error('Failed to start voice keyer recording', error);
       addToast({
         title: t('keyer.micFailed'),
@@ -490,6 +503,7 @@ export const VoiceKeyerCard: React.FC<VoiceKeyerCardProps> = ({
           stopPreview();
         }
       };
+      holdPlaybackAudioSession(VOICE_KEYER_PREVIEW_SESSION);
       await audio.play();
       if (previewAudioRef.current === audio) {
         setPreviewPlayingSlotId(slot.id);

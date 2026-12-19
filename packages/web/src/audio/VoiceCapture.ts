@@ -44,6 +44,7 @@ import {
   leaveAndroidVoiceAudio,
   probeAndroidAudioEnvironment,
 } from '../utils/androidAudioBridge';
+import { holdCaptureAudioSession, releaseCaptureAudioSession } from '../utils/webAudioSession';
 
 const logger = createLogger('VoiceCapture');
 const COMPAT_CAPTURE_CONNECT_TIMEOUT_MS = 5000;
@@ -159,6 +160,7 @@ export class VoiceCapture {
 
   async prepareCaptureFromGesture(): Promise<void> {
     enterAndroidVoiceAudio('voice-capture');
+    holdCaptureAudioSession('voice-capture');
     const probe = probeAndroidAudioEnvironment();
     if (probe) {
       logger.debug('Android WebView voice capture environment', probe);
@@ -167,6 +169,7 @@ export class VoiceCapture {
       await this.ensureCompatCaptureRuntime();
     } catch (error) {
       leaveAndroidVoiceAudio('voice-capture');
+      releaseCaptureAudioSession('voice-capture');
       throw error;
     }
   }
@@ -825,6 +828,7 @@ export class VoiceCapture {
 
     if (!preserveInteractiveRuntime) {
       leaveAndroidVoiceAudio('voice-capture');
+      releaseCaptureAudioSession('voice-capture');
     }
 
     this.startPromise = null;

@@ -58,6 +58,7 @@ import {
   type MonitorPlaybackBufferProfile,
 } from '../../../audio/monitorPlaybackBufferPreference';
 import { enumerateVoiceInputDevices, getVoiceInputDeviceId, saveVoiceInputDeviceId, type VoiceInputDevice } from '../../../audio/audioRuntime';
+import { holdCaptureAudioSession, releaseCaptureAudioSession } from '../../../utils/webAudioSession';
 import {
   SOFTWARE_SQUELCH_PREFERENCES,
   loadSoftwareSquelchPreference,
@@ -169,6 +170,7 @@ interface FrequencyOption {
   mode: string;
   radioMode?: string; // 电台调制模式，如 USB, LSB
 }
+const MICROPHONE_PERMISSION_PROBE_SESSION = 'microphone-permission-probe';
 const MAIN_SELECT_TRIGGER_CLASS = 'h-10 min-h-10 min-w-0 rounded-lg border-0 bg-transparent font-bold text-lg shadow-none transition-all duration-200 hover:bg-default/40';
 const MAIN_SELECT_POPOVER_CLASS = 'w-auto min-w-(--trigger-width)';
 // Compact rows for the frequency/mode lists: the HeroUI defaults (36px rows,
@@ -724,6 +726,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
       let devices = await enumerateVoiceInputDevices();
       // Device labels are hidden until microphone permission has been granted.
       if (devices.length === 0 || devices.every((device) => !device.label)) {
+        holdCaptureAudioSession(MICROPHONE_PERMISSION_PROBE_SESSION);
         try {
           const permissionProbe = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
           permissionProbe.getTracks().forEach((track) => track.stop());
@@ -732,6 +735,9 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
           setVoiceInputDeviceError(error instanceof DOMException && error.name === 'NotAllowedError'
             ? t('voiceTx.microphonePermissionDenied')
             : t('voiceTx.microphoneUnavailable'));
+        } finally {
+          // The probe's capture must not leave monitor playback on the earpiece.
+          releaseCaptureAudioSession(MICROPHONE_PERMISSION_PROBE_SESSION);
         }
       }
       setVoiceInputDevices(devices);
