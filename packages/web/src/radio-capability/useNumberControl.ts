@@ -69,7 +69,7 @@ export function useNumberControl({ descriptor, state, enabled, scope, discrete, 
   const endSlide = useCallback(() => { flush(); setDragValue(null); }, [flush]);
   const displayValue = dragValue ?? actual;
   return {
-    actual, displayValue, edit, commit, cancel, slide, endSlide,
+    actual, displayValue, isSliding: dragValue !== null, edit, commit, cancel, slide, endSlide,
     input: text ?? (displayValue === null ? '' : formatControlInput(displayValue, descriptor)),
   };
 }

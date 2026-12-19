@@ -64,6 +64,29 @@ describe('shared HeroUI capability controls', () => {
     expect(environment.write).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('1%'));
   });
+  it('shows the quick slider value tooltip while pressing on touch and hides it on release', async () => {
+    const environment = env();
+    render(<Host environment={environment}><CapabilityControl descriptor={base} state={actual(base.id, 0.25)} showSliderInput={false} /></Host>);
+    const region = screen.getByRole('slider').closest('.cap-slider-region')!;
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    // Touch press shows the value immediately and ignores synthetic post-touch mouseEnter after release.
+    fireEvent.touchStart(region);
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('25%'));
+
+    fireEvent(window, new Event('touchend'));
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    fireEvent.mouseEnter(region);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    // Pointer press keeps the tooltip open while dragging outside the slider until pointerup.
+    fireEvent.pointerDown(region);
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('25%'));
+    fireEvent.mouseLeave(region);
+    expect(screen.getByRole('tooltip').textContent).toBe('25%');
+    fireEvent(window, new Event('pointerup'));
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  });
   it.each(['unbounded', 'group-draft'])('keeps the input for %s controls in the quick presentation', kind => {
     const environment = env();
     const descriptor = kind === 'unbounded' ? { ...base, range: undefined } : base;
