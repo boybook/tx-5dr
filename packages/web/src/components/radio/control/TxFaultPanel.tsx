@@ -207,8 +207,8 @@ function SignalChip({ signal, deviceName, resolved = false }: { signal: TxFaultS
 
 function Tip({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-separator bg-surface p-2">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">{icon}</span>
+    <div className="flex items-start gap-2 rounded-2xl border border-separator bg-surface p-2">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">{icon}</span>
       <div className="min-w-0">
         <div className="font-medium text-foreground">{title}</div>
         <div className="text-[11px] leading-snug text-muted">{detail}</div>
