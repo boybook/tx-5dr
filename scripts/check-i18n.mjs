@@ -205,6 +205,9 @@ function checkEntryImports() {
 const BACKEND_CONSOLE_ALLOWED = new Set([
   'utils/logger.ts',
   'utils/console-logger.ts',
+  // Spawns a child that writes through the patched global console on purpose,
+  // to reproduce the EPIPE loop once the parent reading its pipes is gone.
+  'utils/__tests__/console-logger-stdio.test.ts',
 ]);
 
 // 仅检查 .js（AudioWorklet 无法使用模块系统，只能用 console，已改为英文）
