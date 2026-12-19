@@ -59,6 +59,7 @@
   "frequency": {
     "custom": "自定义",
     "customOption": "自定义频率...",
+    "editPresetsOption": "编辑预设频率...",
     "customTitle": "自定义频率",
     "inputRequired": "请输入频率",
     "invalidNumber": "请输入有效的数字",

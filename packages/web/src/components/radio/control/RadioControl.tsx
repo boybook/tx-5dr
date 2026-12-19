@@ -75,6 +75,7 @@ const FREQUENCY_SELECT_MAX_WIDTH_PX = 280;
 const MODE_SELECT_MIN_WIDTH_PX = 92;
 const MODE_SELECT_MAX_WIDTH_PX = 160;
 const CUSTOM_FREQUENCY_ACTION_KEY = '__custom__';
+const EDIT_FREQUENCY_PRESETS_ACTION_KEY = '__edit_frequency_presets__';
 const CURRENT_CUSTOM_FREQUENCY_KEY = '__custom_frequency__';
 const CUSTOM_BAND = 'custom';
 const VOICE_TX_BUFFER_PROFILES: VoiceTxBufferProfile[] = [
@@ -608,6 +609,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   const isOperator = useHasMinRole(UserRole.OPERATOR);
   const canUseAuthenticatedRest = !authState.authEnabled || Boolean(authState.jwt);
   const canSetFrequency = useCan('execute', 'RadioFrequency');
+  const canManageFrequencyPresets = useCan('update', 'SettingsFrequencyPresets');
   const canSwitchMode = useCan('execute', 'ModeSwitch');
   const canStartStopEngine = useCan('execute', 'Engine');
   const canControlRadio = useCan('execute', 'RadioControl');
@@ -1167,21 +1169,23 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
 
   // 加载预设频率列表
   React.useEffect(() => {
+    let cancelled = false;
     const loadFrequencies = async () => {
       if (!connection.state.isConnected) {
-        setAvailableFrequencies([]);
+        if (!cancelled) setAvailableFrequencies([]);
         return;
       }
       if (!canUseAuthenticatedRest) {
-        setAvailableFrequencies([]);
+        if (!cancelled) setAvailableFrequencies([]);
         return;
       }
 
-      setIsLoadingFrequencies(true);
+      if (!cancelled) setIsLoadingFrequencies(true);
 
       try {
         const response = await api.getPresetFrequencies();
 
+        if (cancelled) return;
         if (response.success && Array.isArray(response.presets)) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const frequencyOptions: FrequencyOption[] = response.presets.map((preset: any) => ({
@@ -1198,13 +1202,23 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
           logger.error('Failed to load frequencies: invalid response format', response);
         }
       } catch (error) {
-        logger.error('Failed to load preset frequencies:', error);
+        if (!cancelled) {
+          logger.error('Failed to load preset frequencies:', error);
+        }
       } finally {
-        setIsLoadingFrequencies(false);
+        if (!cancelled) setIsLoadingFrequencies(false);
       }
     };
 
-    loadFrequencies();
+    void loadFrequencies();
+    const handleFrequencyPresetsUpdated = () => {
+      void loadFrequencies();
+    };
+    window.addEventListener('frequencyPresetsUpdated', handleFrequencyPresetsUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('frequencyPresetsUpdated', handleFrequencyPresetsUpdated);
+    };
   }, [canUseAuthenticatedRest, connection.state.isConnected, formatBandLabel]);
 
   // 简化的监听开关控制
@@ -1742,6 +1756,18 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
 
     const selectedFrequencyKey = Array.from(keys)[0] as string;
     if (!selectedFrequencyKey) return;
+
+    if (selectedFrequencyKey === EDIT_FREQUENCY_PRESETS_ACTION_KEY) {
+      if (canManageFrequencyPresets) {
+        window.dispatchEvent(new CustomEvent('openSettingsModal', {
+          detail: {
+            tab: 'frequency_presets',
+            ...(frequencyMode ? { frequencyPresetMode: frequencyMode } : {}),
+          },
+        }));
+      }
+      return;
+    }
 
     // 检查是否选择了自定义频率选项
     if (selectedFrequencyKey === CUSTOM_FREQUENCY_ACTION_KEY) {
@@ -2698,6 +2724,11 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   <ListBox.Item id={CUSTOM_FREQUENCY_ACTION_KEY} textValue={t('frequency.customOption')} className="text-accent">
                     {t('frequency.customOption')}
                   </ListBox.Item>
+                  {canManageFrequencyPresets && (
+                    <ListBox.Item id={EDIT_FREQUENCY_PRESETS_ACTION_KEY} textValue={t('frequency.editPresetsOption')} className="text-accent">
+                      {t('frequency.editPresetsOption')}
+                    </ListBox.Item>
+                  )}
                 </ListBox>
               </Select.Popover>
             </Select>

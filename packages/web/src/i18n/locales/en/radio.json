@@ -59,6 +59,7 @@
   "frequency": {
     "custom": "Custom",
     "customOption": "Custom frequency...",
+    "editPresetsOption": "Edit frequency presets...",
     "customTitle": "Custom Frequency",
     "inputRequired": "Please enter a frequency",
     "invalidNumber": "Please enter a valid number",
