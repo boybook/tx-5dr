@@ -11,6 +11,14 @@ loopback HTTP+SSE Control RPC secured with a per-launch random Bearer token and 
 parent-PID watchdog. The supervisor owns the browser gateway (`client-tools`) and its
 startup readiness checks.
 
+Once shutdown starts, pending backend and gateway launches must stop before
+spawning a child. The embedded web gateway also watches a Node IPC channel to
+the supervisor and closes its listeners on disconnect, even during a quiet
+period with no log output. Standalone launches need no IPC channel. A failed
+stdout or stderr pipe disables only that output. Process errors go directly to
+the file logger, with stderr as a fallback. The gateway rotates `client-tools.log`
+at 5 MiB and keeps one previous file, `client-tools.old.log`.
+
 The desktop supervisor treats its file log as the primary diagnostic sink in packaged builds. It writes normal packaged logs to `app.log` and uses stderr as a fallback when the file sink cannot be written. Packaged launches connected to an interactive terminal, or launches with `TX5DR_SUPERVISOR_STDERR=1`, retain normal stderr output for live debugging. Development launches continue to write to both sinks. A stderr failure disables that sink without affecting file logging or the stdout readiness handshake. Linux Server, Docker and Android use their own server or runtime logging paths and do not load the desktop supervisor.
 
 In development (`yarn dev:app`), `scripts/dev-runtime.js`

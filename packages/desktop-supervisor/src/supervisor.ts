@@ -359,7 +359,7 @@ export class DesktopSupervisor {
   }
 
   async ensureEmbeddedStarted(): Promise<EmbeddedRuntimeInfo> {
-    if (this.embeddedStatus === 'ready') {
+    if (this.shuttingDown || this.embeddedStatus === 'ready') {
       return this.getEmbeddedInfo();
     }
     if (!this.embeddedStartPromise) {
@@ -410,6 +410,7 @@ export class DesktopSupervisor {
     }
 
     // 3. Start or attach to backend server
+    if (this.shuttingDown) return;
     try {
       if (this.options.externalDevServer) {
         await this.attachExternalDevServer();
@@ -417,6 +418,7 @@ export class DesktopSupervisor {
         await this.startEmbeddedServer();
       }
     } catch (error) {
+      if (this.shuttingDown) return;
       const message = error instanceof Error ? error.message : String(error);
       logger.error('Embedded server failed to start', { message });
       this.setStartupError(
@@ -427,10 +429,12 @@ export class DesktopSupervisor {
     }
 
     // 4. Start embedded web proxy gateway
+    if (this.shuttingDown) return;
     try {
       await this.ensureDesktopHttpsCert();
       await this.startWebGateway();
     } catch (error) {
+      if (this.shuttingDown) return;
       const message = error instanceof Error ? error.message : String(error);
       logger.error('Web gateway failed to start', { message });
       this.setStartupError('web_timeout', message);
@@ -438,8 +442,10 @@ export class DesktopSupervisor {
     }
 
     // 5. Verify web gateway responds
+    if (this.shuttingDown) return;
     const webUrl = this.getWebUrl();
     const ok = await waitForUrl(webUrl, 15_000, 200);
+    if (this.shuttingDown) return;
     if (!ok) {
       this.setStartupError('web_timeout', `Web gateway did not answer at ${webUrl}`);
       return;
@@ -570,6 +576,7 @@ export class DesktopSupervisor {
         avoidPorts,
         logger,
       });
+      if (this.shuttingDown) return;
       const startedAt = Date.now();
       const serverEntry = this.getServerEntryPath();
       const env = this.buildChildEnv({
@@ -612,7 +619,7 @@ export class DesktopSupervisor {
         this.selectedServerPort = ready.httpPort;
         return;
       } catch (error) {
-        if (isRetryableBackendReadyError(error) && attempt < 3) {
+        if (!this.shuttingDown && isRetryableBackendReadyError(error) && attempt < 3) {
           const badPort = getReadyErrorPort(error);
           if (badPort) avoidPorts.add(badPort);
           avoidPorts.add(selection.port);
@@ -668,6 +675,7 @@ export class DesktopSupervisor {
   }
 
   private async startWebGateway(): Promise<void> {
+    if (this.shuttingDown) return;
     const readyFile = this.getClientToolsReadyPath();
     fs.mkdirSync(path.dirname(readyFile), { recursive: true });
     fs.rmSync(readyFile, { force: true });
@@ -678,7 +686,7 @@ export class DesktopSupervisor {
     const child = spawn(this.getNodeBinary(), [gatewayEntry], {
       cwd: path.dirname(gatewayEntry),
       env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,
     });
     this.webProcess = child;
@@ -686,6 +694,7 @@ export class DesktopSupervisor {
 
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
+      if (this.shuttingDown) return;
       if (hasChildExited(child)) {
         throw new Error(`Web gateway exited unexpectedly (code=${child.exitCode}, signal=${child.signalCode})`);
       }
@@ -716,6 +725,7 @@ export class DesktopSupervisor {
   }
 
   async restartWebGateway(): Promise<void> {
+    if (this.shuttingDown) return;
     if (this.webProcess) {
       await this.killProcess(this.webProcess, 'client-tools', { softTimeoutMs: 1000, forceTimeoutMs: 400 });
       this.webProcess = null;
