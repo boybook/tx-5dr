@@ -8,6 +8,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager};
 
 use crate::bridge_policy::{SenderKind, WindowBridgeMeta};
+use crate::locale::AppLanguage;
 use crate::state::AppState;
 
 struct MenuStrings {
@@ -45,8 +46,8 @@ struct MacMenuStrings {
 }
 
 fn strings_for(locale: &str) -> MenuStrings {
-    if locale.starts_with("zh") {
-        MenuStrings {
+    match AppLanguage::from_locale(locale) {
+        AppLanguage::Zh => MenuStrings {
             about: "关于 TX-5DR",
             open_main: "打开主窗口",
             open_devtools: "打开开发者工具",
@@ -73,9 +74,8 @@ fn strings_for(locale: &str) -> MenuStrings {
                 minimize: "最小化",
                 close_window: "关闭窗口",
             },
-        }
-    } else if locale.starts_with("ja") {
-        MenuStrings {
+        },
+        AppLanguage::Ja => MenuStrings {
             about: "TX-5DR について",
             open_main: "メインウインドウを開く",
             open_devtools: "開発者ツールを開く",
@@ -102,9 +102,8 @@ fn strings_for(locale: &str) -> MenuStrings {
                 minimize: "しまう",
                 close_window: "ウインドウを閉じる",
             },
-        }
-    } else {
-        MenuStrings {
+        },
+        AppLanguage::En => MenuStrings {
             about: "About TX-5DR",
             open_main: "Open Main Window",
             open_devtools: "Open DevTools",
@@ -131,7 +130,7 @@ fn strings_for(locale: &str) -> MenuStrings {
                 minimize: "Minimize",
                 close_window: "Close Window",
             },
-        }
+        },
     }
 }
 

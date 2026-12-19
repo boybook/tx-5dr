@@ -11,6 +11,7 @@ use crate::bridge_policy::{
     capabilities_for, classify_station_navigation, NavigationDecision, SenderKind, WindowBridgeMeta,
     DESKTOP_BRIDGE_VERSION,
 };
+use crate::locale::AppLanguage;
 use crate::state::AppState;
 
 const BRIDGE_SHIM_TEMPLATE: &str = include_str!("../assets/bridge-shim.js");
@@ -749,22 +750,26 @@ async fn handle_close_behavior(app: &AppHandle, window_label: &str) {
         return;
     }
 
-    let is_zh = state.locale.starts_with("zh");
     let title = "TX-5DR";
-    let (message, bg_label, quit_label, cancel_label) = if is_zh {
-        (
+    let (message, bg_label, quit_label, cancel_label) = match AppLanguage::from_locale(&state.locale) {
+        AppLanguage::Zh => (
             "关闭主窗口时，是否隐藏到后台继续运行电台服务？",
             "隐藏到后台",
             "完全退出",
             "取消",
-        )
-    } else {
-        (
+        ),
+        AppLanguage::Ja => (
+            "メインウインドウを閉じても、TX-5DR をバックグラウンドで実行し続けますか？",
+            "バックグラウンドで実行",
+            "完全に終了",
+            "キャンセル",
+        ),
+        AppLanguage::En => (
             "Keep TX-5DR running in the background when closing the main window?",
             "Run in Background",
             "Quit Completely",
             "Cancel",
-        )
+        ),
     };
 
     let app_for_dialog = app.clone();

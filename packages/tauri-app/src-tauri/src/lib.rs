@@ -1,6 +1,7 @@
 mod bridge_policy;
 mod commands;
 mod live_activity;
+mod locale;
 mod power;
 mod shortcuts;
 mod state;
@@ -16,18 +17,13 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
+use crate::locale::detect_system_locale;
 use crate::shortcuts::{apply_shortcuts, unregister_all, ShortcutToggles};
 use crate::state::AppState;
 use crate::supervisor::SupervisorHandle;
 
 fn build_context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
-}
-
-fn detect_system_locale() -> String {
-    std::env::var("LC_ALL")
-        .or_else(|_| std::env::var("LANG"))
-        .unwrap_or_else(|_| "en-US".to_string())
 }
 
 pub async fn graceful_quit(app: &AppHandle, relaunch: bool) {
