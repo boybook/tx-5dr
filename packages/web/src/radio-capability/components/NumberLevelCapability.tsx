@@ -18,6 +18,11 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
   const [sliderFocused, setSliderFocused] = useState(false);
   const [sliderPressed, setSliderPressed] = useState(false);
   const lastTouchAtRef = useRef(0);
+  // Pins the value tooltip to the slider region. React Aria's slider thumb input
+  // also consumes the tooltip trigger's FocusableContext and, when it re-renders
+  // on hover, takes over the shared trigger ref, moving the tooltip onto the
+  // input's box to the right of the thumb.
+  const sliderRegionRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!sliderPressed) return;
     const releasePointer = (event: PointerEvent) => {
@@ -77,7 +82,7 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
       </Tooltip>)}
     </ButtonGroup>}
     {usesSlider && range && <Tooltip delay={0} closeDelay={0} isOpen={!showInput && (sliderHovered || sliderFocused || sliderPressed || edit.isSliding)}>
-      <TooltipRegion className="cap-slider-region"
+      <TooltipRegion className="cap-slider-region" elementRef={sliderRegionRef}
         onMouseEnter={() => { if (Date.now() - lastTouchAtRef.current >= 600) setSliderHovered(true); }}
         onMouseLeave={() => setSliderHovered(false)}
         onPointerDown={event => {
@@ -118,7 +123,7 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
           </Slider.Track>
         </Slider>
       </TooltipRegion>
-      <Tooltip.Content placement="top" className="text-xs tabular-nums">{sliderValueText}</Tooltip.Content>
+      <Tooltip.Content placement="top" triggerRef={sliderRegionRef} className="text-xs tabular-nums">{sliderValueText}</Tooltip.Content>
     </Tooltip>}
     {showInput && <>
     <span className="cap-input-target" onClick={event => {
