@@ -306,7 +306,7 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
 
   // Non-modal popover: close it on an outside press (still subject to the
   // force-open rule in handleAlcPopoverOpenChange).
-  useOutsidePressDismiss(isAlcPopoverOpen, [alcTriggerRef, alcPopoverRef], () => handleAlcPopoverOpenChange(false));
+  useOutsidePressDismiss(isAlcPopoverOpen && !isAlcSuppressConfirmOpen, [alcTriggerRef, alcPopoverRef], () => handleAlcPopoverOpenChange(false));
 
   const handleConfirmSuppressAlcAutoPrompt = React.useCallback(() => {
     setAlcAutoPromptSuppressedForSession(true);
@@ -409,7 +409,10 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
 
           return (
             <Popover
-              isOpen={isAlcPopoverOpen}
+              // The popover and the suppress-confirm modal share one z-index, so
+              // a force-opened popover that re-mounts can cover the modal's
+              // buttons. Step aside while the modal is up; it returns on cancel.
+              isOpen={isAlcPopoverOpen && !isAlcSuppressConfirmOpen}
               onOpenChange={handleAlcPopoverOpenChange}
             >
               <Popover.Trigger ref={alcTriggerRef} tabIndex={-1} className="flex min-w-0 flex-1">
