@@ -121,41 +121,28 @@ export class CWKeyerHardware {
   }
 
   private async resetControlLines(): Promise<void> {
-    const idle = this.inactivePinState();
     try {
-      await this.setControlLines({ rts: idle, dtr: idle });
+      await this.writeControlLines(false);
       return;
-    } catch (combinedError) {
-      logger.warn(`Failed to reset both CW keyer control lines on ${this.portPath}; trying individual lines`, {
-        error: this.formatError(combinedError),
+    } catch (firstError) {
+      logger.warn(`Failed to reset CW keyer control lines on ${this.portPath}; retrying once`, {
+        error: this.formatError(firstError),
         method: this.method,
         activeLevel: this.activeLevel,
       });
-
       try {
-        await this.setControlLines({ [this.method]: idle });
-      } catch (selectedError) {
+        await this.writeControlLines(false);
+      } catch (retryError) {
         throw new Error(
-          `Failed to release selected ${this.method.toUpperCase()} line after combined reset failed: `
-          + `${this.formatError(selectedError)} (combined reset: ${this.formatError(combinedError)})`,
+          `Failed to release ${this.method.toUpperCase()} line after retry: `
+          + `${this.formatError(retryError)} (first attempt: ${this.formatError(firstError)})`,
         );
-      }
-
-      const otherMethod = this.method === 'dtr' ? 'rts' : 'dtr';
-      try {
-        await this.setControlLines({ [otherMethod]: idle });
-      } catch (otherError) {
-        logger.warn(`Failed to reset unused ${otherMethod.toUpperCase()} CW control line on ${this.portPath}`, {
-          error: this.formatError(otherError),
-          method: this.method,
-          activeLevel: this.activeLevel,
-        });
       }
     }
   }
 
   private async setPin(keyDown: boolean): Promise<void> {
-    await this.setControlLines({ [this.method]: keyDown ? this.activePinState() : this.inactivePinState() });
+    await this.writeControlLines(keyDown);
   }
 
   private activePinState(): boolean {
@@ -166,10 +153,21 @@ export class CWKeyerHardware {
     return !this.activePinState();
   }
 
-  private async setControlLines(signal: { dtr?: boolean; rts?: boolean }): Promise<void> {
+  /**
+   * Write DTR and RTS together. node-serialport's set() drives every modem
+   * line on each call and fills omitted ones with defaults (DTR/RTS high), so
+   * a partial write would assert the unused line and can hold some keying
+   * interfaces in TX. The unused line always stays at the idle level.
+   */
+  private async writeControlLines(keyDown: boolean): Promise<void> {
     if (!this.port) {
       return;
     }
+    const idle = this.inactivePinState();
+    const signal = {
+      dtr: this.method === 'dtr' && keyDown ? this.activePinState() : idle,
+      rts: this.method === 'rts' && keyDown ? this.activePinState() : idle,
+    };
     await new Promise<void>((resolve, reject) => {
       this.port!.set(signal, (err) => {
         if (err) {

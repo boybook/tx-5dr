@@ -117,12 +117,12 @@ describe('CWKeyerHardware', () => {
       expect(connection.sendCWMessage).not.toHaveBeenCalled();
       const port = serialPortMock.instances[0]!;
       expect(port.path).toBe('/dev/cw');
-      expect(port.setCalls).toEqual([{ rts: true, dtr: true }, { rts: false }]);
+      expect(port.setCalls).toEqual([{ rts: true, dtr: true }, { rts: false, dtr: true }]);
       await expect(manager.handleTextInput('operator', 'Operator', 'EE')).rejects.toThrow('busy');
       expect(serialPortMock.instances).toHaveLength(1);
       expect(port.closed).toBe(false);
       await tune.stop();
-      expect(port.setCalls[2]).toEqual({ rts: true });
+      expect(port.setCalls[2]).toEqual({ rts: true, dtr: true });
       expect(port.closed).toBe(true);
       expect(tx.getSnapshot().phase).toBe('idle');
 
@@ -149,7 +149,10 @@ describe('CWKeyerHardware', () => {
     serialPortMock.setErrors.push(new Error('unconfirmed'));
     await expect(hardware.keyDown()).rejects.toThrow('unconfirmed');
     await hardware.keyUp();
-    expect(serialPortMock.instances[0]!.setCalls.slice(-2)).toEqual([{ dtr: true }, { dtr: false }]);
+    expect(serialPortMock.instances[0]!.setCalls.slice(-2)).toEqual([
+      { dtr: true, rts: false },
+      { dtr: false, rts: false },
+    ]);
   });
 
   it('resets both DTR and RTS before marking an opened port ready', async () => {
@@ -168,7 +171,7 @@ describe('CWKeyerHardware', () => {
     expect(hardware.isOpen).toBe(true);
   });
 
-  it('keys only the configured control line after the open reset', async () => {
+  it('keys only the configured control line and holds the unused line idle', async () => {
     const hardware = new CWKeyerHardware('/dev/ttyUSB-cw', 'dtr');
     await hardware.open();
 
@@ -178,10 +181,29 @@ describe('CWKeyerHardware', () => {
     await hardware.keyDown();
     await hardware.keyUp();
 
+    // node-serialport fills omitted lines with high defaults, so every write
+    // must carry both lines explicitly.
     expect(port.setCalls).toEqual([
-      { dtr: true },
-      { dtr: false },
+      { dtr: true, rts: false },
+      { dtr: false, rts: false },
     ]);
+  });
+
+  it('keeps the unused DTR line low across repeated RTS key cycles', async () => {
+    const hardware = new CWKeyerHardware('/dev/ttyUSB-cw', 'rts');
+    await hardware.open();
+
+    const port = serialPortMock.instances[0]!;
+    port.setCalls.length = 0;
+
+    for (let i = 0; i < 3; i += 1) {
+      await hardware.keyDown();
+      await hardware.keyUp();
+    }
+
+    expect(port.setCalls).toHaveLength(6);
+    expect(port.setCalls.every(call => call.dtr === false)).toBe(true);
+    expect(port.setCalls.at(-1)).toEqual({ rts: false, dtr: false });
   });
 
   it('uses low-level key-down and high-level idle for inverted keying interfaces', async () => {
@@ -197,8 +219,8 @@ describe('CWKeyerHardware', () => {
     await hardware.close();
 
     expect(port.setCalls).toEqual([
-      { rts: false },
-      { rts: true },
+      { rts: false, dtr: true },
+      { rts: true, dtr: true },
       { rts: true, dtr: true },
     ]);
   });
@@ -218,8 +240,8 @@ describe('CWKeyerHardware', () => {
     expect(hardware.isKeyDown).toBe(false);
   });
 
-  it('falls back to individual idle line resets when the combined reset fails', async () => {
-    serialPortMock.setErrors.push(new Error('combined reset failed'));
+  it('retries the full idle reset once when the first reset fails', async () => {
+    serialPortMock.setErrors.push(new Error('first reset failed'));
     const hardware = new CWKeyerHardware('/dev/ttyUSB-cw', 'rts');
 
     await hardware.open();
@@ -227,39 +249,23 @@ describe('CWKeyerHardware', () => {
     const port = serialPortMock.instances[0]!;
     expect(port.setCalls).toEqual([
       { rts: false, dtr: false },
-      { rts: false },
-      { dtr: false },
-    ]);
-    expect(hardware.isOpen).toBe(true);
-  });
-
-  it('keeps the port open when only an unused idle line reset fails after fallback', async () => {
-    serialPortMock.setErrors.push(new Error('combined reset failed'), null, new Error('unused line failed'));
-    const hardware = new CWKeyerHardware('/dev/ttyUSB-cw', 'rts');
-
-    await hardware.open();
-
-    const port = serialPortMock.instances[0]!;
-    expect(port.setCalls).toEqual([
       { rts: false, dtr: false },
-      { rts: false },
-      { dtr: false },
     ]);
     expect(hardware.isOpen).toBe(true);
   });
 
-  it('closes best-effort and rejects when the selected open-time reset fails', async () => {
-    serialPortMock.setErrors.push(new Error('combined reset failed'), new Error('selected reset failed'));
+  it('closes best-effort and rejects when the open-time reset retry also fails', async () => {
+    serialPortMock.setErrors.push(new Error('first reset failed'), new Error('retry failed'));
     const hardware = new CWKeyerHardware('/dev/ttyUSB-cw', 'dtr');
 
     await expect(hardware.open()).rejects.toThrow(
-      'Failed to reset CW key port /dev/ttyUSB-cw: Failed to release selected DTR line after combined reset failed: selected reset failed',
+      'Failed to reset CW key port /dev/ttyUSB-cw: Failed to release DTR line after retry: retry failed (first attempt: first reset failed)',
     );
 
     const port = serialPortMock.instances[0]!;
     expect(port.setCalls).toEqual([
       { rts: false, dtr: false },
-      { dtr: false },
+      { rts: false, dtr: false },
     ]);
     expect(port.close).toHaveBeenCalledTimes(1);
     expect(hardware.isOpen).toBe(false);
