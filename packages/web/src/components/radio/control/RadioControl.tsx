@@ -2379,6 +2379,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                             <ListBox>
                               <ListBox.Item id="default" textValue={t('voiceTx.systemDefaultMicrophone')}>
                                 {t('voiceTx.systemDefaultMicrophone')}
+                                <ListBox.ItemIndicator />
                               </ListBox.Item>
                               {voiceInputDevices.map((device) => (
                                 <ListBox.Item
@@ -2387,6 +2388,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                                   textValue={device.label || t('voiceTx.microphoneUnnamed')}
                                 >
                                   {device.label || t('voiceTx.microphoneUnnamed')}
+                                  <ListBox.ItemIndicator />
                                 </ListBox.Item>
                               ))}
                             </ListBox>
@@ -2725,6 +2727,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   {filteredFrequencies.map((frequency) => (
                     <ListBox.Item key={frequency.key} id={frequency.key} textValue={frequency.label} className={MAIN_SELECT_ITEM_CLASS}>
                       {frequency.label}
+                      <ListBox.ItemIndicator />
                     </ListBox.Item>
                   ))}
                   <ListBox.Item id={CUSTOM_FREQUENCY_ACTION_KEY} textValue={t('frequency.customOption')} className={`${MAIN_SELECT_ITEM_CLASS} text-accent`}>
@@ -2786,6 +2789,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                       className={MAIN_SELECT_ITEM_CLASS}
                     >
                       {getModeDisplayLabel(mode.name)}
+                      <ListBox.ItemIndicator />
                     </ListBox.Item>
                   ))}
                 </ListBox>

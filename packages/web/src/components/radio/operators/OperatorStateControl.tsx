@@ -76,6 +76,7 @@ export function OperatorStateSelect({
                   )}
                 </div>
               )}
+              <ListBox.ItemIndicator />
             </ListBox.Item>
           ))}
         </ListBox>

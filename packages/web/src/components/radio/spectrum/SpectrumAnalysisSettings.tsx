@@ -157,7 +157,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
             <Select.Popover>
               <ListBox>
                 {FFT_SIZES.map((size) => (
-                  <ListBox.Item key={String(size)} id={String(size)} textValue={String(size)}>{String(size)}</ListBox.Item>
+                  <ListBox.Item key={String(size)} id={String(size)} textValue={String(size)}>{String(size)}<ListBox.ItemIndicator /></ListBox.Item>
                 ))}
               </ListBox>
             </Select.Popover>
@@ -179,7 +179,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
             <Select.Popover>
               <ListBox>
                 {TARGET_SAMPLE_RATES.map((rate) => (
-                  <ListBox.Item key={String(rate)} id={String(rate)} textValue={`${rate} Hz`}>{`${rate} Hz`}</ListBox.Item>
+                  <ListBox.Item key={String(rate)} id={String(rate)} textValue={`${rate} Hz`}>{`${rate} Hz`}<ListBox.ItemIndicator /></ListBox.Item>
                 ))}
               </ListBox>
             </Select.Popover>
@@ -207,6 +207,7 @@ export const SpectrumAnalysisSettings: React.FC<SpectrumAnalysisSettingsProps> =
                     textValue={t(`spectrum.windowFunctions.${windowFunction}`)}
                   >
                     {t(`spectrum.windowFunctions.${windowFunction}`)}
+                    <ListBox.ItemIndicator />
                   </ListBox.Item>
                 ))}
               </ListBox>
