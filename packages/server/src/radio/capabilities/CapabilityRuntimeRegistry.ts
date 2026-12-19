@@ -679,7 +679,7 @@ export class CapabilityRuntimeRegistry extends EventEmitter<CapabilityRuntimeEve
       let mergedMeta = cached?.meta;
       if (definition.readMeta) {
         try {
-          const extraMeta = await definition.readMeta(connection);
+          const extraMeta = await definition.readMeta(connection, newValue);
           if (epoch !== this.epoch) return;
           if (extraMeta) {
             mergedMeta = { ...(mergedMeta ?? {}), ...extraMeta };

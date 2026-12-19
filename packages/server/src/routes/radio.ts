@@ -14,7 +14,7 @@ const logger = createLogger('RadioRoute');
 import { DigitalRadioEngine } from '../DigitalRadioEngine.js';
 import { ConfigManager } from '../config/config-manager.js';
 import { ProfileManager } from '../config/ProfileManager.js';
-import { DdsFrequencyRequestSchema, HamlibConfigSchema, SetDdsFrequencyResponseSchema, UserRole, WriteCapabilityGroupPayloadSchema, WriteCapabilityPayloadSchema } from '@tx5dr/contracts';
+import { DdsFrequencyRequestSchema, HamlibConfigSchema, SetDdsFrequencyResponseSchema, SetRadioFrequencyRequestSchema, UserRole, WriteCapabilityGroupPayloadSchema, WriteCapabilityPayloadSchema } from '@tx5dr/contracts';
 import { requireAbility, requireAbilityFor, requireRole } from '../auth/authPlugin.js';
 import type { HamlibConfig } from '@tx5dr/contracts';
 import serialport from 'serialport';
@@ -28,7 +28,8 @@ import { FrequencyManager } from '../radio/FrequencyManager.js';
 import { CWKeyerHardware } from '../cw/CWKeyerHardware.js';
 import { CWKeyerTestFailure, type CWSerialKeyerTestTarget } from '../cw/CWKeyerManager.js';
 import {
-  buildFrequencyOperatingStateRequest,
+  frequencyRequestFromResolution,
+  resolveModeConfirmation,
   resolveFrequencyRadioMode,
 } from '../radio/frequencyRadioMode.js';
 import { z } from 'zod';
@@ -672,12 +673,15 @@ export async function radioRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post('/frequency', {
-    preHandler: [requireAbilityFor('execute', 'RadioFrequency', (r) => ({ frequency: (r.body as any).frequency }))],
+    preHandler: [requireAbilityFor('execute', 'RadioFrequency', (r) => ({ frequency: (r.body as any)?.frequency }))],
   }, async (req, reply) => {
+    const parsed = SetRadioFrequencyRequestSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ success: false, message: 'Invalid frequency request' });
     const {
       frequency,
       radioMode,
       mode,
+      expectedMode,
       band,
       description,
       repeaterShift,
@@ -685,47 +689,24 @@ export async function radioRoutes(fastify: FastifyInstance) {
       toneMode,
       ctcssToneTenthsHz,
       dcsCode,
-    } = req.body as {
-      frequency: number;
-      radioMode?: string;
-      mode?: string;
-      band?: string;
-      description?: string;
-      repeaterShift?: string;
-      repeaterOffsetHz?: number;
-      toneMode?: string;
-      ctcssToneTenthsHz?: number;
-      dcsCode?: number;
-    };
-    if (!frequency || typeof frequency !== 'number') {
-      throw new RadioError({
-        code: RadioErrorCode.INVALID_CONFIG,
-        message: `Invalid frequency value: ${frequency}`,
-        userMessage: 'Please provide a valid frequency value',
-        severity: RadioErrorSeverity.WARNING,
-        suggestions: [
-          'Confirm frequency parameter is a number',
-          'Check if frequency is within radio supported range'
-        ],
-      });
+    } = parsed.data;
+    const engineMode = engine.getEngineMode();
+    const effectiveMode = engine.getCurrentMode().name;
+    if (engine.isModeSwitchPending() || !effectiveMode || (mode && mode !== effectiveMode)
+      || (expectedMode && expectedMode !== effectiveMode)) {
+      return reply.code(409).send({ success: false, message: 'Operating mode changed before tuning' });
     }
-
-    const effectiveMode = mode
-      || (engine.getEngineMode() === 'voice'
-        ? 'VOICE'
-        : engine.getEngineMode() === 'cw'
-          ? 'CW'
-          : engine.getEngineMode() === 'rtty'
-            ? 'RTTY'
-            : engine.getEngineMode() === 'image'
-            ? engine.getCurrentMode().name
-            : 'FT8');
+    const profileId = configManager.getActiveProfileId();
+    const generation = radioManager.getConnectionGeneration();
     const normalizedRadioMode = normalizeRadioMode(radioMode);
     const activeRadioConfig = configManager.getRadioConfig();
+    const observed = engineMode === 'cw' ? radioManager.getCapabilityState('radio_mode') : undefined;
     const radioModeResolution = resolveFrequencyRadioMode({
       effectiveMode,
       requestedRadioMode: normalizedRadioMode,
-      engineMode: engine.getEngineMode(),
+      engineMode,
+      observedRadioMode: observed?.supported && observed.availability !== 'unavailable' ? observed.value : undefined,
+      savedRadioMode: engineMode === 'cw' ? configManager.getLastCWFrequency()?.radioMode : undefined,
       digitalModeRadioMode: activeRadioConfig.digitalModeRadioMode,
     });
     const effectiveRadioMode = radioModeResolution.displayRadioMode;
@@ -765,7 +746,7 @@ export async function radioRoutes(fastify: FastifyInstance) {
       logger.debug(`Frequency unchanged, skipping clear and broadcast: ${frequency} Hz, mode: ${effectiveMode}`);
     }
 
-    const persistFrequency = async (): Promise<void> => {
+    const persistFrequency = async (modeFailed = false): Promise<void> => {
       if (!effectiveMode || !band) return;
       try {
         if (effectiveMode === 'VOICE') {
@@ -793,7 +774,7 @@ export async function radioRoutes(fastify: FastifyInstance) {
             frequency,
             band,
             description,
-            ...(normalizedRadioMode ? { radioMode: normalizedRadioMode } : {}),
+            ...(!modeFailed && effectiveRadioMode ? { radioMode: effectiveRadioMode } : {}),
           });
         } else if (effectiveMode === 'RTTY') {
           const previousRttyFrequency = configManager.getLastRTTYFrequency();
@@ -872,15 +853,24 @@ export async function radioRoutes(fastify: FastifyInstance) {
       });
     }
 
+    if (engineMode === 'digital') {
+      await engine.ensureDigitalSimplexForTuning?.();
+      if (engine.isModeSwitchPending() || effectiveMode !== engine.getCurrentMode().name
+        || profileId !== configManager.getActiveProfileId() || generation !== radioManager.getConnectionGeneration()) {
+        return reply.code(409).send({ success: false, message: 'Operating context changed during tuning' });
+      }
+    }
+
     // 在同一个关键区间内切换频率/模式，避免被后台轮询插入。
-    const operatingStateRequest = buildFrequencyOperatingStateRequest({
-      frequency,
-      radioMode: normalizedRadioMode,
-      effectiveMode,
-      engineMode: engine.getEngineMode(),
-      digitalModeRadioMode: activeRadioConfig.digitalModeRadioMode,
-    });
-    const applyResult = await radioManager.applyOperatingState(operatingStateRequest);
+    const operatingStateRequest = frequencyRequestFromResolution(frequency, radioModeResolution);
+    const applyResult = await radioManager.applyOperatingState(operatingStateRequest, { expectedConnectionGeneration: generation });
+    if (engine.isModeSwitchPending() || effectiveMode !== engine.getCurrentMode().name
+      || profileId !== configManager.getActiveProfileId() || generation !== radioManager.getConnectionGeneration()) {
+      return reply.code(409).send({ success: false, message: 'Operating context changed during tuning' });
+    }
+    const modeConfirmation = resolveModeConfirmation(applyResult, operatingStateRequest.mode);
+    const modeFailed = modeConfirmation === 'unconfirmed';
+    const reportedMode = modeFailed ? applyResult.observedMode ?? lastFrequency?.radioMode : effectiveRadioMode;
     const frequencySuccess = applyResult.frequencyApplied;
 
     if (!frequencySuccess) {
@@ -921,7 +911,7 @@ export async function radioRoutes(fastify: FastifyInstance) {
       }
     }
 
-    if (radioConnected && applyResult.frequencyConfirmed !== false) await persistFrequency();
+    if (radioConnected && applyResult.frequencyConfirmed !== false) await persistFrequency(modeFailed);
 
     if (isFrequencyChanged || applyResult.frequencyConfirmed === false) {
       try {
@@ -929,17 +919,19 @@ export async function radioRoutes(fastify: FastifyInstance) {
       } catch (e) {
         logger.warn('Frequency switched: failed to clear SlotPack cache (continuing broadcast):', e);
       }
+    }
+    if (isFrequencyChanged || applyResult.frequencyConfirmed === false || operatingStateRequest.mode) {
       radioManager.publishOperatingStateSnapshot(frequency, {
         confirmation: applyResult.frequencyConfirmed === false ? 'mismatch' : 'confirmed',
         ...(applyResult.observedFrequency !== undefined ? { observedFrequency: applyResult.observedFrequency } : {}),
         requestedFrequency: frequency,
         ...(applyResult.operationId ? { operationId: applyResult.operationId } : {}),
-        modeConfirmation: applyResult.modeError ? 'unconfirmed' : 'confirmed',
+        modeConfirmation,
         logicalState: {
           mode: effectiveMode,
           band: band || '',
           description: description || `${(frequency / 1000000).toFixed(3)} MHz`,
-          ...(effectiveRadioMode ? { radioMode: effectiveRadioMode } : {}),
+          ...(reportedMode ? { radioMode: reportedMode } : {}),
         },
       });
     }
@@ -947,7 +939,8 @@ export async function radioRoutes(fastify: FastifyInstance) {
     return reply.send({
       success: true,
       frequency,
-      radioMode: applyResult.modeError ? lastFrequency?.radioMode : effectiveRadioMode,
+      radioMode: reportedMode,
+      modeConfirmation,
       repeaterShift: repeaterDuplexToApply?.repeaterShift,
       repeaterOffsetHz: repeaterDuplexToApply?.repeaterOffsetHz,
       toneMode: toneSquelchToApply?.toneMode,
@@ -955,7 +948,7 @@ export async function radioRoutes(fastify: FastifyInstance) {
       dcsCode: toneSquelchToApply?.dcsCode,
       message: applyResult.frequencyConfirmed === false
         ? 'Frequency write sent but physical readback did not confirm the target'
-        : effectiveRadioMode && !applyResult.modeError ? `Frequency and mode set successfully (${effectiveRadioMode})` : 'Frequency set successfully',
+        : effectiveRadioMode && !modeFailed ? `Frequency and mode set successfully (${effectiveRadioMode})` : 'Frequency set successfully',
       confirmation: applyResult.frequencyConfirmed === false ? 'mismatch' : 'confirmed',
       ...(applyResult.observedFrequency !== undefined ? { observedFrequency: applyResult.observedFrequency } : {}),
       ...(applyResult.operationId ? { operationId: applyResult.operationId } : {}),

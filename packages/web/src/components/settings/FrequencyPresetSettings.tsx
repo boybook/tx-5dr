@@ -8,7 +8,7 @@ import { api } from '@tx5dr/core';
 import type { PresetFrequency } from '@tx5dr/contracts';
 import { showErrorToast } from '../../utils/errorToast';
 import { createLogger } from '../../utils/logger';
-import { FrequencyPresetAddModal } from './FrequencyPresetAddModal';
+import { FrequencyPresetAddModal, PRESET_MODES } from './FrequencyPresetAddModal';
 import { SettingsPage } from './SettingsLayout';
 import { useSettingsDraft } from './settingsDraft';
 import { formatToneSquelch } from '../../utils/toneSquelch';
@@ -61,7 +61,7 @@ export const FrequencyPresetSettings: React.FC<FrequencyPresetSettingsProps> = (
 
   // 从 presets 提取所有可用模式
   const availableModes = useMemo(() => {
-    const modes = [...new Set(presets.map(p => p.mode))];
+    const modes = [...new Set([...PRESET_MODES, ...presets.map(p => p.mode)])];
     modes.sort();
     return modes;
   }, [presets]);

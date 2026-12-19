@@ -59,6 +59,7 @@
   "frequency": {
     "custom": "Custom",
     "customOption": "Custom frequency...",
+    "editPresetsOption": "Edit frequency presets...",
     "customTitle": "Custom Frequency",
     "inputRequired": "Please enter a frequency",
     "invalidNumber": "Please enter a valid number",
@@ -1702,6 +1703,13 @@
       "reverseOff": "Swap mark and space (REV)",
       "reverseAutoLabel": "REV (auto)"
     }
+  },
+  "splitStatus": {
+    "label": "Split",
+    "active": "Split active",
+    "txLabel": "TX",
+    "crossBand": "Cross-band",
+    "returnToSimplex": "Return to simplex"
   },
   "txFault": {
     "title": "Radio link lost while transmitting",

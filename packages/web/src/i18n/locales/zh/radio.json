@@ -59,6 +59,7 @@
   "frequency": {
     "custom": "自定义",
     "customOption": "自定义频率...",
+    "editPresetsOption": "编辑预设频率...",
     "customTitle": "自定义频率",
     "inputRequired": "请输入频率",
     "invalidNumber": "请输入有效的数字",
@@ -1702,6 +1703,13 @@
       "reverseOff": "互换 Mark 与 Space（反相）",
       "reverseAutoLabel": "反相（自动）"
     }
+  },
+  "splitStatus": {
+    "label": "异频",
+    "active": "异频已开启",
+    "txLabel": "TX",
+    "crossBand": "跨波段",
+    "returnToSimplex": "恢复同频"
   },
   "txFault": {
     "title": "发射时电台链路中断",

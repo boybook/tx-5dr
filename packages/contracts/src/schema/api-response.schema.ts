@@ -146,6 +146,7 @@ export const LastFrequencyResponseSchema = z.object({
  */
 export const SetFrequencyResponseSchema = z.object({
   success: z.boolean(),
+  modeConfirmation: z.enum(['confirmed', 'unconfirmed', 'unknown']).optional(),
   message: z.string(),
   frequency: z.number(),
   mode: z.string().optional(),

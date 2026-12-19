@@ -8,6 +8,7 @@ import type { AudioSidecarStatusPayload } from '@tx5dr/contracts';
 import { AudioSidecarStatus } from '@tx5dr/contracts';
 import { RadioErrorHistoryModal } from './RadioErrorHistoryModal';
 import { RadioControlPanel } from './RadioControlPanel';
+import { RadioSplitStatusRow } from './RadioSplitStatusRow';
 import { RadioQuickControls } from '../../../radio-capability/RadioQuickControls';
 import { RadioControlPluginToolbar } from './RadioControlPluginToolbar';
 import { TunerCapabilitySurface } from '../../../radio-capability/components/TunerCapability';
@@ -30,6 +31,7 @@ import {
   canWriteRadioFrequency,
   deriveMonitorActivationCtaState,
   filterDigitalFrequencyOptions,
+  resolveFrequencyMode,
   isAudioMonitorAvailableForInputSignal,
   resolveOperatingStateDisplayFrequency,
   shouldShowFakeFrequencyEntry,
@@ -73,6 +75,7 @@ const FREQUENCY_SELECT_MAX_WIDTH_PX = 280;
 const MODE_SELECT_MIN_WIDTH_PX = 92;
 const MODE_SELECT_MAX_WIDTH_PX = 160;
 const CUSTOM_FREQUENCY_ACTION_KEY = '__custom__';
+const EDIT_FREQUENCY_PRESETS_ACTION_KEY = '__edit_frequency_presets__';
 const CURRENT_CUSTOM_FREQUENCY_KEY = '__custom_frequency__';
 const CUSTOM_BAND = 'custom';
 const VOICE_TX_BUFFER_PROFILES: VoiceTxBufferProfile[] = [
@@ -594,6 +597,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   const { operators } = useOperators();
   const radioConnection = useRadioConnectionState();
   const radioMode = useRadioModeState();
+  const frequencyMode = resolveFrequencyMode(radioMode.engineMode, radioMode.currentMode?.name);
   const { pttStatus, tuneToneStatus, voicePttLock, txFault } = usePTTState();
   const txFaultShown = txFault.active || (pttStatus.isTransmitting && pttStatus.phase === 'unknown');
   const { dispatch: radioDispatch } = useRadioActions();
@@ -605,6 +609,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   const isOperator = useHasMinRole(UserRole.OPERATOR);
   const canUseAuthenticatedRest = !authState.authEnabled || Boolean(authState.jwt);
   const canSetFrequency = useCan('execute', 'RadioFrequency');
+  const canManageFrequencyPresets = useCan('update', 'SettingsFrequencyPresets');
   const canSwitchMode = useCan('execute', 'ModeSwitch');
   const canStartStopEngine = useCan('execute', 'Engine');
   const canControlRadio = useCan('execute', 'RadioControl');
@@ -757,6 +762,10 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
 
   // 自定义频率相关状态
   const [isCustomFrequencyModalOpen, setIsCustomFrequencyModalOpen] = useState(false);
+  useEffect(() => {
+    setIsCustomFrequencyModalOpen(false);
+    setSdrConfirmPending(null);
+  }, [frequencyMode, activeProfile?.id]);
   const [customFrequencyInput, setCustomFrequencyInput] = useState('');
   const [customFrequencyError, setCustomFrequencyError] = useState('');
   const [isSettingCustomFrequency, setIsSettingCustomFrequency] = useState(false);
@@ -1160,21 +1169,23 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
 
   // 加载预设频率列表
   React.useEffect(() => {
+    let cancelled = false;
     const loadFrequencies = async () => {
       if (!connection.state.isConnected) {
-        setAvailableFrequencies([]);
+        if (!cancelled) setAvailableFrequencies([]);
         return;
       }
       if (!canUseAuthenticatedRest) {
-        setAvailableFrequencies([]);
+        if (!cancelled) setAvailableFrequencies([]);
         return;
       }
 
-      setIsLoadingFrequencies(true);
+      if (!cancelled) setIsLoadingFrequencies(true);
 
       try {
         const response = await api.getPresetFrequencies();
 
+        if (cancelled) return;
         if (response.success && Array.isArray(response.presets)) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const frequencyOptions: FrequencyOption[] = response.presets.map((preset: any) => ({
@@ -1191,13 +1202,23 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
           logger.error('Failed to load frequencies: invalid response format', response);
         }
       } catch (error) {
-        logger.error('Failed to load preset frequencies:', error);
+        if (!cancelled) {
+          logger.error('Failed to load preset frequencies:', error);
+        }
       } finally {
-        setIsLoadingFrequencies(false);
+        if (!cancelled) setIsLoadingFrequencies(false);
       }
     };
 
-    loadFrequencies();
+    void loadFrequencies();
+    const handleFrequencyPresetsUpdated = () => {
+      void loadFrequencies();
+    };
+    window.addEventListener('frequencyPresetsUpdated', handleFrequencyPresetsUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('frequencyPresetsUpdated', handleFrequencyPresetsUpdated);
+    };
   }, [canUseAuthenticatedRest, connection.state.isConnected, formatBandLabel]);
 
   // 简化的监听开关控制
@@ -1554,7 +1575,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
 
   // 处理自定义频率确认
   const handleCustomFrequencyConfirm = async () => {
-    if (!canWriteFrequency) return;
+    if (!canWriteFrequency || !frequencyMode) return;
 
     const result = parseFrequencyInput(customFrequencyInput);
     if (!result || result.error) {
@@ -1572,7 +1593,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
     try {
       const response = await setRadioFrequencyWithIntent({
         frequency: frequency,
-        mode: radioMode.currentMode?.name || 'FT8',
+        mode: frequencyMode,
+        expectedMode: frequencyMode,
         band: t('frequency.custom'),
         description: `${formatFrequencyDisplay(frequency)} MHz (${t('frequency.custom')})`
       });
@@ -1588,7 +1610,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         setCurrentFrequency(String(frequency));
         setCustomFrequencyOption(buildCurrentCustomFrequencyOption(
           frequency,
-          radioMode.currentMode?.name || 'FT8',
+          frequencyMode,
           t('frequency.custom'),
         ));
 
@@ -1644,7 +1666,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
   const filteredFrequencies = React.useMemo(() => {
     let filtered = filterDigitalFrequencyOptions(
       availableFrequencies,
-      radioMode.currentMode?.name,
+      frequencyMode,
       customFrequencyOption,
     );
 
@@ -1658,7 +1680,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
     }
 
     return filtered;
-  }, [availableFrequencies, radioMode.currentMode, customFrequencyOption, isAdmin, canSetFrequency, ability]);
+  }, [availableFrequencies, frequencyMode, customFrequencyOption, isAdmin, canSetFrequency, ability]);
 
   const selectedFrequencyOption = React.useMemo(() => {
     const presetOption = filteredFrequencies.find(freq => freq.key === currentFrequency);
@@ -1735,6 +1757,18 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
     const selectedFrequencyKey = Array.from(keys)[0] as string;
     if (!selectedFrequencyKey) return;
 
+    if (selectedFrequencyKey === EDIT_FREQUENCY_PRESETS_ACTION_KEY) {
+      if (canManageFrequencyPresets) {
+        window.dispatchEvent(new CustomEvent('openSettingsModal', {
+          detail: {
+            tab: 'frequency_presets',
+            ...(frequencyMode ? { frequencyPresetMode: frequencyMode } : {}),
+          },
+        }));
+      }
+      return;
+    }
+
     // 检查是否选择了自定义频率选项
     if (selectedFrequencyKey === CUSTOM_FREQUENCY_ACTION_KEY) {
       setIsCustomFrequencyModalOpen(true);
@@ -1762,22 +1796,20 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
     await executeFrequencySwitch(selectedFrequencyKey, selectedFrequency);
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const executeFrequencySwitch = async (selectedFrequencyKey: string, selectedFrequency: any) => {
+  const executeFrequencySwitch = async (selectedFrequencyKey: string, selectedFrequency: FrequencyOption) => {
+    if (!frequencyMode || selectedFrequency.mode !== frequencyMode) return;
     if (!canWriteTargetFrequency(selectedFrequency.frequency)) return;
 
     try {
       // 设置频率和电台调制模式
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const params: any = {
+      const params = {
         frequency: selectedFrequency.frequency,
         mode: selectedFrequency.mode,
+        expectedMode: frequencyMode,
+        radioMode: selectedFrequency.radioMode,
         band: selectedFrequency.band,
         description: selectedFrequency.label
       };
-      if (selectedFrequency.radioMode) {
-        params.radioMode = selectedFrequency.radioMode;
-      }
 
       const response = await setRadioFrequencyWithIntent(params);
 
@@ -1859,11 +1891,12 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
     }
 
     const frequencyKey = String(frequency);
-    const isPreset = availableFrequencies.some(item => item.key === frequencyKey);
+    if (!frequencyMode) return;
+    const isPreset = availableFrequencies.some(item => item.key === frequencyKey && item.mode === frequencyMode);
     if (!isPreset) {
       setCustomFrequencyOption(buildCurrentCustomFrequencyOption(
         frequency,
-        snapshot?.mode || radioMode.currentMode?.name || 'FT8',
+        frequencyMode,
         snapshot?.band || '',
         snapshot?.radioMode,
       ));
@@ -1871,7 +1904,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
     }
 
     setCustomFrequencyOption(null);
-  }, [availableFrequencies, buildCurrentCustomFrequencyOption, radioMode.currentMode?.name, radioMode.currentRadioFrequency, radioMode.operatingState]);
+  }, [availableFrequencies, buildCurrentCustomFrequencyOption, frequencyMode, radioMode.currentRadioFrequency, radioMode.operatingState]);
 
   return (
     <>
@@ -2670,7 +2703,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
               placeholder={radioMode.currentMode ? `${radioMode.currentMode.name} ${t('control.frequency')}` : t('control.frequency')}
               value={selectedFrequencyKey || null}
               aria-label={t('control.selectFrequency')}
-              isDisabled={!connection.state.isConnected || isLoadingFrequencies || !canWriteFrequency}
+              isDisabled={!connection.state.isConnected || isLoadingFrequencies || !canWriteFrequency || !frequencyMode}
               onChange={(key) => {
                 if (key != null) void handleFrequencyChange(new Set([key]));
               }}
@@ -2691,6 +2724,11 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                   <ListBox.Item id={CUSTOM_FREQUENCY_ACTION_KEY} textValue={t('frequency.customOption')} className="text-accent">
                     {t('frequency.customOption')}
                   </ListBox.Item>
+                  {canManageFrequencyPresets && (
+                    <ListBox.Item id={EDIT_FREQUENCY_PRESETS_ACTION_KEY} textValue={t('frequency.editPresetsOption')} className="text-accent">
+                      {t('frequency.editPresetsOption')}
+                    </ListBox.Item>
+                  )}
                 </ListBox>
               </Select.Popover>
             </Select>
@@ -2705,7 +2743,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
             <Tooltip delay={0}>
               <Tooltip.Trigger<'span'>
                 render={(props) => <span {...props} />}
-                className="flex items-center px-1 text-warning"
+                className="flex items-center px-1 text-warning-soft-foreground dark:text-warning"
                 role="status"
                 aria-label={frequencyConfirmationWarning}
               >
@@ -2777,6 +2815,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
           </div>
         </div>
       </div>
+      {radioMode.engineMode === 'digital' && <RadioSplitStatusRow />}
 
       {/* SDR multi-user frequency switch confirmation */}
       <Modal.Backdrop

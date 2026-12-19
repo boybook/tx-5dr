@@ -1063,12 +1063,12 @@ function createDefinitions(): CapabilityDefinition[] {
       ...createRuntimeBooleanDefinition('split_enabled', 'operation', 'getSplitEnabled', 'setSplitEnabled', undefined, {
         pollIntervalMs: 2000,
       }),
-      readMeta: async (conn) => {
+      readMeta: async (conn, enabled) => {
         const canReadTxFrequency = typeof conn.getSplitFrequency === 'function';
         const canWriteTxFrequency = typeof conn.setSplitFrequency === 'function';
         const txFrequencyWritable = canReadTxFrequency && canWriteTxFrequency;
 
-        if (!canReadTxFrequency) {
+        if (enabled !== true || !canReadTxFrequency) {
           return { txFrequency: null, txFrequencyWritable };
         }
 

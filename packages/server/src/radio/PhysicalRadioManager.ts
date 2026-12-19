@@ -59,7 +59,7 @@ import {
 } from '../state-machines/radioStateMachine.js';
 import { RadioState, type RadioInput } from '../state-machines/types.js';
 import { ConfigManager } from '../config/config-manager.js';
-import { buildFrequencyOperatingStateRequest } from './frequencyRadioMode.js';
+import { buildFrequencyOperatingStateRequest, resolveCWRadioMode } from './frequencyRadioMode.js';
 import { isCapabilityTemporarilyDisabled } from './capabilities/definitions.js';
 import { TxDialOffsetState } from './TxDialOffsetState.js';
 
@@ -1235,19 +1235,11 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     return this.txDialOffset.isEngaged();
   }
 
-  /**
-   * 电台 rig split 是否已开启（用于虚拟频率互斥判断）。
-   * 读取能力状态缓存，缺失时按未开启处理（best-effort，绝不抛错）。
-   */
-  isSplitEnabled(): boolean {
-    try {
-      const state = this.capabilityManager
-        .getCapabilityStates()
-        .find((capability) => capability.id === 'split_enabled');
-      return state?.value === true;
-    } catch {
-      return false;
-    }
+  // Encoding hint: disable Fake It when Split is enabled or dial state is unconfirmed.
+  canPlanTxDialOffset(): boolean {
+    const split = this.getCapabilityState('split_enabled');
+    return !!this.connection?.writeAndReadDial && split?.value !== true
+      && !this.pendingFrequencyTarget && this.lastFrequencyConfirmation === 'confirmed';
   }
 
   /**
@@ -1257,8 +1249,8 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * by the physical TX coordinator.
    */
   async setTxDialOffset(offsetHz: number): Promise<boolean> {
-    if (!this.connection) {
-      logger.warn('Cannot apply TX dial offset: radio not connected');
+    if (!this.connection?.writeAndReadDial) {
+      logger.warn('Cannot apply TX dial offset without verified dial control');
       return false;
     }
     if (this.isCoreCapabilityUnsupported('writeFrequency')) {
@@ -1278,7 +1270,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
           requestedOffsetHz: offsetHz,
         });
       }
-      return true;
+      return this.txDialOffset.isApplied() && activeOffsetHz === offsetHz;
     }
     const rxDial = this.lastKnownFrequency;
     if (rxDial === null || rxDial <= 0) {
@@ -1288,10 +1280,14 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     const target = rxDial + offsetHz;
     // Engage before the write and advance the write epoch: a frequency read
     // already queued behind this critical write must not be taken as a retune.
-    this.txDialOffset.engage(rxDial, offsetHz);
+    const shift = this.txDialOffset.engage(rxDial, offsetHz);
     this.frequencyWriteEpoch += 1;
     try {
-      await this.connection.setFrequency(target);
+      const observed = await this.connection.writeAndReadDial(target);
+      if (!this.isSameFrequency(observed, target)) {
+        return false;
+      }
+      if (!this.txDialOffset.markApplied(shift)) return false;
       logger.debug('TX dial offset applied', {
         rxDialHz: rxDial,
         offsetHz,
@@ -1299,7 +1295,8 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       });
       return true;
     } catch (error) {
-      this.txDialOffset.reset();
+      // The radio may have moved even when its reply was lost. Lease cleanup
+      // still owns restoration; only disconnect may discard that obligation.
       logger.error(`Failed to apply TX dial offset: ${(error as Error).message}`);
       return false;
     }
@@ -1315,9 +1312,11 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     if (restore === null) {
       return;
     }
+    this.txDialOffset.beginRestore();
     try {
-      const ok = await this.setFrequency(restore);
-      if (!ok) {
+      const connection = this.connection;
+      const observed = await connection?.writeAndReadDial?.(restore);
+      if (connection !== this.connection || !this.isSameFrequency(observed, restore)) {
         throw new Error(`Failed to restore RX dial after TX dial offset: ${restore} Hz`);
       }
       this.txDialOffset.release();
@@ -1444,9 +1443,6 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         ...result,
         frequencyConfirmed,
         ...(observedFrequency !== undefined ? { observedFrequency } : {}),
-        // Adapters without a physical mode readback keep their historical
-        // success semantics; an explicit false from a capable adapter wins.
-        modeConfirmed: result.modeConfirmed ?? result.modeApplied,
         operationId,
       };
       return enrichedResult;
@@ -1889,6 +1885,77 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    */
   async refreshCapabilities(): Promise<void> {
     await this.capabilityManager.refreshAll();
+  }
+
+  /**
+   * Read live Split state directly from the connected radio.
+   * Returns `{ supported: false, enabled: false }` when the rig does not support Split,
+   * or `null` when a live read fails due to a transient error.
+   */
+  async readLiveSplitState(): Promise<{ supported: boolean; enabled: boolean; txFrequency?: number } | null> {
+    if (!this.connection || !this.isConnected()) {
+      return null;
+    }
+    if (!this.connection.getSplitEnabled) {
+      return { supported: false, enabled: false };
+    }
+    try {
+      const enabled = await this.connection.getSplitEnabled();
+      let txFrequency: number | undefined;
+      if (enabled && this.connection.getSplitFrequency) {
+        try {
+          const rawTx = await this.connection.getSplitFrequency();
+          if (typeof rawTx === 'number' && Number.isFinite(rawTx) && rawTx > 0) {
+            txFrequency = rawTx;
+          }
+        } catch (error) {
+          logger.debug('Live Split TX frequency read skipped', {
+            error: (error as Error).message,
+          });
+        }
+      }
+      return {
+        supported: true,
+        enabled,
+        ...(txFrequency !== undefined ? { txFrequency } : {}),
+      };
+    } catch (error) {
+      if (isRecoverableOptionalRadioError(error)) {
+        return { supported: false, enabled: false };
+      }
+      logger.warn('Failed to read live Split state', {
+        error: (error as Error).message,
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Enable or disable hardware Split on the connected radio and refresh the
+   * cached `split_enabled` capability so UI and Fake It see the change immediately.
+   */
+  async setSplitEnabled(enabled: boolean): Promise<boolean> {
+    if (!this.connection || !this.isConnected() || !this.connection.setSplitEnabled) {
+      return false;
+    }
+    try {
+      await this.connection.setSplitEnabled(enabled);
+      await this.refreshSplitCapability();
+      return true;
+    } catch (error) {
+      if (isRecoverableOptionalRadioError(error)) {
+        logger.debug('Split write unsupported by radio', {
+          enabled,
+          error: (error as Error).message,
+        });
+      } else {
+        logger.warn('Failed to set radio Split state', {
+          enabled,
+          error: (error as Error).message,
+        });
+      }
+      return false;
+    }
   }
 
   /**
@@ -3007,6 +3074,10 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         return null;
       }
 
+      if (saved.engineMode === 'digital') {
+        await this.disableSplitIfEnabledForBootstrap();
+      }
+
       const result = await this.applyOperatingStateInternal(saved.request);
       if ((saved.request.frequency !== undefined && !result.frequencyApplied) || result.frequencyConfirmed === false) {
         logger.warn('Bootstrap operating state failed', {
@@ -3034,6 +3105,27 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         `${(error as Error).message}`
       );
       return null;
+    }
+  }
+
+  private async disableSplitIfEnabledForBootstrap(): Promise<void> {
+    const connection = this.connection;
+    if (!connection?.getSplitEnabled || !connection.setSplitEnabled) {
+      return;
+    }
+    try {
+      const enabled = await connection.getSplitEnabled();
+      if (!enabled) {
+        return;
+      }
+      await connection.setSplitEnabled(false);
+      logger.info('Disabled radio Split during digital bootstrap');
+    } catch (error) {
+      if (!isRecoverableOptionalRadioError(error)) {
+        logger.warn('Failed to disable radio Split during digital bootstrap', {
+          error: (error as Error).message,
+        });
+      }
     }
   }
 
@@ -3068,7 +3160,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       if (!this.validateSavedStartupFrequency(frequency, 'cw')) {
         return null;
       }
-      const radioMode = lastCW?.radioMode || 'CW';
+      const radioMode = resolveCWRadioMode(lastCW?.radioMode);
       return {
         engineMode,
         frequency,

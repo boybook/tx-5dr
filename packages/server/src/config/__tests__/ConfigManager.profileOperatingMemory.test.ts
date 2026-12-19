@@ -1,7 +1,8 @@
-import { mkdtemp, rm } from 'fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tx5drPaths } from '../../utils/app-paths.js';
 import { ConfigManager } from '../config-manager.js';
 import { RuntimeStateManager } from '../RuntimeStateManager.js';
 import { PersistenceCoordinator } from '../../utils/persistence/index.js';
@@ -21,6 +22,7 @@ describe('ConfigManager profile operating memory', () => {
   beforeEach(async () => {
     configDir = await mkdtemp(join(tmpdir(), 'tx5dr-profile-freq-memory-'));
     process.env.TX5DR_CONFIG_DIR = configDir;
+    vi.spyOn(tx5drPaths, 'getConfigDir').mockResolvedValue(configDir);
     resetSingletons();
     configManager = ConfigManager.getInstance();
     await configManager.initialize();
@@ -55,8 +57,33 @@ describe('ConfigManager profile operating memory', () => {
     await configManager.setActiveProfileId('profile-9700');
   });
 
+  it.each([false, true])('migrates customized CW presets just once, existing CW: %s', async (customCW) => {
+    const file = join(configDir, 'config.json');
+    await configManager.flush();
+    const config = JSON.parse(await readFile(file, 'utf8'));
+    const voice = { band: '20m', mode: 'VOICE', frequency: 14_270_000 };
+    const cw = { band: '20m', mode: 'CW', frequency: 14_017_000, radioMode: 'CW-R' };
+    config.customFrequencyPresets = customCW ? [voice, cw] : [voice];
+    delete config.frequencyPresetVersion;
+    await writeFile(file, JSON.stringify(config));
+    resetSingletons();
+    configManager = ConfigManager.getInstance();
+    await configManager.initialize();
+    const migrated = configManager.getCustomFrequencyPresets()!;
+    expect(migrated[0]).toEqual(voice);
+    if (customCW) expect(migrated).toEqual([voice, cw]);
+    else expect(migrated.some(p => p.mode === 'CW')).toBe(true);
+    await configManager.updateCustomFrequencyPresets([voice]);
+    await configManager.flush();
+    resetSingletons();
+    configManager = ConfigManager.getInstance();
+    await configManager.initialize();
+    expect(configManager.getCustomFrequencyPresets()).toEqual([voice]);
+  });
+
   afterEach(async () => {
     await RuntimeStateManager.getInstance().flush();
+    vi.restoreAllMocks();
     resetSingletons();
     if (previousConfigDir === undefined) {
       delete process.env.TX5DR_CONFIG_DIR;

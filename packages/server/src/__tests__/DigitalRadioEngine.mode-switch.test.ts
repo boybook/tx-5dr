@@ -699,6 +699,7 @@ describe('DigitalRadioEngine mode switching', () => {
     const applyOperatingState = vi.fn(async () => ({
       frequencyApplied: true,
       modeApplied: true,
+      modeConfirmed: true,
       frequencyConfirmed: true,
     }));
     const emit = vi.fn();

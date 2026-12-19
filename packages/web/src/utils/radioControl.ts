@@ -106,6 +106,17 @@ export function shouldShowFakeFrequencyEntry(
     && isFakeFrequencySupportedMode(engineMode, currentModeName);
 }
 
+export function resolveFrequencyMode(engineMode: EngineMode | null | undefined, name?: string): string | null {
+  switch (engineMode) {
+    case 'cw': return 'CW';
+    case 'rtty': return 'RTTY';
+    case 'voice': return 'VOICE';
+    case 'image': return name === 'SSTV' || name === 'FAX' ? name : null;
+    case 'digital': return name === 'FT4' || name === 'FT8' ? name : null;
+    default: return null;
+  }
+}
+
 export function filterDigitalFrequencyOptions<T extends FrequencyOptionLike>(
   availableFrequencies: T[],
   currentModeName: string | null | undefined,

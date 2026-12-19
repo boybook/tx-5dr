@@ -7,6 +7,17 @@ import {
 } from '../radio.js';
 
 describe('buildFrequencyOperatingStateRequest', () => {
+  it.each([
+    [undefined, undefined, 'CW'],
+    ['USB', 'USB', 'CW'],
+    [undefined, 'CW-R', 'CW-R'],
+    ['CW', 'CW-R', 'CW'],
+    ['CWR', 'CW', 'CW-R'],
+  ])('uses compatible CW modes only: explicit %s, saved %s', (radioMode, savedRadioMode, expected) => {
+    expect(buildFrequencyOperatingStateRequest({
+      frequency: 14_020_000, effectiveMode: 'CW', engineMode: 'cw', radioMode, savedRadioMode,
+    })).toMatchObject({ mode: expected, options: { intent: 'cw' } });
+  });
   it('builds RX-only operating-state writes when radioMode is omitted', () => {
     expect(buildFrequencyOperatingStateRequest({
       frequency: 14_200_000,

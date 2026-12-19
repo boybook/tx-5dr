@@ -121,6 +121,7 @@ export class HamlibConnection extends EventEmitter<IRadioConnectionEvents> imple
   promoteToFull(): ReturnType<HamlibRuntime['promoteToFull']> { return this.invoke('promoteToFull', []) as ReturnType<HamlibRuntime['promoteToFull']>; }
   probeResponding(timeoutMs = 3000): ReturnType<HamlibRuntime['probeResponding']> { return this.invoke('probeResponding', [timeoutMs]) as ReturnType<HamlibRuntime['probeResponding']>; }
   setFrequency(frequency: number): ReturnType<HamlibRuntime['setFrequency']> { return this.invoke('setFrequency', [frequency]) as ReturnType<HamlibRuntime['setFrequency']>; }
+  writeAndReadDial(frequency: number): Promise<number | null> { return this.invoke('writeAndReadDial', [frequency]) as Promise<number | null>; }
   getFrequency(): ReturnType<HamlibRuntime['getFrequency']> { return this.invoke('getFrequency', []) as ReturnType<HamlibRuntime['getFrequency']>; }
   getVfo(): ReturnType<HamlibRuntime['getVfo']> { return this.invoke('getVfo', []) as ReturnType<HamlibRuntime['getVfo']>; }
   setVfo(vfo: string): ReturnType<HamlibRuntime['setVfo']> { return this.invoke('setVfo', [vfo]) as ReturnType<HamlibRuntime['setVfo']>; }

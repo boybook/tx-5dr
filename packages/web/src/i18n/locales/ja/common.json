@@ -811,6 +811,7 @@
     "band": "バンド",
     "mode": "モード",
     "radioMode": "変調モード",
+    "followMode": "運用モードに従う",
     "frequency": "周波数",
     "frequencyMHz": "周波数(MHz)",
     "descriptionLabel": "説明",

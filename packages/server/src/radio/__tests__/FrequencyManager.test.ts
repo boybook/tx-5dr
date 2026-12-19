@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { FrequencyManager } from '../FrequencyManager.js';
 
+it('offers CW presets without overriding a selected CW variant or resurrecting deleted entries', () => {
+  const presets = new FrequencyManager().getPresetsByMode('CW');
+  expect(presets.map(p => p.band)).toEqual(expect.arrayContaining(['40m', '20m', '15m', '10m']));
+  expect(presets.every(p => !p.radioMode)).toBe(true);
+  expect(new Set(presets.map(p => p.frequency)).size).toBe(presets.length);
+  expect(new FrequencyManager([{ band: '20m', mode: 'FT8', frequency: 14_074_000 }]).getPresetsByMode('CW')).toEqual([]);
+});
+
 describe('FrequencyManager image presets', () => {
   it('includes common SSTV activity frequencies in the default catalog', () => {
     const frequencies = new FrequencyManager().getPresetsByMode('SSTV').map((preset) => preset.frequency);

@@ -597,6 +597,15 @@ export class IcomWlanConnection
     }, { critical: true });
   }
 
+  async writeAndReadDial(frequency: number): Promise<number | null> {
+    return this.runSerializedTask('writeAndReadDial', async () => {
+      await this.performFrequencyWrite(frequency);
+      // Ordinary monitoring may substitute lastKnownFrequency for a null read.
+      // A TX shift or restore needs a fresh response from this operation.
+      return this.rig!.readOperatingFrequency({ timeout: 3000 });
+    }, { critical: true });
+  }
+
   /**
    * 获取当前频率
    */

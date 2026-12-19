@@ -529,6 +529,22 @@ export const CustomFrequencyPresetsSchema = z.object({
 });
 
 /** TCI receiver DDS/IQ center-frequency control request. */
+/** Both mode fields are preconditions, never instructions to switch engines. */
+export const SetRadioFrequencyRequestSchema = z.object({
+  frequency: z.number().int().positive(),
+  mode: z.string().trim().min(1).optional(),
+  expectedMode: z.string().trim().min(1).optional(),
+  radioMode: z.string().optional(),
+  band: z.string().optional(),
+  description: z.string().optional(),
+  repeaterShift: RepeaterShiftSchema.optional(),
+  repeaterOffsetHz: z.number().optional(),
+  toneMode: ToneSquelchModeSchema.optional(),
+  ctcssToneTenthsHz: z.number().optional(),
+  dcsCode: z.number().optional(),
+});
+export type SetRadioFrequencyRequest = z.infer<typeof SetRadioFrequencyRequestSchema>;
+
 export const DdsFrequencyRequestSchema = z.object({
   frequency: z.number().finite().nonnegative(),
   receiver: z.number().int().nonnegative().optional(),

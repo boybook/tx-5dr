@@ -63,6 +63,7 @@ import type {
   FrequencyListResponse,
   LastFrequencyResponse,
   SetFrequencyResponse,
+  SetRadioFrequencyRequest,
   SetDdsFrequencyResponse,
   HamlibConfig,
   PSKReporterConfig,
@@ -1148,18 +1149,7 @@ export const api = {
   },
 
   async setRadioFrequency(
-    params: {
-      frequency: number;
-      mode?: string;
-      band?: string;
-      description?: string;
-      radioMode?: string;
-      repeaterShift?: 'none' | 'minus' | 'plus';
-      repeaterOffsetHz?: number;
-      toneMode?: 'none' | 'ctcss' | 'dcs';
-      ctcssToneTenthsHz?: number;
-      dcsCode?: number;
-    },
+    params: SetRadioFrequencyRequest,
     apiBase?: string
   ): Promise<SetFrequencyResponse> {
     return apiRequest<SetFrequencyResponse>(

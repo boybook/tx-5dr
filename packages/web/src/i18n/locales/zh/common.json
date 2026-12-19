@@ -811,6 +811,7 @@
     "band": "波段",
     "mode": "模式",
     "radioMode": "调制模式",
+    "followMode": "跟随工作模式",
     "frequency": "频率",
     "frequencyMHz": "频率 (MHz)",
     "descriptionLabel": "描述",

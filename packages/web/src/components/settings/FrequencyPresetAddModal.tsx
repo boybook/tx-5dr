@@ -23,7 +23,15 @@ import {
 import { FALLBACK_VOICE_RADIO_MODES, normalizeVoiceRadioMode } from '../../utils/voiceRadioModeOptions';
 import { formatFrequencyMHz, parseFrequencyMHzToHz } from '../../utils/frequencyMHz';
 
-const MODE_OPTIONS = ['FT8', 'FT4', 'VOICE', 'SSTV', 'FAX'];
+export const PRESET_MODES = ['FT8', 'FT4', 'VOICE', 'CW', 'RTTY', 'SSTV', 'FAX'];
+const FOLLOW_MODE = 'follow';
+
+function presetRadioMode(mode: string, value?: string): string {
+  if (mode === 'RTTY') return FOLLOW_MODE;
+  if (mode !== 'CW') return value || 'USB';
+  if (value === 'CWR') return 'CW-R';
+  return value === 'CW' || value === 'CW-R' ? value : FOLLOW_MODE;
+}
 const REPEATER_SHIFT_OPTIONS = ['none', 'minus', 'plus'] as const;
 const TONE_SQUELCH_OPTIONS = ['none', 'ctcss', 'dcs'] as const;
 const CUSTOM_BAND = 'custom';
@@ -57,7 +65,7 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
 }) => {
   const { t } = useTranslation();
   const [newMode, setNewMode] = useState(initialMode);
-  const [newRadioMode, setNewRadioMode] = useState(initialRadioMode);
+  const [newRadioMode, setNewRadioMode] = useState(() => presetRadioMode(initialMode, initialRadioMode));
   const [newFreqMHz, setNewFreqMHz] = useState('');
   const [newRepeaterShift, setNewRepeaterShift] = useState<RepeaterShiftOption>('none');
   const [newRepeaterOffsetKHz, setNewRepeaterOffsetKHz] = useState('');
@@ -72,7 +80,7 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
   useEffect(() => {
     if (!isOpen) return;
     setNewMode(editingPreset?.mode ?? initialMode);
-    setNewRadioMode(editingPreset?.radioMode ?? initialRadioMode);
+    setNewRadioMode(presetRadioMode(editingPreset?.mode ?? initialMode, editingPreset?.radioMode ?? initialRadioMode));
     setNewFreqMHz(
       editingPreset?.frequency
         ? formatFrequencyMHz(editingPreset.frequency)
@@ -115,11 +123,13 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
     [hasValidFrequencyInput, inferredBand, t],
   );
   const radioModeOptions = useMemo(() => {
+    if (newMode === 'CW') return [FOLLOW_MODE, 'CW', 'CW-R'];
+    if (newMode === 'RTTY') return [FOLLOW_MODE];
     const normalizedModes = voiceRadioModeOptions
       .map(normalizeVoiceRadioMode)
       .filter((mode): mode is string => Boolean(mode));
     return normalizedModes.length > 0 ? Array.from(new Set(normalizedModes)) : [...FALLBACK_VOICE_RADIO_MODES];
-  }, [voiceRadioModeOptions]);
+  }, [newMode, voiceRadioModeOptions]);
   const supportsFmOptions = newMode === 'VOICE' && newRadioMode === 'FM';
 
   const clearFmOptions = () => {
@@ -194,7 +204,7 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
     const newPreset: PresetFrequency = {
       band: normalizedBand,
       mode: newMode,
-      radioMode: newRadioMode,
+      ...(newRadioMode !== FOLLOW_MODE ? { radioMode: newRadioMode } : {}),
       frequency: frequencyHz,
       description,
       ...(preserveModeMetadata && editingPreset.region ? { region: editingPreset.region } : {}),
@@ -267,6 +277,9 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
                 const val = key as string;
                 if (val) {
                   setNewMode(val);
+                  if (val !== newMode && [newMode, val].some(m => m === 'CW' || m === 'RTTY')) {
+                    setNewRadioMode(presetRadioMode(val));
+                  }
                   if (val !== 'VOICE' || newRadioMode !== 'FM') {
                     clearFmOptions();
                   }
@@ -281,7 +294,7 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
               </Select.Trigger>
               <Select.Popover>
                 <ListBox>
-                  {MODE_OPTIONS.map(mode => (
+                  {PRESET_MODES.map(mode => (
                     <ListBox.Item key={mode} id={mode} textValue={mode}>{mode}<ListBox.ItemIndicator /></ListBox.Item>
                   ))}
                 </ListBox>
@@ -308,9 +321,10 @@ export const FrequencyPresetAddModal: React.FC<FrequencyPresetAddModalProps> = (
               </Select.Trigger>
               <Select.Popover>
                 <ListBox>
-                  {radioModeOptions.map(mode => (
-                    <ListBox.Item key={mode} id={mode} textValue={mode}>{mode}<ListBox.ItemIndicator /></ListBox.Item>
-                  ))}
+                  {radioModeOptions.map(mode => {
+                    const label = mode === FOLLOW_MODE ? t('freqPresets.followMode') : mode;
+                    return <ListBox.Item key={mode} id={mode} textValue={label}>{label}<ListBox.ItemIndicator /></ListBox.Item>;
+                  })}
                 </ListBox>
               </Select.Popover>
             </Select>

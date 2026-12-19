@@ -59,6 +59,7 @@
   "frequency": {
     "custom": "カスタム",
     "customOption": "カスタム周波数...",
+    "editPresetsOption": "プリセット周波数を編集...",
     "customTitle": "カスタム周波数",
     "inputRequired": "周波数を入力してください",
     "invalidNumber": "有効な数値を入力してください",
@@ -1702,6 +1703,13 @@
       "reverseOff": "マークとスペースを入れ替え（REV）",
       "reverseAutoLabel": "REV（自動）"
     }
+  },
+  "splitStatus": {
+    "label": "スプリット",
+    "active": "スプリット有効",
+    "txLabel": "TX",
+    "crossBand": "異バンド",
+    "returnToSimplex": "同波に戻す"
   },
   "txFault": {
     "title": "送信中に無線機との接続が切れました",

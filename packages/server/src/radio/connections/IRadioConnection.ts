@@ -339,6 +339,9 @@ export interface IRadioConnection extends EventEmitter<IRadioConnectionEvents> {
    */
   setFrequency(frequency: number): Promise<void>;
 
+  /** Critical TX dial change and a single device observation in the same queue task. */
+  writeAndReadDial?(frequency: number): Promise<number | null>;
+
   /** Optional receiver DDS/IQ center-frequency control (TCI). */
   setDdsFrequency?(frequency: number, receiver?: number): Promise<void>;
 
