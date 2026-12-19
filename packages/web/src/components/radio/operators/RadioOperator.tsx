@@ -13,6 +13,7 @@ import { createLogger } from '../../../utils/logger';
 import { operatorColorCss, useOperatorColors } from '../../../utils/operatorColors';
 import { OperatorPluginPanels } from '../../plugins/OperatorPluginPanels';
 import { OperatorAutoCallButton } from './OperatorAutoCallButton';
+import { OperatorListeningTitle } from './OperatorListeningTitle';
 import { resolvePluginLabel, resolvePluginLabelWithValues } from '../../../utils/pluginLocales';
 import {
   getRadioOperatorProgressAnimation,
@@ -69,7 +70,9 @@ type RuntimeSlotContents = Partial<Record<OperatorRuntimeSlot, string>>;
 const SLOT_CONTENT_DEBOUNCE_MS = 400;
 const SLOT_CONTENT_COOLDOWN_MS = 500;
 const OPERATOR_INPUT_GROUP_CLASS = 'h-8 min-h-8 w-full';
-const OPERATOR_INPUT_CLASS = 'min-w-0 py-0 text-sm sm:text-sm';
+// HeroUI drops the input's start padding whenever the group has a prefix; on
+// phones the label prefix is hidden, so the input supplies its own.
+const OPERATOR_INPUT_CLASS = 'min-w-0 py-0 ps-3 text-sm sm:ps-0 sm:text-sm';
 
 function createRuntimeSlotContents(slots: OperatorStatus['slots']): RuntimeSlotContents {
   if (!slots) {
@@ -958,9 +961,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
               // 解码中但无全局周期信息
               if (!currentSlotInfo) {
                 return (
-                  <div className="text-foreground opacity-65 font-bold text-lg">
-                    {t('operator.listening', { callsign: operatorCallsign })}
-                  </div>
+                  <OperatorListeningTitle callsign={operatorCallsign} className="text-foreground opacity-65 font-bold text-lg" />
                 );
               }
 
@@ -987,9 +988,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
                   variant="header"
                 />
               ) : (
-                <div className="text-foreground opacity-65 font-bold font-mono text-lg">
-                  {t('operator.listening', { callsign: operatorCallsign })}
-                </div>
+                <OperatorListeningTitle callsign={operatorCallsign} className="text-foreground opacity-65 font-bold font-mono text-lg" />
               );
             })()}
           </div>

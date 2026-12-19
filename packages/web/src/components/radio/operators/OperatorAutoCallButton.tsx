@@ -100,7 +100,7 @@ export function OperatorAutoCallButton({ operatorId, callsign, plugins, forceSto
         <Button
           ref={anchor} isIconOnly size="sm" variant="ghost"
           aria-label={label} aria-haspopup="dialog" aria-expanded={open} onPress={toggle}
-          className={`relative size-10 shrink-0 rounded-full bg-default/40 hover:bg-default/60 md:size-8 ${active ? 'auto-call-breath text-accent' : paused ? 'text-warning-soft-foreground' : 'text-foreground'} ${open ? 'ring-2 ring-accent' : ''}`}
+          className={`relative size-8 shrink-0 rounded-full bg-default/40 hover:bg-default/60 ${active ? 'auto-call-breath text-accent' : paused ? 'text-warning-soft-foreground' : 'text-foreground'} ${open ? 'ring-2 ring-accent' : ''}`}
         >
           <FontAwesomeIcon icon={faRobot} />
           {paused && <FontAwesomeIcon icon={faPause} className="absolute bottom-1 right-1 text-[9px]" />}
