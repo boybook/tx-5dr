@@ -73,3 +73,29 @@ export function numberInputWidth(descriptor: CapabilityDescriptor, value: number
 export function formatControlInput(value: number, descriptor: CapabilityDescriptor): string {
   return formatCapabilityNumber(value, descriptor, false).replace(/^\+/, '');
 }
+
+/**
+ * The value one step button press reaches from `value`, or null when no step
+ * is possible. `direction` is in display terms: +1 increases the shown number,
+ * so inverted transforms step the raw value the other way. Off-grid values move
+ * to the next grid point, and the result stays within the descriptor limits.
+ */
+export function stepNumberValue(value: number | null, direction: 1 | -1, descriptor: CapabilityDescriptor, discrete: boolean): number | null {
+  if (discrete) {
+    const options = getDiscreteNumberOptions(descriptor);
+    if (!options.length) return null;
+    const index = findDiscreteOptionIndex(options, value);
+    return options[Math.max(0, Math.min(options.length - 1, index + direction))].value;
+  }
+  const limits = descriptor.range ?? descriptor.limits;
+  const min = limits?.min, max = limits?.max;
+  if (min == null || max == null || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
+  const inverted = descriptor.display?.mode !== 'percent' && (descriptor.display?.transform?.scale ?? 1) < 0;
+  const rawDirection = inverted ? -direction : direction;
+  const step = limits?.step && limits.step > 0 ? limits.step : (max - min) / 100;
+  const position = ((value ?? min) - min) / step;
+  const epsilon = 1e-9;
+  const nextPosition = rawDirection > 0 ? Math.floor(position + epsilon) + 1 : Math.ceil(position - epsilon) - 1;
+  const next = Number((min + nextPosition * step).toPrecision(12));
+  return Math.max(min, Math.min(max, next));
+}

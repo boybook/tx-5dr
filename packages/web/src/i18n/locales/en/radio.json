@@ -1246,6 +1246,8 @@
       "on": "On",
       "off": "Off",
       "steps": "Steps",
+      "decrease": "Decrease {{name}}",
+      "increase": "Increase {{name}}",
       "apply": "Apply",
       "invalidGroup": "Check all fields and the lower/upper boundaries.",
       "groups": {

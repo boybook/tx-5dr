@@ -1246,6 +1246,8 @@
       "on": "开",
       "off": "关",
       "steps": "档位",
+      "decrease": "减小 {{name}}",
+      "increase": "增大 {{name}}",
       "apply": "应用",
       "invalidGroup": "请检查完整参数及上下边界。",
       "groups": {

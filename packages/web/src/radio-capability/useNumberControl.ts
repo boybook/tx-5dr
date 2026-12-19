@@ -67,9 +67,16 @@ export function useNumberControl({ descriptor, state, enabled, scope, discrete, 
   }, [clearTimer, flush, key]);
 
   const endSlide = useCallback(() => { flush(); setDragValue(null); }, [flush]);
+  // Step buttons: repeated presses accumulate on the shown value and are
+  // written once the presses pause, like a short slide.
+  const nudge = useCallback((value: number) => {
+    if (!live.current.enabled || live.current.key !== key) return;
+    clearTimer(); draft.current = null; setText(null); setDragValue(value); pending.current = value;
+    timer.current = setTimeout(() => { flush(); setDragValue(null); }, CAPABILITY_WRITE_DEBOUNCE_MS);
+  }, [clearTimer, flush, key]);
   const displayValue = dragValue ?? actual;
   return {
-    actual, displayValue, isSliding: dragValue !== null, edit, commit, cancel, slide, endSlide,
+    actual, displayValue, isSliding: dragValue !== null, edit, commit, cancel, slide, endSlide, nudge,
     input: text ?? (displayValue === null ? '' : formatControlInput(displayValue, descriptor)),
   };
 }

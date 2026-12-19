@@ -43,12 +43,13 @@ export function useCapabilityAccess(descriptor: CapabilityDescriptor, state: Cap
 
 /** Cards, pins and popovers share one renderer and edit lifetime, with optional companion inputs. */
 export const CapabilityControl = memo(function CapabilityControl({ descriptor, state, active = true, draftEditor, showSliderInput = true,
-  showInlineLabel = true, descriptionPlacement = 'tooltip' }: {
+  showStepButtons = false, showInlineLabel = true, descriptionPlacement = 'tooltip' }: {
   descriptor: CapabilityDescriptor;
   state: CapabilityState | undefined;
   active?: boolean;
   draftEditor?: CapabilityComponentProps['draftEditor'];
   showSliderInput?: boolean;
+  showStepButtons?: boolean;
   showInlineLabel?: boolean;
   /** Mobile cards own descriptions and show control feedback without relying on hover. */
   descriptionPlacement?: 'tooltip' | 'card';
@@ -70,7 +71,7 @@ export const CapabilityControl = memo(function CapabilityControl({ descriptor, s
   const controlAttributes = { className: 'cap-item', 'data-capability-id': descriptor.id, 'aria-busy': submission.pending };
   const content = <>
       <Component key={`${environment.scope}:${controlEditingKey(descriptor)}`} capabilityId={descriptor.id} descriptor={descriptor}
-        state={environment.connected ? submission.displayState : undefined} interactive={interactive} scope={environment.scope} onWrite={submission.write} draftEditor={draftEditor} showSliderInput={showSliderInput}
+        state={environment.connected ? submission.displayState : undefined} interactive={interactive} scope={environment.scope} onWrite={submission.write} draftEditor={draftEditor} showSliderInput={showSliderInput} showStepButtons={showStepButtons}
         showInlineLabel={showInlineLabel} tooltipContent={inCard ? undefined : summary} />
       {!inCard && descriptor.target?.scope === 'global' && <span className="text-[11px] text-muted">{t('radio:capability.panel.targetGlobal')}</span>}
       {inCard ? feedback && <span className="cap-feedback text-muted" role="status">{feedback}</span> : <>

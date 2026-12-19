@@ -1166,6 +1166,8 @@
       "on": "オン",
       "off": "オフ",
       "steps": "段階",
+      "decrease": "{{name}}を下げる",
+      "increase": "{{name}}を上げる",
       "apply": "適用",
       "invalidGroup": "全項目と下限・上限を確認してください。",
       "groups": {

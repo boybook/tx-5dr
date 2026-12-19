@@ -41,3 +41,55 @@
   .radio-capability-controls .cap-input-field, .radio-capability-controls .cap-select-value { font-size: 16px; }
   .radio-capability-controls .cap-slider { width: 96px; flex-basis: 96px; }
 }
+
+/* Phones: each slider control takes a row. Label, mode and the editable value sit
+   above; −, the slider and + share the line below. */
+.cap-quick-mobile .cap-quick-list { column-gap: 8px; row-gap: 0; }
+.cap-quick-mobile .cap-quick-list > .cap-item:has(.cap-stepper) { flex: 1 1 100%; }
+.cap-quick-mobile .cap-quick-list > .cap-item:has(.cap-stepper) > .cap-item {
+  display: flex; width: 100%; flex-wrap: wrap; column-gap: 4px; row-gap: 0;
+}
+.cap-quick-mobile .cap-stepper { order: 1; display: flex; flex: 1 1 100%; align-items: center; gap: 2px; margin-inline: -6px; }
+.cap-quick-mobile .cap-stepper .cap-slider-region { flex: 1 1 auto; min-width: 0; }
+.cap-quick-mobile .cap-stepper .cap-slider { flex: 1 1 auto; width: 100%; min-width: 0; }
+.cap-quick-mobile .cap-item:has(> .cap-stepper) > .cap-input-target { margin-left: auto; }
+/* The width is set in ch; measure it at the 16px the field uses on touch screens. */
+.cap-quick-mobile .cap-input { font-size: 16px; min-width: 52px; }
+.cap-quick-mobile .cap-quick-list { position: relative; }
+/* Phones: labels match the 14px+ text around them. */
+.cap-quick-mobile .cap-label { font-size: 14px; }
+.cap-quick-mobile .cap-quick-panel-inline { display: flex; margin-left: auto; margin-right: -6px; }
+/* When a slider leads, the panel button joins its label row instead of taking a row of its own. */
+.cap-quick-mobile .cap-quick-list:has(> .cap-item:first-child .cap-stepper) > .cap-quick-panel-inline { position: absolute; top: 0; right: 0; }
+.cap-quick-mobile .cap-quick-list > .cap-item:first-child .cap-item:has(> .cap-stepper) { padding-right: 40px; }
+.cap-quick-mobile .cap-quick-list > .cap-item:first-child .cap-item > .cap-stepper { margin-right: -46px; }
+.radio-capability-controls .cap-step-button { flex: 0 0 auto; }
+
+/* Touch screens (phones and tablets): buttons keep a 44px tap box but paint a
+   32px surface, matching the 32px fields around the bar instead of a wall of
+   blocks (same treatment as the mobile panel). */
+.radio-capability-controls.cap-quick-touch .cap-value-toggle,
+.radio-capability-controls.cap-quick-touch .cap-step-button,
+.radio-capability-controls.cap-quick-touch .cap-panel-button {
+  position: relative;
+  height: 44px; min-height: 44px; min-width: 44px;
+  border: 6px solid transparent;
+  background-clip: padding-box;
+  padding: 0 5px;
+  border-radius: 10px;
+}
+.radio-capability-controls.cap-quick-touch .cap-step-button,
+.radio-capability-controls.cap-quick-touch .cap-panel-button { width: 44px; padding: 0; }
+/* Grouped segments carry a more specific 4px radius; behind the 6px transparent
+   border that would paint square corners. */
+.radio-capability-controls.cap-quick-touch button.cap-button.cap-segment { border-radius: 10px; }
+.radio-capability-controls.cap-quick-touch .cap-value-toggle[aria-pressed="true"] { box-shadow: none; }
+.radio-capability-controls.cap-quick-touch .cap-value-toggle[aria-pressed="true"]::before {
+  content: ""; position: absolute; inset: 0; border-bottom: 2px solid currentColor; border-radius: 4px; pointer-events: none;
+}
+.radio-capability-controls.cap-quick-touch .cap-segment + .cap-segment { margin-left: -8px; }
+/* Selects and fields: 32px painted, the rest of the 44px tap height as padding. */
+.radio-capability-controls.cap-quick-touch .cap-select { padding-block: 6px; }
+.radio-capability-controls.cap-quick-touch .cap-select-trigger { height: 32px; min-height: 32px; }
+.radio-capability-controls.cap-quick-touch .cap-input-target { min-height: 44px; }
+.radio-capability-controls.cap-quick-touch .cap-input-field { height: 32px; min-height: 32px; }

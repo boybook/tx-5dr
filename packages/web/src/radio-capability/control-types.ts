@@ -17,6 +17,8 @@ export interface CapabilityComponentProps {
   onWrite: (id: string, value?: CapabilityValue, action?: boolean) => CapabilityWriteOperation;
   /** Presentation only: false moves the slider value into a tooltip instead of a companion input. */
   showSliderInput?: boolean;
+  /** Presentation only: −/+ buttons beside the slider for single-step adjustments (touch layouts). */
+  showStepButtons?: boolean;
   /** Shared capability details for renderers that own tooltip placement. */
   tooltipContent?: string;
   /** A card can supply the visible title; the control retains its accessible name. */

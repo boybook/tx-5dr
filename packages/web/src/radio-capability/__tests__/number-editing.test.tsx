@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilityDescriptor, CapabilityState } from '@tx5dr/contracts';
-import { parseControlNumber } from '../control-values';
+import { parseControlNumber, stepNumberValue } from '../control-values';
 import { useNumberControl } from '../useNumberControl';
 
 const descriptor: CapabilityDescriptor = { id: 'af_gain', category: 'audio', valueType: 'number', readable: true, writable: true,
@@ -11,6 +11,33 @@ const state: CapabilityState = { id: 'af_gain', value: 0.2, supported: true, upd
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('capability numeric editing', () => {
+  it('steps one declared increment in display direction and stays within limits', () => {
+    expect(stepNumberValue(0.2, 1, descriptor, false)).toBe(0.21);
+    expect(stepNumberValue(0.2, -1, descriptor, false)).toBe(0.19);
+    // Off-grid values move to the neighbouring grid point.
+    expect(stepNumberValue(0.205, 1, descriptor, false)).toBe(0.21);
+    expect(stepNumberValue(0.205, -1, descriptor, false)).toBe(0.2);
+    expect(stepNumberValue(1, 1, descriptor, false)).toBe(1);
+    expect(stepNumberValue(0, -1, descriptor, false)).toBe(0);
+    expect(stepNumberValue(null, 1, descriptor, false)).toBe(0.01);
+    const inverted = { ...descriptor, display: { mode: 'value' as const, transform: { scale: -80, offset: 40 } } };
+    expect(stepNumberValue(0.5, 1, inverted, false)).toBe(0.49);
+    const stepped = { ...descriptor, discreteOptions: [{ value: 0.1 }, { value: 0.5 }, { value: 1 }] };
+    expect(stepNumberValue(0.5, 1, stepped, true)).toBe(1);
+    expect(stepNumberValue(0.5, -1, stepped, true)).toBe(0.1);
+    expect(stepNumberValue(1, 1, stepped, true)).toBe(1);
+  });
+  it('accumulates step presses and writes once they pause', () => {
+    vi.useFakeTimers(); const onWrite = vi.fn();
+    const { result } = renderHook(() => useNumberControl({ descriptor, state, enabled: true, scope: 'a', discrete: false, onWrite }));
+    act(() => result.current.nudge(stepNumberValue(result.current.displayValue, 1, descriptor, false)!));
+    act(() => result.current.nudge(stepNumberValue(result.current.displayValue, 1, descriptor, false)!));
+    expect(result.current.displayValue).toBe(0.22);
+    expect(result.current.input).toBe('22');
+    act(() => vi.advanceTimersByTime(149)); expect(onWrite).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1)); expect(onWrite.mock.calls).toEqual([[0.22]]);
+    expect(result.current.isSliding).toBe(false);
+  });
   it('rejects empty and non-finite input and converts percentages before clamping', () => {
     for (const text of ['', '  ', 'NaN', 'Infinity', '-Infinity', 'bad']) expect(parseControlNumber(text, descriptor)).toBeNull();
     expect(parseControlNumber('35', descriptor)).toBe(0.35);

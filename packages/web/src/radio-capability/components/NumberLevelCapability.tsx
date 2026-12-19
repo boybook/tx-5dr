@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, ButtonGroup, Input, Slider, TextField, Tooltip } from '@heroui/react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faMinus, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { TooltipRegion } from '../TooltipRegion';
 import { useTranslation } from 'react-i18next';
 import type { CapabilityComponentProps } from '../control-types';
@@ -7,11 +9,11 @@ import { capabilityShortLabel } from '../control-presentation';
 import { formatCapabilityNumber } from '../display-utils';
 import { useNumberControl } from '../useNumberControl';
 import { canUseRfPowerDiscreteMode, findDiscreteOptionIndex, getDiscreteNumberOptions, getDiscreteOptionDisplayText, inputStep,
-  numberInputWidth, shouldUseDiscreteSlider, toInputNumber, type RfPowerInteractionMode } from '../control-values';
+  numberInputWidth, shouldUseDiscreteSlider, stepNumberValue, toInputNumber, type RfPowerInteractionMode } from '../control-values';
 
 export { canUseRfPowerDiscreteMode, findDiscreteOptionIndex, getDiscreteNumberOptions, getDiscreteOptionDisplayText, shouldUseDiscreteSlider } from '../control-values';
 
-export function NumberLevelCapability({ descriptor, capabilityId, state, interactive, scope, onWrite, draftEditor, showSliderInput = true, tooltipContent, showInlineLabel = true }: CapabilityComponentProps) {
+export function NumberLevelCapability({ descriptor, capabilityId, state, interactive, scope, onWrite, draftEditor, showSliderInput = true, showStepButtons = false, tooltipContent, showInlineLabel = true }: CapabilityComponentProps) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<RfPowerInteractionMode>('percent');
   const [sliderHovered, setSliderHovered] = useState(false);
@@ -72,6 +74,60 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
   const showInput = !usesSlider || showSliderInput;
   const sliderValueText = edit.displayValue === null ? '—' : selectedOption ?? formatCapabilityNumber(edit.displayValue, descriptor);
   const labelElement = <span className="cap-label text-muted">{label}</span>;
+  const valueUnavailable = descriptor.readable && edit.actual === null;
+  const slider = (bounds: NonNullable<typeof descriptor.range>) => <Tooltip delay={0} closeDelay={0} isOpen={!showInput && (sliderHovered || sliderFocused || sliderPressed || edit.isSliding)}>
+    <TooltipRegion className="cap-slider-region" elementRef={sliderRegionRef}
+      onMouseEnter={() => { if (Date.now() - lastTouchAtRef.current >= 600) setSliderHovered(true); }}
+      onMouseLeave={() => setSliderHovered(false)}
+      onPointerDown={event => {
+        if (event.pointerType === 'touch') {
+          lastTouchAtRef.current = Date.now();
+          setSliderHovered(false);
+        }
+        setSliderPressed(true);
+      }}
+      onPointerUp={event => {
+        if (event.pointerType === 'touch') lastTouchAtRef.current = Date.now();
+        setSliderPressed(false);
+      }}
+      onPointerCancel={() => setSliderPressed(false)}
+      onTouchStart={() => {
+        lastTouchAtRef.current = Date.now();
+        setSliderHovered(false);
+        setSliderPressed(true);
+      }}
+      onTouchEnd={() => {
+        lastTouchAtRef.current = Date.now();
+        setSliderPressed(false);
+      }}
+      onTouchCancel={() => {
+        lastTouchAtRef.current = Date.now();
+        setSliderPressed(false);
+      }}
+      onFocus={event => setSliderFocused(event.target.matches(':focus-visible'))} onBlur={() => setSliderFocused(false)}>
+      <Slider aria-label={t(descriptor.labelI18nKey)} className="cap-slider"
+        minValue={discrete ? 0 : bounds.min} maxValue={discrete ? options.length - 1 : bounds.max} step={discrete ? 1 : bounds.step ?? 0.01}
+        value={discrete ? findDiscreteOptionIndex(options, edit.displayValue) : sliderValue}
+        isDisabled={!interactive || valueUnavailable}
+        onChange={value => { const number = Array.isArray(value) ? value[0] : value; edit.slide(discrete ? options[Math.round(number)]?.value ?? bounds.min : number); }}
+        onChangeEnd={() => { setSliderPressed(false); edit.endSlide(); }}>
+        <Slider.Track className="cap-slider-track">
+          <Slider.Fill />
+          <Slider.Thumb className="cap-slider-thumb" />
+        </Slider.Track>
+      </Slider>
+    </TooltipRegion>
+    <Tooltip.Content placement="top" triggerRef={sliderRegionRef} className="text-xs tabular-nums">{sliderValueText}</Tooltip.Content>
+  </Tooltip>;
+  const stepButton = (direction: 1 | -1) => {
+    const next = stepNumberValue(edit.displayValue, direction, descriptor, discrete);
+    return <Button isIconOnly size="sm" variant="tertiary" className="cap-button cap-step-button"
+      aria-label={t(direction > 0 ? 'radio:capability.quick.increase' : 'radio:capability.quick.decrease', { name: t(descriptor.labelI18nKey) })}
+      isDisabled={!interactive || valueUnavailable || next === null || next === edit.displayValue}
+      onPress={() => { if (next !== null) edit.nudge(next); }}>
+      <FontAwesomeIcon icon={direction > 0 ? faPlus : faMinus} />
+    </Button>;
+  };
   return withDetails(<>
     {showInlineLabel && (showInput ? labelElement : withDetails(labelElement, true))}
     {showModes && <ButtonGroup size="sm" className="gap-px" aria-label={t('radio:capability.rf_power.label')}>
@@ -81,50 +137,9 @@ export function NumberLevelCapability({ descriptor, capabilityId, state, interac
         <Tooltip.Content>{t(`radio:capability.rf_power.modes.${value === 'percent' ? 'percent' : 'hamlib'}`)}</Tooltip.Content>
       </Tooltip>)}
     </ButtonGroup>}
-    {usesSlider && range && <Tooltip delay={0} closeDelay={0} isOpen={!showInput && (sliderHovered || sliderFocused || sliderPressed || edit.isSliding)}>
-      <TooltipRegion className="cap-slider-region" elementRef={sliderRegionRef}
-        onMouseEnter={() => { if (Date.now() - lastTouchAtRef.current >= 600) setSliderHovered(true); }}
-        onMouseLeave={() => setSliderHovered(false)}
-        onPointerDown={event => {
-          if (event.pointerType === 'touch') {
-            lastTouchAtRef.current = Date.now();
-            setSliderHovered(false);
-          }
-          setSliderPressed(true);
-        }}
-        onPointerUp={event => {
-          if (event.pointerType === 'touch') lastTouchAtRef.current = Date.now();
-          setSliderPressed(false);
-        }}
-        onPointerCancel={() => setSliderPressed(false)}
-        onTouchStart={() => {
-          lastTouchAtRef.current = Date.now();
-          setSliderHovered(false);
-          setSliderPressed(true);
-        }}
-        onTouchEnd={() => {
-          lastTouchAtRef.current = Date.now();
-          setSliderPressed(false);
-        }}
-        onTouchCancel={() => {
-          lastTouchAtRef.current = Date.now();
-          setSliderPressed(false);
-        }}
-        onFocus={event => setSliderFocused(event.target.matches(':focus-visible'))} onBlur={() => setSliderFocused(false)}>
-        <Slider aria-label={t(descriptor.labelI18nKey)} className="cap-slider"
-          minValue={discrete ? 0 : range.min} maxValue={discrete ? options.length - 1 : range.max} step={discrete ? 1 : range.step ?? 0.01}
-          value={discrete ? findDiscreteOptionIndex(options, edit.displayValue) : sliderValue}
-          isDisabled={!interactive || (descriptor.readable && edit.actual === null)}
-          onChange={value => { const number = Array.isArray(value) ? value[0] : value; edit.slide(discrete ? options[Math.round(number)]?.value ?? range.min : number); }}
-          onChangeEnd={() => { setSliderPressed(false); edit.endSlide(); }}>
-          <Slider.Track className="cap-slider-track">
-            <Slider.Fill />
-            <Slider.Thumb className="cap-slider-thumb" />
-          </Slider.Track>
-        </Slider>
-      </TooltipRegion>
-      <Tooltip.Content placement="top" triggerRef={sliderRegionRef} className="text-xs tabular-nums">{sliderValueText}</Tooltip.Content>
-    </Tooltip>}
+    {usesSlider && range && (showStepButtons
+      ? <span className="cap-stepper">{stepButton(-1)}{slider(range)}{stepButton(1)}</span>
+      : slider(range))}
     {showInput && <>
     <span className="cap-input-target" onClick={event => {
       if (event.target instanceof HTMLInputElement) return;
