@@ -42,6 +42,7 @@ import { UserRole } from '@tx5dr/contracts';
 import { api, WSClient, ApiError, getDisplayMode } from '@tx5dr/core';
 import { getLogbookWebSocketUrl } from '../../utils/config';
 import { hasDesktopCapability } from '../../utils/desktopBridge';
+import { saveBlobFile } from '../../utils/fileDownload';
 import { showErrorToast } from '../../utils/errorToast';
 import { SyncConfigModal } from './SyncConfigModal';
 import { createSyncPresentation } from './syncPresentation';
@@ -721,17 +722,21 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
       const blob = new Blob([exportData], {
         type: pendingExportFormat === 'adif' ? 'text/plain' : 'text/csv'
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `logbook_${operatorId}_${new Date().toISOString().split('T')[0]}.${EXPORT_FILE_EXTENSIONS[pendingExportFormat]}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const fileName = `logbook_${operatorId}_${new Date().toISOString().split('T')[0]}.${EXPORT_FILE_EXTENSIONS[pendingExportFormat]}`;
+      const filters = pendingExportFormat === 'adif'
+        ? [{ name: 'ADIF', extensions: ['adi', 'adif'] }]
+        : [{ name: 'CSV', extensions: ['csv'] }];
+      const result = await saveBlobFile({
+        blob,
+        fileName,
+        title: t('export.modalTitle', { format: pendingExportFormatLabel }),
+        filters,
+      });
 
-      logger.debug(`Successfully exported ${pendingExportFormat.toUpperCase()} format log`);
-      setIsExportDialogOpen(false);
+      if (!result.canceled) {
+        logger.debug(`Successfully exported ${pendingExportFormat.toUpperCase()} format log`);
+        setIsExportDialogOpen(false);
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : t('error.exportFailed');
       logger.error('Export failed:', error);

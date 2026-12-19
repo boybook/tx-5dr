@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 
 import { canConfirmLogbookRestore } from './logbookRecoveryPolicy';
 import { isLogbookRecoveryOperationBusy } from './logbookViewPolicy';
+import { saveBlobFile } from '../../utils/fileDownload';
 
 function formatBytes(bytes?: number): string {
   if (bytes === undefined || !Number.isFinite(bytes)) return '-';
@@ -28,17 +29,6 @@ function formatBytes(bytes?: number): string {
 function formatDate(timestamp?: number): string {
   if (!timestamp) return '-';
   return new Date(timestamp).toLocaleString();
-}
-
-function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
 }
 
 interface LogbookRecoveryModalProps {
@@ -123,7 +113,11 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
       const blob = kind === 'latest'
         ? await onDownloadLatest()
         : await onDownloadPreRestore();
-      downloadBlob(blob, `${logBookId}-${kind === 'latest' ? 'backup' : 'pre-restore'}.adi`);
+      await saveBlobFile({
+        blob,
+        fileName: `${logBookId}-${kind === 'latest' ? 'backup' : 'pre-restore'}.adi`,
+        filters: [{ name: 'ADIF', extensions: ['adi', 'adif'] }],
+      });
     });
   };
 

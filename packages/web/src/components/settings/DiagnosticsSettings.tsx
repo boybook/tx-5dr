@@ -16,6 +16,7 @@ import { faCheck, faCopy, faDownload, faFolderOpen } from '@fortawesome/free-sol
 import { api, ApiError } from '@tx5dr/core';
 import type { ServerCpuProfileStatus, SystemLogLevel, SystemLoggingSettings } from '@tx5dr/contracts';
 import { addToast } from '../../utils/toast';
+import { saveBlobFile } from '../../utils/fileDownload';
 import { showErrorToast } from '../../utils/errorToast';
 import { createLogger } from '../../utils/logger';
 import { HelpImproveSettings } from './HelpImproveSettings';
@@ -328,15 +329,12 @@ const CpuProfileRows: React.FC<{ status: ServerCpuProfileStatus; onStatusChange:
     setDownloadBusy(true);
     try {
       const blob = await api.downloadServerCpuProfile();
-      const objectUrl = URL.createObjectURL(blob);
       const fileName = status.profilePath.split(/[\\/]/).pop() || 'server.cpuprofile';
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download = fileName;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      URL.revokeObjectURL(objectUrl);
+      await saveBlobFile({
+        blob,
+        fileName,
+        filters: [{ name: 'CPU Profile', extensions: ['cpuprofile'] }],
+      });
     } catch (err) {
       logger.error('Failed to download CPU profile:', err);
       if (err instanceof ApiError) {

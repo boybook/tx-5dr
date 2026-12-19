@@ -24,6 +24,7 @@ import { useSstvTxStart } from '../../hooks/useSstvTxStart';
 import { useCurrentOperatorId, useOperators, useRadioModeState } from '../../store/radioStore';
 import { useHasMinRole } from '../../store/authStore';
 import { formatFrequencyMHz } from '../../utils/frequencyMHz';
+import { saveBlobFile } from '../../utils/fileDownload';
 import { canResendImageHistoryEntry, historyEnvelopeSelection } from './imageHistoryResend';
 import { groupImageHistoryByDay } from './imageHistoryGrouping';
 import { SstvCaptureConfirmModal } from './SstvCaptureConfirmModal';
@@ -40,24 +41,12 @@ function isTxHistoryRecord(record: ImageHistoryEntry['record']): record is Extra
 }
 
 async function downloadBlob(blob: Blob, fileName: string, title: string): Promise<void> {
-  const electronSaveFile = window.electronAPI?.fs?.saveFile;
-  if (electronSaveFile) {
-    await electronSaveFile({
-      title,
-      defaultName: fileName,
-      filters: [{ name: 'PNG', extensions: ['png'] }],
-      data: new Uint8Array(await blob.arrayBuffer()),
-    });
-    return;
-  }
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  await saveBlobFile({
+    blob,
+    fileName,
+    title,
+    filters: [{ name: 'PNG', extensions: ['png'] }],
+  });
 }
 
 /**
