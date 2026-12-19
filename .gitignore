@@ -4,6 +4,7 @@ node_modules/
 .pnp.js
 .turbo
 .cursor
+.codex/
 
 # Yarn 4 artefacts
 .yarn/cache/
