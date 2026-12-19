@@ -100,10 +100,13 @@ export function OperatorAutoCallButton({ operatorId, callsign, plugins, forceSto
         <Button
           ref={anchor} isIconOnly size="sm" variant="ghost"
           aria-label={label} aria-haspopup="dialog" aria-expanded={open} onPress={toggle}
-          className={`relative size-8 shrink-0 rounded-full bg-default/40 hover:bg-default/60 ${active ? 'auto-call-breath text-accent' : paused ? 'text-warning-soft-foreground' : 'text-foreground'} ${open ? 'ring-2 ring-accent' : ''}`}
+          className={`relative size-8 shrink-0 rounded-full bg-default/40 hover:bg-default/60 ${active ? 'auto-call-breath text-accent' : 'text-foreground'} ${open ? 'ring-2 ring-accent' : ''}`}
         >
           <FontAwesomeIcon icon={faRobot} />
-          {paused && <FontAwesomeIcon icon={faPause} className="absolute bottom-1 right-1 text-[9px]" />}
+          {/* A filled badge, not a tinted glyph: it must read against the robot and any card tint. */}
+          {paused && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-warning text-warning-foreground shadow-sm">
+            <FontAwesomeIcon icon={faPause} className="text-[7px]" />
+          </span>}
         </Button>
         <Tooltip.Content placement="top">{status}</Tooltip.Content>
       </Tooltip>
