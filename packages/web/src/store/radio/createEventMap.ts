@@ -45,7 +45,11 @@ import {
   createRefreshStatusAction,
   isRetryableError,
 } from '../../utils/errorToast';
-import { handleQsoToastAggregation, type ServerTextToastMessage } from '../../utils/qsoToastAggregator';
+import {
+  getServerToastDedupeKey,
+  handleServerToastAggregation,
+  type ServerTextToastMessage,
+} from '../../utils/qsoToastAggregator';
 import { isSpectrumSubscriptionPaused } from '../../utils/spectrumSubscriptionPause';
 import i18n from '../../i18n/index';
 import type { AuthState } from '../authStore';
@@ -722,7 +726,7 @@ export function createRadioEventMap({
         params: msgData.params,
         createdAtMs: msgData.createdAtMs,
       };
-      if (handleQsoToastAggregation(toast, addToast)) {
+      if (handleServerToastAggregation(toast, addToast)) {
         return;
       }
       addToast({
@@ -730,6 +734,7 @@ export function createRadioEventMap({
         description: toast.description,
         color: toast.color,
         timeout: toast.timeout,
+        dedupeKey: getServerToastDedupeKey(toast),
       });
     },
     profileChanged: (data: unknown) => {

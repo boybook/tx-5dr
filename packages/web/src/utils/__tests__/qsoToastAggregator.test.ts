@@ -4,7 +4,9 @@ import i18n from '../../i18n/index';
 import {
   QSO_TOAST_DRAIN_WINDOW_MS,
   QSO_TOAST_SUMMARY_TIMEOUT_MS,
+  getServerToastDedupeKey,
   handleQsoToastAggregation,
+  handleServerToastAggregation,
   resetQsoToastAggregatorForTests,
   type ServerTextToastMessage,
 } from '../qsoToastAggregator';
@@ -217,5 +219,84 @@ describe('qsoToastAggregator', () => {
     noteLocallyLoggedQso('JA1XYZ');
     vi.advanceTimersByTime(LOCAL_QSO_TOAST_SUPPRESS_MS + 1);
     expect(handleQsoToastAggregation(qsoToast({ params: { summary: 'JA1XYZ • 14.083 MHz • RTTY' } }), showToast)).toBe(false);
+  });
+
+  it('scopes sameTransmissionLimit dedupe keys per operator and lets foreground alerts show directly', () => {
+    installVisibilityHarness({ visible: true, focused: true });
+    const showToast = vi.fn();
+    const message: ServerTextToastMessage = {
+      title: 'Stopped: repeated message',
+      description: 'Operator op-1 stopped after 3 attempts: CQ BG5DRB PM00',
+      color: 'warning',
+      timeout: 8000,
+      key: ServerMessageKey.SAME_TRANSMISSION_LIMIT,
+      params: { operatorId: 'op-1' },
+      createdAtMs: Date.now(),
+    };
+
+    expect(getServerToastDedupeKey(message)).toBe('server:sameTransmissionLimit:op-1');
+    expect(handleServerToastAggregation(message, showToast)).toBe(false);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it('shows the original alert once when only one sameTransmissionLimit occurs in the background', () => {
+    const visibility = installVisibilityHarness({ visible: false, focused: false });
+    const showToast = vi.fn();
+
+    expect(handleServerToastAggregation({
+      title: 'Stopped: repeated message',
+      description: 'Operator op-1 stopped after 3 attempts: CQ BG5DRB PM00',
+      color: 'warning',
+      timeout: 8000,
+      key: ServerMessageKey.SAME_TRANSMISSION_LIMIT,
+      params: { operatorId: 'op-1' },
+      createdAtMs: Date.now(),
+    }, showToast)).toBe(true);
+    expect(showToast).not.toHaveBeenCalled();
+
+    visibility.setVisibility({ visible: true, focused: true });
+    visibility.emitDocument('visibilitychange');
+    vi.advanceTimersByTime(QSO_TOAST_DRAIN_WINDOW_MS);
+
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Stopped: repeated message',
+      description: 'Operator op-1 stopped after 3 attempts: CQ BG5DRB PM00',
+      color: 'warning',
+      timeout: 8000,
+      dedupeKey: 'server:sameTransmissionLimit:op-1',
+    }));
+  });
+
+  it('aggregates multiple background sameTransmissionLimit alerts into one counted summary toast', () => {
+    const visibility = installVisibilityHarness({ visible: false, focused: false });
+    const showToast = vi.fn();
+
+    for (let i = 1; i <= 12; i += 1) {
+      expect(handleServerToastAggregation({
+        title: 'Stopped: repeated message',
+        description: `Operator op-1 stopped on attempt #${i}: JA1AAA BG5DRB -08`,
+        color: 'warning',
+        timeout: 8000,
+        key: ServerMessageKey.SAME_TRANSMISSION_LIMIT,
+        params: { operatorId: 'op-1' },
+        createdAtMs: Date.now(),
+      }, showToast)).toBe(true);
+    }
+    expect(showToast).not.toHaveBeenCalled();
+
+    visibility.setVisibility({ visible: true, focused: true });
+    visibility.emitWindow('focus');
+    vi.advanceTimersByTime(QSO_TOAST_DRAIN_WINDOW_MS);
+
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Stopped: repeated message (12 times in background)',
+      description: expect.stringContaining('12 times'),
+      color: 'warning',
+      timeout: 8000,
+      dedupeKey: 'server:sameTransmissionLimit',
+    }));
+    expect(showToast.mock.calls[0]?.[0].description).toContain('attempt #12');
   });
 });

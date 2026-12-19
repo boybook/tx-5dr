@@ -35,6 +35,10 @@
       "descriptionUpdated": "バックグラウンド中に {{updated}} 件の QSO が更新されました。最新: {{latestSummary}}",
       "descriptionMixed": "バックグラウンド中に {{logged}} 件の QSO が記録され、{{updated}} 件の QSO が更新されました。最新: {{latestSummary}}"
     },
+    "backgroundSummary": {
+      "title": "{{title}}（バックグラウンド中 {{count}} 回）",
+      "description": "バックグラウンド中に合計 {{count}} 回発生しました。最新: {{latestDescription}}"
+    },
     "realtimeConnectivityWarning": {
       "title": "リアルタイム音声接続異常",
       "description": "リアルタイム音声接続が異常であるため、クライアントはコンテンツを正常に送信または聞くことができない可能性があります。\n\nトラブルシューティングの提案:\n- /api/realtime/rtc-data-audio シグナリングが到達可能であることを確認する\n- rtc-data-audio UDP ポート {{localUdpPort}} が開いているか、マップされていることを確認します。\n- 構成されたパブリック ネットワーク UDP エンドポイントが到達可能であることを確認します。\n- クライアントが {{signalingUrl}} にアクセスできることを確認します。\n\n技術詳細: {{details}}"

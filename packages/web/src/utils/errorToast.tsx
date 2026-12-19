@@ -191,6 +191,8 @@ export function showErrorToast(options: ErrorToastOptions): void {
     color,
     timeout,
     action: toastAction,
+    dedupeKey: code ? `error:${code}` : undefined,
+    persistent: severity === 'critical',
   });
 }
 // ========== 错误代码特殊处理辅助函数 ==========
