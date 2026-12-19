@@ -265,6 +265,60 @@ describe('PluginManager instance lifecycle reconciliation', () => {
     await manager.shutdown();
   });
 
+  it('lets onUnload cancel its after-startup task and aborts a running task on deactivation', async () => {
+    const { manager, operator } = await createManager();
+    const instance = getProbeInstance(manager, operator.config.id);
+    manager.notifyStartupReady();
+    const signals: AbortSignal[] = [];
+    const cancelErrors: unknown[] = [];
+    let cancel: (() => void) | undefined;
+    let markTaskStarted!: () => void;
+    let taskStarted = new Promise<void>((resolve) => { markTaskStarted = resolve; });
+    let releaseTask!: () => void;
+
+    getLifecycleProbe().onLoad = (ctx) => {
+      cancel = ctx.lifecycle?.scheduleAfterStartup('probe-open', async (signal) => {
+        signals.push(signal);
+        markTaskStarted();
+        // Stands in for a contest session open that is still awaiting the Host.
+        await new Promise<void>((resolve) => { releaseTask = resolve; });
+      });
+    };
+    getLifecycleProbe().onUnload = () => {
+      try {
+        cancel?.();
+        cancel?.();
+      } catch (error) {
+        cancelErrors.push(error);
+      }
+    };
+
+    manager.setPluginEnabled('lifecycle-probe', true);
+    await instance.lifecycleTail;
+    await taskStarted;
+
+    // Off arrives while the deferred task is running, then on again in the same turn.
+    manager.setPluginEnabled('lifecycle-probe', false);
+    expect(signals[0]?.aborted).toBe(true);
+    taskStarted = new Promise<void>((resolve) => { markTaskStarted = resolve; });
+    manager.setPluginEnabled('lifecycle-probe', true);
+    releaseTask();
+    await instance.lifecycleTail;
+    await taskStarted;
+
+    expect(cancelErrors).toEqual([]);
+    expect(instance.lifecycle).toBe('active');
+    expect(signals).toHaveLength(2);
+    expect(signals[1]?.aborted).toBe(false);
+
+    manager.setPluginEnabled('lifecycle-probe', false);
+    releaseTask();
+    await instance.lifecycleTail;
+    expect(cancelErrors).toEqual([]);
+    expect(signals[1]?.aborted).toBe(true);
+    await manager.shutdown();
+  });
+
   it('cleans Host-tracked runtime sessions when an instance deactivates', async () => {
     const { manager, operator } = await createManager();
     const instance = getProbeInstance(manager, operator.config.id);

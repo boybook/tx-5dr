@@ -231,7 +231,9 @@ export class PluginContextFactory {
       lifecycle: {
         scheduleAfterStartup(id, task) {
           if (!scheduleAfterStartup) throw new Error('plugin_after_startup_unavailable');
-          return scheduleAfterStartup(id, task);
+          // The canceller only withdraws this task and is idempotent. Hand it over unguarded
+          // so onUnload (which may not use `lifecycle`) and late cleanups can still call it.
+          return markDetachedPluginData(scheduleAfterStartup(id, task));
         },
       },
     };

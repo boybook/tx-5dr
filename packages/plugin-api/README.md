@@ -642,7 +642,7 @@ context.lifecycle.scheduleAfterStartup('history-prewarm', async (signal) => {
 });
 ```
 
-Host 会在 Server ready 后调度任务，并在插件实例卸载或重载时自动取消。
+Host 会在 Server ready 后调度任务，并在插件实例卸载或重载时自动取消。返回的取消函数是幂等的，也可以在 `onUnload` 中调用。
 
 ```typescript
 import { describe, it, expect } from 'vitest';

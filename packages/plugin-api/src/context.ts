@@ -30,7 +30,13 @@ export type PluginAfterStartupTask = (signal: AbortSignal) => void | Promise<voi
 
 /** Host-owned lifecycle services that do not block the initial plugin load. */
 export interface PluginLifecyclePort {
-  /** Schedule idempotent plugin work for the first post-startup turn. */
+  /**
+   * Schedule idempotent plugin work for the first post-startup turn.
+   *
+   * Returns an idempotent canceller that stays callable from `onUnload`. The Host also
+   * cancels (aborts the signal of) every pending or running task when it unloads the
+   * instance, so a task must stop opening resources once its signal is aborted.
+   */
   scheduleAfterStartup(id: string, task: PluginAfterStartupTask): () => void;
 }
 

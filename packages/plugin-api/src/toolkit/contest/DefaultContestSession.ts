@@ -526,17 +526,32 @@ export function defaultContestSession<
         sessionKeys.delete(operatorId);
         throw error;
       }
+      let closed = false;
       return async () => {
+        if (closed) return;
+        closed = true;
+        // rebind() may have replaced the repository. Release only entries this session still
+        // owns, never ones a later setup() registered.
+        const current = repositories.get(operatorId) ?? repository;
         try {
-          for (const unsubscribe of subscriptions.get(operatorId) ?? []) unsubscribe();
+          for (const unsubscribe of subscriptions.get(operatorId) ?? []) {
+            try {
+              unsubscribe();
+            } catch {
+              // A failed unsubscribe must not keep the session open; the Host drops the
+              // instance's bus subscriptions when it unloads.
+            }
+          }
           subscriptions.delete(operatorId);
-          await (repositories.get(operatorId) ?? repository).flush();
+          await current.flush();
         } finally {
-          repositories.delete(operatorId);
-          contests.delete(operatorId);
-          owners.delete(operatorId);
-          sessionKeys.delete(operatorId);
-          setHealth(operatorId, { state: 'closed', readable: false, writable: false });
+          if (repositories.get(operatorId) === current) {
+            repositories.delete(operatorId);
+            contests.delete(operatorId);
+            owners.delete(operatorId);
+            sessionKeys.delete(operatorId);
+            setHealth(operatorId, { state: 'closed', readable: false, writable: false });
+          }
         }
       };
     },

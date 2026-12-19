@@ -687,7 +687,11 @@ export function defaultContestLogbook<
     title: adapter.settings.title,
   });
   const sessionReady = new Map<string, Promise<void>>();
-  const sessionCleanups = new Map<string, ContestModuleCleanup | undefined>();
+  // Activations of one operator are strictly sequential: a new activation opens the
+  // contest session only after the previous activation has released it, even when the
+  // Host overlaps onLoad/onUnload during rapid strategy switches.
+  const sessionReleased = new Map<string, Promise<void>>();
+  const currentActivations = new Map<string, object>();
   const refreshMessagePresentation = async (
     operatorId: string,
     context: PluginContextFor<Permissions>,
@@ -711,8 +715,15 @@ export function defaultContestLogbook<
     async setup(input) {
       const operatorId = input.context.operator.id;
       const effectiveContest = options.resolveContest?.(input.context) ?? input.contest;
+      const activation = {};
+      currentActivations.set(operatorId, activation);
       activeContests.set(operatorId, effectiveContest);
+      const previousReleased = sessionReleased.get(operatorId);
+      let markReleased!: () => void;
+      const released = new Promise<void>((resolve) => { markReleased = resolve; });
+      sessionReleased.set(operatorId, released);
       let disposed = false;
+      let sessionCleanup: ContestModuleCleanup | undefined;
       let initPromise: Promise<void> | undefined;
       let resolveReady!: () => void;
       let rejectReady!: (error: unknown) => void;
@@ -723,60 +734,69 @@ export function defaultContestLogbook<
       // Prevent unhandledRejection if deferred startup fails before a workbench caller awaits ready.
       void ready.catch(() => undefined);
       sessionReady.set(operatorId, ready);
-      const initialize = async (signal?: AbortSignal): Promise<void> => {
-        if (disposed || signal?.aborted) {
-          resolveReady();
-          return;
+      const release = (): void => {
+        resolveReady();
+        if (sessionReady.get(operatorId) === ready) sessionReady.delete(operatorId);
+        if (currentActivations.get(operatorId) === activation) {
+          currentActivations.delete(operatorId);
+          activeContests.delete(operatorId);
+          messagePresentations.delete(operatorId);
         }
-        const run = (async () => {
+        if (sessionReleased.get(operatorId) === released) sessionReleased.delete(operatorId);
+        markReleased();
+      };
+      const initialize = (signal?: AbortSignal): Promise<void> => {
+        initPromise ??= (async () => {
           try {
-            const cleanup = await sessionBase.setup({ ...input, contest: effectiveContest });
-            if (disposed || signal?.aborted) {
-              await cleanup?.(input.context);
-              resolveReady();
-              return;
-            }
-            sessionCleanups.set(operatorId, cleanup ?? undefined);
+            if (previousReleased) await previousReleased;
+            if (disposed || signal?.aborted) return;
+            // An activation that ends while the session is opening keeps the cleanup; its
+            // disposer releases the session from the unload invocation.
+            sessionCleanup = await sessionBase.setup({ ...input, contest: effectiveContest }) ?? undefined;
+            if (disposed || signal?.aborted) return;
             await refreshMessagePresentation(
               operatorId,
               input.context as unknown as PluginContextFor<Permissions>,
               effectiveContest,
             );
-            resolveReady();
           } catch (error) {
             rejectReady(error);
             throw error;
+          } finally {
+            resolveReady();
           }
         })();
-        initPromise = run;
-        return run;
+        return initPromise;
       };
       let cancelDeferred: (() => void) | undefined;
-      if (options.deferStartup && input.context.lifecycle) {
-        cancelDeferred = input.context.lifecycle.scheduleAfterStartup(
-          `contest-logbook:${operatorId}`,
-          (signal) => initialize(signal),
-        );
-      } else {
-        await initialize();
+      try {
+        if (options.deferStartup && input.context.lifecycle) {
+          cancelDeferred = input.context.lifecycle.scheduleAfterStartup(
+            `contest-logbook:${operatorId}`,
+            (signal) => initialize(signal),
+          );
+        } else {
+          await initialize();
+        }
+      } catch (error) {
+        disposed = true;
+        release();
+        throw error;
       }
       return async (context) => {
         disposed = true;
         try {
-          cancelDeferred?.();
-          if (initPromise) {
-            await initPromise.catch(() => undefined);
-          } else {
-            resolveReady();
+          try {
+            cancelDeferred?.();
+          } catch {
+            // The Host cancels deferred work itself when it deactivates the instance.
           }
-          await sessionCleanups.get(context.operator.id)?.(context);
+          await initPromise?.catch(() => undefined);
+          const cleanup = sessionCleanup;
+          sessionCleanup = undefined;
+          await cleanup?.(context);
         } finally {
-          sessionCleanups.delete(context.operator.id);
-          if (sessionReady.get(context.operator.id) === ready) {
-            sessionReady.delete(context.operator.id);
-          }
-          activeContests.delete(context.operator.id);
-          messagePresentations.delete(context.operator.id);
+          release();
         }
       };
     },

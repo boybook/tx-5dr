@@ -94,6 +94,135 @@ function createExampleContest() {
   });
 }
 
+type StrategySwitch = 'on' | 'off';
+
+/**
+ * Drives one contest plugin through overlapping strategy switches for one operator, the way
+ * concurrent `PUT /strategy` requests do: onLoad/onUnload calls are not awaited, deferred
+ * startup runs on the next microtask, and every Host session open waits until released.
+ */
+function createStrategySwitchHarness(options: { cancellerThrows?: boolean } = {}) {
+  const contest = createExampleContest();
+  const base = createMockLogbookAccess().forCallsign('W1AW');
+  const access: PluginLogbookSessionAccess = {
+    ...base,
+    id: 'contest-switch-session',
+    title: 'Switch test session',
+    async queryQSOs() { return []; },
+    async readQsoSnapshot() { return { revision: 'r1', records: [] }; },
+    async destroy() {},
+  };
+  const pendingOpens: Array<() => void> = [];
+  const work: Array<Promise<unknown>> = [];
+  const tasks: Array<Promise<void>> = [];
+  let pageHandler: PluginUIHandler | undefined;
+  let current: { ctx: ReturnType<typeof createMockContext>; loaded: boolean } | undefined;
+
+  const createCtx = () => {
+    const ctx = createMockContext({
+      operator: { id: 'op-switch', callsign: 'W1AW', grid: 'FN31' },
+      permissions: CONTEST_LOGBOOK_PERMISSIONS,
+      logbookSessions: {
+        open: async () => {
+          await new Promise<void>((resolve) => { pendingOpens.push(resolve); });
+          return access;
+        },
+        destroy: async () => {},
+      },
+    });
+    ctx.ui.registerPageHandler = (handler) => { pageHandler = handler; };
+    (ctx as unknown as {
+      lifecycle: {
+        scheduleAfterStartup: (id: string, task: (signal: AbortSignal) => Promise<void> | void) => () => void;
+      };
+    }).lifecycle = {
+      scheduleAfterStartup(_id, task) {
+        const controller = new AbortController();
+        queueMicrotask(() => {
+          if (!controller.signal.aborted) tasks.push(Promise.resolve(task(controller.signal)));
+        });
+        return () => {
+          controller.abort('cancelled');
+          // Older Hosts rejected this call inside onUnload (after cancelling the task themselves).
+          if (options.cancellerThrows) throw new Error("Plugin invocation cannot use 'lifecycle' during onUnload");
+        };
+      },
+    };
+    return ctx;
+  };
+
+  const logbook = standardFT8ContestLogbook({ contest });
+  const plugin = composeFT8ContestPlugin({
+    name: 'contest-switch-plugin',
+    version: '1.0.0',
+    permissions: CONTEST_LOGBOOK_PERMISSIONS,
+    contest,
+    logbook,
+    runtime: () => ({}) as StrategyRuntime,
+  });
+
+  return {
+    pendingOpens,
+    switchTo(target: StrategySwitch): void {
+      if (target === 'on') {
+        if (current) return;
+        const ctx = createCtx();
+        current = { ctx, loaded: true };
+        work.push(Promise.resolve(plugin.onLoad?.(ctx as never)));
+      } else {
+        if (!current) return;
+        const { ctx } = current;
+        current = undefined;
+        work.push(Promise.resolve(plugin.onUnload?.(ctx as never)));
+      }
+    },
+    releaseOpens(): void {
+      for (const release of pendingOpens.splice(0)) release();
+    },
+    /** Releases every Host open until all switches, deferred tasks and cleanups settle. */
+    async settle(): Promise<void> {
+      for (let round = 0, idle = 0; round < 50 && idle < 3; round += 1) {
+        idle = pendingOpens.length === 0 ? idle + 1 : 0;
+        this.releaseOpens();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      expect(pendingOpens).toHaveLength(0);
+      const results = await Promise.allSettled([...work, ...tasks]);
+      const failures = results
+        .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+        .map((result) => String(result.reason));
+      expect(failures).toEqual([]);
+    },
+    async getState(): Promise<{ health: { state: string } }> {
+      const handlerCtx = {} as PluginUIRequestContext;
+      let outcome: { value: unknown } | { error: unknown } | undefined;
+      void Promise.resolve(pageHandler!.onMessage('contest-log', 'get-state', undefined, handlerCtx))
+        .then((value) => { outcome = { value }; }, (error: unknown) => { outcome = { error }; });
+      // get-state reads through the Host session too; release its opens as they arrive.
+      while (!outcome) {
+        this.releaseOpens();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      if ('error' in outcome) throw outcome.error;
+      return outcome.value as { health: { state: string } };
+    },
+    /** Whether the operator currently holds an open contest session (probed through get-state). */
+    async isOpen(): Promise<boolean> {
+      if (!pageHandler) return false;
+      try {
+        await this.getState();
+        return true;
+      } catch (error) {
+        expect(String(error)).toContain('contest_session_not_open');
+        return false;
+      }
+    },
+    get active(): boolean {
+      return current !== undefined;
+    },
+  };
+}
+
 describe('contest toolkit', () => {
   it('serializes shared session updates inside one Host process', () => {
     const store = createMockKVStore();
@@ -1678,6 +1807,97 @@ describe('contest toolkit', () => {
     expect(scheduledTasks).toHaveLength(2);
     await expect(scheduledTasks[1]!.task(scheduledTasks[1]!.controller.signal)).resolves.toBeUndefined();
     await plugin.onUnload?.(ctx2 as never);
+  });
+
+  it('keeps exactly one healthy contest session after off arrives while the deferred open is pending', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const harness = createStrategySwitchHarness();
+      harness.switchTo('on');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      // The first activation is awaiting openHostSession when the operator switches away and back.
+      expect(harness.pendingOpens).toHaveLength(1);
+      harness.switchTo('off');
+      harness.switchTo('on');
+      await harness.settle();
+
+      expect(await harness.isOpen()).toBe(true);
+      await expect(harness.getState()).resolves.toMatchObject({ health: { state: 'healthy' } });
+
+      harness.switchTo('off');
+      await harness.settle();
+      expect(await harness.isOpen()).toBe(false);
+
+      harness.switchTo('on');
+      await harness.settle();
+      expect(await harness.isOpen()).toBe(true);
+      await expect(harness.getState()).resolves.toMatchObject({ health: { state: 'healthy' } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('settles overlapping contest strategy switches to the last requested strategy for every interleaving', async () => {
+    const sequences: StrategySwitch[][] = [
+      ['on', 'off', 'on'],
+      ['on', 'off', 'on', 'off'],
+      ['on', 'off', 'on', 'off', 'on'],
+      ['on', 'off', 'on', 'off', 'on', 'off'],
+    ];
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      for (const sequence of sequences) {
+        // releaseMask bit i: release pending Host opens (and let microtasks run) after switch i.
+        for (let releaseMask = 0; releaseMask < 1 << sequence.length; releaseMask += 1) {
+          const harness = createStrategySwitchHarness();
+          for (const [index, target] of sequence.entries()) {
+            harness.switchTo(target);
+            if (releaseMask & (1 << index)) {
+              await Promise.resolve();
+              harness.releaseOpens();
+              await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+          }
+          await harness.settle();
+          const label = `${sequence.join(',')} mask=${releaseMask}`;
+          expect(await harness.isOpen(), label).toBe(sequence.at(-1) === 'on');
+          if (harness.active) {
+            await expect(harness.getState(), label).resolves.toMatchObject({ health: { state: 'healthy' } });
+          }
+
+          // Whatever the interleaving, the operator can still switch cleanly afterwards.
+          harness.switchTo('off');
+          await harness.settle();
+          expect(await harness.isOpen(), label).toBe(false);
+          harness.switchTo('on');
+          await harness.settle();
+          expect(await harness.isOpen(), label).toBe(true);
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('releases the contest session even when the deferred-startup canceller throws during unload', async () => {
+    const harness = createStrategySwitchHarness({ cancellerThrows: true });
+    harness.switchTo('on');
+    await harness.settle();
+    expect(await harness.isOpen()).toBe(true);
+    harness.switchTo('off');
+    await harness.settle();
+    expect(await harness.isOpen()).toBe(false);
+    harness.switchTo('on');
+    await harness.settle();
+    expect(await harness.isOpen()).toBe(true);
   });
 
   it('enforces official 24-hour scoring operating time with off-time breaks while keeping QSOs in submitted logs', () => {

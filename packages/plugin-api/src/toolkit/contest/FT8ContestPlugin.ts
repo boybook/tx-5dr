@@ -365,7 +365,9 @@ export function composeFT8ContestPlugin<
   const minPluginApiVersion = declaredMinPluginApiVersion
     ?? FT8_CONTEST_MIN_PLUGIN_API_VERSION;
   const createRuntime = runtimeFactory(runtime);
-  const cleanups = new Map<string, ContestModuleCleanup[]>();
+  // The latest load per operator. It resolves to the module cleanups that its unload must run,
+  // or to none when the load failed and already cleaned up after itself.
+  const loads = new Map<string, Promise<ContestModuleCleanup[]>>();
   const requiredOperatingFeatures = {
     ...(contest.operating.humanInitiation === 'required' ? { manualInitiation: 1 as const } : {}),
     maxConcurrentStreams: contest.operating.maxConcurrentQsos,
@@ -442,8 +444,11 @@ export function composeFT8ContestPlugin<
       return decorateRuntime(runtime, decorateCompletion, context, logbook.getMessagePresentation);
     },
     async onLoad(context) {
+      const operatorId = context.operator.id;
       const instanceCleanups: ContestModuleCleanup[] = [];
-      cleanups.set(context.operator.id, instanceCleanups);
+      let settleLoad!: (cleanups: ContestModuleCleanup[]) => void;
+      const load = new Promise<ContestModuleCleanup[]>((resolve) => { settleLoad = resolve; });
+      loads.set(operatorId, load);
       try {
         if (mergedSession) {
           const cleanup = await mergedSession.setup({
@@ -462,21 +467,30 @@ export function composeFT8ContestPlugin<
           if (cleanup) instanceCleanups.push(cleanup);
         }
         await onLoad?.(context);
+        settleLoad(instanceCleanups);
       } catch (error) {
-        cleanups.delete(context.operator.id);
-        for (const cleanup of instanceCleanups.reverse()) await cleanup(context);
+        if (loads.get(operatorId) === load) loads.delete(operatorId);
+        try {
+          for (const cleanup of instanceCleanups.reverse()) await cleanup(context);
+        } finally {
+          settleLoad([]);
+        }
         throw error;
       }
     },
     async onUnload(context) {
+      // Capture this activation before yielding: an overlapping onLoad for the same operator
+      // replaces the entry, and an unload that overtakes its own load must still release it.
+      const operatorId = context.operator.id;
+      const load = loads.get(operatorId);
+      loads.delete(operatorId);
+      const instanceCleanups = await load ?? [];
       let firstError: unknown;
       try {
         await onUnload?.(context);
       } catch (error) {
         firstError = error;
       }
-      const instanceCleanups = cleanups.get(context.operator.id) ?? [];
-      cleanups.delete(context.operator.id);
       for (const cleanup of instanceCleanups.reverse()) {
         try {
           await cleanup(context);
