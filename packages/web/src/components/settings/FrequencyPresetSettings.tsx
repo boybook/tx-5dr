@@ -12,7 +12,7 @@ import { FrequencyPresetAddModal, PRESET_MODES } from './FrequencyPresetAddModal
 import { SettingsPage } from './SettingsLayout';
 import { useSettingsDraft } from './settingsDraft';
 import { formatToneSquelch } from '../../utils/toneSquelch';
-import { formatFrequencyMHz } from '../../utils/frequencyMHz';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 const logger = createLogger('FrequencyPresetSettings');
 

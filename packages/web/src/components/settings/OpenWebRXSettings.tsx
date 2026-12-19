@@ -28,6 +28,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
 import type { OpenWebRXStationConfig, OpenWebRXListenStatus, OpenWebRXProfile } from '@tx5dr/contracts';
+import { formatFrequencyMHz } from '@tx5dr/core';
 import { useAudioMonitorPlayback } from '../../hooks/useAudioMonitorPlayback';
 import { createLogger } from '../../utils/logger';
 import {
@@ -494,7 +495,7 @@ export function OpenWebRXSettings() {
                             >
                               <Label>{t('openwebrx.frequency')}</Label>
                               <Input placeholder="14074000" />
-                              {listenFrequency && <Description>{`${(parseInt(listenFrequency) / 1000000).toFixed(3)} MHz`}</Description>}
+                              {listenFrequency && <Description>{`${formatFrequencyMHz(parseInt(listenFrequency))} MHz`}</Description>}
                             </TextField>
                             <Select
                               fullWidth
@@ -567,7 +568,7 @@ export function OpenWebRXSettings() {
                         >
                           <Label>{t('openwebrx.frequency')}</Label>
                           <Input placeholder="14074000" />
-                          {listenFrequency && <Description>{`${(parseInt(listenFrequency) / 1000000).toFixed(3)} MHz`}</Description>}
+                          {listenFrequency && <Description>{`${formatFrequencyMHz(parseInt(listenFrequency))} MHz`}</Description>}
                         </TextField>
                         <Select
                           fullWidth
@@ -603,7 +604,7 @@ export function OpenWebRXSettings() {
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                         {listenStatus?.centerFreq && (
                           <span>
-                            {t('openwebrx.centerFreq')}: {(listenStatus.centerFreq / 1000000).toFixed(3)} MHz
+                            {t('openwebrx.centerFreq')}: {formatFrequencyMHz(listenStatus.centerFreq)} MHz
                             {listenStatus.sampleRate && ` (BW: ${(listenStatus.sampleRate / 1000).toFixed(0)} kHz)`}
                           </span>
                         )}

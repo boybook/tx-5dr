@@ -21,7 +21,7 @@ import {
   formatDcsCode,
 } from '../../utils/toneSquelch';
 import { FALLBACK_VOICE_RADIO_MODES, normalizeVoiceRadioMode } from '../../utils/voiceRadioModeOptions';
-import { formatFrequencyMHz, parseFrequencyMHzToHz } from '../../utils/frequencyMHz';
+import { formatFrequencyMHz, parseFrequencyMHzToHz } from '@tx5dr/core';
 
 export const PRESET_MODES = ['FT8', 'FT4', 'VOICE', 'CW', 'RTTY', 'SSTV', 'FAX'];
 const FOLLOW_MODE = 'follow';

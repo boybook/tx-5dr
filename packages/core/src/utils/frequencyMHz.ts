@@ -1,5 +1,5 @@
-export const MAX_MHZ_FRACTION_DIGITS = 6;
-export const DEFAULT_MHZ_FRACTION_DIGITS = 3;
+const MAX_MHZ_FRACTION_DIGITS = 6;
+const DEFAULT_MHZ_FRACTION_DIGITS = 3;
 
 /** Format an integer-Hz dial frequency as MHz without losing sub-kHz precision. */
 export function formatFrequencyMHz(

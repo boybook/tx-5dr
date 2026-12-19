@@ -26,7 +26,7 @@ import { FrequencyDigit } from '../radio/frequency/FrequencyDigit';
 import { SPLIT_FREQUENCY_ROW_CLASS, SplitFrequencyLayout } from '../radio/frequency/SplitFrequencyLayout';
 import { SplitSettingsPopover } from '../radio/frequency/SplitSettingsPopover';
 import { deriveVoiceRadioModeOptions } from '../../utils/voiceRadioModeOptions';
-import { formatFrequencyMHz } from '../../utils/frequencyMHz';
+import { formatFrequencyMHz } from '@tx5dr/core';
 import { TooltipRegion } from '../../radio-capability/TooltipRegion';
 
 const logger = createLogger('VoiceFrequencyControl');

@@ -23,7 +23,7 @@ import { useImageHistory, type ImageHistoryDirection } from '../../hooks/useImag
 import { useSstvTxStart } from '../../hooks/useSstvTxStart';
 import { useCurrentOperatorId, useOperators, useRadioModeState } from '../../store/radioStore';
 import { useHasMinRole } from '../../store/authStore';
-import { formatFrequencyMHz } from '../../utils/frequencyMHz';
+import { formatFrequencyMHz } from '@tx5dr/core';
 import { saveBlobFile } from '../../utils/fileDownload';
 import { canResendImageHistoryEntry, historyEnvelopeSelection } from './imageHistoryResend';
 import { groupImageHistoryByDay } from './imageHistoryGrouping';

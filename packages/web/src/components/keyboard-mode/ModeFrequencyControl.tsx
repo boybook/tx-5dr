@@ -13,7 +13,7 @@ import { setRadioFrequencyWithIntent } from '../../utils/radioFrequencyIntent';
 import { FrequencyDigit } from '../radio/frequency/FrequencyDigit';
 import { SPLIT_FREQUENCY_ROW_CLASS, SplitFrequencyLayout } from '../radio/frequency/SplitFrequencyLayout';
 import { SplitSettingsPopover } from '../radio/frequency/SplitSettingsPopover';
-import { formatFrequencyMHz } from '../../utils/frequencyMHz';
+import { formatFrequencyMHz } from '@tx5dr/core';
 
 const logger = createLogger('ModeFrequencyControl');
 const FREQ_PENDING_TIMEOUT_MS = 1500;
