@@ -13,7 +13,7 @@
   "author": "Author",
   "authorCallsign": "BG5DRB",
   "license": "License",
-  "licenseNote": "This project's main repository is licensed under GPL-3.0. The plugin-related sub-packages (@tx5dr/plugin-api, create-tx5dr-plugin, @tx5dr/rigctld-server) are released separately under the MIT license to facilitate third-party development.",
+  "licenseNote": "This project's main repository is licensed under GPL-3.0. The plugin SDK and its shared libraries (@tx5dr/plugin-api, create-tx5dr-plugin, @tx5dr/core, @tx5dr/contracts) and @tx5dr/rigctld-server are released separately under the MIT license to facilitate third-party development.",
   "viewLicense": "View LICENSE",
   "repository": "GitHub Repository",
   "issues": "Report Issue",

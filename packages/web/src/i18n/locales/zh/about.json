@@ -13,7 +13,7 @@
   "author": "作者",
   "authorCallsign": "BG5DRB",
   "license": "开源协议",
-  "licenseNote": "本项目主仓库整体采用 GPL-3.0 协议；插件相关子包（@tx5dr/plugin-api、create-tx5dr-plugin、@tx5dr/rigctld-server）单独以 MIT 协议发布以便二次开发。",
+  "licenseNote": "本项目主仓库整体采用 GPL-3.0 协议；插件 SDK 及其依赖的公共库（@tx5dr/plugin-api、create-tx5dr-plugin、@tx5dr/core、@tx5dr/contracts）和 @tx5dr/rigctld-server 单独以 MIT 协议发布以便二次开发。",
   "viewLicense": "查看 LICENSE",
   "repository": "GitHub 仓库",
   "issues": "提交问题",

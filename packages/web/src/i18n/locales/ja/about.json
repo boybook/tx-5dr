@@ -13,7 +13,7 @@
   "author": "著者",
   "authorCallsign": "BG5DRB",
   "license": "オープンソース契約",
-  "licenseNote": "このプロジェクトのメイン リポジトリは全体として GPL-3.0 プロトコルを採用しています。プラグイン関連のサブパッケージ (@tx5dr/plugin-api、create-tx5dr-plugin、@tx5dr/rigctld-server) は、二次開発用に MIT プロトコルに基づいて個別にリリースされます。",
+  "licenseNote": "このプロジェクトのメイン リポジトリは全体として GPL-3.0 プロトコルを採用しています。プラグイン SDK とその共有ライブラリ (@tx5dr/plugin-api、create-tx5dr-plugin、@tx5dr/core、@tx5dr/contracts) および @tx5dr/rigctld-server は、二次開発用に MIT プロトコルに基づいて個別にリリースされます。",
   "viewLicense": "ライセンスを見る",
   "repository": "GitHubリポジトリ",
   "issues": "質問を送信する",

@@ -7,6 +7,7 @@
     "directory": "packages/core"
   },
   "description": "TX-5DR Core Package",
+  "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

@@ -52,7 +52,7 @@
   },
   "author": "BG5DRB <bg5drb@example.com>",
   "homepage": "https://tx5dr.com",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "resolutions": {
     "@babel/core": "^7.29.7",
     "@fastify/busboy": "^3.2.4",

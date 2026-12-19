@@ -4,6 +4,7 @@
   "private": true,
   "type": "commonjs",
   "description": "TX-5DR Desktop Runtime Supervisor (process lifecycle, HTTPS, remote stations, updates)",
+  "license": "GPL-3.0-only",
   "author": "BG5DRB",
   "main": "dist/index.js",
   "scripts": {
