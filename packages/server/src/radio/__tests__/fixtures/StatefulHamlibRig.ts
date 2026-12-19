@@ -17,6 +17,7 @@ export class StatefulHamlibRig {
   split = false;
   ptt = false;
   readonly activations: Array<Dial & { vfo: Vfo }> = [];
+  readonly conf: Record<string, string> = {};
   ignoreFrequencyWrite = false;
 
   constructor(readonly profile: (typeof rigProfiles)[keyof typeof rigProfiles]) {}
@@ -24,7 +25,7 @@ export class StatefulHamlibRig {
   async open() {}
   async close() {}
   async setPttType() {}
-  async setConf() {}
+  async setConf(param: string, value: string) { this.conf[param] = value; }
   async getSupportedLevels() { return []; }
   async getSupportedFunctions() { return []; }
   async getSupportedParms() { return []; }

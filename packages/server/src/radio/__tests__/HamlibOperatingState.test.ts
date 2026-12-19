@@ -328,4 +328,20 @@ describe('Hamlib operating-state device observations', () => {
       await radio.disconnect();
     }
   });
+
+  it('disables Hamlib internal C cache by default while respecting an explicit cache_timeout override', async () => {
+    await connect('ft891');
+    expect(rig.conf.cache_timeout).toBe('0');
+    await connection.disconnect();
+
+    rig = new StatefulHamlibRig(rigProfiles.ft891);
+    const connecting = connection.connect({
+      type: 'serial',
+      serial: { rigModel: rig.profile.rigModel, path: 'fixture-only', backendConfig: { cache_timeout: '250' } },
+      pttMethod: 'cat',
+    });
+    await vi.runAllTimersAsync();
+    await connecting;
+    expect(rig.conf.cache_timeout).toBe('250');
+  });
 });

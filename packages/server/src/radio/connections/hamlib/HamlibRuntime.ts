@@ -794,6 +794,21 @@ export class HamlibRuntime
         await this.applyBackendConfig(effectiveConfig.serial);
       }
 
+      // Disable Hamlib's 1s internal C cache unless explicitly configured:
+      // Hamlib 5's split cache can return a default simplex reading within the
+      // cache window after an error, and TX-path / dial readbacks must query
+      // the device live rather than returning cached state.
+      if (
+        typeof rig.setConf === 'function'
+        && effectiveConfig.serial?.backendConfig?.cache_timeout === undefined
+      ) {
+        await rig.setConf('cache_timeout', '0').catch((err) => {
+          logger.debug('Hamlib cache_timeout=0 unavailable for model', {
+            error: this.getErrorMessage(err),
+          });
+        });
+      }
+
       // 打开连接（带超时保护）
 
       await this.openConnection();
