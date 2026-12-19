@@ -31,6 +31,7 @@ import {
   OPERATOR_FORCE_STOP_REQUESTED_EVENT,
   type OperatorForceStopRequestedDetail,
 } from '../../../utils/operatorForceStopEvents';
+import { useForceStopPrompt } from './useForceStopPrompt';
 import {
   OPERATOR_SLOT_SHORTCUT_FEEDBACK_EVENT,
   type OperatorSlotShortcutFeedbackDetail,
@@ -209,31 +210,27 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
   const localSlotContentsRef = React.useRef(localSlotContents);
   localSlotContentsRef.current = localSlotContents;
 
-  // 立即停止发射Popover状态
-  const [isForceStopPopoverOpen, setIsForceStopPopoverOpen] = React.useState(false);
-  // 用户已点击"立即停止"后，防止 Popover 被自动重新打开（等待服务端确认）
-  const hasRequestedForceStopRef = React.useRef(false);
-
-  // 清除强制停止请求标记：
-  // - isInActivePTT 变 false（服务端确认停止）
-  // - isTransmitting 变 true（用户重新开启发射开关）
-  React.useEffect(() => {
-    if (!operatorStatus.isInActivePTT || operatorStatus.isTransmitting) {
-      hasRequestedForceStopRef.current = false;
-    }
-  }, [operatorStatus.isInActivePTT, operatorStatus.isTransmitting]);
+  // 立即停止发射提示：关闭发射开关但音频仍在播放时自动弹出；
+  // 用户请求停止或手动关闭后，本次发射期间不再自动弹出。
+  const {
+    isOpen: isForceStopPopoverOpen,
+    markStopRequested: markForceStopRequested,
+    dismiss: dismissForceStopPopover,
+  } = useForceStopPrompt({
+    isTransmitting: operatorStatus.isTransmitting,
+    isInActivePTT: operatorStatus.isInActivePTT ?? false,
+  });
 
   React.useEffect(() => {
     const handleShortcutForceStop = (event: Event) => {
       const detail = (event as CustomEvent<OperatorForceStopRequestedDetail>).detail;
       if (detail?.operatorId !== operatorStatus.id) return;
-      hasRequestedForceStopRef.current = true;
-      setIsForceStopPopoverOpen(false);
+      markForceStopRequested();
     };
 
     window.addEventListener(OPERATOR_FORCE_STOP_REQUESTED_EVENT, handleShortcutForceStop);
     return () => window.removeEventListener(OPERATOR_FORCE_STOP_REQUESTED_EVENT, handleShortcutForceStop);
-  }, [operatorStatus.id]);
+  }, [operatorStatus.id, markForceStopRequested]);
 
   React.useEffect(() => {
     const handleShortcutSlotFeedback = (event: Event) => {
@@ -266,42 +263,6 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
 
     return () => observer.disconnect();
   }, []);
-
-  // 判断是否显示立即停止发射Popover
-  // 条件：当前操作员已关闭发射开关，但其音频仍在被实际播放
-  const shouldShowForceStopPopover = React.useCallback(() => {
-    // 已请求停止，等待服务端确认
-    if (hasRequestedForceStopRef.current) {
-      return false;
-    }
-
-    // 1. 当前操作员已关闭发射开关
-    if (operatorStatus.isTransmitting) {
-      return false;
-    }
-
-    // 2. 该操作员的音频正在被实际播放（PTT中）
-    if (!operatorStatus.isInActivePTT) {
-      return false;
-    }
-
-    return true;
-  }, [
-    operatorStatus.isTransmitting,
-    operatorStatus.isInActivePTT,
-  ]);
-
-  // 监听状态变化，自动打开/关闭Popover
-  React.useEffect(() => {
-    const shouldShow = shouldShowForceStopPopover();
-    if (shouldShow && !isForceStopPopoverOpen) {
-      logger.debug('Auto-opening force stop popover');
-      setIsForceStopPopoverOpen(true);
-    } else if (!shouldShow && isForceStopPopoverOpen) {
-      logger.debug('Auto-closing force stop popover');
-      setIsForceStopPopoverOpen(false);
-    }
-  }, [shouldShowForceStopPopover, isForceStopPopoverOpen]);
 
   // 同步服务端状态到本地
   // - 聚焦中的字段：保留本地值（用户正在输入）
@@ -893,9 +854,8 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
   // 处理立即停止发射：移除当前操作员的音频并重混音
   const handleForceStop = () => {
     if (connection.state.radioService) {
-      hasRequestedForceStopRef.current = true;
+      markForceStopRequested();
       connection.state.radioService.removeOperatorFromTransmission(operatorStatus.id);
-      setIsForceStopPopoverOpen(false);
     }
   };
 
@@ -910,9 +870,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
     currentSlotMs,
   ]);
 
-  useOutsidePressDismiss(isForceStopPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], () => {
-    setIsForceStopPopoverOpen(false);
-  });
+  useOutsidePressDismiss(isForceStopPopoverOpen, [pttAnchorRef, pttPopoverDialogRef], dismissForceStopPopover);
 
   const handlePttValueChange = (isSelected: boolean) => {
     logger.debug('Switch value changed:', { isSelected, operatorId: operatorStatus.id });
@@ -1072,7 +1030,7 @@ export const RadioOperator: React.FC<RadioOperatorProps> = React.memo(({
             <div ref={pttAnchorRef} className="inline-flex shrink-0 rounded-full">
               {transmitSwitch}
             </div>
-            <Popover isOpen={isForceStopPopoverOpen} onOpenChange={setIsForceStopPopoverOpen}>
+            <Popover isOpen={isForceStopPopoverOpen} onOpenChange={(open) => { if (!open) dismissForceStopPopover(); }}>
               <Popover.Content triggerRef={pttAnchorRef} placement="top" offset={10} isNonModal className="p-0">
                 <Popover.Dialog ref={pttPopoverDialogRef} aria-label={t('operator.forceStop')} className="px-3 py-2">
                   <Button size="sm" variant="danger" onPress={handleForceStop} fullWidth>
