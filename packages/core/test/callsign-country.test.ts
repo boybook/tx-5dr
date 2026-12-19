@@ -423,3 +423,25 @@ test('DXCC 解析缓存不应丢失前缀置信度', () => {
   assert.equal(second.matchKind, 'prefix');
   assert.equal(second.dataSource, 'local');
 });
+
+test('中国 3 位后缀边界呼号应正确识别省份', () => {
+  const cases = [
+    { callsign: 'BH3FZG', expectedZh: '中国·天津', expectedEn: 'China·Tianjin' },
+    { callsign: 'BG1XZZ', expectedZh: '中国·北京', expectedEn: 'China·Beijing' },
+    { callsign: 'BG5HZA', expectedZh: '中国·浙江', expectedEn: 'China·Zhejiang' },
+    { callsign: 'BA4PZZ', expectedZh: '中国·山东', expectedEn: 'China·Shandong' },
+    { callsign: 'BD7ZZA', expectedZh: '中国·海南', expectedEn: 'China·Hainan' },
+    { callsign: 'BH0LZZ', expectedZh: '中国·西藏', expectedEn: 'China·Tibet' },
+  ];
+
+  for (const { callsign, expectedZh, expectedEn } of cases) {
+    const info = getCallsignInfo(callsign);
+    assert.equal(info?.countryZh, expectedZh, `${callsign} 应识别为 ${expectedZh}`);
+    assert.equal(info?.countryEn, expectedEn, `${callsign} 应识别为 ${expectedEn}`);
+  }
+
+  // 超出省份分配范围的后缀仍回退到中国，不误归类到其他省份
+  const unassigned = getCallsignInfo('BG1YAA');
+  assert.equal(unassigned?.country, 'China');
+  assert.equal(unassigned?.countryZh, '中国');
+});

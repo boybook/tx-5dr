@@ -709,23 +709,13 @@ class ChinaCallsignParser {
       return null;
     }
 
-    // 验证后缀是否在有效范围内
-    const isValidSuffix = regionInfo.suffixRanges.some(range => {
-      const suffixUpper = suffix.toUpperCase();
-      return suffixUpper >= range.start && suffixUpper <= range.end;
-    });
-
-    if (!isValidSuffix) {
+    // Suffix ranges are defined by their two-letter prefix (e.g. AA-FZ covers AAA-FZZ).
+    const suffixPrefix = suffix.slice(0, 2).toUpperCase();
+    const provinceIndex = regionInfo.suffixRanges.findIndex(
+      range => suffixPrefix >= range.start && suffixPrefix <= range.end,
+    );
+    if (provinceIndex === -1) {
       return null;
-    }
-
-    // 根据后缀范围确定具体省份
-    let provinceIndex = 0;
-    for (const range of regionInfo.suffixRanges) {
-      if (suffix.toUpperCase() >= range.start && suffix.toUpperCase() <= range.end) {
-        break;
-      }
-      provinceIndex++;
     }
 
     const province = regionInfo.provinces[provinceIndex];
