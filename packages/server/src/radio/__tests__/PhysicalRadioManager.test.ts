@@ -363,6 +363,70 @@ describe('PhysicalRadioManager', () => {
     });
   });
 
+  it('tolerates transient Hamlib frequency poll failures until the consecutive threshold', async () => {
+    const error = new Error('Hamlib getFrequency failed: Feature not available (-11)');
+    const getFrequency = vi.fn()
+      .mockRejectedValueOnce(error)
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(14_074_000)
+      .mockRejectedValue(error);
+    asTestManager(manager).connection = {
+      getType: vi.fn(() => RadioConnectionType.HAMLIB),
+      getFrequency,
+      setKnownFrequency: vi.fn(),
+    };
+    vi.spyOn(manager, 'isConnected').mockReturnValue(true);
+    const testManager = asTestManager(manager);
+
+    await testManager.checkFrequencyChange();
+    await testManager.checkFrequencyChange();
+    expect(send).not.toHaveBeenCalled();
+
+    // A successful read resets the streak.
+    await testManager.checkFrequencyChange();
+    await testManager.checkFrequencyChange();
+    await testManager.checkFrequencyChange();
+    expect(send).not.toHaveBeenCalled();
+
+    await testManager.checkFrequencyChange();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ type: 'HEALTH_CHECK_FAILED', error });
+  });
+
+  it('escalates fatal Hamlib host errors from the frequency poll immediately', async () => {
+    const error = new RadioError({
+      code: RadioErrorCode.CONNECTION_LOST,
+      message: 'Hamlib host exited',
+      userMessage: 'Radio connection lost',
+      severity: RadioErrorSeverity.ERROR,
+      context: { hamlibHostFatal: true },
+    });
+    asTestManager(manager).connection = {
+      getType: vi.fn(() => RadioConnectionType.HAMLIB),
+      getFrequency: vi.fn().mockRejectedValue(error),
+      setKnownFrequency: vi.fn(),
+    };
+    vi.spyOn(manager, 'isConnected').mockReturnValue(true);
+
+    await asTestManager(manager).checkFrequencyChange();
+
+    expect(send).toHaveBeenCalledWith({ type: 'HEALTH_CHECK_FAILED', error });
+  });
+
+  it('keeps escalating ICOM WLAN frequency poll failures immediately', async () => {
+    const error = new Error('Get frequency returned null after 3 attempts over 4000ms');
+    asTestManager(manager).connection = {
+      getType: vi.fn(() => RadioConnectionType.ICOM_WLAN),
+      getFrequency: vi.fn().mockRejectedValue(error),
+      setKnownFrequency: vi.fn(),
+    };
+    vi.spyOn(manager, 'isConnected').mockReturnValue(true);
+
+    await asTestManager(manager).checkFrequencyChange();
+
+    expect(send).toHaveBeenCalledWith({ type: 'HEALTH_CHECK_FAILED', error });
+  });
+
   it('stores diagnostic details for unsupported capabilities and preserves the first failure', async () => {
     const firstCause = new Error('rig_set_freq invalid parameter');
     const secondCause = new Error('another failure');

@@ -70,6 +70,12 @@ const FAST_FREQUENCY_POLL_WINDOW_MS = 5000;
 const FREQUENCY_WRITE_SETTLE_MS = 2000;
 const FREQUENCY_MATCH_TOLERANCE_HZ = 10;
 const FREQUENCY_READBACK_DELAYS_MS = [0, 100, 250, 500, 1000] as const;
+/**
+ * Consecutive background-poll read failures tolerated before the link is
+ * declared unhealthy. A single CAT timeout or RFI glitch should not tear down
+ * the session; a dead link still escalates after ~2 normal poll intervals.
+ */
+const FREQUENCY_POLL_FAILURE_THRESHOLD = 3;
 
 /** Hamlib valid frequency range: 1 kHz to 10 GHz */
 const HAMLIB_MIN_FREQUENCY_HZ = 1000;
@@ -429,6 +435,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
   private frequencyMonitoringGeneration = 0;
   private activeFrequencyPollGeneration: number | null = null;
   private fastFrequencyPollingUntil = 0;
+  private consecutiveFrequencyPollFailures = 0;
   private lastKnownFrequency: number | null = null;
   private lastObservedFrequency: number | null = null;
   private pendingFrequencyTarget: number | null = null;
@@ -1618,7 +1625,11 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * observation gate (shouldIgnoreFrequencyObservation) rejected: it must not
    * move the logical frequency or be published.
    */
-  private async readFrequency(options: { updateKnownFrequency: boolean }): Promise<{ frequency: number; ignored: boolean }> {
+  private async readFrequency(options: {
+    updateKnownFrequency: boolean;
+    /** Background poll: tolerate a few transient failures before escalating. */
+    poll?: boolean;
+  }): Promise<{ frequency: number; ignored: boolean }> {
     if (!this.connection) {
       logger.error('Radio not connected, cannot get frequency');
       return { frequency: 0, ignored: false };
@@ -1632,6 +1643,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     try {
       const observedWriteEpoch = this.frequencyWriteEpoch;
       const frequency = await this.connection.getFrequency();
+      this.consecutiveFrequencyPollFailures = 0;
       this.markCoreCapabilitySupported('readFrequency');
       const ignored = this.shouldIgnoreFrequencyObservation(frequency, observedWriteEpoch, 'readFrequency');
       if (ignored) {
@@ -1654,10 +1666,39 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         logger.warn(`Frequency read is unavailable for this radio: ${(error as Error).message}`);
         return { frequency: 0, ignored: false };
       }
+      if (options.poll && this.shouldTolerateFrequencyPollFailure(error as Error)) {
+        logger.warn('Frequency poll failed; waiting for next poll before declaring the link unhealthy', {
+          error: (error as Error).message,
+          consecutiveFailures: this.consecutiveFrequencyPollFailures,
+          threshold: FREQUENCY_POLL_FAILURE_THRESHOLD,
+        });
+        return { frequency: 0, ignored: false };
+      }
+      this.consecutiveFrequencyPollFailures = 0;
       logger.error(`Failed to get frequency: ${(error as Error).message}`);
       this.handleConnectionError(error as Error);
       return { frequency: 0, ignored: false };
     }
+  }
+
+  /**
+   * Counts a background-poll read failure and reports whether it stays below
+   * the escalation threshold. Only Hamlib CAT reads are tolerated: ICOM WLAN
+   * already retries a null read internally for seconds and TCI reads cached
+   * state, so both keep escalating immediately, as do fatal host errors.
+   */
+  private shouldTolerateFrequencyPollFailure(error: Error): boolean {
+    if (this.connection?.getType() !== RadioConnectionType.HAMLIB) {
+      return false;
+    }
+    if (error instanceof RadioError) {
+      const context = error.context;
+      if (context?.hamlibHostFatal === true || context?.restartRequired === true) {
+        return false;
+      }
+    }
+    this.consecutiveFrequencyPollFailures += 1;
+    return this.consecutiveFrequencyPollFailures < FREQUENCY_POLL_FAILURE_THRESHOLD;
   }
 
   /**
@@ -3566,6 +3607,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
 
     this.frequencyMonitoringActive = true;
     this.frequencyMonitoringGeneration += 1;
+    this.consecutiveFrequencyPollFailures = 0;
     this.scheduleNextFrequencyPoll();
   }
 
@@ -3676,7 +3718,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       const previousKnownFrequency = this.lastKnownFrequency;
       const previousObservedFrequency = this.lastObservedFrequency;
       const pendingTarget = this.pendingFrequencyTarget;
-      const reading = await this.readFrequency({ updateKnownFrequency: false });
+      const reading = await this.readFrequency({ updateKnownFrequency: false, poll: true });
       const currentFrequency = reading.frequency;
 
       // 容忍连接初始化期间的 0 返回（CIV 通道可能尚未完全就绪）
