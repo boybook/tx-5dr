@@ -64,6 +64,13 @@ import { isCapabilityTemporarilyDisabled } from './capabilities/definitions.js';
 import { TxDialOffsetState } from './TxDialOffsetState.js';
 
 const logger = createLogger('PhysicalRadioManager');
+
+function connectionTimeoutMs(config: HamlibConfig): number {
+  if (config.type !== 'network') return 30_000;
+  const override = Number(process.env.TX5DR_CONNECT_TIMEOUT_MS);
+  return Number.isInteger(override) && override > 0 && override <= 2_147_483_647
+    ? override : 120_000;
+}
 const NORMAL_FREQUENCY_POLL_MS = 2000;
 const FAST_FREQUENCY_POLL_MS = 500;
 const FAST_FREQUENCY_POLL_WINDOW_MS = 5000;
@@ -584,7 +591,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * 重构改进：
    * - 使用内部断开方法避免事件时序混乱
    * - 通过状态机管理连接过程
-   * - 首次连接失败会自动进入重连状态
+   * - 首次连接失败由用户手动重试
    */
   async applyConfig(config: HamlibConfig): Promise<void> {
     const oldConfig = this.currentConfig;
@@ -631,7 +638,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
 
     // 等待连接成功或失败（状态机会自动处理重连）
     try {
-      await this.waitForConnected(30000); // 30秒超时
+      await this.waitForConnected(connectionTimeoutMs(config));
       logger.info('Connection established');
     } catch (error) {
       // 首次连接失败，不自动重连，由用户手动重试
@@ -903,7 +910,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     this.radioActor.send({ type: 'CONNECT', config: this.currentConfig });
 
     // 等待连接成功
-    await this.waitForConnected(30000);
+    await this.waitForConnected(connectionTimeoutMs(this.currentConfig));
   }
 
 
@@ -2633,15 +2640,20 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * 执行连接（状态机回调）
    */
   private async doConnect(config: HamlibConfig): Promise<void> {
+    const actor = this.radioActor;
     await this.runSessionMutation('connect', async () => {
       logger.info(`Executing connection: ${config.type}`);
       this.resetConnectionSessionState();
       await this.prepareConnectionSession(config);
+      if (actor !== this.radioActor || actor?.getSnapshot().value === RadioState.DISCONNECTED) return;
 
       const connection = this.createConnectionSession(config);
       await this.openConnectionSession(connection, config);
+      if (this.connection !== connection) return;
       await this.releasePTTAfterConnect(connection);
+      if (this.connection !== connection) return;
       await this.bootstrapConnectedSession(connection);
+      if (this.connection !== connection) return;
       this.activateConnectedSession(connection);
 
       logger.info('Connection established');
@@ -2802,16 +2814,22 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
   private async bootstrapConnectedSession(connection: IRadioConnection): Promise<void> {
     logger.debug('Bootstrap phase: settle');
     await this.waitForConnectionSettle();
+    if (this.connection !== connection) return;
 
     logger.debug('Bootstrap phase: tuner capabilities');
-    this.cachedTunerCapabilities = await this.readTunerCapabilities(connection);
+    const tunerCapabilities = await this.readTunerCapabilities(connection);
+    if (this.connection !== connection) return;
+    this.cachedTunerCapabilities = tunerCapabilities;
 
     logger.debug('Bootstrap phase: restore frequency');
     const restoredFrequency = await this.restoreSavedFrequencyIfAvailable();
+    if (this.connection !== connection) return;
 
     logger.debug('Bootstrap phase: capability manager');
     await this.capabilityManager.onConnected(connection);
+    if (this.connection !== connection) return;
     await this.applyTxAudioInputSourcePolicy();
+    if (this.connection !== connection) return;
 
     if (restoredFrequency !== null) {
       this.emitRadioFrequencyChanged(restoredFrequency, {
@@ -3502,28 +3520,32 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
   /**
    * 等待状态机进入连接状态
    */
-  private async waitForConnected(timeout: number = 30000): Promise<void> {
-    if (!this.radioActor) {
+  private async waitForConnected(timeout: number): Promise<void> {
+    const actor = this.radioActor;
+    if (!actor) {
       throw new Error('state machine not initialized');
     }
 
     return new Promise((resolve, reject) => {
       const timeoutId = setTimeout(() => {
         subscription?.unsubscribe();
+        if (actor === this.radioActor && actor.getSnapshot().value === RadioState.CONNECTING) {
+          actor.send({ type: 'DISCONNECT', reason: 'connection timeout' });
+        }
         reject(new Error('waiting for connection timed out'));
       }, timeout);
 
       // 注意：此方法在 CONNECT 事件发送之后调用，此时状态已经是 CONNECTING 或更后面。
       // XState v5 的 subscribe 不会对当前状态触发回调，只对后续状态变化触发。
       // 因此任何 DISCONNECTED 状态都意味着连接失败（不需要 hasSeenConnecting 守卫）。
-      const subscription = this.radioActor!.subscribe((snapshot) => {
+      const subscription = actor.subscribe((snapshot) => {
         if (snapshot.value === RadioState.CONNECTED) {
           clearTimeout(timeoutId);
           subscription?.unsubscribe();
           this.pendingConnectionError = undefined;
           resolve();
         } else if (snapshot.value === RadioState.DISCONNECTED) {
-          // 连接失败回到 DISCONNECTED，立即 reject（不等 30 秒超时）
+          // 连接失败回到 DISCONNECTED，立即 reject
           // 注意：DISCONNECTED entry action 会清除 context.error，
           // 所以使用 pendingConnectionError（由 onError 回调在清除前保存）
           clearTimeout(timeoutId);
@@ -3535,7 +3557,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       });
 
       // 立即检查当前状态（处理极快连接成功或已失败的情况）
-      const currentState = this.radioActor!.getSnapshot().value;
+      const currentState = actor.getSnapshot().value;
       if (currentState === RadioState.CONNECTED) {
         clearTimeout(timeoutId);
         subscription?.unsubscribe();
