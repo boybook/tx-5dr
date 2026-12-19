@@ -8,6 +8,27 @@ import { formatLogArgs } from './log-format.js';
 
 export { formatLogArgs } from './log-format.js';
 
+type ConsoleWrite = (...args: any[]) => void;
+
+/**
+ * Wraps a console method so a failed stdout/stderr (for example EPIPE after
+ * the reading parent exited) disables only that terminal output. Without the
+ * stream 'error' listener the failure surfaces as an uncaughtException, whose
+ * handler logs again and fails again, which spins the process at full CPU.
+ */
+export function createTerminalOutput(stream: NodeJS.EventEmitter, write: ConsoleWrite): ConsoleWrite {
+  let enabled = true;
+  stream.on('error', () => { enabled = false; });
+  return (...args: any[]) => {
+    if (!enabled) return;
+    try {
+      write(...args);
+    } catch {
+      enabled = false;
+    }
+  };
+}
+
 /**
  * File logger with console interception.
  * Overrides console.* methods to write all output to a local log file,
@@ -21,6 +42,8 @@ export class ConsoleLogger {
   private isInitialized: boolean = false;
   private logQueue: string[] = [];
   private isWriting: boolean = false;
+  /** Entries handed to the async append that has not completed yet. */
+  private inFlight: string[] | null = null;
 
   // Keep references to original console methods to avoid infinite recursion
   private readonly originalConsole = {
@@ -30,6 +53,9 @@ export class ConsoleLogger {
     info:  console.info.bind(console),
     debug: console.debug.bind(console),
   };
+
+  /** Terminal writers that stop after their stream fails. */
+  private terminal: Record<'log' | 'error' | 'warn' | 'info' | 'debug', ConsoleWrite> = this.originalConsole;
 
   private constructor() {}
 
@@ -72,7 +98,16 @@ export class ConsoleLogger {
    */
   private overrideConsole(): void {
     const self = this;
-    const orig = this.originalConsole;
+    const stdout = (write: ConsoleWrite) => createTerminalOutput(process.stdout, write);
+    const stderr = (write: ConsoleWrite) => createTerminalOutput(process.stderr, write);
+    this.terminal = {
+      log: stdout(this.originalConsole.log),
+      info: stdout(this.originalConsole.info),
+      debug: stdout(this.originalConsole.debug),
+      warn: stderr(this.originalConsole.warn),
+      error: stderr(this.originalConsole.error),
+    };
+    const orig = this.terminal;
     const emit = (level: string, write: (line: string) => void, args: any[]) => {
       const line = self.formatArgs(args.map(arg => redactSensitiveLogValue(arg)));
       write(line);
@@ -123,10 +158,12 @@ export class ConsoleLogger {
     this.isWriting = true;
     try {
       const entries = this.logQueue.splice(0);
+      this.inFlight = entries;
       await fs.appendFile(this.logFilePath, entries.join('\n') + '\n', 'utf-8');
     } catch (error) {
-      this.originalConsole.error('[FileLogger] Failed to write log:', error);
+      this.terminal.error('[FileLogger] Failed to write log:', error);
     } finally {
+      this.inFlight = null;
       this.isWriting = false;
       if (this.logQueue.length > 0) setImmediate(() => this.processLogQueue());
     }
@@ -143,13 +180,17 @@ export class ConsoleLogger {
    * Synchronously flush all queued log entries to disk.
    * Use at critical boot milestones to ensure logs survive a subsequent crash.
    */
-  flushSync(): void {
-    if (this.logQueue.length === 0) return;
-    const entries = this.logQueue.splice(0);
+  flushSync(options: { beforeExit?: boolean } = {}): void {
+    // Before exit, an async append still in flight would be lost, so write
+    // its entries too; a rare duplicate line beats losing shutdown logs.
+    const inFlight = options.beforeExit ? (this.inFlight ?? []) : [];
+    if (options.beforeExit) this.inFlight = null;
+    const entries = [...inFlight, ...this.logQueue.splice(0)];
+    if (entries.length === 0) return;
     try {
       appendFileSync(this.logFilePath, entries.join('\n') + '\n', 'utf-8');
     } catch (error) {
-      this.originalConsole.error('[FileLogger] flushSync failed:', error);
+      this.terminal.error('[FileLogger] flushSync failed:', error);
     }
   }
 

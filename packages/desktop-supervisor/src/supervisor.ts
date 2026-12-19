@@ -596,7 +596,8 @@ export class DesktopSupervisor {
       const child = spawn(this.getNodeBinary(), [serverEntry], {
         cwd: path.dirname(serverEntry),
         env,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        // The IPC channel lets the server stop itself if the supervisor dies.
+        stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         windowsHide: true,
       });
       this.serverProcess = child;

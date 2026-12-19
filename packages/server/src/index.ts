@@ -316,11 +316,14 @@ function startLogMaintenanceTasks(consoleLogger: ConsoleLogger): void {
     clearInterval(rotationInterval);
     clearInterval(cleanupInterval);
     consoleLogger.restore();
+    // process.exit() does not wait for the async file queue; write the
+    // shutdown records synchronously so they reach tx5dr-server.log.
+    consoleLogger.flushSync({ beforeExit: true });
   };
 
   let shutdownPromise: Promise<void> | null = null;
 
-  const handleSignal = async (signal: NodeJS.Signals) => {
+  const handleSignal = async (signal: NodeJS.Signals | 'parent-disconnect') => {
     if (shutdownPromise) {
       logger.info(`received ${signal} during shutdown, reusing in-flight shutdown`);
       return shutdownPromise;
@@ -437,6 +440,16 @@ function startLogMaintenanceTasks(consoleLogger: ConsoleLogger): void {
 
   process.on('SIGINT', () => handleSignal('SIGINT'));
   process.on('SIGTERM', () => handleSignal('SIGTERM'));
+  // The desktop supervisor spawns the server with an IPC channel. If the
+  // supervisor dies without stopping it, the channel closes and the server
+  // shuts down instead of running on as an orphan. Standalone launches
+  // (Linux service, Docker, dev) have no channel and are unaffected.
+  if (process.channel) {
+    process.channel.unref();
+    process.once('disconnect', () => {
+      void handleSignal('parent-disconnect');
+    });
+  }
   // 'exit' 事件仅做清理，不再调用 process.exit()
   process.on('exit', () => {
     try {
