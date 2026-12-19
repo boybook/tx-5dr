@@ -137,4 +137,56 @@ describe('FramesTable automatic following', () => {
     expect(table.writeTop).not.toHaveBeenCalled();
     expect(table.scroller.scrollTop).toBe(250);
   });
+
+  it('defers following while the pointer is moving over the list', () => {
+    const table = mountTable();
+    fireEvent.pointerMove(table.scroller);
+    table.resize(1600);
+    table.update([table.initialGroup, group(15_000, ['CQ B'])]);
+
+    advance(2000);
+    expect(table.writeTop).not.toHaveBeenCalled();
+    fireEvent.pointerMove(table.scroller);
+    advance(2900);
+    expect(table.writeTop).not.toHaveBeenCalled();
+
+    advance(200);
+    expect(table.writeTop).toHaveBeenCalledTimes(1);
+    expect(table.scroller.scrollTop).toBe(1200);
+  });
+
+  it('keeps following while the pointer rests on the list without moving', () => {
+    const table = mountTable();
+    fireEvent.pointerMove(table.scroller);
+    advance(3100);
+    table.resize(1600);
+    table.update([table.initialGroup, group(15_000, ['CQ B'])]);
+
+    advance(80);
+    expect(table.scroller.scrollTop).toBe(1200);
+  });
+
+  it('resumes following promptly when the mouse leaves the list', () => {
+    const table = mountTable();
+    fireEvent.pointerMove(table.scroller);
+    table.resize(1600);
+    table.update([table.initialGroup, group(15_000, ['CQ B'])]);
+    advance(500);
+    expect(table.writeTop).not.toHaveBeenCalled();
+
+    fireEvent.pointerLeave(table.scroller);
+    advance(80);
+    expect(table.scroller.scrollTop).toBe(1200);
+  });
+
+  it('does not scroll when progressive decoding only refines values in the bottom group', () => {
+    const table = mountTable();
+    table.resize(1600);
+    const refined = group(0, ['CQ A']);
+    refined.messages[0].db = -3;
+    table.update([refined]);
+
+    advance(200);
+    expect(table.writeTop).not.toHaveBeenCalled();
+  });
 });

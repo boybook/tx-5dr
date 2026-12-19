@@ -14,7 +14,7 @@ import { FlagDisplay } from '../../common/FlagDisplay';
 import { ScrollToBottomButton } from '../../common/ScrollToBottomButton';
 import { CallsignInfoPopover } from './CallsignInfoPopover';
 import { getFrameGroupRenderRange } from './frameVirtualRange';
-import { BOTTOM_TOLERANCE_PX, TOP_TOLERANCE_PX, getBottomGroupSignature, movedAwayFromBottom, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
+import { BOTTOM_TOLERANCE_PX, FOLLOW_COALESCE_MS, TOP_TOLERANCE_PX, getBottomGroupSignature, getPointerPauseRemaining, movedAwayFromBottom, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
 import { calculateGridDistance, extractBaseCallsign, FT8MessageParser, type GridLocation } from '@tx5dr/core';
 import { FT8MessageType, type StrategyMessagePresentationBadge, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
 import { resolvePluginLabel } from '../../../utils/pluginLocales';
@@ -579,6 +579,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   const previousBottomGroupSignatureRef = useRef('');
   const previousScrollTriggerRef = useRef(0);
   const followTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerActivityAtRef = useRef<number | null>(null);
   const [wasAtBottom, setWasAtBottom] = useState(true);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isNarrow, setIsNarrow] = useState(false);
@@ -687,7 +688,9 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     // While reading history, let the virtualizer anchor the visible rows.
     virtualizer.shouldAdjustScrollPositionOnItemSizeChange = followBottomRef.current ? skipSizeAdjustment : undefined;
     previousScrollRef.current = position;
-    setWasAtBottom(remaining <= BOTTOM_TOLERANCE_PX);
+    // While following, a gap only means a follow is pending (coalescing or
+    // paused for pointer activity); the jump button would sit on the rows.
+    setWasAtBottom(remaining <= BOTTOM_TOLERANCE_PX || followBottomRef.current);
     setIsAtTop(top <= TOP_TOLERANCE_PX);
   }, [cancelFollow, virtualizer]);
 
@@ -705,11 +708,19 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
     if (!followBottomRef.current || followTimerRef.current !== null) return;
     // Keep the first deadline during a burst so the tail keeps moving under
     // sustained input. The scroll position and extent are read at execution.
-    followTimerRef.current = setTimeout(() => {
+    // Recent pointer movement means the reader is aiming at a row: hold the
+    // single pending timer until the pointer settles or leaves.
+    const runFollow = () => {
       followTimerRef.current = null;
+      const pause = getPointerPauseRemaining(pointerActivityAtRef.current, Date.now());
+      if (pause > 0) {
+        followTimerRef.current = setTimeout(runFollow, pause);
+        return;
+      }
       syncScrollPosition();
       if (followBottomRef.current && previousScrollRef.current.remaining > 1) scrollToBottom();
-    }, 80);
+    };
+    followTimerRef.current = setTimeout(runFollow, FOLLOW_COALESCE_MS);
   }, [scrollToBottom, syncScrollPosition]);
 
   const handleScrollToBottomClick = useCallback(() => {
@@ -781,6 +792,34 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
       cancelFollow();
     };
   }, [hasGroups, cancelFollow, scheduleFollow, syncScrollPosition]);
+
+  // Pointer activity is kept in a ref from passive native listeners: it never
+  // renders, and only the pending follow timer reads it.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const markActivity = () => {
+      pointerActivityAtRef.current = Date.now();
+    };
+    const handleLeave = (event: PointerEvent) => {
+      // Touch and pen pointers "leave" when lifted; keep their pause window.
+      if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
+      pointerActivityAtRef.current = null;
+      if (followTimerRef.current !== null) {
+        cancelFollow();
+        scheduleFollow();
+      }
+    };
+    scroller.addEventListener('pointermove', markActivity, { passive: true });
+    scroller.addEventListener('pointerdown', markActivity, { passive: true });
+    scroller.addEventListener('pointerleave', handleLeave);
+    return () => {
+      scroller.removeEventListener('pointermove', markActivity);
+      scroller.removeEventListener('pointerdown', markActivity);
+      scroller.removeEventListener('pointerleave', handleLeave);
+      pointerActivityAtRef.current = null;
+    };
+  }, [hasGroups, cancelFollow, scheduleFollow]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;

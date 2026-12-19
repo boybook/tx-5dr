@@ -105,7 +105,12 @@ the groups and supplies the scroll extent. Groups use their measured offset
 as an absolute top position. The frame table coalesces automatic
 tail scrolling while the reader is following the bottom. A manual jump uses
 the current extent immediately, and late measurements can schedule another
-follow. Scrolling away cancels a pending follow.
+follow. Scrolling away cancels a pending follow. Only a new bottom group or a
+new row schedules a follow; progressive decodes that refine existing values do
+not. Pointer movement over the list in the last three seconds holds the pending
+follow (resting the pointer does not), and a mouse leaving the list releases
+it. The pointer timestamp lives in a ref fed by passive listeners, so it adds
+no renders.
 
 Digital slot masks and voice/CW progress fills animate `transform: scaleX`,
 using a fixed width and the original time/phase calculations. They must not

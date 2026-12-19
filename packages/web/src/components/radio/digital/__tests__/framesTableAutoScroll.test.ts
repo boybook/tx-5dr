@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FrameDisplayMessage, FrameGroup } from '../FramesTable';
-import { getBottomGroupSignature, movedAwayFromBottom, shouldShowScrollToBottomButton } from '../framesTableAutoScroll';
+import {
+  POINTER_ACTIVITY_PAUSE_MS,
+  getBottomGroupSignature,
+  getPointerPauseRemaining,
+  movedAwayFromBottom,
+  shouldShowScrollToBottomButton,
+} from '../framesTableAutoScroll';
 
 const createMessage = (overrides: Partial<FrameDisplayMessage> = {}): FrameDisplayMessage => ({
   utc: '12:00:00',
@@ -55,7 +61,7 @@ describe('framesTableAutoScroll', () => {
     expect(getBottomGroupSignature(nextGroups)).not.toBe(getBottomGroupSignature(previousGroups));
   });
 
-  it('changes signature when the bottom group updates an existing message without changing count', () => {
+  it('keeps signature stable when progressive decoding only refines existing values', () => {
     const previousGroups = [
       createGroup(1000, [createMessage({ message: 'CQ A', db: -20, dt: 0.5 })]),
     ];
@@ -63,7 +69,20 @@ describe('framesTableAutoScroll', () => {
       createGroup(1000, [createMessage({ message: 'CQ A', db: -8, dt: 0.1 })]),
     ];
 
-    expect(getBottomGroupSignature(nextGroups)).not.toBe(getBottomGroupSignature(previousGroups));
+    expect(getBottomGroupSignature(nextGroups)).toBe(getBottomGroupSignature(previousGroups));
+  });
+
+  it('changes signature when a new bottom group starts', () => {
+    const first = [createGroup(1000, [createMessage()])];
+    const next = [...first, createGroup(16_000, [createMessage()])];
+
+    expect(getBottomGroupSignature(next)).not.toBe(getBottomGroupSignature(first));
+  });
+
+  it('reports how long recent pointer movement still defers following', () => {
+    expect(getPointerPauseRemaining(null, 10_000)).toBe(0);
+    expect(getPointerPauseRemaining(10_000, 10_500)).toBe(POINTER_ACTIVITY_PAUSE_MS - 500);
+    expect(getPointerPauseRemaining(10_000, 10_000 + POINTER_ACTIVITY_PAUSE_MS)).toBe(0);
   });
 
   it('keeps signature stable when only non-bottom groups change', () => {
