@@ -116,8 +116,24 @@ function normalizeRadioFrequency(frequency: number | null | undefined): number |
     : null;
 }
 
+/** The frame fields that session state reads; bins and timestamps are excluded. */
+function spectrumFrameGeometryKey(frame: SpectrumFrame): string {
+  return [
+    frame.frequencyRange.min,
+    frame.frequencyRange.max,
+    frame.meta.centerFrequency ?? '',
+    frame.meta.spanHz ?? '',
+  ].join(':');
+}
+
 export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoordinatorEvents> {
   private readonly stateCache = new Map<string, { version: number; state: SpectrumSessionState }>();
+  /** In-flight builds, so concurrent refreshes of one version share one build. */
+  private readonly stateBuilds = new Map<string, { version: number; promise: Promise<SpectrumSessionState> }>();
+  /** One voice-state resolution (a CAT mode read) per version, shared by all kinds. */
+  private voiceStateBuild: { version: number; promise: Promise<VoiceState> } | null = null;
+  /** Session-relevant geometry of the last frame per non-radio-SDR kind. */
+  private readonly frameGeometryKeys = new Map<SpectrumKind, string>();
   private dirtyVersion = 0;
   private lastRadioFrame: SpectrumFrame | null = null;
   private lastKnownRadioFrequency: number | null = null;
@@ -219,7 +235,14 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
         return;
       }
 
-      this.markDirty();
+      // Audio and OpenWebRX session state depends on frame geometry, not on
+      // frame content. Marking every frame dirty rebuilt and re-sent the state
+      // (including CAT reads) at the spectrum frame rate.
+      const geometryKey = spectrumFrameGeometryKey(frame);
+      if (this.frameGeometryKeys.get(frame.kind) !== geometryKey) {
+        this.frameGeometryKeys.set(frame.kind, geometryKey);
+        this.markDirty();
+      }
     });
 
     this.spectrumCoordinator.on('capabilitiesChanged', () => {
@@ -231,14 +254,31 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
 
   async refresh(kind: SpectrumKind | null): Promise<SpectrumSessionState> {
     const key = kind ?? '__none__';
+    const version = this.dirtyVersion;
     const cached = this.stateCache.get(key);
-    if (cached?.version === this.dirtyVersion) {
+    if (cached?.version === version) {
       return cached.state;
     }
+    const inFlight = this.stateBuilds.get(key);
+    if (inFlight?.version === version) {
+      return inFlight.promise;
+    }
 
-    const state = await this.buildState(kind);
-    this.stateCache.set(key, { version: this.dirtyVersion, state });
-    return state;
+    const promise = this.buildState(kind, version);
+    this.stateBuilds.set(key, { version, promise });
+    try {
+      const state = await promise;
+      // Cache under the version the inputs were read for; a newer dirty
+      // version started during the build must not reuse this result.
+      if ((this.stateCache.get(key)?.version ?? -1) < version) {
+        this.stateCache.set(key, { version, state });
+      }
+      return state;
+    } finally {
+      if (this.stateBuilds.get(key)?.promise === promise) {
+        this.stateBuilds.delete(key);
+      }
+    }
   }
 
   async invokeControl(
@@ -382,14 +422,14 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
     this.markDirty();
   }
 
-  private async buildState(kind: SpectrumKind | null): Promise<SpectrumSessionState> {
+  private async buildState(kind: SpectrumKind | null, version: number): Promise<SpectrumSessionState> {
     const deferCatReads = this.shouldDeferRadioCatReads();
     const currentRadioFrequency = deferCatReads
       ? this.lastKnownRadioFrequency
       : await this.resolveCurrentRadioFrequency();
     const voice = deferCatReads
       ? this.toVoiceState(this.cachedVoiceState)
-      : await this.resolveVoiceState(currentRadioFrequency);
+      : await this.resolveVoiceStateForVersion(version, currentRadioFrequency);
     const standardFrequencyHz = await this.resolveCurrentStandardFrequency(currentRadioFrequency);
 
     switch (kind) {
@@ -1611,6 +1651,13 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
       return false;
     }
     return true;
+  }
+
+  private resolveVoiceStateForVersion(version: number, currentRadioFrequency: number | null): Promise<VoiceState> {
+    if (this.voiceStateBuild?.version !== version) {
+      this.voiceStateBuild = { version, promise: this.resolveVoiceState(currentRadioFrequency) };
+    }
+    return this.voiceStateBuild.promise;
   }
 
   private async resolveVoiceState(_currentRadioFrequency: number | null): Promise<VoiceState> {

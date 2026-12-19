@@ -68,7 +68,85 @@ function createBusySnapshot(busy: boolean) {
   };
 }
 
+function audioFrame(min = 0, max = 3000) {
+  return {
+    timestamp: Date.now(),
+    kind: 'audio',
+    frequencyRange: { min, max },
+    binaryData: { data: '', format: { type: 'int16', length: 1 } },
+    meta: { sourceBinCount: 1, displayBinCount: 1 },
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
 describe('SpectrumSessionCoordinator', () => {
+  it('marks session state dirty only when audio frame geometry changes, not per frame', () => {
+    const engine = new MockEngine();
+    const spectrumCoordinator = new EventEmitter();
+    const coordinator = new SpectrumSessionCoordinator(engine as any, spectrumCoordinator as any);
+    const changed = vi.fn();
+    coordinator.on('stateChanged', changed);
+
+    for (let i = 0; i < 50; i++) spectrumCoordinator.emit('frame', audioFrame());
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    spectrumCoordinator.emit('frame', audioFrame(0, 4000));
+    for (let i = 0; i < 10; i++) spectrumCoordinator.emit('frame', audioFrame(0, 4000));
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares one build and one CAT mode read among concurrent refreshes of a version', async () => {
+    const engine = new MockEngine();
+    const spectrumCoordinator = new EventEmitter();
+    const coordinator = new SpectrumSessionCoordinator(engine as any, spectrumCoordinator as any);
+    engine.radioManager.isConnected.mockReturnValue(true);
+    (coordinator as any).lastKnownRadioFrequency = 14_074_000;
+    const mode = deferred<{ mode: string; bandwidth: number }>();
+    engine.radioManager.getMode.mockReturnValue(mode.promise);
+
+    const refreshes = [
+      coordinator.refresh('audio'),
+      coordinator.refresh('audio'),
+      coordinator.refresh('audio'),
+      coordinator.refresh(null),
+    ];
+    mode.resolve({ mode: 'USB', bandwidth: 3000 });
+    const [first, second, third, none] = await Promise.all(refreshes);
+
+    expect(engine.radioManager.getMode).toHaveBeenCalledTimes(1);
+    expect(second).toBe(first);
+    expect(third).toBe(first);
+    expect(none.kind).toBeNull();
+    expect(first.voice.radioMode).toBe('USB');
+
+    await coordinator.refresh('audio');
+    expect(engine.radioManager.getMode).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cache a build under a version that became dirty while it was running', async () => {
+    const engine = new MockEngine();
+    const spectrumCoordinator = new EventEmitter();
+    const coordinator = new SpectrumSessionCoordinator(engine as any, spectrumCoordinator as any);
+    engine.radioManager.isConnected.mockReturnValue(true);
+    (coordinator as any).lastKnownRadioFrequency = 14_074_000;
+    const stale = deferred<{ mode: string; bandwidth: number }>();
+    engine.radioManager.getMode.mockReturnValueOnce(stale.promise).mockResolvedValue({ mode: 'LSB', bandwidth: 3000 });
+
+    const pending = coordinator.refresh('audio');
+    (coordinator as any).markDirty();
+    stale.resolve({ mode: 'USB', bandwidth: 3000 });
+    expect((await pending).voice.radioMode).toBe('USB');
+
+    const fresh = await coordinator.refresh('audio');
+    expect(fresh.voice.radioMode).toBe('LSB');
+    expect(engine.radioManager.getMode).toHaveBeenCalledTimes(2);
+  });
+
   it('prefers numeric mode bandwidth for the voice overlay and keeps it cached across transient read failures', async () => {
     const engine = new MockEngine();
     const spectrumCoordinator = new EventEmitter();

@@ -433,6 +433,8 @@ export class WSServer extends WSMessageHandler {
   private sstvTxOwners = new Map<string, { sessionId: string; operatorId: string }>();
   private spectrumProjectionCache = new Map<string, SpectrumFrame>();
   private spectrumProjectionFrame: SpectrumFrame | null = null;
+  /** Per-connection record of the last spectrum session state delivered. */
+  private spectrumSessionDeliveries = new WeakMap<WSConnection, { requested: number; sent: number; json: string | null }>();
   private commandHandlers: Partial<Record<WSMessageType, (data: unknown, connectionId: string, requestId?: string) => Promise<void> | void>>;
 
   static getInstance(): WSServer | null {
@@ -2850,9 +2852,34 @@ export class WSServer extends WSMessageHandler {
     }
   }
 
-  private async sendSpectrumSessionStateToConnection(connection: WSConnection): Promise<void> {
+  /**
+   * Explicit sends (handshake, subscription change, control) always deliver.
+   * `onlyIfChanged` broadcasts skip a connection whose last delivered state is
+   * identical. An older result never overwrites a newer one already sent.
+   */
+  private async sendSpectrumSessionStateToConnection(
+    connection: WSConnection,
+    options: { onlyIfChanged?: boolean } = {},
+  ): Promise<void> {
+    // Defensive initialization for Object.create-based test doubles.
+    this.spectrumSessionDeliveries ??= new WeakMap();
+    let delivery = this.spectrumSessionDeliveries.get(connection);
+    if (!delivery) {
+      delivery = { requested: 0, sent: 0, json: null };
+      this.spectrumSessionDeliveries.set(connection, delivery);
+    }
+    const request = ++delivery.requested;
     try {
       const state = await this.spectrumSessionCoordinator.refresh(connection.getSpectrumSubscription());
+      if (request < delivery.sent) {
+        return;
+      }
+      const json = JSON.stringify(state);
+      if (options.onlyIfChanged && json === delivery.json) {
+        return;
+      }
+      delivery.sent = request;
+      delivery.json = json;
       connection.send(WSMessageType.SPECTRUM_SESSION_STATE_CHANGED, state);
     } catch (error) {
       logger.warn('failed to send spectrum session state', error);
@@ -2861,7 +2888,7 @@ export class WSServer extends WSMessageHandler {
 
   private async broadcastSpectrumSessionStates(): Promise<void> {
     const activeConnections = this.getActiveConnections().filter(connection => connection.isHandshakeCompleted());
-    await Promise.all(activeConnections.map(connection => this.sendSpectrumSessionStateToConnection(connection)));
+    await Promise.all(activeConnections.map(connection => this.sendSpectrumSessionStateToConnection(connection, { onlyIfChanged: true })));
   }
 
   /**

@@ -1015,3 +1015,61 @@ describe('WSServer handshake identity', () => {
     expect(complete?.data.sourceSha).toBe(SERVER_BUILD_INFO.commit);
   });
 });
+
+describe('WSServer spectrum session state delivery', () => {
+  function createServer(states: Array<Record<string, unknown>>) {
+    const server = Object.create(WSServer.prototype) as any;
+    let index = 0;
+    server.spectrumSessionCoordinator = { refresh: vi.fn(async () => states[Math.min(index++, states.length - 1)]) };
+    const connection = {
+      send: vi.fn(),
+      getSpectrumSubscription: () => 'audio',
+      isHandshakeCompleted: () => true,
+    };
+    server.getActiveConnections = () => [connection];
+    return { server, connection };
+  }
+
+  it('skips broadcasting an unchanged session state but always answers explicit requests', async () => {
+    const same = { kind: 'audio', currentRadioFrequency: 14_074_000 };
+    const { server, connection } = createServer([same, { ...same }, { ...same }, { ...same }]);
+
+    await server.sendSpectrumSessionStateToConnection(connection);
+    await server.broadcastSpectrumSessionStates();
+    await server.broadcastSpectrumSessionStates();
+    expect(connection.send).toHaveBeenCalledTimes(1);
+
+    await server.sendSpectrumSessionStateToConnection(connection);
+    expect(connection.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('broadcasts a changed session state', async () => {
+    const { server, connection } = createServer([
+      { kind: 'audio', currentRadioFrequency: 14_074_000 },
+      { kind: 'audio', currentRadioFrequency: 7_074_000 },
+    ]);
+
+    await server.broadcastSpectrumSessionStates();
+    await server.broadcastSpectrumSessionStates();
+    expect(connection.send).toHaveBeenCalledTimes(2);
+    expect(connection.send).toHaveBeenLastCalledWith(WSMessageType.SPECTRUM_SESSION_STATE_CHANGED, expect.objectContaining({ currentRadioFrequency: 7_074_000 }));
+  });
+
+  it('does not let an older result overwrite a newer one already sent', async () => {
+    const server = Object.create(WSServer.prototype) as any;
+    let releaseOld!: (value: unknown) => void;
+    const old = new Promise((resolve) => { releaseOld = resolve; });
+    server.spectrumSessionCoordinator = {
+      refresh: vi.fn().mockReturnValueOnce(old).mockResolvedValueOnce({ kind: 'audio', currentRadioFrequency: 2 }),
+    };
+    const connection = { send: vi.fn(), getSpectrumSubscription: () => 'audio' };
+
+    const first = server.sendSpectrumSessionStateToConnection(connection);
+    await server.sendSpectrumSessionStateToConnection(connection);
+    releaseOld({ kind: 'audio', currentRadioFrequency: 1 });
+    await first;
+
+    expect(connection.send).toHaveBeenCalledTimes(1);
+    expect(connection.send).toHaveBeenCalledWith(WSMessageType.SPECTRUM_SESSION_STATE_CHANGED, expect.objectContaining({ currentRadioFrequency: 2 }));
+  });
+});
