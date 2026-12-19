@@ -1703,13 +1703,12 @@
       "reverseAutoLabel": "反相（自动）"
     }
   },
-  "txReadiness": {
-    "splitActiveTitle": "电台已开启异频。",
-    "splitActiveHint": "请核对当前发射频率。",
-    "splitCrossBandTitle": "检测到跨波段异频。",
-    "splitCrossBandHint": "收发不在同一波段，请核对发射频率与天线。",
-    "disable": "关闭异频",
-    "dismiss": "忽略"
+  "splitStatus": {
+    "label": "异频",
+    "active": "异频已开启",
+    "txLabel": "TX",
+    "crossBand": "跨波段",
+    "returnToSimplex": "恢复同频"
   },
   "txFault": {
     "title": "发射时电台链路中断",

@@ -1703,13 +1703,12 @@
       "reverseAutoLabel": "REV (auto)"
     }
   },
-  "txReadiness": {
-    "splitActiveTitle": "Radio Split is enabled.",
-    "splitActiveHint": "Please check your transmit frequency.",
-    "splitCrossBandTitle": "Cross-band Split detected.",
-    "splitCrossBandHint": "RX and TX are on different bands. Please check your transmit frequency and antenna.",
-    "disable": "Turn off Split",
-    "dismiss": "Dismiss"
+  "splitStatus": {
+    "label": "Split",
+    "active": "Split active",
+    "txLabel": "TX",
+    "crossBand": "Cross-band",
+    "returnToSimplex": "Return to simplex"
   },
   "txFault": {
     "title": "Radio link lost while transmitting",

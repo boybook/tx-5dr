@@ -8,6 +8,7 @@ import type { AudioSidecarStatusPayload } from '@tx5dr/contracts';
 import { AudioSidecarStatus } from '@tx5dr/contracts';
 import { RadioErrorHistoryModal } from './RadioErrorHistoryModal';
 import { RadioControlPanel } from './RadioControlPanel';
+import { RadioSplitStatusRow } from './RadioSplitStatusRow';
 import { RadioQuickControls } from '../../../radio-capability/RadioQuickControls';
 import { RadioControlPluginToolbar } from './RadioControlPluginToolbar';
 import { TunerCapabilitySurface } from '../../../radio-capability/components/TunerCapability';
@@ -2783,6 +2784,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
           </div>
         </div>
       </div>
+      {radioMode.engineMode === 'digital' && <RadioSplitStatusRow />}
 
       {/* SDR multi-user frequency switch confirmation */}
       <Modal.Backdrop

@@ -1703,13 +1703,12 @@
       "reverseAutoLabel": "REV（自動）"
     }
   },
-  "txReadiness": {
-    "splitActiveTitle": "スプリットが有効です。",
-    "splitActiveHint": "送信周波数を確認してください。",
-    "splitCrossBandTitle": "異なるバンドでのスプリットを検出しました。",
-    "splitCrossBandHint": "送受信のバンドが異なります。送信周波数とアンテナを確認してください。",
-    "disable": "スプリットを解除",
-    "dismiss": "閉じる"
+  "splitStatus": {
+    "label": "スプリット",
+    "active": "スプリット有効",
+    "txLabel": "TX",
+    "crossBand": "異バンド",
+    "returnToSimplex": "同波に戻す"
   },
   "txFault": {
     "title": "送信中に無線機との接続が切れました",
