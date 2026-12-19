@@ -46,12 +46,16 @@ import type {
   RadioModeInfo,
   RadioModeBandwidth,
   SetRadioModeOptions,
+  TxPathObservation,
 } from './connections/IRadioConnection.js';
 import type { TxAudioInputSource, TxAudioInputSourcePolicy } from '@tx5dr/contracts';
 import { RadioConnectionType, RadioConnectionState } from './connections/IRadioConnection.js';
 import { RadioError, RadioErrorCode } from '../utils/errors/RadioError.js';
 import { RadioCapabilityManager } from './RadioCapabilityManager.js';
-import { isRecoverableOptionalRadioError } from './optionalRadioError.js';
+import {
+  isExplicitUnsupportedRadioFeatureError,
+  isRecoverableOptionalRadioError,
+} from './optionalRadioError.js';
 import {
   createRadioActor,
   isRadioState,
@@ -549,8 +553,15 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       this.emit('capabilityList', data);
     });
     this.capabilityManager.on('capabilityChanged', (state) => {
-      if (state.id === 'split_enabled' && (state.availability === 'unavailable'
-        || (this.txPathReview ? state.value !== true || state.meta?.txFrequency !== this.txPathReview.txHz : state.value === true))) this.invalidateTxPath();
+      if (state.id === 'split_enabled') {
+        const review = this.txPathReview;
+        const shouldInvalidate = review
+          ? (review.txHz !== undefined
+            ? state.availability === 'unavailable' || state.value !== true || state.meta?.txFrequency !== review.txHz
+            : state.supported && state.availability !== 'unavailable')
+          : (state.availability === 'unavailable' || state.value === true);
+        if (shouldInvalidate) this.invalidateTxPath();
+      }
       this.emit('capabilityChanged', state);
     });
   }
@@ -1270,20 +1281,42 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     this.publishTxReadiness({ state: 'unchecked' });
   }
 
+  private async readConnectionTxPath(conn: IRadioConnection): Promise<TxPathObservation | null> {
+    if (conn.readTxPath) {
+      return conn.readTxPath().catch(() => null);
+    }
+    if (conn.getSplitEnabled) {
+      try {
+        const enabled = await conn.getSplitEnabled();
+        return enabled ? { state: 'split' } : { state: 'simplex' };
+      } catch (error) {
+        return isExplicitUnsupportedRadioFeatureError(error) ? { state: 'unsupported' } : null;
+      }
+    }
+    return { state: 'unsupported' };
+  }
+
   async confirmTxPath(target: TxPathConfirmation, allowed: (operatorId: string) => boolean): Promise<boolean> {
     const review = this.txPathReview;
     const conn = this.connection;
     if (!review || !conn || review.authorized || review.id !== target.confirmationId
       || review.rxHz !== target.rxHz || review.txHz !== target.txHz || !allowed(review.operatorId)) return false;
     const rx = await conn.getFrequency();
-    const path = await conn.readTxPath?.();
-    const tx = path?.enabled ? path.txHz : undefined;
-    if (review !== this.txPathReview || review.generation !== this.connectionGeneration
+    const path = await this.readConnectionTxPath(conn);
+    if (!path || review !== this.txPathReview || review.generation !== this.connectionGeneration
       || review.profile !== this.configManager.getActiveProfileId() || !allowed(review.operatorId)
-      || review.authorized || !this.isSameFrequency(rx, review.rxHz) || tx !== review.txHz
-      || ((conn.getSplitEnabled || conn.readTxPath) && !tx)) return false;
+      || review.authorized || !this.isSameFrequency(rx, review.rxHz)) return false;
+    if (review.txHz !== undefined) {
+      if (path.state !== 'split' || path.txHz !== review.txHz) return false;
+    } else if (path.state === 'simplex') {
+      this.txPathReview = undefined;
+      this.publishTxReadiness({ state: 'ready', rxHz: review.rxHz });
+      return true;
+    } else if (path.state !== 'unsupported') {
+      return false;
+    }
     review.authorized = () => allowed(review.operatorId);
-    this.publishTxReadiness({ state: tx ? 'ready' : 'manual', rxHz: review.rxHz, txHz: review.txHz });
+    this.publishTxReadiness({ state: review.txHz ? 'ready' : 'manual', rxHz: review.rxHz, txHz: review.txHz });
     return true;
   }
 
@@ -1325,7 +1358,10 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       this.publishTxReadiness({ state: 'manual' });
       return validate;
     }
-    if (!conn?.readTxPath && !conn?.getSplitEnabled) {
+    const path = await this.readConnectionTxPath(conn!);
+    validate();
+    if (!path) return block('split-unknown');
+    if (path.state === 'unsupported') {
       const review = this.txPathReview;
       if (!shiftHz && review?.authorized?.() && review.generation === generation && review.profile === profile
         && review.rxHz === rxHz && review.txHz === undefined && operators.length === 1 && review.operatorId === operators[0]) {
@@ -1334,11 +1370,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       }
       return block('split-unobservable');
     }
-    const path = conn.readTxPath
-      ? await conn.readTxPath().catch(() => null)
-      : await conn.getSplitEnabled!().then(enabled => ({ enabled, txHz: undefined })).catch(() => null);
-    validate();
-    if (path?.enabled === true) {
+    if (path.state === 'split') {
       const txHz = path.txHz;
       if (!txHz || !Number.isFinite(txHz) || txHz <= 0) return block('unexpected-split');
       const review = this.txPathReview;
@@ -1350,7 +1382,6 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       }
       return block('unexpected-split', txHz);
     }
-    if (path?.enabled !== false) return block('split-unknown');
     this.txPathReview = undefined;
     this.publishTxReadiness({ state: 'ready', rxHz });
     return validate;

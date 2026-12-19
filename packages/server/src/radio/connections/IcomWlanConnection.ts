@@ -25,7 +25,10 @@ import type { MeterCapabilities } from '@tx5dr/contracts';
 import { TunerCapabilities, TunerStatus } from '@tx5dr/contracts';
 import { RadioError, RadioErrorCode, RadioErrorSeverity } from '../../utils/errors/RadioError.js';
 import { createLogger } from '../../utils/logger.js';
-import { isRecoverableOptionalRadioError } from '../optionalRadioError.js';
+import {
+  isExplicitUnsupportedRadioFeatureError,
+  isRecoverableOptionalRadioError,
+} from '../optionalRadioError.js';
 import { ICOM_WLAN_RADIO_IO_QUEUE_OPTIONS, RADIO_IO_SKIPPED, RadioIoQueue } from './RadioIoQueue.js';
 import {
   type ApplyOperatingStateRequest,
@@ -41,6 +44,7 @@ import {
   type RadioModeBandwidth,
   type SetRadioModeOptions,
   type RadioWriteResult,
+  type TxPathObservation,
 } from './IRadioConnection.js';
 import type { TxAudioInputSource } from '@tx5dr/contracts';
 import { ICOM_CONNECTOR_SOURCE_MAP } from '../txAudioInput/TxAudioInputProvider.js';
@@ -1562,11 +1566,22 @@ export class IcomWlanConnection
     });
   }
 
-  async readTxPath(): Promise<{ enabled: boolean }> {
+  async readTxPath(): Promise<TxPathObservation> {
     return this.runSerializedTask('readTxPath', async () => {
       this.checkConnected();
-      const enabled = this.requireOptionalValue('getSplitEnabled', await this.rig!.getSplitEnabled({ timeout: 3000 }));
-      return { enabled };
+      let enabled: boolean | null;
+      try {
+        enabled = await this.rig!.getSplitEnabled({ timeout: 3000 });
+      } catch (error) {
+        if (isExplicitUnsupportedRadioFeatureError(error)) {
+          return { state: 'unsupported' };
+        }
+        throw error;
+      }
+      if (enabled === null || enabled === undefined) {
+        throw new Error('No ICOM WLAN Split response');
+      }
+      return enabled ? { state: 'split' } : { state: 'simplex' };
     }, { critical: true });
   }
 

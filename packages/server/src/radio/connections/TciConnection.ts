@@ -39,6 +39,7 @@ import {
   type RadioModeInfo,
   type RadioWriteResult,
   type SetRadioModeOptions,
+  type TxPathObservation,
 } from './IRadioConnection.js';
 
 const logger = createLogger('TciConnection');
@@ -620,6 +621,31 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
     const enabled = this.client?.getState().split[String(trx)];
     if (typeof enabled !== 'boolean') throw new Error(`No TCI Split observation for TRX ${trx}`);
     return enabled;
+  }
+
+  async readTxPath(): Promise<TxPathObservation> {
+    return this.runTask('readTxPath', async () => {
+      this.checkConnected();
+      const client = this.client!;
+      const trx = this.currentConfig?.tci?.trx ?? 0;
+      const descriptor = client.getControlCapabilities().find((d) => d.id === 'split_enable');
+      if (!descriptor || descriptor.support !== 'implemented') {
+        return { state: 'unsupported' };
+      }
+      const cached = client.getState().split[String(trx)];
+      if (typeof cached === 'boolean') {
+        return cached ? { state: 'split' } : { state: 'simplex' };
+      }
+      if (!descriptor.readable) {
+        return { state: 'unsupported' };
+      }
+      const state = await client.readControl('split_enable', { scope: 'trx', trx }, { timeoutMs: 1000 });
+      const value = typeof state.value === 'boolean' ? state.value : client.getState().split[String(trx)];
+      if (typeof value !== 'boolean') {
+        throw new Error(`No TCI Split observation for TRX ${trx}`);
+      }
+      return value ? { state: 'split' } : { state: 'simplex' };
+    }, { critical: true });
   }
 
   async setRFPower(value: number): Promise<RadioWriteResult<number>> {

@@ -9,6 +9,14 @@ const RECOVERABLE_OPTIONAL_ERROR_PATTERNS = [
   'protocol error',
 ];
 
+const EXPLICIT_UNSUPPORTED_FEATURE_PATTERNS = [
+  'feature not implemented',
+  'feature not available',
+  'not supported by this radio',
+  'unsupported command',
+  'not enabled for active profile',
+];
+
 function collectErrorMessages(error: unknown, messages: string[] = []): string[] {
   if (error instanceof RadioError) {
     messages.push(error.message, error.userMessage);
@@ -40,5 +48,17 @@ export function isRecoverableOptionalRadioError(error: unknown): boolean {
   return collectErrorMessages(error).some((message) => {
     const lowerMessage = message.toLowerCase();
     return RECOVERABLE_OPTIONAL_ERROR_PATTERNS.some((pattern) => lowerMessage.includes(pattern));
+  });
+}
+
+/**
+ * Narrower than `isRecoverableOptionalRadioError`: excludes protocol, parameter,
+ * timeout, IO, and rejection errors so a transient failure is never classified
+ * as an unsupported/unobservable radio feature.
+ */
+export function isExplicitUnsupportedRadioFeatureError(error: unknown): boolean {
+  return collectErrorMessages(error).some((message) => {
+    const lowerMessage = message.toLowerCase();
+    return EXPLICIT_UNSUPPORTED_FEATURE_PATTERNS.some((pattern) => lowerMessage.includes(pattern));
   });
 }

@@ -26,7 +26,10 @@ import { RadioError, RadioErrorCode, RadioErrorSeverity } from '../../../utils/e
 import { createLogger } from '../../../utils/logger.js';
 import { SustainedConditionLog } from '../../../utils/sustained-log.js';
 import { isProcessShuttingDown } from '../../../utils/process-shutdown.js';
-import { isRecoverableOptionalRadioError } from '../../optionalRadioError.js';
+import {
+  isExplicitUnsupportedRadioFeatureError,
+  isRecoverableOptionalRadioError,
+} from '../../optionalRadioError.js';
 import { buildBackendConfig } from '../../hamlibConfigUtils.js';
 import {
   darwinCalloutPathFromDialin,
@@ -51,6 +54,7 @@ import {
   type RadioModeReadBandwidth,
   type RadioModeBandwidth,
   type SetRadioModeOptions,
+  type TxPathObservation,
 } from '../IRadioConnection.js';
 import type { RadioWriteResult } from '../IRadioConnection.js';
 
@@ -3514,13 +3518,39 @@ export class HamlibRuntime
     return this.runSerializedTask('getSplitEnabled', async () => (await this.readSplitStatus()).enabled, { id: 'getSplitEnabled' });
   }
 
-  async readTxPath(): Promise<{ enabled: boolean; txHz?: number }> {
+  private async readFirstValidSplitTxFrequency(txVfo?: string): Promise<number | undefined> {
+    for (const candidate of this.getSplitTxVfoCandidates(txVfo)) {
+      try {
+        const txHz = await this.readSplitFrequencyForVfo(candidate);
+        if (Number.isFinite(txHz) && txHz > 0) {
+          this.lastSuccessfulOperation = Date.now();
+          return txHz;
+        }
+      } catch (error) {
+        logger.debug('Failed to read Split TX frequency for VFO candidate during TX path check', {
+          txVfo: candidate,
+          error: this.getErrorMessage(error),
+        });
+      }
+    }
+    return undefined;
+  }
+
+  async readTxPath(): Promise<TxPathObservation> {
     // No dedupe id: an earlier capability poll may predate a panel change.
     return this.runSerializedTask('readTxPath', async () => {
-      const { enabled, txVfo } = await this.readSplitStatus();
-      if (!enabled) return { enabled };
-      const txHz = await this.readSplitFrequencyForVfo(this.getSplitTxVfoCandidates(txVfo)[0]);
-      return { enabled, txHz: Number.isFinite(txHz) && txHz > 0 ? txHz : undefined };
+      let splitStatus: { enabled: boolean; txVfo?: string };
+      try {
+        splitStatus = await this.readSplitStatus();
+      } catch (error) {
+        if (isExplicitUnsupportedRadioFeatureError(error)) {
+          return { state: 'unsupported' };
+        }
+        throw error;
+      }
+      if (!splitStatus.enabled) return { state: 'simplex' };
+      const txHz = await this.readFirstValidSplitTxFrequency(splitStatus.txVfo);
+      return { state: 'split', ...(txHz !== undefined ? { txHz } : {}) };
     }, { critical: true });
   }
 

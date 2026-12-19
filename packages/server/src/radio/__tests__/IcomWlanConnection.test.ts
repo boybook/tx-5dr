@@ -505,6 +505,21 @@ describe('IcomWlanConnection', () => {
     expect(rig.readOperatingFrequency).toHaveBeenCalledTimes(2);
   });
 
+  it('reports simplex, split, unsupported, and errors distinctly from readTxPath', async () => {
+    const { connection, rig } = createConnectedConnection();
+    rig.getSplitEnabled.mockResolvedValueOnce(false);
+    await expect(connection.readTxPath()).resolves.toEqual({ state: 'simplex' });
+
+    rig.getSplitEnabled.mockResolvedValueOnce(true);
+    await expect(connection.readTxPath()).resolves.toEqual({ state: 'split' });
+
+    rig.getSplitEnabled.mockRejectedValueOnce(new Error('Unsupported command'));
+    await expect(connection.readTxPath()).resolves.toEqual({ state: 'unsupported' });
+
+    rig.getSplitEnabled.mockResolvedValueOnce(null);
+    await expect(connection.readTxPath()).rejects.toThrow(/Split/i);
+  });
+
   it('returns the last known frequency for transient null ICOM frequency readback', async () => {
     const { connection, rig } = createConnectedConnection();
     connection.setKnownFrequency(7100000);
