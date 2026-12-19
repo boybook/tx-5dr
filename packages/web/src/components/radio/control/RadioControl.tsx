@@ -171,6 +171,12 @@ interface FrequencyOption {
 }
 const MAIN_SELECT_TRIGGER_CLASS = 'h-10 min-h-10 min-w-0 rounded-lg border-0 bg-transparent font-bold text-lg shadow-none transition-all duration-200 hover:bg-default/40';
 const MAIN_SELECT_POPOVER_CLASS = 'w-auto min-w-(--trigger-width)';
+// Compact rows for the frequency/mode lists: the HeroUI defaults (36px rows,
+// 4px gaps) made a full preset list fill the viewport.
+const MAIN_SELECT_LIST_CLASS = '[&>*+*]:mt-0.5';
+const MAIN_SELECT_ITEM_CLASS = 'min-h-8 py-1';
+/** The frequency list scrolls past this height instead of filling the viewport. */
+const FREQUENCY_SELECT_MAX_HEIGHT_PX = 360;
 
 /** Frequency/mode select indicator: never rotates (as before), shows a spinner while loading. */
 const MainSelectIndicator: React.FC<{ isLoading: boolean }> = ({ isLoading }) => (
@@ -2714,18 +2720,18 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                 </Select.Value>
                 <MainSelectIndicator isLoading={isLoadingFrequencies} />
               </Select.Trigger>
-              <Select.Popover className={MAIN_SELECT_POPOVER_CLASS}>
-                <ListBox>
+              <Select.Popover className={MAIN_SELECT_POPOVER_CLASS} maxHeight={FREQUENCY_SELECT_MAX_HEIGHT_PX}>
+                <ListBox className={MAIN_SELECT_LIST_CLASS}>
                   {filteredFrequencies.map((frequency) => (
-                    <ListBox.Item key={frequency.key} id={frequency.key} textValue={frequency.label}>
+                    <ListBox.Item key={frequency.key} id={frequency.key} textValue={frequency.label} className={MAIN_SELECT_ITEM_CLASS}>
                       {frequency.label}
                     </ListBox.Item>
                   ))}
-                  <ListBox.Item id={CUSTOM_FREQUENCY_ACTION_KEY} textValue={t('frequency.customOption')} className="text-accent">
+                  <ListBox.Item id={CUSTOM_FREQUENCY_ACTION_KEY} textValue={t('frequency.customOption')} className={`${MAIN_SELECT_ITEM_CLASS} text-accent`}>
                     {t('frequency.customOption')}
                   </ListBox.Item>
                   {canManageFrequencyPresets && (
-                    <ListBox.Item id={EDIT_FREQUENCY_PRESETS_ACTION_KEY} textValue={t('frequency.editPresetsOption')} className="text-accent">
+                    <ListBox.Item id={EDIT_FREQUENCY_PRESETS_ACTION_KEY} textValue={t('frequency.editPresetsOption')} className={`${MAIN_SELECT_ITEM_CLASS} text-accent`}>
                       {t('frequency.editPresetsOption')}
                     </ListBox.Item>
                   )}
@@ -2771,12 +2777,13 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
                 <MainSelectIndicator isLoading={isLoadingModes} />
               </Select.Trigger>
               <Select.Popover className={MAIN_SELECT_POPOVER_CLASS}>
-                <ListBox>
+                <ListBox className={MAIN_SELECT_LIST_CLASS}>
                   {modeOptions.map((mode) => (
                     <ListBox.Item
                       key={mode.name}
                       id={mode.name}
                       textValue={getModeDisplayLabel(mode.name)}
+                      className={MAIN_SELECT_ITEM_CLASS}
                     >
                       {getModeDisplayLabel(mode.name)}
                     </ListBox.Item>
