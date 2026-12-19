@@ -1888,6 +1888,77 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
   }
 
   /**
+   * Read live Split state directly from the connected radio.
+   * Returns `{ supported: false, enabled: false }` when the rig does not support Split,
+   * or `null` when a live read fails due to a transient error.
+   */
+  async readLiveSplitState(): Promise<{ supported: boolean; enabled: boolean; txFrequency?: number } | null> {
+    if (!this.connection || !this.isConnected()) {
+      return null;
+    }
+    if (!this.connection.getSplitEnabled) {
+      return { supported: false, enabled: false };
+    }
+    try {
+      const enabled = await this.connection.getSplitEnabled();
+      let txFrequency: number | undefined;
+      if (enabled && this.connection.getSplitFrequency) {
+        try {
+          const rawTx = await this.connection.getSplitFrequency();
+          if (typeof rawTx === 'number' && Number.isFinite(rawTx) && rawTx > 0) {
+            txFrequency = rawTx;
+          }
+        } catch (error) {
+          logger.debug('Live Split TX frequency read skipped', {
+            error: (error as Error).message,
+          });
+        }
+      }
+      return {
+        supported: true,
+        enabled,
+        ...(txFrequency !== undefined ? { txFrequency } : {}),
+      };
+    } catch (error) {
+      if (isRecoverableOptionalRadioError(error)) {
+        return { supported: false, enabled: false };
+      }
+      logger.warn('Failed to read live Split state', {
+        error: (error as Error).message,
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Enable or disable hardware Split on the connected radio and refresh the
+   * cached `split_enabled` capability so UI and Fake It see the change immediately.
+   */
+  async setSplitEnabled(enabled: boolean): Promise<boolean> {
+    if (!this.connection || !this.isConnected() || !this.connection.setSplitEnabled) {
+      return false;
+    }
+    try {
+      await this.connection.setSplitEnabled(enabled);
+      await this.refreshSplitCapability();
+      return true;
+    } catch (error) {
+      if (isRecoverableOptionalRadioError(error)) {
+        logger.debug('Split write unsupported by radio', {
+          enabled,
+          error: (error as Error).message,
+        });
+      } else {
+        logger.warn('Failed to set radio Split state', {
+          enabled,
+          error: (error as Error).message,
+        });
+      }
+      return false;
+    }
+  }
+
+  /**
    * 设置 Split TX 频率（由 WSServer 命令处理器调用）
    */
   async setSplitFrequency(txFrequency: number): Promise<void> {
@@ -3003,6 +3074,10 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         return null;
       }
 
+      if (saved.engineMode === 'digital') {
+        await this.disableSplitIfEnabledForBootstrap();
+      }
+
       const result = await this.applyOperatingStateInternal(saved.request);
       if ((saved.request.frequency !== undefined && !result.frequencyApplied) || result.frequencyConfirmed === false) {
         logger.warn('Bootstrap operating state failed', {
@@ -3030,6 +3105,27 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         `${(error as Error).message}`
       );
       return null;
+    }
+  }
+
+  private async disableSplitIfEnabledForBootstrap(): Promise<void> {
+    const connection = this.connection;
+    if (!connection?.getSplitEnabled || !connection.setSplitEnabled) {
+      return;
+    }
+    try {
+      const enabled = await connection.getSplitEnabled();
+      if (!enabled) {
+        return;
+      }
+      await connection.setSplitEnabled(false);
+      logger.info('Disabled radio Split during digital bootstrap');
+    } catch (error) {
+      if (!isRecoverableOptionalRadioError(error)) {
+        logger.warn('Failed to disable radio Split during digital bootstrap', {
+          error: (error as Error).message,
+        });
+      }
     }
   }
 

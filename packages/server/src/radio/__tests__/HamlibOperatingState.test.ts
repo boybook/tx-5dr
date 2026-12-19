@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HamlibRuntime } from '../connections/hamlib/HamlibRuntime.js';
+import { ModeSplitCoordinator } from '../ModeSplitCoordinator.js';
 import { PhysicalRadioManager } from '../PhysicalRadioManager.js';
 import { PhysicalTxCoordinator } from '../../transmission/PhysicalTxCoordinator.js';
 import { rigProfiles, StatefulHamlibRig } from './fixtures/StatefulHamlibRig.js';
@@ -202,5 +203,63 @@ describe('Hamlib operating-state device observations', () => {
     await vi.runAllTimersAsync();
     await connecting;
     expect(rig.conf.cache_timeout).toBe('250');
+  });
+
+  it('saves FT-891 CW/Voice Split, clears Split before digital mode write, and restores Split on return', async () => {
+    await connect('ft891');
+    rig.dials.VFOA = { frequency: 14_025_000, mode: 'CW' };
+    rig.dials.VFOB = { frequency: 14_030_000, mode: 'CW' };
+    rig.split = true;
+
+    let engineMode: 'cw' | 'digital' = 'cw';
+    const coordinator = new ModeSplitCoordinator({
+      getEngineMode: () => engineMode,
+      isRadioConnected: () => true,
+      isTransmitting: () => false,
+      getConnectionGeneration: () => 1,
+      getCachedSplitState: () => undefined,
+      readLiveSplitState: async () => {
+        const enabled = await connection.getSplitEnabled();
+        const txFrequency = enabled ? await connection.getSplitFrequency() : undefined;
+        return { supported: true, enabled, ...(txFrequency ? { txFrequency } : {}) };
+      },
+      setSplitEnabled: async (enabled) => {
+        await connection.setSplitEnabled(enabled);
+        return true;
+      },
+      setSplitFrequency: async (txFrequency) => {
+        await connection.setSplitFrequency(txFrequency);
+      },
+    });
+
+    // CW (Split ON, TX 14.030) -> Digital (FT8 USB): disabling Split first allows FT-891 mode change
+    await coordinator.beforeModeSwitch('cw', 'digital');
+    expect(rig.split).toBe(false);
+    engineMode = 'digital';
+    const digitalResult = await connection.applyOperatingState({
+      frequency: 14_074_000,
+      mode: 'USB',
+      options: { intent: 'digital' },
+    });
+    expect(digitalResult.frequencyConfirmed).toBe(true);
+    expect(digitalResult.modeConfirmed).toBe(true);
+    expect(rig.dials.VFOA).toEqual({ frequency: 14_074_000, mode: 'PKTUSB' });
+    await coordinator.afterModeSwitch('digital', true);
+
+    // Digital -> CW: mode change runs while Split is OFF (FT-891 overwrites VFOB), then Split + TX 14.030 are restored
+    await coordinator.beforeModeSwitch('digital', 'cw');
+    engineMode = 'cw';
+    const cwResult = await connection.applyOperatingState({
+      frequency: 14_025_000,
+      mode: 'CW',
+      options: { intent: 'cw' },
+    });
+    expect(cwResult.frequencyConfirmed).toBe(true);
+    expect(cwResult.modeConfirmed).toBe(true);
+    await coordinator.afterModeSwitch('cw', true);
+
+    expect(rig.split).toBe(true);
+    expect(rig.dials.VFOA).toEqual({ frequency: 14_025_000, mode: 'CW' });
+    expect(rig.dials.VFOB.frequency).toBe(14_030_000);
   });
 });

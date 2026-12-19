@@ -68,6 +68,7 @@ import {
   type ToneSquelchConfig,
 } from './radio/PhysicalRadioManager.js';
 import { FrequencyManager } from './radio/FrequencyManager.js';
+import { isUserSplitMode, ModeSplitCoordinator } from './radio/ModeSplitCoordinator.js';
 import {
   buildFrequencyOperatingStateRequest,
   resolveCWRadioMode,
@@ -299,6 +300,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
   private rigctldBridge: RigctldBridge;
   private squelchStatusMonitor: SquelchStatusMonitor;
   private physicalPttMonitor: PhysicalPttMonitor;
+  private modeSplitCoordinator: ModeSplitCoordinator;
   private transmissionPipeline: TransmissionPipeline;
   private clockCoordinator!: ClockCoordinator;  // 在 initialize() 中初始化
   private engineLifecycle!: EngineLifecycle;     // 在构造函数末尾初始化
@@ -731,6 +733,31 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
         || this.voiceKeyerPttActive,
       emitStatus: (active) => this.handlePhysicalPttChanged(active),
     });
+    this.modeSplitCoordinator = new ModeSplitCoordinator({
+      getEngineMode: () => this.engineMode,
+      isRadioConnected: () => this.radioManager.isConnected(),
+      isTransmitting: () => this.radioManager.isPTTActive()
+        || this.physicalTxCoordinator.getSnapshot().phase !== 'idle'
+        || this.voiceManualPttActive
+        || this.voiceKeyerPttActive,
+      getConnectionGeneration: () => this.radioManager.getConnectionGeneration?.() ?? 0,
+      getCachedSplitState: () => this.radioManager.getCapabilityState('split_enabled'),
+      readLiveSplitState: () => this.radioManager.readLiveSplitState(),
+      setSplitEnabled: (enabled) => this.radioManager.setSplitEnabled(enabled),
+      setSplitFrequency: (txFrequency) => this.radioManager.setSplitFrequency(txFrequency),
+    });
+    this.radioManager.on('disconnected', () => {
+      this.modeSplitCoordinator.reset('radio-disconnected');
+    });
+    this.on('radioCapabilityList', (data) => {
+      this.modeSplitCoordinator.handleCapabilityList(data);
+    });
+    this.on('radioCapabilityChanged', (state) => {
+      this.modeSplitCoordinator.handleCapabilityState(state);
+    });
+    this.on('pttStatusChanged', (status) => {
+      this.modeSplitCoordinator.handlePttStateChanged(Boolean(status?.isTransmitting));
+    });
     this.tuneToneController = new TuneToneController({
       radioManager: this.radioManager,
       physicalTxCoordinator: this.physicalTxCoordinator,
@@ -1126,6 +1153,12 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
 
   public getEngineMode(): EngineMode {
     return this.engineMode;
+  }
+
+  public async ensureDigitalSimplexForTuning(): Promise<void> {
+    if (this.engineMode === 'digital') {
+      await this.modeSplitCoordinator?.ensureDigitalSimplex('digital-frequency-tune');
+    }
   }
 
   public getCurrentRadioMode(): string | null {
@@ -2219,6 +2252,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     let frequencyConfirmed = !radioConnected;
     let appliedOperatingState: Awaited<ReturnType<PhysicalRadioManager['applyOperatingState']>> | null = null;
     if (radioConnected) {
+      await this.modeSplitCoordinator?.ensureDigitalSimplex('digital-preset-frequency');
       const request = buildFrequencyOperatingStateRequest({
         frequency: preset.frequency,
         radioMode: preset.radioMode,
@@ -2556,7 +2590,9 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     }
 
     let targetModeStaged = false;
+    let switchSucceeded = false;
     try {
+      await this.modeSplitCoordinator?.beforeModeSwitch(previousEngineMode, targetEngineMode);
       this.assertModeSwitchProfile(configManager, expectedProfileId);
       this.engineMode = targetEngineMode;
       this.currentMode = targetMode;
@@ -2610,6 +2646,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       this.resetVoicePttState();
       this.squelchStatusMonitor.reevaluate();
       this.physicalPttMonitor.reevaluate();
+      switchSucceeded = true;
       logger.info(`Engine mode switched to ${targetEngineMode}/${targetMode.name}`);
     } catch (error) {
       const profileChanged = expectedProfileId !== undefined
@@ -2623,8 +2660,13 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
           error,
           previousCWDecoderRuntime,
         );
+        if (isUserSplitMode(previousEngineMode)) {
+          await this.modeSplitCoordinator?.restoreModeSplit(previousEngineMode);
+        }
       }
       throw error;
+    } finally {
+      await this.modeSplitCoordinator?.afterModeSwitch(targetEngineMode, switchSucceeded);
     }
   }
 

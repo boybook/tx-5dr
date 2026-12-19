@@ -73,7 +73,13 @@ export class StatefulHamlibRig {
   }
 
   async getSplit() { return { enabled: this.split, txVfo: this.txVfo }; }
+  async setSplit(enabled: boolean) { this.split = enabled; return 0; }
   async getSplitFreq(vfo = this.txVfo) { return this.dials[vfo].frequency; }
+  async setSplitFreq(frequency: number, vfo?: string) {
+    const target: Vfo = vfo === 'VFOA' || vfo === 'VFOB' ? vfo : this.txVfo;
+    if (!this.ignoreFrequencyWrite) this.dials[target].frequency = frequency;
+    return 0;
+  }
   async getPtt() { return this.ptt; }
 
   async setPtt(enabled: boolean) {

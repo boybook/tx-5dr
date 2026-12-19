@@ -853,6 +853,10 @@ export async function radioRoutes(fastify: FastifyInstance) {
       });
     }
 
+    if (engineMode === 'digital') {
+      await engine.ensureDigitalSimplexForTuning?.();
+    }
+
     // 在同一个关键区间内切换频率/模式，避免被后台轮询插入。
     const operatingStateRequest = frequencyRequestFromResolution(frequency, radioModeResolution);
     const applyResult = await radioManager.applyOperatingState(operatingStateRequest, { expectedConnectionGeneration: generation });
