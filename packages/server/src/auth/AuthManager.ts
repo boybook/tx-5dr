@@ -69,35 +69,8 @@ function validatePublicRemoteAccess(config: AuthConfig): AuthConfig {
   return config;
 }
 
-function normalizeOAuthConfigInput(value: unknown): unknown {
-  if (!value || typeof value !== 'object') return value;
-  const record = value as Record<string, unknown>;
-  const oauth = record.oauth;
-  if (!oauth || typeof oauth !== 'object') return value;
-  const oauthRecord = oauth as Record<string, unknown>;
-  if (!Array.isArray(oauthRecord.providers)) return value;
-  let changed = false;
-  const providers = oauthRecord.providers.map((provider) => {
-    if (!provider || typeof provider !== 'object') return provider;
-    const providerRecord = provider as Record<string, unknown>;
-    if (Array.isArray(providerRecord.redirectOrigins) || typeof providerRecord.redirectUri !== 'string') return provider;
-    let origin: string | null = null;
-    try {
-      const parsed = new URL(providerRecord.redirectUri);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') origin = parsed.origin;
-    } catch {
-      origin = null;
-    }
-    if (!origin) return provider;
-    changed = true;
-    const { redirectUri: _legacy, ...rest } = providerRecord;
-    return { ...rest, redirectOrigins: [origin] };
-  });
-  return changed ? { ...record, oauth: { ...oauthRecord, providers } } : value;
-}
-
 function parseAuthConfig(value: unknown): AuthConfig {
-  return validatePublicRemoteAccess(AuthConfigSchema.parse(normalizeOAuthConfigInput(value)));
+  return validatePublicRemoteAccess(AuthConfigSchema.parse(value));
 }
 
 export class AuthManager {
