@@ -1,5 +1,5 @@
 diff --git a/package.json b/package.json
-index 0d29cad104cc40e79c67897054af96417a1ba409..3b4dc5924f077f378a751ed6a0d81a24e9c2b24a 100644
+index 0d29cad104cc40e79c67897054af96417a1ba409..70a2e62a483c37fa928fd932936f5f753d6cd74b 100644
 --- a/package.json
 +++ b/package.json
 @@ -7,7 +7,7 @@
@@ -7,15 +7,79 @@ index 0d29cad104cc40e79c67897054af96417a1ba409..3b4dc5924f077f378a751ed6a0d81a24
  		"docs": "typedoc index.d.ts --hideGenerator --name Audify.js",
  		"rebuild": "cmake-js compile",
 -		"install": "prebuild-install -r napi || npm run rebuild",
-+		"install": "node -e \"['win32','linux'].includes(process.platform)&&process.exit(1)\" && prebuild-install -r napi || npm run rebuild",
++		"install": "npm run rebuild",
  		"deploy": "np --yolo",
  		"build-binaries": "run-script-os",
  		"build-binaries:win32": "node ./node_modules/prebuild/bin.js --backend cmake-js --include-regex \"^.*\\.(node|dylib|dll|so(\\.[0-9])?)$\" -r napi --all --verbose -u %GITHUB_TOKEN%",
 diff --git a/vendor/rtaudio/RtAudio.cpp b/vendor/rtaudio/RtAudio.cpp
-index 73cee2b7c3977ecc973d8370c75976b24ae6fe12..01b2a8051c88bd66716b6b9d62eb2349d6f0e62b 100644
+index 73cee2b7c3977ecc973d8370c75976b24ae6fe12..2997eba27758d24bdfab118e7cd3cd6ef51812cf 100644
 --- a/vendor/rtaudio/RtAudio.cpp
 +++ b/vendor/rtaudio/RtAudio.cpp
-@@ -4832,6 +4832,10 @@ RtApiWasapi::~RtApiWasapi()
+@@ -149,6 +149,10 @@ public:
+                       const AudioBufferList *inBufferList,
+                       const AudioBufferList *outBufferList );
+ 
++  // [TX-5DR patch] Called from the CoreAudio notification thread when a
++  // stream device disappears. Reports the loss without touching stream state.
++  void reportDeviceDisconnect( void );
++
+  private:
+   void probeDevices( void ) override;
+   bool probeDeviceInfo( AudioDeviceID id, RtAudio::DeviceInfo &info );
+@@ -1116,8 +1120,15 @@ static OSStatus streamDisconnectListener( AudioObjectID /*id*/,
+     if ( properties[i].mSelector == kAudioDevicePropertyDeviceIsAlive ) {
+       CallbackInfo *info = (CallbackInfo *) infoPointer;
+       RtApiCore *object = (RtApiCore *) info->object;
+-      info->deviceDisconnected = true;
+-      object->closeStream();
++      // [TX-5DR patch] Do not close the stream here. This listener runs on a
++      // CoreAudio notification thread, while the owner closes the same stream
++      // from its own thread when it handles the loss. Two unsynchronized
++      // closeStream() calls free the same buffers twice and abort the process.
++      // Mark the loss and report it; the owner closes the stream.
++      if ( !info->deviceDisconnected ) {
++        info->deviceDisconnected = true;
++        object->reportDeviceDisconnect();
++      }
+       return kAudioHardwareUnspecifiedError;
+     }
+   }
+@@ -2051,15 +2062,17 @@ void RtApiCore :: closeStream( void )
+   delete handle;
+   stream_.apiHandle = 0;
+ 
+-  CallbackInfo *info = (CallbackInfo *) &stream_.callbackInfo;
+-  if ( info->deviceDisconnected ) {
+-    errorText_ = "RtApiCore: the stream device was disconnected (and closed)!";
+-    error( RTAUDIO_DEVICE_DISCONNECT );
+-  }
+-  
++  // [TX-5DR patch] The disconnect listener already reported the loss.
+   clearStreamInfo();
+ }
+ 
++void RtApiCore :: reportDeviceDisconnect( void )
++{
++  // [TX-5DR patch] Use a local message: errorText_ belongs to the owner's thread.
++  if ( errorCallback_ )
++    errorCallback_( RTAUDIO_DEVICE_DISCONNECT, "RtApiCore: the stream device was disconnected!" );
++}
++
+ RtAudioErrorType RtApiCore :: startStream( void )
+ {
+   if ( stream_.state != STREAM_STOPPED ) {
+@@ -2135,7 +2148,9 @@ RtAudioErrorType RtApiCore :: stopStream( void )
+   CoreHandle *handle = (CoreHandle *) stream_.apiHandle;
+   if ( stream_.mode == OUTPUT || stream_.mode == DUPLEX ) {
+ 
+-    if ( handle->drainCounter == 0 ) {
++    // [TX-5DR patch] A disconnected device never runs the IO callback again,
++    // so waiting for it to drain would block forever.
++    if ( handle->drainCounter == 0 && !stream_.callbackInfo.deviceDisconnected ) {
+       handle->drainCounter = 2;
+       pthread_cond_wait( &handle->condition, &stream_.mutex ); // block until signaled
+     }
+@@ -4832,6 +4847,10 @@ RtApiWasapi::~RtApiWasapi()
      MUTEX_LOCK( &stream_.mutex );
    }
  
@@ -26,7 +90,7 @@ index 73cee2b7c3977ecc973d8370c75976b24ae6fe12..01b2a8051c88bd66716b6b9d62eb2349
    // If this object previously called CoInitialize()
    if ( coInitialized_ )
      CoUninitialize();
-@@ -5449,7 +5453,11 @@ bool RtApiWasapi::probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
+@@ -5449,7 +5468,11 @@ bool RtApiWasapi::probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
      }
  
      stream_.nDeviceChannels[mode] = deviceFormat->nChannels;
@@ -39,7 +103,7 @@ index 73cee2b7c3977ecc973d8370c75976b24ae6fe12..01b2a8051c88bd66716b6b9d62eb2349
    }
  
    // If an output device and is configured for loopback (input mode)
-@@ -5479,7 +5487,7 @@ bool RtApiWasapi::probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
+@@ -5479,7 +5502,7 @@ bool RtApiWasapi::probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
      }
  
      stream_.nDeviceChannels[mode] = deviceFormat->nChannels;
@@ -48,7 +112,7 @@ index 73cee2b7c3977ecc973d8370c75976b24ae6fe12..01b2a8051c88bd66716b6b9d62eb2349
    }
  
    // If output device and is configured for output.
-@@ -5505,7 +5513,7 @@ bool RtApiWasapi::probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
+@@ -5505,7 +5528,7 @@ bool RtApiWasapi::probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
      }
  
      stream_.nDeviceChannels[mode] = deviceFormat->nChannels;
@@ -57,11 +121,10 @@ index 73cee2b7c3977ecc973d8370c75976b24ae6fe12..01b2a8051c88bd66716b6b9d62eb2349
    }
  
    // Fill stream data
-@@ -9065,19 +9073,35 @@ void RtApiAlsa::callbackEvent()
+@@ -9065,19 +9088,35 @@ void RtApiAlsa :: callbackEvent()
      if ( stream_.doByteSwap[0] )
        byteSwapBuffer(buffer, stream_.bufferSize * channels, format);
--
-+
+ 
 -    // Write samples to device in interleaved/non-interleaved format.
 -    if ( stream_.deviceInterleaved[0] )
 -      result = snd_pcm_writei( handle[0], buffer, stream_.bufferSize );
@@ -89,8 +152,7 @@ index 73cee2b7c3977ecc973d8370c75976b24ae6fe12..01b2a8051c88bd66716b6b9d62eb2349
 +          bufs[i] = (void *) (buffer + (i * channelBytes) + frameByteOffset);
 +        result = snd_pcm_writen( handle[0], bufs, framesRemaining );
 +      }
--
-+
+ 
 -    if ( result < (int) stream_.bufferSize ) {
 -      // Either an error or underrun occurred.
 +      if ( result > 0 ) {

@@ -3139,7 +3139,7 @@ __metadata:
 
 "audify@patch:audify@npm%3A1.10.1#~/.yarn/patches/audify-npm-1.10.1-076cc4cf40.patch":
   version: 1.10.1
-  resolution: "audify@patch:audify@npm%3A1.10.1#~/.yarn/patches/audify-npm-1.10.1-076cc4cf40.patch::version=1.10.1&hash=577af7"
+  resolution: "audify@patch:audify@npm%3A1.10.1#~/.yarn/patches/audify-npm-1.10.1-076cc4cf40.patch::version=1.10.1&hash=f98abd"
   dependencies:
     bindings: "npm:^1.5.0"
     cmake-js: "npm:^7.3.1"
@@ -3147,7 +3147,7 @@ __metadata:
     node-addon-api: "npm:^8.5.0"
     node-gyp: "npm:latest"
     prebuild-install: "npm:^7.1.3"
-  checksum: 10c0/d4419ae66fce239d742ef56387c4c19eee77158c833a467fca5cbafbfe75730bd326616e356172ae0c29d8379eca949a85160e947ae4db684c480728cbeb1166
+  checksum: 10c0/8f576759f843b739697775fabca4b38c0ed0fae221ccf6c0c18e51f525caeb7178304b04bd8a4afd662deb691b9a5fbaa9864598f87acb45067860c3dccacbb9
   languageName: node
   linkType: hard
 
