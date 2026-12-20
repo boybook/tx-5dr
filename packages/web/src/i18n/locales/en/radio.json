@@ -382,6 +382,7 @@
     "operationTimeout": "Radio operation timed out.",
     "radioNoResponse": "The radio did not respond in time.",
     "serialRadioCommunicationFailed": "Serial port opened, but the radio did not respond. Check that the baud rate on the radio matches the software setting.",
+    "androidSerialLineControlUnsupported": "This TX-5DR Android app cannot drive the DTR/RTS lines of serial port {{port}}. Update the TX-5DR Android app, or choose CAT PTT.",
     "suggestion": {
       "connectRadioUsb": "Connect the radio via USB and power it on",
       "refreshSerialPortList": "Refresh the serial port list and pick the correct device",
@@ -401,7 +402,9 @@
       "verifyRadioModel": "Confirm the selected radio model matches the connected radio",
       "enableCatControl": "Enable CAT/CI-V control on the radio if the model requires it",
       "checkRadioStillTransmitting": "Check right away whether the radio is still transmitting; if needed, release PTT on the radio or power it off",
-      "checkRfFeedback": "A disconnect while transmitting is usually RF riding the feedline shield (common-mode current) into USB: confirm at low power, then add a common-mode choke at the antenna end, ferrites at both ends of the USB cable, and keep the USB cable away from the feedline"
+      "checkRfFeedback": "A disconnect while transmitting is usually RF riding the feedline shield (common-mode current) into USB: confirm at low power, then add a common-mode choke at the antenna end, ferrites at both ends of the USB cable, and keep the USB cable away from the feedline",
+      "updateAndroidApp": "Update the TX-5DR Android app to the latest version",
+      "useCatPtt": "Set the PTT method to CAT in the radio settings"
     },
     "pttActivationFailed": "Unable to activate transmission (PTT).",
     "pttReleaseFailed": "Could not confirm that the radio stopped transmitting (PTT release failed). The radio connection may have been lost."

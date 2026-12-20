@@ -1,12 +1,12 @@
-import { SerialPort } from 'serialport';
 import { createLogger } from '../utils/logger.js';
+import { RadioError } from '../utils/errors/RadioError.js';
+import { openSerialControlLines, type SerialControlLines } from './serialControlLines.js';
 
 const logger = createLogger('PttHardware');
 
 /** 独立 PTT 硬件。用于无 CAT 电台 profile 的 DTR/RTS 控制。 */
 export class PttHardware {
-  private port: SerialPort | null = null;
-  private openState = false;
+  private lines: SerialControlLines | null = null;
   private active = false;
 
   constructor(
@@ -15,47 +15,46 @@ export class PttHardware {
   ) {}
 
   async open(): Promise<void> {
-    if (this.openState) return;
-    const port = new SerialPort({ path: this.path, baudRate: 9600, autoOpen: false });
-    this.port = port;
+    if (this.lines) return;
+    let lines: SerialControlLines;
     try {
-      await new Promise<void>((resolve, reject) => port.open(error => error ? reject(error) : resolve()));
-      await this.set(false);
-      this.openState = true;
-      logger.info(`PTT hardware opened on ${this.path} (${this.method.toUpperCase()})`);
+      lines = await openSerialControlLines(this.path, { feature: 'ptt' });
     } catch (error) {
-      await this.closePort(port);
+      if (error instanceof RadioError) throw error;
       throw new Error(`Failed to open PTT port ${this.path}: ${error instanceof Error ? error.message : String(error)}`);
     }
+    try {
+      await this.write(lines, false);
+    } catch (error) {
+      await lines.close();
+      throw new Error(`Failed to open PTT port ${this.path}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    this.lines = lines;
+    logger.info(`PTT hardware opened on ${this.path} (${this.method.toUpperCase()})`);
   }
 
   async set(enabled: boolean): Promise<void> {
-    if (!this.port) return;
-    // SerialPort defaults omitted control lines to high on every set().
-    const signal = {
-      dtr: this.method === 'dtr' && enabled,
-      rts: this.method === 'rts' && enabled,
-    };
-    await new Promise<void>((resolve, reject) => this.port!.set(signal, error => error ? reject(error) : resolve()));
+    if (!this.lines) return;
+    await this.write(this.lines, enabled);
     this.active = enabled;
   }
 
   async close(): Promise<void> {
-    const port = this.port;
-    if (!port) return;
-    try { await this.set(false); } catch (error) {
+    const lines = this.lines;
+    if (!lines) return;
+    try { await this.write(lines, false); } catch (error) {
       logger.warn(`Failed to release PTT ${this.method.toUpperCase()} on ${this.path}`, { error: error instanceof Error ? error.message : String(error) });
     }
-    await this.closePort(port);
-    this.port = null;
-    this.openState = false;
+    await lines.close();
+    this.lines = null;
     this.active = false;
   }
 
-  private async closePort(port: SerialPort): Promise<void> {
-    await new Promise<void>(resolve => {
-      if (!port.isOpen) { resolve(); return; }
-      port.close(() => resolve());
+  /** The unused line always stays low. */
+  private async write(lines: SerialControlLines, enabled: boolean): Promise<void> {
+    await lines.set({
+      dtr: this.method === 'dtr' && enabled,
+      rts: this.method === 'rts' && enabled,
     });
   }
 }

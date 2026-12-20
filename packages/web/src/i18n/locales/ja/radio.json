@@ -434,6 +434,7 @@
     "operationTimeout": "無線操作がタイムアウトしました。",
     "radioNoResponse": "局は時間内に応答しませんでした。",
     "serialRadioCommunicationFailed": "シリアルポートは開けましたが、無線機が応答しません。無線機側のボーレートがソフトウェア設定と一致しているか確認してください。",
+    "androidSerialLineControlUnsupported": "この TX-5DR Android アプリはシリアルポート {{port}} の DTR/RTS を制御できません。TX-5DR Android アプリを更新するか、CAT PTT を選択してください。",
     "suggestion": {
       "connectRadioUsb": "USB経由で無線機を接続し、オンにします",
       "refreshSerialPortList": "シリアルポートリストを更新し、正しいデバイスを選択します",
@@ -453,7 +454,9 @@
       "verifyRadioModel": "選択した無線機モデルが接続中の無線機と一致していることを確認してください",
       "enableCatControl": "必要な機種では、無線機メニューで CAT/CI-V 制御を有効にしてください",
       "checkRadioStillTransmitting": "無線機がまだ送信していないかすぐに確認し、必要なら無線機側で PTT を解除するか電源を切ってください",
-      "checkRfFeedback": "送信中の切断は多くの場合、給電線外皮のコモンモード電流による回り込みが USB に入ったものです。まず低出力で確認し、アンテナ側にコモンモードチョーク、USB ケーブルの両端にフェライトコアを入れ、USB ケーブルを給電線から離してください"
+      "checkRfFeedback": "送信中の切断は多くの場合、給電線外皮のコモンモード電流による回り込みが USB に入ったものです。まず低出力で確認し、アンテナ側にコモンモードチョーク、USB ケーブルの両端にフェライトコアを入れ、USB ケーブルを給電線から離してください",
+      "updateAndroidApp": "TX-5DR Android アプリを最新版に更新します",
+      "useCatPtt": "無線機設定で PTT 方式を CAT に変更します"
     },
     "pttActivationFailed": "送信（PTT）を開始できません。",
     "pttReleaseFailed": "無線機が送信を停止したことを確認できません（PTT の解除に失敗）。無線機との接続が切れている可能性があります。"

@@ -169,6 +169,8 @@ function isSerialDeviceBusyError(message: string): boolean {
 }
 
 function createCWKeyerTestError(error: unknown, phase: CWKeyerTestPhase, port: string): RadioError {
+  // Already user-facing, such as an Android app that cannot drive DTR/RTS.
+  if (error instanceof RadioError) return error;
   const message = formatErrorMessage(error);
 
   if (isSerialDeviceBusyError(message)) {

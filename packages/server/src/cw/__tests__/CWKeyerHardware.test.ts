@@ -161,6 +161,9 @@ describe('CWKeyerHardware', () => {
 
     const openPromise = hardware.open();
 
+    await vi.waitFor(() => {
+      expect(serialPortMock.pendingSetCallbacks).toHaveLength(1);
+    });
     expect(serialPortMock.instances).toHaveLength(1);
     expect(serialPortMock.instances[0]?.setCalls).toEqual([{ rts: false, dtr: false }]);
     expect(hardware.isOpen).toBe(false);

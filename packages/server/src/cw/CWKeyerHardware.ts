@@ -1,17 +1,19 @@
-import { SerialPort } from 'serialport';
 import type { CWKeyActiveLevel } from '@tx5dr/contracts';
 import { createLogger } from '../utils/logger.js';
+import { RadioError } from '../utils/errors/RadioError.js';
+import { openSerialControlLines, type SerialControlLines } from '../radio/serialControlLines.js';
 
 const logger = createLogger('CWKeyerHardware');
 
 /**
  * CW 键控硬件层 — 直接通过串口 DTR/RTS 引脚控制电台 CW KEY 输入。
  *
- * 不走 Hamlib PTT 路径，用 node-serialport 直接操作引脚电平，
- * 确保莫尔斯时序精度（20 WPM 时点长约 60ms，要求毫秒级响应）。
+ * 不走 Hamlib PTT 路径，直接操作引脚电平，确保莫尔斯时序精度
+ * （20 WPM 时点长约 60ms，要求毫秒级响应）。桌面端用 node-serialport，
+ * Android 桥接串口经 App 的线控通道（见 serialControlLines）。
  */
 export class CWKeyerHardware {
-  private port: SerialPort | null = null;
+  private port: SerialControlLines | null = null;
   private readonly portPath: string;
   private readonly method: 'dtr' | 'rts';
   private readonly activeLevel: CWKeyActiveLevel;
@@ -40,26 +42,19 @@ export class CWKeyerHardware {
       return;
     }
 
-    this.port = new SerialPort({
-      path: this.portPath,
-      baudRate: 9600, // 引脚控制不需要特定波特率
-      autoOpen: false,
-    });
+    try {
+      this.port = await openSerialControlLines(this.portPath, { feature: 'cwKey' });
+    } catch (error) {
+      if (error instanceof RadioError) throw error;
+      throw new Error(`Failed to open CW key port ${this.portPath}: ${this.formatError(error)}`);
+    }
 
-    await new Promise<void>((resolve, reject) => {
-      this.port!.open((err) => {
-        if (err) {
-          reject(new Error(`Failed to open CW key port ${this.portPath}: ${err.message}`));
-          return;
-        }
-        this.resetControlLines()
-          .then(resolve)
-          .catch(async (error) => {
-            await this.closePortBestEffort(this.port);
-            reject(new Error(`Failed to reset CW key port ${this.portPath}: ${error instanceof Error ? error.message : String(error)}`));
-          });
-      });
-    });
+    try {
+      await this.resetControlLines();
+    } catch (error) {
+      await this.closePortBestEffort(this.port);
+      throw new Error(`Failed to reset CW key port ${this.portPath}: ${this.formatError(error)}`);
+    }
 
     this._open = true;
     logger.info(`CW keyer hardware opened on ${this.portPath} (${this.method}, active ${this.activeLevel})`);
@@ -111,11 +106,7 @@ export class CWKeyerHardware {
     this.port = null;
     this._open = false;
 
-    await new Promise<void>((resolve) => {
-      port.close((_err) => {
-        resolve();
-      });
-    });
+    await port.close();
 
     logger.info(`CW keyer hardware closed on ${this.portPath}`);
   }
@@ -157,7 +148,8 @@ export class CWKeyerHardware {
    * Write DTR and RTS together. node-serialport's set() drives every modem
    * line on each call and fills omitted ones with defaults (DTR/RTS high), so
    * a partial write would assert the unused line and can hold some keying
-   * interfaces in TX. The unused line always stays at the idle level.
+   * interfaces in TX. The unused line always stays at the idle level, on every
+   * platform.
    */
   private async writeControlLines(keyDown: boolean): Promise<void> {
     if (!this.port) {
@@ -168,24 +160,14 @@ export class CWKeyerHardware {
       dtr: this.method === 'dtr' && keyDown ? this.activePinState() : idle,
       rts: this.method === 'rts' && keyDown ? this.activePinState() : idle,
     };
-    await new Promise<void>((resolve, reject) => {
-      this.port!.set(signal, (err) => {
-        if (err) {
-          reject(err);
-        } else {
-          resolve();
-        }
-      });
-    });
+    await this.port.set(signal);
   }
 
-  private async closePortBestEffort(port: SerialPort | null): Promise<void> {
+  private async closePortBestEffort(port: SerialControlLines | null): Promise<void> {
     if (!port) {
       return;
     }
-    await new Promise<void>((resolve) => {
-      port.close(() => resolve());
-    });
+    await port.close();
     if (this.port === port) {
       this.port = null;
     }

@@ -35,6 +35,7 @@ import {
 } from '../../serialPortPath.js';
 import { RADIO_IO_SKIPPED, RadioIoQueue, type RadioIoTaskContext, type RadioIoTaskOptions } from '../RadioIoQueue.js';
 import { HamlibNativeMonitor } from './HamlibNativeMonitor.js';
+import { HamlibAndroidLineControl } from './HamlibAndroidLineControl.js';
 import { serializeHamlibError, type HamlibSnapshot } from './hamlib-protocol.js';
 import {
   type ApplyOperatingStateRequest,
@@ -558,6 +559,12 @@ export class HamlibRuntime
   private pttMethod: string = 'cat';
 
   /**
+   * DTR/RTS work Hamlib cannot do on an Android-bridged PTY (PTT and initial
+   * line levels); null on every other port.
+   */
+  private androidLineControl: HamlibAndroidLineControl | null = null;
+
+  /**
    * 清理保护标志（防止重复调用 rig.close() 导致 pthread 超时）
    */
   private isCleaningUp = false;
@@ -766,6 +773,7 @@ export class HamlibRuntime
           ? `${effectiveConfig.network!.host}:${effectiveConfig.network!.port}`
           : undefined;
       const model = effectiveConfig.type === 'network' ? 2 : effectiveConfig.serial!.rigModel;
+      this.androidLineControl = await HamlibAndroidLineControl.prepare(effectiveConfig);
       if (typeof HamLib.getPortCapsForModel === 'function') this.nativeMonitor.setPortDefaults(HamLib.getPortCapsForModel(model));
 
       // 创建 HamLib 实例
@@ -782,7 +790,8 @@ export class HamlibRuntime
         'dtr': 'DTR',
         'rts': 'RTS',
       };
-      const hamlibPttType = pttTypeMap[this.pttMethod] || 'RIG';
+      // On an Android-bridged port the Host drives DTR/RTS PTT itself.
+      const hamlibPttType = this.androidLineControl?.drivesPtt ? 'NONE' : (pttTypeMap[this.pttMethod] || 'RIG');
       logger.debug(`Configuring PTT type: ${this.pttMethod} -> ${hamlibPttType}`);
       await rig.setPttType(hamlibPttType);
 
@@ -805,6 +814,9 @@ export class HamlibRuntime
           });
         });
       }
+
+      // Hamlib would set the initial DTR/RTS levels while opening the port.
+      await this.androidLineControl?.applyInitialLevels();
 
       // 打开连接（带超时保护）
 
@@ -1182,6 +1194,11 @@ export class HamlibRuntime
 
   async getPTT(): Promise<boolean> {
     this.checkConnected();
+    if (this.androidLineControl?.drivesPtt) {
+      // Hamlib reads a DTR/RTS PTT line back from the port; the line-control
+      // channel confirmed every write, so its state is the line state.
+      return this.androidLineControl.pttAsserted;
+    }
     const result = await this.ioQueue.runLowPriority(this.createRadioIoTaskOptions('getPTT'), async (activeSessionId) => {
       this.ensureSession(activeSessionId);
       try {
@@ -3153,6 +3170,9 @@ export class HamlibRuntime
         pttMethod: this.currentConfig?.pttMethod,
         pttPort: this.currentConfig?.pttPort,
       });
+      for (const key of this.androidLineControl?.omittedBackendKeys ?? []) {
+        delete backendConfig[key];
+      }
       const configs = Object.entries(backendConfig).map(([param, value]) => ({ param, value }));
 
       for (const config of configs) {
@@ -3442,7 +3462,11 @@ export class HamlibRuntime
       // The coordinator owns the user-visible timeout. Keep this critical
       // queue fenced until Hamlib's actual command settles so an old PTT-off
       // cannot arrive after a newer PTT-on.
-      await this.rig!.setPtt(enabled);
+      if (this.androidLineControl?.drivesPtt) {
+        await this.androidLineControl.setPtt(enabled);
+      } else {
+        await this.rig!.setPtt(enabled);
+      }
 
       this.lastSuccessfulOperation = Date.now();
       logger.debug(`PTT set: ${enabled ? 'TX' : 'RX'}`);
@@ -3652,6 +3676,13 @@ export class HamlibRuntime
     this.stopMeterPolling();
 
     try {
+      const lineControl = this.androidLineControl;
+      this.androidLineControl = null;
+      if (lineControl) {
+        // Release a line-driven PTT before the CAT link goes away.
+        await lineControl.close();
+      }
+
       if (this.rig) {
         const isFastShutdown = isProcessShuttingDown();
         const spectrumStopTimeoutMs = isFastShutdown ? 250 : 1000;
