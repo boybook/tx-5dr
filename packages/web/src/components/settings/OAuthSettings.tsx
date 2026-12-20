@@ -47,7 +47,7 @@ function toDraft(provider: OAuthProviderAdmin): OAuthProviderDraft {
 }
 
 export const OAuthSettings: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('settings');
   const [drafts, setDrafts] = useState<OAuthProviderDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
