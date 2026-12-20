@@ -22,6 +22,28 @@ export const USER_ROLE_LEVEL: Record<UserRole, number> = {
 export const OAuthProviderTypeSchema = z.enum(['oidc', 'qq']);
 export type OAuthProviderType = z.infer<typeof OAuthProviderTypeSchema>;
 
+export function getOAuthCallbackPath(providerId: string): string {
+  return `/api/auth/oauth/${providerId}/callback`;
+}
+
+export function buildOAuthCallbackUrl(origin: string, providerId: string): string {
+  return `${origin}${getOAuthCallbackPath(providerId)}`;
+}
+
+export const OAuthRedirectOriginSchema = z
+  .string()
+  .trim()
+  .max(256)
+  .url()
+  .refine((value) => normalizeRemoteAccessOrigin(value) !== null, 'Use an origin such as https://example.com')
+  .transform((value) => normalizeRemoteAccessOrigin(value) as string);
+
+export const OAuthRedirectOriginsSchema = z
+  .array(OAuthRedirectOriginSchema)
+  .min(1)
+  .max(8)
+  .transform((origins) => Array.from(new Set(origins)));
+
 const OAuthProviderConfigBaseSchema = z.object({
   id: z.string().trim().min(2).max(32).regex(/^[a-z0-9][a-z0-9-]*$/, 'Use lowercase letters, digits, and hyphens'),
   type: OAuthProviderTypeSchema,
@@ -29,7 +51,7 @@ const OAuthProviderConfigBaseSchema = z.object({
   displayName: z.string().trim().min(1).max(60),
   clientId: z.string().trim().min(1).max(256),
   clientSecret: z.string().min(1).max(512),
-  redirectUri: z.string().url(),
+  redirectOrigins: OAuthRedirectOriginsSchema,
   autoRegister: z.boolean().default(false),
   issuer: z.string().url().optional(),
   scopes: z.string().trim().min(1).max(256).optional(),
@@ -97,6 +119,11 @@ export const OAuthConfigUpdateRequestSchema = z.object({
   providers: z.array(OAuthProviderUpdateSchema).max(8),
 });
 export type OAuthConfigUpdateRequest = z.infer<typeof OAuthConfigUpdateRequestSchema>;
+
+export const OAuthBindStartRequestSchema = z.object({
+  origin: z.string().trim().url().optional(),
+});
+export type OAuthBindStartRequest = z.infer<typeof OAuthBindStartRequestSchema>;
 
 export const OAuthStartResponseSchema = z.object({
   url: z.string().url(),

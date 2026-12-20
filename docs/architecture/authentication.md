@@ -12,17 +12,17 @@ An account is an `AuthToken` record in `auth.json`, created by an administrator 
 
 ## OAuth providers
 
-`auth.json` persists `oauth.providers`. Each provider has an id (`[a-z0-9-]`), type (`oidc` or `qq`), display name, client id/secret, redirect URI, enabled flag and `autoRegister` flag. OIDC providers also store `issuer` and optional `scopes`; the default scope set is `openid profile email`.
+`auth.json` persists `oauth.providers`. Each provider has an id (`[a-z0-9-]`), type (`oidc` or `qq`), display name, client id/secret, allowed callback origins, enabled flag and `autoRegister` flag. OIDC providers also store `issuer` and optional `scopes`; the default scope set is `openid profile email`.
 
 - Secrets never leave the server: `GET /api/auth/oauth/config` omits `clientSecret` and reports `hasClientSecret`. Saving a provider without a secret keeps the stored one; a new provider without a secret is rejected.
-- `redirectUri` is explicit per provider and must match the exact value registered at the identity provider. The server does not derive callback URLs from request `Host` headers or forwarded headers.
+- The callback path is fixed to `/api/auth/oauth/:provider/callback`; each provider stores one or more allowed origins (scheme, host and optional port, no path). The login page and Account security pass the current `window.location.origin`; the server uses the matching configured origin or falls back to the first one, and records the full callback URL in authorization state. Origins not listed for the provider are ignored. The server never derives callback URLs from `Host` or forwarded headers, so proxy host rewrites cannot break token exchange.
 - `OAuthManager` keeps two in-memory stores with TTL and capacity limits: authorization state (provider, mode, redirect URI, PKCE verifier, nonce, optional binding token id) and pending-link tickets for unlinked identities. Both are single-use.
 - OIDC uses `openid-client` discovery, authorization code + PKCE (`S256`), `state`, `nonce` and ID token validation. The ID token subject is the account link key; display name and email are optional profile claims.
 - QQ uses QQ Connect OAuth2 (`graph.qq.com`): authorization code, token exchange, `me` for the openid, then `get_user_info` for an optional nickname. The openid is the link key. QQ does not support PKCE or OIDC ID tokens.
 
 ## Login and binding behavior
 
-- `GET /api/auth/oauth/providers` lists enabled providers for the login page. `GET /api/auth/oauth/:provider/start` and the callback are public; `POST /api/auth/oauth/exchange` is public and single-use.
+- `GET /api/auth/oauth/providers` lists enabled providers for the login page. `GET /api/auth/oauth/:provider/start?origin=...` and the callback are public; `POST /api/auth/oauth/exchange` is public and single-use. `POST /api/auth/oauth/:provider/bind` accepts an optional `{ origin }` body for signed-in binding.
 - By default an OAuth identity signs in only if it is already linked to an account. An unlinked identity does not create an account: the callback redirects to the login page with a one-time pending-link ticket, and the user links it by entering an existing access token or username/password. `POST /api/auth/oauth/pending/:ticket/bind-login` verifies those credentials with the same checks and limiter as password/token login, binds the identity, and returns a normal login response.
 - With `autoRegister: true`, an unlinked identity creates a new `viewer` account with no operator access and no password; administrators raise its role or grant operators manually. An identity bound to a revoked or expired account stays disabled instead of registering a fresh account.
 - Signed-in users manage links from Account security: `POST /api/auth/oauth/:provider/bind` returns a provider authorization URL, the callback records the link, and `DELETE /api/auth/oauth/links/:provider` removes it. An OAuth identity can belong to at most one account.

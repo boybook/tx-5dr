@@ -69,8 +69,35 @@ function validatePublicRemoteAccess(config: AuthConfig): AuthConfig {
   return config;
 }
 
+function normalizeOAuthConfigInput(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  const record = value as Record<string, unknown>;
+  const oauth = record.oauth;
+  if (!oauth || typeof oauth !== 'object') return value;
+  const oauthRecord = oauth as Record<string, unknown>;
+  if (!Array.isArray(oauthRecord.providers)) return value;
+  let changed = false;
+  const providers = oauthRecord.providers.map((provider) => {
+    if (!provider || typeof provider !== 'object') return provider;
+    const providerRecord = provider as Record<string, unknown>;
+    if (Array.isArray(providerRecord.redirectOrigins) || typeof providerRecord.redirectUri !== 'string') return provider;
+    let origin: string | null = null;
+    try {
+      const parsed = new URL(providerRecord.redirectUri);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') origin = parsed.origin;
+    } catch {
+      origin = null;
+    }
+    if (!origin) return provider;
+    changed = true;
+    const { redirectUri: _legacy, ...rest } = providerRecord;
+    return { ...rest, redirectOrigins: [origin] };
+  });
+  return changed ? { ...record, oauth: { ...oauthRecord, providers } } : value;
+}
+
 function parseAuthConfig(value: unknown): AuthConfig {
-  return validatePublicRemoteAccess(AuthConfigSchema.parse(value));
+  return validatePublicRemoteAccess(AuthConfigSchema.parse(normalizeOAuthConfigInput(value)));
 }
 
 export class AuthManager {
@@ -127,7 +154,7 @@ export class AuthManager {
       const raw = JSON.parse(await fs.readFile(this.configPath, 'utf-8')) as Record<string, unknown>;
       // Only migrate a structurally valid legacy file. A corrupt file must not
       // turn public viewing on while JsonFileStore falls back to safe defaults.
-      AuthConfigSchema.parse(raw);
+      parseAuthConfig(raw);
       legacyConfigWithoutPublicViewerField = !Object.prototype.hasOwnProperty.call(raw, 'allowPublicViewing');
     } catch (error) {
       // A missing file is a new installation and must use the secure default.

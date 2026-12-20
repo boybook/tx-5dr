@@ -248,7 +248,7 @@ export function AuthLoginForm({
               variant="secondary"
               fullWidth
               onPress={() => {
-                window.location.href = api.getOAuthStartUrl(provider.id);
+                window.location.href = api.getOAuthStartUrl(provider.id, window.location.origin);
               }}
             >
               {t('auth:oauth.signInWith', { provider: provider.displayName })}

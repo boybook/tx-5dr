@@ -78,7 +78,7 @@ export const TEST_QQ_PROVIDER = {
   displayName: 'QQ',
   clientId: 'qq-client',
   clientSecret: 'qq-secret',
-  redirectUri: 'http://127.0.0.1:8076/api/auth/oauth/qq/callback',
+  redirectOrigins: ['http://127.0.0.1:8076'],
   autoRegister: false,
 };
 
@@ -89,7 +89,7 @@ export const TEST_OIDC_PROVIDER = {
   displayName: 'Test OIDC',
   clientId: 'oidc-client',
   clientSecret: 'oidc-secret',
-  redirectUri: 'http://127.0.0.1:8076/api/auth/oauth/oidc/callback',
+  redirectOrigins: ['http://127.0.0.1:8076'],
   autoRegister: false,
   issuer: 'https://idp.example.test/application/o/hezuo-tx5dr',
 };

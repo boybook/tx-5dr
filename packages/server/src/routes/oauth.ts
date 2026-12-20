@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import {
   OAuthBindLoginRequestSchema,
+  OAuthBindStartRequestSchema,
   OAuthConfigUpdateRequestSchema,
   OAuthExchangeRequestSchema,
   UserRole,
@@ -155,13 +156,13 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
   });
 
   // GET /api/auth/oauth/:provider/start — begin an OAuth login
-  fastify.get<{ Params: { provider: string } }>('/:provider/start', async (request, reply) => {
+  fastify.get<{ Params: { provider: string }; Querystring: { origin?: string } }>('/:provider/start', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     if (!authManager.isAuthEnabled()) {
       return redirectCallbackError(reply, 'provider_unavailable');
     }
     try {
-      const { url } = await oauthManager.startLogin(request.params.provider);
+      const { url } = await oauthManager.startLogin(request.params.provider, request.query.origin);
       return reply.redirect(url);
     } catch (error) {
       logger.warn('OAuth login start failed', {
@@ -314,7 +315,9 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
       return sendError(reply, 409, 'AUTH_DISABLED', 'Authentication is disabled', 'Authentication is disabled');
     }
     try {
-      const { url } = await oauthManager.startBind(request.params.provider, request.authUser.tokenId);
+      const parsedBody = OAuthBindStartRequestSchema.safeParse(request.body ?? {});
+      const origin = parsedBody.success ? parsedBody.data.origin : undefined;
+      const { url } = await oauthManager.startBind(request.params.provider, request.authUser.tokenId, origin);
       return { url };
     } catch (error) {
       return sendBindStartError(reply, error);

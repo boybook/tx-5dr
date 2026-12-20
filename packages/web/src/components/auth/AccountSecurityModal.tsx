@@ -110,7 +110,7 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
   const handleBindOAuth = useCallback(async (providerId: string) => {
     try {
       setOauthBusy(providerId);
-      const { url } = await api.startOAuthBind(providerId);
+      const { url } = await api.startOAuthBind(providerId, window.location.origin);
       window.location.href = url;
     } catch (error) {
       logger.error('Failed to start OAuth binding', error);

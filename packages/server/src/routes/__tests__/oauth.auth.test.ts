@@ -82,10 +82,11 @@ describe('OAuth auth routes', () => {
     return response.json().jwt;
   }
 
-  async function startLogin(providerId: string): Promise<{ url: URL; state: string }> {
+  async function startLogin(providerId: string, origin?: string): Promise<{ url: URL; state: string }> {
+    const query = origin ? `?origin=${encodeURIComponent(origin)}` : '';
     const response = await fastify.inject({
       method: 'GET',
-      url: `/api/auth/oauth/${providerId}/start`,
+      url: `/api/auth/oauth/${providerId}/start${query}`,
     });
     expect(response.statusCode).toBe(302);
     const url = new URL(response.headers.location as string);
@@ -177,6 +178,31 @@ describe('OAuth auth routes', () => {
     expect(missingSecret.json().error.code).toBe('CLIENT_SECRET_REQUIRED');
   });
 
+  it('selects the callback origin matching the current page and falls back to the first allowed origin', async () => {
+    await authManager.updateOAuthConfig({
+      providers: [{
+        ...TEST_QQ_PROVIDER,
+        redirectOrigins: ['https://public.example.test/', 'http://127.0.0.1:8076'],
+      }],
+    });
+
+    const fromLocal = await startLogin('qq', 'http://127.0.0.1:8076');
+    expect(fromLocal.url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:8076/api/auth/oauth/qq/callback');
+
+    const fromUnknown = await startLogin('qq', 'https://evil.example.test');
+    expect(fromUnknown.url.searchParams.get('redirect_uri')).toBe('https://public.example.test/api/auth/oauth/qq/callback');
+
+    const noOrigin = await startLogin('qq');
+    expect(noOrigin.url.searchParams.get('redirect_uri')).toBe('https://public.example.test/api/auth/oauth/qq/callback');
+
+    const config = await fastify.inject({
+      method: 'GET',
+      url: '/api/auth/oauth/config',
+      headers: { authorization: `Bearer ${adminJwt}` },
+    });
+    expect(config.json().providers[0].redirectOrigins).toEqual(['https://public.example.test', 'http://127.0.0.1:8076']);
+  });
+
   it('auto-registers a viewer for QQ and exchanges the login code exactly once', async () => {
     await authManager.updateOAuthConfig({
       providers: [{ ...TEST_QQ_PROVIDER, autoRegister: true }, { ...TEST_OIDC_PROVIDER }],
@@ -187,7 +213,7 @@ describe('OAuth auth routes', () => {
     expect(url.pathname).toBe('/oauth2.0/authorize');
     expect(url.searchParams.get('client_id')).toBe('qq-client');
     expect(url.searchParams.get('scope')).toBe('get_user_info');
-    expect(url.searchParams.get('redirect_uri')).toBe(TEST_QQ_PROVIDER.redirectUri);
+    expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:8076/api/auth/oauth/qq/callback');
 
     const callback = await fastify.inject({
       method: 'GET',
@@ -273,7 +299,7 @@ describe('OAuth auth routes', () => {
     expect(url.origin).toBe('https://idp.example.test');
     expect(url.pathname).toBe('/application/o/authorize/');
     expect(url.searchParams.get('client_id')).toBe('oidc-client');
-    expect(url.searchParams.get('redirect_uri')).toBe(TEST_OIDC_PROVIDER.redirectUri);
+    expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:8076/api/auth/oauth/oidc/callback');
     expect(url.searchParams.get('scope')).toBe('openid profile email callsign');
     expect(url.searchParams.get('code_challenge')).toBe('challenge-pkce-verifier');
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
@@ -289,7 +315,7 @@ describe('OAuth auth routes', () => {
     expect(hash.get('oauth_provider')).toBe('Test OIDC');
     expect(oidcFake.calls).toHaveLength(1);
     const grantUrl = new URL(oidcFake.calls[0].url);
-    expect(`${grantUrl.origin}${grantUrl.pathname}`).toBe(TEST_OIDC_PROVIDER.redirectUri);
+    expect(`${grantUrl.origin}${grantUrl.pathname}`).toBe('http://127.0.0.1:8076/api/auth/oauth/oidc/callback');
     expect(grantUrl.searchParams.get('code')).toBe('oidc-code');
     expect(oidcFake.calls[0].checks).toMatchObject({
       pkceCodeVerifier: 'pkce-verifier',

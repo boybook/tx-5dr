@@ -1,5 +1,11 @@
 import * as oidcClient from 'openid-client';
-import type { OAuthIdentity, OAuthProviderConfig, OAuthProviderPublic } from '@tx5dr/contracts';
+import {
+  buildOAuthCallbackUrl,
+  normalizeRemoteAccessOrigin,
+  type OAuthIdentity,
+  type OAuthProviderConfig,
+  type OAuthProviderPublic,
+} from '@tx5dr/contracts';
 import { AuthManager } from './AuthManager.js';
 import { createLogger } from '../utils/logger.js';
 import {
@@ -94,12 +100,12 @@ export class OAuthManager {
     return this.authManager.listPublicOAuthProviders();
   }
 
-  async startLogin(providerId: string): Promise<{ url: string }> {
+  async startLogin(providerId: string, origin?: string): Promise<{ url: string }> {
     const provider = this.requireEnabledProvider(providerId);
-    return this.buildAuthorizationUrl(provider, 'login');
+    return this.buildAuthorizationUrl(provider, 'login', undefined, origin);
   }
 
-  async startBind(providerId: string, tokenId: string): Promise<{ url: string }> {
+  async startBind(providerId: string, tokenId: string, origin?: string): Promise<{ url: string }> {
     const provider = this.requireEnabledProvider(providerId);
     const token = this.authManager.getTokenById(tokenId);
     if (!token) {
@@ -108,7 +114,7 @@ export class OAuthManager {
     if (!token.allowSelfOAuthBinding) {
       throw new OAuthManagerError('SELF_SERVICE_DISABLED', 'This account is not allowed to link third-party accounts');
     }
-    return this.buildAuthorizationUrl(provider, 'bind', tokenId);
+    return this.buildAuthorizationUrl(provider, 'bind', tokenId, origin);
   }
 
   getPendingLink(ticket: string): OAuthPendingLink | null {
@@ -174,11 +180,21 @@ export class OAuthManager {
     return provider;
   }
 
+  private resolveCallbackUrl(provider: OAuthProviderConfig, requestedOrigin?: string): string {
+    const normalizedOrigin = requestedOrigin ? normalizeRemoteAccessOrigin(requestedOrigin) : null;
+    const origin = normalizedOrigin && provider.redirectOrigins.includes(normalizedOrigin)
+      ? normalizedOrigin
+      : provider.redirectOrigins[0];
+    return buildOAuthCallbackUrl(origin, provider.id);
+  }
+
   private async buildAuthorizationUrl(
     provider: OAuthProviderConfig,
     mode: OAuthAuthorizationState['mode'],
     tokenId?: string,
+    requestedOrigin?: string,
   ): Promise<{ url: string }> {
+    const redirectUri = this.resolveCallbackUrl(provider, requestedOrigin);
     if (provider.type === 'oidc') {
       const codeVerifier = this.oidc.randomPKCECodeVerifier();
       const codeChallenge = await this.oidc.calculatePKCECodeChallenge(codeVerifier);
@@ -186,7 +202,7 @@ export class OAuthManager {
       const state = this.createState({
         providerId: provider.id,
         mode,
-        redirectUri: provider.redirectUri,
+        redirectUri,
         tokenId,
         codeVerifier,
         nonce,
@@ -203,7 +219,7 @@ export class OAuthManager {
       }
       try {
         const url = this.oidc.buildAuthorizationUrl(configuration, {
-          redirect_uri: provider.redirectUri,
+          redirect_uri: redirectUri,
           scope: provider.scopes?.trim() || DEFAULT_OIDC_SCOPES,
           code_challenge: codeChallenge,
           code_challenge_method: 'S256',
@@ -223,14 +239,14 @@ export class OAuthManager {
     const state = this.createState({
       providerId: provider.id,
       mode,
-      redirectUri: provider.redirectUri,
+      redirectUri,
       tokenId,
     });
     const url = new URL(QQ_AUTHORIZE_URL);
     url.search = new URLSearchParams({
       response_type: 'code',
       client_id: provider.clientId,
-      redirect_uri: provider.redirectUri,
+      redirect_uri: redirectUri,
       state,
       scope: 'get_user_info',
     }).toString();
@@ -294,17 +310,17 @@ export class OAuthManager {
       };
     }
 
-    return this.exchangeQqIdentity(provider, code);
+    return this.exchangeQqIdentity(provider, code, record.redirectUri);
   }
 
-  private async exchangeQqIdentity(provider: OAuthProviderConfig, code: string): Promise<OAuthIdentityInput> {
+  private async exchangeQqIdentity(provider: OAuthProviderConfig, code: string, redirectUri: string): Promise<OAuthIdentityInput> {
     const tokenUrl = new URL(QQ_TOKEN_URL);
     tokenUrl.search = new URLSearchParams({
       grant_type: 'authorization_code',
       client_id: provider.clientId,
       client_secret: provider.clientSecret,
       code,
-      redirect_uri: provider.redirectUri,
+      redirect_uri: redirectUri,
       fmt: 'json',
     }).toString();
     const tokenResponse = await this.fetchQqJson(tokenUrl);

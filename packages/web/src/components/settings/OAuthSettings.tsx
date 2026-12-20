@@ -1,16 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Input, Label, Spinner, Switch, TextField } from '@heroui/react';
+import { Button, Description, Input, Label, Spinner, Switch, TextArea, TextField } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faCopy, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
-import type { OAuthConfigUpdateRequest, OAuthProviderAdmin, OAuthProviderType } from '@tx5dr/contracts';
+import {
+  buildOAuthCallbackUrl,
+  getOAuthCallbackPath,
+  type OAuthConfigUpdateRequest,
+  type OAuthProviderAdmin,
+  type OAuthProviderType,
+} from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import { addToast } from '../../utils/toast';
 import { SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
 
 const logger = createLogger('OAuthSettings');
 const MAX_PROVIDERS = 8;
+
+function parseOrigins(value: string): string[] {
+  return value
+    .split(/\r?\n|;|,/)
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
 
 interface OAuthProviderDraft {
   key: string;
@@ -22,7 +35,7 @@ interface OAuthProviderDraft {
   clientId: string;
   clientSecret: string;
   hasClientSecret: boolean;
-  redirectUri: string;
+  redirectOrigins: string;
   autoRegister: boolean;
   issuer: string;
   scopes: string;
@@ -39,7 +52,7 @@ function toDraft(provider: OAuthProviderAdmin): OAuthProviderDraft {
     clientId: provider.clientId,
     clientSecret: '',
     hasClientSecret: provider.hasClientSecret,
-    redirectUri: provider.redirectUri,
+    redirectOrigins: provider.redirectOrigins.join('\n'),
     autoRegister: provider.autoRegister,
     issuer: provider.issuer ?? '',
     scopes: provider.scopes ?? '',
@@ -101,7 +114,7 @@ export const OAuthSettings: React.FC = () => {
         clientId: '',
         clientSecret: '',
         hasClientSecret: false,
-        redirectUri: `${window.location.origin}/api/auth/oauth/${id}/callback`,
+        redirectOrigins: window.location.origin,
         autoRegister: false,
         issuer: '',
         scopes: '',
@@ -130,7 +143,7 @@ export const OAuthSettings: React.FC = () => {
           enabled: draft.enabled,
           displayName: draft.displayName.trim(),
           clientId: draft.clientId.trim(),
-          redirectUri: draft.redirectUri.trim(),
+          redirectOrigins: parseOrigins(draft.redirectOrigins),
           autoRegister: draft.autoRegister,
           ...(draft.type === 'oidc' ? {
             issuer: draft.issuer.trim(),
@@ -196,8 +209,12 @@ export const OAuthSettings: React.FC = () => {
       {drafts.length === 0 ? (
         <p className="px-1 text-sm text-muted">{t('oauthPage.empty')}</p>
       ) : drafts.map((draft) => {
-        const callbackValue = draft.redirectUri.trim()
-          || `${window.location.origin}/api/auth/oauth/${draft.id.trim() || draft.type}/callback`;
+        const providerId = draft.id.trim() || draft.type;
+        const callbackPath = getOAuthCallbackPath(providerId);
+        const origins = parseOrigins(draft.redirectOrigins).map((origin) => origin.replace(/\/+$/, ''));
+        const callbackValue = origins.length > 0
+          ? origins.map((origin) => buildOAuthCallbackUrl(origin, providerId)).join('\n')
+          : buildOAuthCallbackUrl(window.location.origin, providerId);
         return (
           <SettingsSection
             key={draft.key}
@@ -299,12 +316,19 @@ export const OAuthSettings: React.FC = () => {
               <div className="flex items-end gap-2 sm:col-span-2">
                 <TextField
                   fullWidth
-                  value={draft.redirectUri}
-                  onChange={(redirectUri) => updateDraft(draft.key, { redirectUri })}
+                  value={draft.redirectOrigins}
+                  onChange={(redirectOrigins) => updateDraft(draft.key, { redirectOrigins })}
                   isDisabled={saving}
                 >
-                  <Label>{t('oauthPage.redirectUriLabel')}</Label>
-                  <Input className="font-mono text-xs" />
+                  <Label>{t('oauthPage.redirectOriginsLabel')}</Label>
+                  <TextArea
+                    rows={2}
+                    className="resize-y font-mono text-xs"
+                    placeholder={t('oauthPage.redirectOriginsPlaceholder')}
+                  />
+                  <Description className="text-xs">
+                    {t('oauthPage.redirectOriginsHint', { path: callbackPath })}
+                  </Description>
                 </TextField>
                 <Button
                   size="sm"

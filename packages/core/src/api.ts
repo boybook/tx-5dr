@@ -910,9 +910,10 @@ export const api = {
   /**
    * 构造浏览器跳转到 OAuth 授权入口的 URL
    */
-  getOAuthStartUrl(providerId: string, apiBase?: string): string {
+  getOAuthStartUrl(providerId: string, origin?: string, apiBase?: string): string {
     const baseUrl = apiBase || getConfiguredApiBase();
-    return `${baseUrl}/auth/oauth/${encodeURIComponent(providerId)}/start`;
+    const url = `${baseUrl}/auth/oauth/${encodeURIComponent(providerId)}/start`;
+    return origin ? `${url}?origin=${encodeURIComponent(origin)}` : url;
   },
 
   /**
@@ -967,10 +968,13 @@ export const api = {
   /**
    * 获取当前账号绑定 OAuth 提供商的授权地址
    */
-  async startOAuthBind(providerId: string, apiBase?: string): Promise<OAuthStartResponse> {
+  async startOAuthBind(providerId: string, origin?: string, apiBase?: string): Promise<OAuthStartResponse> {
     return apiRequest<OAuthStartResponse>(
       `/auth/oauth/${encodeURIComponent(providerId)}/bind`,
-      { method: 'POST' },
+      {
+        method: 'POST',
+        ...(origin ? { body: JSON.stringify({ origin }) } : {}),
+      },
       apiBase,
     );
   },
