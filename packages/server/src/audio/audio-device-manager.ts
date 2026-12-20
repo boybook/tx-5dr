@@ -530,11 +530,23 @@ export class AudioDeviceManager {
       if (byHardwareId) return byHardwareId;
     }
 
-    if (configuredDeviceId) {
-      const byId = devices.find((device) => device.id === configuredDeviceId);
-      if (byId && (!configuredDeviceName || byId.name === configuredDeviceName)) {
-        return byId;
-      }
+    // A saved numeric ID is not an identity: after re-enumeration (sleep/wake,
+    // USB replug) it can survive only as a stale registry row. Prefer the live
+    // endpoint with the configured name over that cached row.
+    const byId = configuredDeviceId
+      ? devices.find((device) => device.id === configuredDeviceId)
+      : undefined;
+    const byIdMatchesName = Boolean(byId && (!configuredDeviceName || byId.name === configuredDeviceName));
+    if (byId && byIdMatchesName && byId.availability !== 'cached') {
+      return byId;
+    }
+    if (configuredDeviceName && !configuredHardwareId) {
+      const liveByName = this.findDevicesByName(devices, configuredDeviceName)
+        .filter((device) => device.availability !== 'cached');
+      if (liveByName.length === 1) return liveByName[0];
+    }
+    if (byId && byIdMatchesName) {
+      return byId;
     }
 
     if (!configuredDeviceName) {
@@ -835,6 +847,12 @@ export class AudioDeviceManager {
         ?? (requestedDeviceId ? this.findRegisteredDeviceById(direction, requestedDeviceId) : null)
         ?? this.findRegisteredDeviceByName(direction, deviceName);
       throw this.createUnavailableConfiguredDeviceError(direction, deviceName, registeredDevice?.availability);
+    }
+
+    // A legacy ID-only selection that no longer exists is missing, not a
+    // request for the OS default: that could route TX audio to the speakers.
+    if (requestedDeviceId) {
+      throw this.createUnavailableConfiguredDeviceError(direction, requestedDeviceId);
     }
 
     const defaultDevice = this.findDefaultDevice(directionalLiveDevices);

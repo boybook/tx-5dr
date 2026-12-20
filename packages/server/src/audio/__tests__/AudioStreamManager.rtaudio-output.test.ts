@@ -620,6 +620,48 @@ describe('AudioStreamManager RtAudio output diagnostics', () => {
     expect(lastWrite.readFloatLE(lastWrite.length - 4)).toBeCloseTo(0);
   });
 
+  it('rebinds a renumbered configured device instead of the default endpoint (#114)', async () => {
+    const devices = AudioDeviceManager.getInstance();
+    const rtAudio = new MockRtAudio(0) as unknown as Parameters<typeof devices.resolveOutputDeviceForStream>[1];
+    await devices.resolveOutputDeviceForStream('USB Audio', rtAudio, 'output-11');
+    mockRtAudioState.devices = [
+      { ...mockRtAudioState.devices[0], name: 'Built-in Speakers', id: 11 },
+      { ...mockRtAudioState.devices[0], id: 156, isDefaultInput: false, isDefaultOutput: false },
+    ];
+    await expect(devices.resolveInputDeviceForStream('USB Audio', rtAudio, 'input-131'))
+      .resolves.toMatchObject({ actualDeviceId: 156, persistedDeviceId: 'input-156' });
+    await expect(devices.resolveOutputDeviceForStream('USB Audio', rtAudio, 'output-11'))
+      .resolves.toMatchObject({ actualDeviceId: 156, persistedDeviceId: 'output-156' });
+    await expect(devices.resolveAudioSettings({
+      outputDeviceName: 'USB Audio', outputDeviceId: 'output-11',
+    }, 'serial')).resolves.toMatchObject({ output: {
+      effectiveDevice: { id: 'output-156' },
+    } });
+  });
+
+  it('resolves settings to the live renumbered device rather than its stale cached row (#114)', async () => {
+    const devices = AudioDeviceManager.getInstance();
+    // Two stale rows with the configured name: the registry cannot migrate
+    // either one to the renumbered endpoint, so both linger as cached ghosts.
+    devices.markDeviceActive('output', 'USB Audio', 'output-11', 48000, 1);
+    devices.markDeviceActive('output', 'USB Audio', 'output-12', 48000, 1);
+    devices.clearActiveDevice('output', 'USB Audio');
+    // Sleep/wake re-enumeration: same physical device, new CoreAudio ID.
+    mockRtAudioState.devices = [{ ...mockRtAudioState.devices[0], id: 156 }];
+
+    const resolution = await devices.resolveAudioSettings({
+      outputDeviceName: 'USB Audio', outputDeviceId: 'output-11',
+    }, 'serial');
+    expect(resolution.output.effectiveDevice).toMatchObject({ id: 'output-156', availability: 'available' });
+  });
+
+  it('never opens the default output for an explicit missing legacy ID (#114)', async () => {
+    const devices = AudioDeviceManager.getInstance();
+    const rtAudio = new MockRtAudio(0) as unknown as Parameters<typeof devices.resolveOutputDeviceForStream>[1];
+    await expect(devices.resolveOutputDeviceForStream(undefined, rtAudio, 'output-131'))
+      .rejects.toThrow('output-131');
+  });
+
   it('opens the default RtAudio output as Float32 mono', async () => {
     const manager = new AudioStreamManager();
     await manager.startOutput();
