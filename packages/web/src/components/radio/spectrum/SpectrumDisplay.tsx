@@ -23,7 +23,7 @@ import {
   IDENTITY_FREQUENCY_AXIS_TRANSFORM,
   createFrequencyAxisTransform,
 } from '../../../spectrum/frequencyAxisCalibration';
-import { readSpectrumSubscriptionPaused, setSpectrumSubscriptionPaused } from '../../../utils/spectrumSubscriptionPause';
+import { readSpectrumSubscriptionPaused, setSpectrumPageHidden, setSpectrumSubscriptionPaused } from '../../../utils/spectrumSubscriptionPause';
 import { resetOperatorsForOperatingStateChange } from '../../../utils/operatorReset';
 import { canExecuteRadioFrequency, canWriteRadioFrequency, isFakeFrequencySupportedMode } from '../../../utils/radioControl';
 import { setRadioFrequencyWithIntent, subscribeRadioFrequencyIntent, type SetRadioFrequencyParams } from '../../../utils/radioFrequencyIntent';
@@ -1118,6 +1118,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   });
   const lastRadioSdrFrameRangeSignatureRef = useRef<string | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(() => readSpectrumSubscriptionPaused());
+  const [pageHidden, setPageHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
+  const resumeSpectrumOnShowRef = useRef(false);
   const [radioSdrOptimisticDisplayState, setRadioSdrOptimisticDisplayState] = useState<RadioSdrOptimisticDisplayState>(RADIO_SDR_OPTIMISTIC_DISPLAY_IDLE);
   const openWebRXPanStateRef = useRef<{ startX: number; startCenterHz: number; width: number } | null>(null);
   const radioSdrOptimisticContextRef = useRef<{
@@ -1269,7 +1271,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     ?? null;
   baseRadioSdrFrequencyRef.current = baseRadioSdrFrequency;
   radioServiceRef.current = connection.state.radioService;
-  hasActiveSpectrumSubscriptionRef.current = connection.state.isConnected && !isCollapsed && Boolean(subscribedKind);
+  hasActiveSpectrumSubscriptionRef.current = connection.state.isConnected && !isCollapsed && !pageHidden && Boolean(subscribedKind);
   const effectiveRadioSdrFrequency = isRadioSdrSelected && !isFixedSpectrumMode
     ? resolveRadioSdrOptimisticDisplayFrequencyHz(radioSdrOptimisticDisplayState, baseRadioSdrFrequency)
     : baseRadioSdrFrequency;
@@ -2008,11 +2010,17 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   }, [canDragRadioSdrFrequency, handleRadioSdrFrequencyGesture, radioSdrDragFrequencyStepHz]);
 
   useEffect(() => {
-    const syncVisibility = () => streamController.setRenderingPaused(document.hidden);
+    const syncVisibility = () => {
+      const hidden = document.hidden;
+      setSpectrumPageHidden(hidden);
+      setPageHidden(hidden);
+      streamController.setRenderingPaused(hidden);
+    };
     document.addEventListener('visibilitychange', syncVisibility);
     syncVisibility();
     return () => {
       document.removeEventListener('visibilitychange', syncVisibility);
+      setSpectrumPageHidden(false);
       if (radioSdrOptimisticDisplayTimerRef.current) {
         clearTimeout(radioSdrOptimisticDisplayTimerRef.current);
         radioSdrOptimisticDisplayTimerRef.current = null;
@@ -2041,12 +2049,32 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   }, [connection.state.radioService, isCollapsed, setSubscribedKind, streamController]);
 
   useEffect(() => {
-    if (isCollapsed || !connection.state.isConnected || !subscribedKind) {
+    if (isCollapsed) {
+      resumeSpectrumOnShowRef.current = false;
       return;
     }
-
-    connection.state.radioService?.subscribeSpectrum(subscribedKind);
-  }, [connection.state.isConnected, connection.state.radioService, isCollapsed, subscribedKind]);
+    if (pageHidden) {
+      // Spectrum negotiation may clear subscribedKind while hidden; remember
+      // that a stream was wanted so showing the page resubscribes it.
+      if (subscribedKind) resumeSpectrumOnShowRef.current = true;
+      connection.state.radioService?.subscribeSpectrum(null);
+      return;
+    }
+    if (!connection.state.isConnected) {
+      return;
+    }
+    if (resumeSpectrumOnShowRef.current) {
+      resumeSpectrumOnShowRef.current = false;
+      if (!subscribedKind) {
+        // Re-runs this effect, which then subscribes the restored kind.
+        setSubscribedKind(effectiveSelectedKind);
+        return;
+      }
+    }
+    if (subscribedKind) {
+      connection.state.radioService?.subscribeSpectrum(subscribedKind);
+    }
+  }, [connection.state.isConnected, connection.state.radioService, effectiveSelectedKind, isCollapsed, pageHidden, setSubscribedKind, subscribedKind]);
 
   useEffect(() => {
     const radioService = connection.state.radioService;
@@ -2057,7 +2085,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
 
     const wsClient = radioService.wsClientInstance;
     const handleSpectrumFrame = (data: unknown) => {
-      if (isCollapsed) {
+      if (isCollapsed || pageHidden) {
         return;
       }
       const frame = data as SpectrumFrame;
@@ -2109,14 +2137,14 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     return () => {
       wsClient.offWSEvent('spectrumFrame', handleSpectrumFrame);
     };
-  }, [activeProfileId, activeSpectrumKind, connection.state.radioService, isCollapsed, isRadioSdrServerFrequencySyncHeld, spectrumRenderConfig, streamController, updateRadioSdrOptimisticDisplayState, updateSpectrumRecoveryState]);
+  }, [activeProfileId, activeSpectrumKind, connection.state.radioService, isCollapsed, isRadioSdrServerFrequencySyncHeld, pageHidden, spectrumRenderConfig, streamController, updateRadioSdrOptimisticDisplayState, updateSpectrumRecoveryState]);
 
   useEffect(() => {
     lastAcceptedSpectrumFrameAtRef.current = Date.now();
     spectrumNoFrameRetryCountRef.current = 0;
     resetSpectrumRecoveryState();
 
-    if (isCollapsed || pauseNoFrameRecovery || !connection.state.isReady || !connection.state.radioService || !subscribedKind) {
+    if (isCollapsed || pageHidden || pauseNoFrameRecovery || !connection.state.isReady || !connection.state.radioService || !subscribedKind) {
       return;
     }
 
@@ -2149,7 +2177,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     return () => {
       clearInterval(timer);
     };
-  }, [connection.state.isReady, connection.state.radioService, isCollapsed, pauseNoFrameRecovery, resetSpectrumRecoveryState, subscribedKind, updateSpectrumRecoveryState]);
+  }, [connection.state.isReady, connection.state.radioService, isCollapsed, pageHidden, pauseNoFrameRecovery, resetSpectrumRecoveryState, subscribedKind, updateSpectrumRecoveryState]);
 
   useLayoutEffect(() => {
     const axisTransition = spectrumViewportTransitionRef.current ? 'animate' as const : 'immediate' as const;

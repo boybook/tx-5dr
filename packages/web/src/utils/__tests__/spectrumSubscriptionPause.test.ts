@@ -49,4 +49,17 @@ describe('spectrum subscription pause scope', () => {
     pause.setSpectrumSubscriptionPaused(false);
     expect(localStorage.getItem(STORAGE_KEY)).toBe('true');
   });
+
+  it('pauses the subscription while the page is hidden without touching the collapse preference', async () => {
+    localStorage.setItem(STORAGE_KEY, 'false');
+    const pause = await loadPauseModule();
+
+    pause.setSpectrumPageHidden(true);
+    expect(pause.isSpectrumSubscriptionPaused()).toBe(true);
+    expect(pause.readSpectrumSubscriptionPaused()).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('false');
+
+    pause.setSpectrumPageHidden(false);
+    expect(pause.isSpectrumSubscriptionPaused()).toBe(false);
+  });
 });

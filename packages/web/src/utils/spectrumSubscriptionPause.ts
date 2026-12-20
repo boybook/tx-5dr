@@ -18,8 +18,17 @@ function readInitialPaused(): boolean {
   }
 }
 
+// A hidden page (minimized window, background tab) keeps no spectrum stream:
+// nothing is drawn, and over hours of remote operation the frames only cost
+// memory and CPU (#67). Unlike the collapse preference this is never persisted.
+let pageHidden = false;
+
 export function isSpectrumSubscriptionPaused(): boolean {
-  return paused;
+  return paused || pageHidden;
+}
+
+export function setSpectrumPageHidden(hidden: boolean): void {
+  pageHidden = hidden;
 }
 
 export function setSpectrumSubscriptionPaused(nextPaused: boolean): void {
