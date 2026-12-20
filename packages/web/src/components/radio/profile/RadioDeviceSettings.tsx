@@ -872,7 +872,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           <Input placeholder={t('radio.rigModelPlaceholder')} />
           <ComboBox.Trigger />
         </ComboBox.InputGroup>
-        <ComboBox.Popover>
+        {/* A virtualized list has no intrinsic width, so the popover must be sized to the trigger. */}
+        <ComboBox.Popover className="w-(--trigger-width)">
           {/* Hamlib lists hundreds of models: render only the visible rows. */}
           <Virtualizer layout={ListLayout} layoutOptions={{ rowHeight: 36 }}>
             <ListBox className="max-h-80 overflow-y-auto">
