@@ -1,4 +1,4 @@
-import React, { useState, useEffect, forwardRef, useImperativeHandle, useRef } from 'react';
+import React, { useContext, useState, useEffect, forwardRef, useImperativeHandle, useRef } from 'react';
 import { createLogger } from '../../../utils/logger';
 import { localizeHamlibConfigText } from '../../../utils/hamlibConfigTextMap';
 
@@ -18,6 +18,7 @@ import {
   TextField,
   Virtualizer,
 } from '@heroui/react';
+import { ComboBoxStateContext } from 'react-aria-components/ComboBox';
 import { api, ApiError } from '@tx5dr/core';
 import type { CWKeyActiveLevel, DigitalModeRadioModePreference, HamlibConfig, HamlibConfigField, PttMethod, RigConfigSchemaResponse } from '@tx5dr/contracts';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -84,6 +85,25 @@ const MULTICAST_FIELD_ORDER = [
 ] as const;
 
 const DIGITAL_MODE_RADIO_MODE_OPTIONS: DigitalModeRadioModePreference[] = ['none', 'usb', 'usb-data'];
+
+// Keep picker popovers inside the field and narrow viewports. The radio model
+// list is virtualized and otherwise grows to the available viewport width.
+const PICKER_POPOVER_CLASS = 'w-(--trigger-width) max-w-[calc(100vw-1rem)]';
+
+/** Open suggestions on click/tap without the focus-triggered open that lets a touch tap hit an option. */
+function PickerInput(props: React.ComponentProps<typeof Input>) {
+  const state = useContext(ComboBoxStateContext);
+
+  return (
+    <Input
+      {...props}
+      onClick={event => {
+        props.onClick?.(event);
+        if (!event.defaultPrevented) state?.open(null, 'manual');
+      }}
+    />
+  );
+}
 
 const CONNECTION_FIELD_NAME_SET: ReadonlySet<string> = new Set([
   ...CONNECTION_FIELD_ORDER,
@@ -530,6 +550,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           key={field.name}
           fullWidth
           variant="secondary"
+          menuTrigger="input"
           allowsCustomValue
           inputValue={currentValue}
           selectedKey={currentValue || null}
@@ -543,15 +564,15 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         >
           <Label>{label}</Label>
           <ComboBox.InputGroup>
-            <Input placeholder={effectiveDefaultValue || undefined} />
+            <PickerInput placeholder={effectiveDefaultValue || undefined} />
             <ComboBox.Trigger />
           </ComboBox.InputGroup>
           {description && <Description>{description}</Description>}
-          <ComboBox.Popover>
+          <ComboBox.Popover className={PICKER_POPOVER_CLASS}>
             <ListBox>
               {(item: PortInfo) => (
-                <ListBox.Item id={item.path} textValue={item.path}>
-                  {item.path}
+                <ListBox.Item id={item.path} textValue={item.path} className="min-w-0">
+                  <span className="min-w-0 truncate">{item.path}</span>
                 </ListBox.Item>
               )}
             </ListBox>
@@ -763,6 +784,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       <ComboBox
         fullWidth
         variant="secondary"
+        menuTrigger="input"
         allowsCustomValue
         inputValue={props.value || ''}
         selectedKey={props.value || null}
@@ -774,15 +796,15 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       >
         <Label>{props.label}</Label>
         <ComboBox.InputGroup>
-          <Input placeholder={props.placeholder} />
+          <PickerInput placeholder={props.placeholder} />
           <ComboBox.Trigger />
         </ComboBox.InputGroup>
         {props.description && <Description>{props.description}</Description>}
-        <ComboBox.Popover>
+        <ComboBox.Popover className={PICKER_POPOVER_CLASS}>
           <ListBox>
             {(item: PortInfo) => (
-              <ListBox.Item id={item.path} textValue={item.path}>
-                {item.path}
+              <ListBox.Item id={item.path} textValue={item.path} className="min-w-0">
+                <span className="min-w-0 truncate">{item.path}</span>
               </ListBox.Item>
             )}
           </ListBox>
@@ -840,6 +862,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       <ComboBox
         fullWidth
         variant="secondary"
+        menuTrigger="input"
         selectedKey={config.serial?.rigModel ? String(config.serial.rigModel) : null}
         onSelectionChange={selectedKey => {
           if (!selectedKey) return;
@@ -869,18 +892,18 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       >
         <Label>{t('radio.rigModel')}</Label>
         <ComboBox.InputGroup>
-          <Input placeholder={t('radio.rigModelPlaceholder')} />
+          <PickerInput placeholder={t('radio.rigModelPlaceholder')} />
           <ComboBox.Trigger />
         </ComboBox.InputGroup>
-        <ComboBox.Popover>
+        <ComboBox.Popover className={PICKER_POPOVER_CLASS}>
           {/* Hamlib lists hundreds of models: render only the visible rows. */}
           <Virtualizer layout={ListLayout} layoutOptions={{ rowHeight: 36 }}>
             <ListBox className="max-h-80 overflow-y-auto">
               {(item: RigInfo) => (
-                <ListBox.Item id={String(item.rigModel)} textValue={`${item.mfgName} ${item.modelName}`}>
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="text-sm">{item.mfgName} {item.modelName}</span>
-                    <span className="text-xs text-muted/75">ID: {item.rigModel}</span>
+                <ListBox.Item id={String(item.rigModel)} textValue={`${item.mfgName} ${item.modelName}`} className="min-w-0">
+                  <div className="flex w-full min-w-0 items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm">{item.mfgName} {item.modelName}</span>
+                    <span className="shrink-0 text-xs text-muted/75">ID: {item.rigModel}</span>
                   </div>
                 </ListBox.Item>
               )}
@@ -920,6 +943,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         <ComboBox
           fullWidth
           variant="secondary"
+          menuTrigger="input"
           allowsCustomValue
           inputValue={effectiveRigPath}
           selectedKey={effectiveRigPath || null}
@@ -946,16 +970,16 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             </button>
           </div>
           <ComboBox.InputGroup>
-            <Input placeholder={t('radio.serialPortPlaceholder')} />
+            <PickerInput placeholder={t('radio.serialPortPlaceholder')} />
             <ComboBox.Trigger />
           </ComboBox.InputGroup>
           {selectedSerialPortDisplay?.details && <Description className="truncate">{selectedSerialPortDisplay.details}</Description>}
-          <ComboBox.Popover>
+          <ComboBox.Popover className={PICKER_POPOVER_CLASS}>
             <ListBox>
               {(item: PortInfo) => {
                 const display = formatSerialPortDisplay(item);
                 return (
-                  <ListBox.Item id={item.path} textValue={item.path}>
+                  <ListBox.Item id={item.path} textValue={item.path} className="min-w-0">
                     <div className="flex min-w-0 flex-col gap-0.5 py-0.5">
                       <span className="truncate text-sm">{display.title}</span>
                       {display.details && <span className="truncate text-xs text-muted/75">{display.details}</span>}
