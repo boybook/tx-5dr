@@ -93,6 +93,14 @@ function sendBindStartError(reply: FastifyReply, error: unknown) {
         return sendError(reply, 400, error.code, error.message, 'This OAuth provider is disabled');
       case 'TOKEN_NOT_FOUND':
         return sendError(reply, 401, error.code, error.message, 'Please login again');
+      case 'SELF_SERVICE_DISABLED':
+        return sendError(
+          reply,
+          403,
+          error.code,
+          error.message,
+          'The administrator has not allowed this account to link or unlink third-party accounts',
+        );
       case 'DISCOVERY_FAILED':
       case 'AUTHORIZATION_FAILED':
       case 'STATE_CAPACITY':
@@ -255,6 +263,16 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
       return sendError(reply, 401, 'INVALID_CREDENTIALS', 'Username or password is incorrect', 'Username or password is incorrect');
     }
 
+    if (!authToken.allowSelfOAuthBinding) {
+      return sendError(
+        reply,
+        403,
+        'SELF_SERVICE_DISABLED',
+        'This account is not allowed to link third-party accounts',
+        'The administrator has not allowed this account to link or unlink third-party accounts',
+      );
+    }
+
     const linked = await authManager.linkOAuthIdentity(authToken.id, pending.identity);
     if (!linked.success) {
       if (linked.error === 'OAUTH_ALREADY_BOUND') {
@@ -308,6 +326,19 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     reply.header('Cache-Control', 'no-store');
     if (!request.authUser || request.authUser.tokenId === '__local__') {
       return sendError(reply, 401, 'UNAUTHORIZED', 'Authentication required', 'Please login first');
+    }
+    const tokenInfo = authManager.getTokenById(request.authUser.tokenId);
+    if (!tokenInfo) {
+      return sendError(reply, 401, 'UNAUTHORIZED', 'Authentication required', 'Please login again');
+    }
+    if (!tokenInfo.allowSelfOAuthBinding) {
+      return sendError(
+        reply,
+        403,
+        'SELF_SERVICE_DISABLED',
+        'This account is not allowed to link third-party accounts',
+        'The administrator has not allowed this account to link or unlink third-party accounts',
+      );
     }
     const result = await authManager.unlinkOAuthIdentity(request.authUser.tokenId, request.params.provider);
     if (!result.success) {

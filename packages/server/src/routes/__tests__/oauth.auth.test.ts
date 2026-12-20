@@ -313,6 +313,7 @@ describe('OAuth auth routes', () => {
       operatorIds: [],
       maxOperators: 0,
       loginCredential: { username: 'alice', password: 'password123' },
+      allowSelfOAuthBinding: true,
     }, null);
 
     const qqStart = await startLogin('qq');
@@ -364,6 +365,7 @@ describe('OAuth auth routes', () => {
       role: UserRole.VIEWER,
       operatorIds: [],
       maxOperators: 0,
+      allowSelfOAuthBinding: true,
     }, null);
     const conflict = await fastify.inject({
       method: 'POST',
@@ -401,6 +403,7 @@ describe('OAuth auth routes', () => {
       operatorIds: [],
       maxOperators: 0,
       loginCredential: { username: 'alice', password: 'password123' },
+      allowSelfOAuthBinding: true,
     }, null);
     const aliceJwt = await loginWithToken(alice.token);
 
@@ -440,6 +443,7 @@ describe('OAuth auth routes', () => {
       role: UserRole.VIEWER,
       operatorIds: [],
       maxOperators: 0,
+      allowSelfOAuthBinding: true,
     }, null);
     const bobJwt = await loginWithToken(bob.token);
     const bobBindStart = await fastify.inject({
@@ -469,5 +473,77 @@ describe('OAuth auth routes', () => {
     });
     expect(unlinkAgain.statusCode).toBe(404);
     expect(unlinkAgain.json().error.code).toBe('OAUTH_LINK_NOT_FOUND');
+  });
+
+  it('requires allowSelfOAuthBinding for self-service OAuth linking', async () => {
+    await authManager.updateOAuthConfig({
+      providers: [{ ...TEST_QQ_PROVIDER, autoRegister: false }, TEST_OIDC_PROVIDER],
+    });
+    const alice = await authManager.createToken({
+      label: 'Alice',
+      role: UserRole.OPERATOR,
+      operatorIds: [],
+      maxOperators: 0,
+      loginCredential: { username: 'alice', password: 'password123' },
+    }, null);
+    const aliceJwt = await loginWithToken(alice.token);
+
+    const me = await fastify.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${aliceJwt}` },
+    });
+    expect(me.json().allowSelfOAuthBinding).toBe(false);
+
+    const bindStart = await fastify.inject({
+      method: 'POST',
+      url: '/api/auth/oauth/qq/bind',
+      headers: { authorization: `Bearer ${aliceJwt}` },
+    });
+    expect(bindStart.statusCode).toBe(403);
+    expect(bindStart.json().error.code).toBe('SELF_SERVICE_DISABLED');
+
+    const qqStart = await startLogin('qq');
+    const qqCallback = await fastify.inject({
+      method: 'GET',
+      url: `/api/auth/oauth/qq/callback?code=auth-code&state=${encodeURIComponent(qqStart.state)}`,
+    });
+    const ticket = callbackHash(qqCallback).get('oauth_pending')!;
+    const rejectedPending = await fastify.inject({
+      method: 'POST',
+      url: `/api/auth/oauth/pending/${encodeURIComponent(ticket)}/bind-login`,
+      payload: { token: alice.token },
+    });
+    expect(rejectedPending.statusCode).toBe(403);
+    expect(rejectedPending.json().error.code).toBe('SELF_SERVICE_DISABLED');
+
+    const enabled = await authManager.updateToken(alice.id, { allowSelfOAuthBinding: true });
+    expect(enabled?.allowSelfOAuthBinding).toBe(true);
+    const acceptedPending = await fastify.inject({
+      method: 'POST',
+      url: `/api/auth/oauth/pending/${encodeURIComponent(ticket)}/bind-login`,
+      payload: { token: alice.token },
+    });
+    expect(acceptedPending.statusCode).toBe(200);
+    expect(authManager.getOAuthLinks(alice.id)).toEqual([
+      expect.objectContaining({ providerId: 'qq', subject: 'qq-openid-1' }),
+    ]);
+
+    await authManager.updateToken(alice.id, { allowSelfOAuthBinding: false });
+    const blockedUnlink = await fastify.inject({
+      method: 'DELETE',
+      url: '/api/auth/oauth/links/qq',
+      headers: { authorization: `Bearer ${aliceJwt}` },
+    });
+    expect(blockedUnlink.statusCode).toBe(403);
+    expect(blockedUnlink.json().error.code).toBe('SELF_SERVICE_DISABLED');
+
+    await authManager.updateToken(alice.id, { allowSelfOAuthBinding: true });
+    const unlink = await fastify.inject({
+      method: 'DELETE',
+      url: '/api/auth/oauth/links/qq',
+      headers: { authorization: `Bearer ${aliceJwt}` },
+    });
+    expect(unlink.statusCode).toBe(200);
   });
 });

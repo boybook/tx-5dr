@@ -210,6 +210,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo?.maxOperators,
       permissionGrants: tokenInfo?.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
+      allowSelfOAuthBinding: tokenInfo?.allowSelfOAuthBinding ?? false,
       oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
   });
@@ -256,6 +257,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo.maxOperators,
       permissionGrants: tokenInfo.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
+      allowSelfOAuthBinding: tokenInfo?.allowSelfOAuthBinding ?? false,
       oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
   });

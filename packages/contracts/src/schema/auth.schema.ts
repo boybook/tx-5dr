@@ -141,6 +141,7 @@ export const AuthTokenSchema = z.object({
   maxOperators: z.number().min(0).optional(), // 该 Token 可创建的操作员上限
   permissionGrants: z.array(PermissionGrantSchema).optional(), // CASL permission grants
   allowSelfLoginCredential: z.boolean().optional(),
+  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: z.object({
     username: z.string(),
     usernameNormalized: z.string(),
@@ -242,6 +243,7 @@ export const CreateTokenRequestSchema = z.object({
   maxOperators: z.number().min(0), // 必选，0 表示不限制
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   allowSelfLoginCredential: z.boolean().optional(),
+  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: CreateTokenLoginCredentialRequestSchema.optional(),
 });
 
@@ -256,6 +258,7 @@ export const CreateTokenResponseSchema = z.object({
   maxOperators: z.number().optional(),
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   allowSelfLoginCredential: z.boolean().optional(),
+  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: LoginCredentialSummarySchema.optional(),
 });
 
@@ -276,6 +279,7 @@ export const TokenInfoSchema = z.object({
   maxOperators: z.number().optional(),
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   allowSelfLoginCredential: z.boolean().optional(),
+  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: LoginCredentialSummarySchema.optional(),
   oauthIdentities: z.array(OAuthIdentitySchema).optional(),
 });
@@ -290,6 +294,7 @@ export const UpdateTokenRequestSchema = z.object({
   maxOperators: z.number().min(0).nullable().optional(), // null 表示移除限制
   permissionGrants: z.array(PermissionGrantSchema).nullable().optional(), // null to clear
   allowSelfLoginCredential: z.boolean().optional(),
+  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: UpdateTokenLoginCredentialRequestSchema.nullable().optional(),
 });
 
@@ -314,6 +319,7 @@ export const AuthMeResponseSchema = z.object({
   maxOperators: z.number().optional(),
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   loginCredential: AuthMeLoginCredentialSchema,
+  allowSelfOAuthBinding: z.boolean().optional(),
   oauthLinks: z.array(OAuthIdentitySchema).optional(),
 });
 

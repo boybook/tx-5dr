@@ -7,7 +7,7 @@ import { api } from '@tx5dr/core';
 import type { OAuthConfigUpdateRequest, OAuthProviderAdmin, OAuthProviderType } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import { addToast } from '../../utils/toast';
-import { SettingsPage, SettingsSection } from './SettingsLayout';
+import { SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
 
 const logger = createLogger('OAuthSettings');
 const MAX_PROVIDERS = 8;
@@ -174,7 +174,7 @@ export const OAuthSettings: React.FC = () => {
         <div className="flex items-center gap-2">
           <Button
             size="sm"
-            variant="secondary"
+            variant="primary"
             isDisabled={saving || drafts.length >= MAX_PROVIDERS}
             onPress={() => addProvider('oidc')}
           >
@@ -183,7 +183,7 @@ export const OAuthSettings: React.FC = () => {
           </Button>
           <Button
             size="sm"
-            variant="secondary"
+            variant="primary"
             isDisabled={saving || drafts.length >= MAX_PROVIDERS}
             onPress={() => addProvider('qq')}
           >
@@ -219,8 +219,9 @@ export const OAuthSettings: React.FC = () => {
                 </Switch>
                 <Button
                   size="sm"
-                  variant="danger-soft"
+                  variant="ghost"
                   isIconOnly
+                  className="h-8 min-w-8 w-8 text-danger"
                   aria-label={t('oauthPage.remove')}
                   isDisabled={saving}
                   onPress={() => removeDraft(draft.key)}
@@ -307,7 +308,7 @@ export const OAuthSettings: React.FC = () => {
                 </TextField>
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant="tertiary"
                   isIconOnly
                   aria-label={t('oauthPage.copyCallback')}
                   isDisabled={saving || !callbackValue}
@@ -317,21 +318,23 @@ export const OAuthSettings: React.FC = () => {
                 </Button>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-4 px-4 py-3">
-              <p className="text-sm font-medium text-foreground">{t('oauthPage.autoRegisterLabel')}</p>
-              <Switch
-                aria-label={t('oauthPage.autoRegisterLabel')}
-                isSelected={draft.autoRegister}
-                onChange={(autoRegister) => updateDraft(draft.key, { autoRegister })}
-                isDisabled={saving}
-              >
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                </Switch.Content>
-              </Switch>
-            </div>
+            <SettingsRow
+              label={t('oauthPage.autoRegisterLabel')}
+              control={(
+                <Switch
+                  aria-label={t('oauthPage.autoRegisterLabel')}
+                  isSelected={draft.autoRegister}
+                  onChange={(autoRegister) => updateDraft(draft.key, { autoRegister })}
+                  isDisabled={saving}
+                >
+                  <Switch.Content>
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                  </Switch.Content>
+                </Switch>
+              )}
+            />
           </SettingsSection>
         );
       })}

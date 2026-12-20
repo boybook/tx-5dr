@@ -22,6 +22,7 @@ export type OAuthErrorCode =
   | 'PROVIDER_NOT_FOUND'
   | 'PROVIDER_DISABLED'
   | 'TOKEN_NOT_FOUND'
+  | 'SELF_SERVICE_DISABLED'
   | 'STATE_CAPACITY'
   | 'DISCOVERY_FAILED'
   | 'AUTHORIZATION_FAILED';
@@ -100,8 +101,12 @@ export class OAuthManager {
 
   async startBind(providerId: string, tokenId: string): Promise<{ url: string }> {
     const provider = this.requireEnabledProvider(providerId);
-    if (!this.authManager.getTokenById(tokenId)) {
+    const token = this.authManager.getTokenById(tokenId);
+    if (!token) {
       throw new OAuthManagerError('TOKEN_NOT_FOUND', 'Current token no longer exists');
+    }
+    if (!token.allowSelfOAuthBinding) {
+      throw new OAuthManagerError('SELF_SERVICE_DISABLED', 'This account is not allowed to link third-party accounts');
     }
     return this.buildAuthorizationUrl(provider, 'bind', tokenId);
   }
@@ -365,6 +370,10 @@ export class OAuthManager {
 
   private async handleBindCallback(record: OAuthAuthorizationState, identity: OAuthIdentityInput): Promise<OAuthCallbackResult> {
     if (!record.tokenId || !this.authManager.isTokenStillValid(record.tokenId)) {
+      return { kind: 'bind_error', error: 'bind_failed' };
+    }
+    const token = this.authManager.getTokenById(record.tokenId);
+    if (!token?.allowSelfOAuthBinding) {
       return { kind: 'bind_error', error: 'bind_failed' };
     }
     const linked = await this.authManager.linkOAuthIdentity(record.tokenId, identity);

@@ -353,6 +353,7 @@ export class AuthManager {
       ...(req.maxOperators !== undefined ? { maxOperators: req.maxOperators } : {}),
       ...('permissionGrants' in req && req.permissionGrants ? { permissionGrants: req.permissionGrants } : {}),
       ...(req.allowSelfLoginCredential !== undefined ? { allowSelfLoginCredential: req.allowSelfLoginCredential } : {}),
+      ...(req.allowSelfOAuthBinding !== undefined ? { allowSelfOAuthBinding: req.allowSelfOAuthBinding } : {}),
     };
 
     if (req.loginCredential) {
@@ -371,6 +372,7 @@ export class AuthManager {
       maxOperators: authToken.maxOperators,
       permissionGrants: authToken.permissionGrants,
       allowSelfLoginCredential: authToken.allowSelfLoginCredential,
+      allowSelfOAuthBinding: authToken.allowSelfOAuthBinding,
       loginCredential: this.buildLoginCredentialSummary(authToken),
     };
   }
@@ -469,6 +471,7 @@ export class AuthManager {
       maxOperators: token.maxOperators,
       permissionGrants: token.permissionGrants,
       allowSelfLoginCredential: token.allowSelfLoginCredential,
+      allowSelfOAuthBinding: token.allowSelfOAuthBinding,
       loginCredential: this.buildLoginCredentialSummary(token),
     };
   }
@@ -491,6 +494,9 @@ export class AuthManager {
     }
     if (updates.allowSelfLoginCredential !== undefined) {
       token.allowSelfLoginCredential = updates.allowSelfLoginCredential;
+    }
+    if (updates.allowSelfOAuthBinding !== undefined) {
+      token.allowSelfOAuthBinding = updates.allowSelfOAuthBinding;
     }
     if (updates.loginCredential !== undefined) {
       if (updates.loginCredential === null) {
@@ -554,6 +560,7 @@ export class AuthManager {
       maxOperators: token.maxOperators,
       permissionGrants: token.permissionGrants,
       allowSelfLoginCredential: token.allowSelfLoginCredential,
+      allowSelfOAuthBinding: token.allowSelfOAuthBinding,
       loginCredential: this.buildLoginCredentialSummary(token),
       ...(token.oauthIdentities?.length ? { oauthIdentities: token.oauthIdentities.map(identity => ({ ...identity })) } : {}),
     };
