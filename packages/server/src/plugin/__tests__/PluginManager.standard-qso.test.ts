@@ -2312,14 +2312,23 @@ describe('PluginManager standard-qso late re-decision', () => {
   });
 
   it('takes over a third-party direct TX2 in the same RX batch after our RR73 is answered with 73', async () => {
+    const records: RecordQSORequest['qsoRecord'][] = [];
     const { operator, pluginManager } = await createRuntimeHarness({
       myCallsign: 'BG7XTV',
       myGrid: 'OL32',
       targetCallsign: 'BG5DRB',
       autoResumeCQAfterSuccess: false,
+      recordQSOHandler: (request) => {
+        records.push(request.qsoRecord);
+        request.resolve?.(request.qsoRecord);
+      },
     });
 
     setRuntimeState(pluginManager, operator.config.id, 'TX4');
+    // Our RR73 is on the air for a slot first; its QSO completion is durable
+    // before the partner's 73 arrives, as in the automatic flow.
+    await (pluginManager as any).handleSlotStart(createSlotInfo(45_000), createSlotPack(createSlotInfo(30_000), []));
+    expect(records).toHaveLength(1);
     await (pluginManager as any).handleSlotStart(createSlotInfo(60_000), createSlotPack(createSlotInfo(45_000), [
       {
         message: FT8MessageParser.generateMessage({
@@ -2343,6 +2352,7 @@ describe('PluginManager standard-qso late re-decision', () => {
     expect(status.context?.reportReceived).toBe(-12);
     expect(operator.isTransmitting).toBe(true);
     expect(getCurrentTransmission(pluginManager, operator.config.id)).toBe('JA1AAA BG7XTV R-18');
+    expect(records).toHaveLength(1);
 
     await pluginManager.shutdown();
   });
