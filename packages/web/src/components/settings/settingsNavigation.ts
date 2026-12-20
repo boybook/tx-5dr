@@ -21,6 +21,7 @@ export type SettingsTab =
   | 'shortcuts'
   | 'remote_access'
   | 'tokens'
+  | 'oauth'
   | 'realtime_audio'
   | 'rigctld'
   | 'openwebrx'
@@ -105,6 +106,7 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
     pages: [
       { id: 'remote_access', usesFooterSave: true, visible: (p) => p.isAdmin },
       { id: 'tokens', usesFooterSave: false, visible: (p) => p.isAdmin },
+      { id: 'oauth', usesFooterSave: false, visible: (p) => p.isAdmin },
       { id: 'realtime_audio', usesFooterSave: true, visible: (p) => p.isAdmin },
     ],
   },

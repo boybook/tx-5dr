@@ -11,8 +11,9 @@ import {
 import { addToast } from '../../utils/toast';
 import { useTranslation } from 'react-i18next';
 import { api } from '@tx5dr/core';
-import type { AuthMeResponse } from '@tx5dr/contracts';
+import type { AuthMeResponse, OAuthProviderPublic } from '@tx5dr/contracts';
 import { useAuth } from '../../store/authStore';
+import { isDesktopShell } from '../../utils/config';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('AccountSecurityModal');
@@ -30,13 +31,21 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
   const [me, setMe] = useState<AuthMeResponse | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [oauthProviders, setOAuthProviders] = useState<OAuthProviderPublic[]>([]);
+  const [oauthBusy, setOauthBusy] = useState<string | null>(null);
 
   const loadState = useCallback(async () => {
     if (!authState.jwt || !isOpen) return;
     try {
       setLoading(true);
-      const response = await api.getAuthMe();
+      const [response, providerResponse] = await Promise.all([
+        api.getAuthMe(),
+        isDesktopShell()
+          ? Promise.resolve({ providers: [] })
+          : api.getOAuthProviders().catch(() => ({ providers: [] })),
+      ]);
       setMe(response);
+      setOAuthProviders(providerResponse.providers);
       setUsername(response.loginCredential.username ?? '');
       setPassword('');
     } catch (error) {
@@ -97,6 +106,46 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
     }
   }, [canSave, password, t, username]);
 
+  const handleBindOAuth = useCallback(async (providerId: string) => {
+    try {
+      setOauthBusy(providerId);
+      const { url } = await api.startOAuthBind(providerId);
+      window.location.href = url;
+    } catch (error) {
+      logger.error('Failed to start OAuth binding', error);
+      setOauthBusy(null);
+      addToast({
+        title: t('auth:oauth.bindStartFailed'),
+        description: error instanceof Error ? error.message : undefined,
+        color: 'danger',
+        timeout: 5000,
+      });
+    }
+  }, [t]);
+
+  const handleUnlinkOAuth = useCallback(async (providerId: string) => {
+    try {
+      setOauthBusy(providerId);
+      const response = await api.unlinkOAuth(providerId);
+      setMe((current) => current ? { ...current, oauthLinks: response.oauthLinks } : current);
+      addToast({
+        title: t('auth:oauth.unlinkSuccess'),
+        color: 'success',
+        timeout: 3000,
+      });
+    } catch (error) {
+      logger.error('Failed to unlink OAuth account', error);
+      addToast({
+        title: t('auth:oauth.unlinkFailed'),
+        description: error instanceof Error ? error.message : undefined,
+        color: 'danger',
+        timeout: 5000,
+      });
+    } finally {
+      setOauthBusy(null);
+    }
+  }, [t]);
+
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => !open && onClose()}>
       <Modal.Container placement="center" size="md" scroll="inside">
@@ -151,6 +200,48 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
                       : t('auth:accountSecurity.passwordDescriptionRequired')}
                   </Description>
                 </TextField>
+
+                {oauthProviders.length > 0 && (
+                  <div className="flex flex-col gap-2 border-t border-separator pt-4">
+                    <p className="text-sm font-medium text-foreground">{t('auth:oauth.bindingsTitle')}</p>
+                    {oauthProviders.map((provider) => {
+                      const linked = me.oauthLinks?.some((link) => link.providerId === provider.id) ?? false;
+                      const busy = oauthBusy === provider.id;
+                      return (
+                        <div
+                          key={provider.id}
+                          className="flex items-center justify-between gap-3 rounded-lg bg-surface-secondary px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm text-foreground">{provider.displayName}</p>
+                            {linked && <p className="text-xs text-muted">{t('auth:oauth.linked')}</p>}
+                          </div>
+                          {linked ? (
+                            <Button
+                              size="sm"
+                              variant="danger-soft"
+                              isPending={busy}
+                              isDisabled={oauthBusy !== null}
+                              onPress={() => void handleUnlinkOAuth(provider.id)}
+                            >
+                              {t('auth:oauth.unlink')}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              isPending={busy}
+                              isDisabled={oauthBusy !== null}
+                              onPress={() => void handleBindOAuth(provider.id)}
+                            >
+                              {t('auth:oauth.bind')}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {!canSelfManage && (
                   <p className="text-warning text-sm">{t('auth:accountSecurity.selfServiceDisabled')}</p>

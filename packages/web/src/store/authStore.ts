@@ -2,8 +2,9 @@ import React, { createContext, useContext, useReducer, useEffect, useCallback, u
 import { createMongoAbility, type MongoAbility, type RawRuleOf } from '@casl/ability';
 import { api, configureAuthToken } from '@tx5dr/core';
 import { buildAbilityRules, type PermissionGrant, type AppAction, type AppSubject } from '@tx5dr/contracts';
-import type { UserRole, AuthStatus, AuthMeResponse, LoginResponse } from '@tx5dr/contracts';
+import type { UserRole, AuthStatus, AuthMeResponse, LoginResponse, OAuthBindLoginRequest } from '@tx5dr/contracts';
 import i18n from '../i18n/index';
+import { addToast } from '../utils/toast';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('AuthStore');
@@ -37,6 +38,10 @@ export interface AuthState {
   loginError: string | null;
   /** 登录中 */
   loginLoading: boolean;
+  /** 等待绑定到现有账号的 OAuth 身份（票据 + 提供商显示名） */
+  oauthPending: { ticket: string; providerName: string } | null;
+  /** OAuth 回调返回的错误码 */
+  oauthError: string | null;
 }
 
 export type AuthAction =
@@ -49,7 +54,11 @@ export type AuthAction =
   | { type: 'RESTORE_SESSION'; payload: { jwt: string; role: UserRole; label: string; operatorIds: string[]; maxOperators?: number; permissionGrants?: PermissionGrant[] } }
   | { type: 'RESOLVE_UNAUTHENTICATED' }
   | { type: 'LOGOUT' }
-  | { type: 'CLEAR_LOGIN_ERROR' };
+  | { type: 'CLEAR_LOGIN_ERROR' }
+  | { type: 'SET_OAUTH_PENDING'; payload: { ticket: string; providerName: string } }
+  | { type: 'CLEAR_OAUTH_PENDING' }
+  | { type: 'SET_OAUTH_ERROR'; payload: string }
+  | { type: 'CLEAR_OAUTH_ERROR' };
 
 const initialAuthState: AuthState = {
   initialized: false,
@@ -63,6 +72,8 @@ const initialAuthState: AuthState = {
   isPublicViewer: false,
   loginError: null,
   loginLoading: false,
+  oauthPending: null,
+  oauthError: null,
 };
 
 function authReducer(state: AuthState, action: AuthAction): AuthState {
@@ -88,7 +99,7 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
       };
 
     case 'LOGIN_START':
-      return { ...state, loginLoading: true, loginError: null };
+      return { ...state, loginLoading: true, loginError: null, oauthError: null };
 
     case 'LOGIN_SUCCESS':
       return {
@@ -105,6 +116,8 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
         isPublicViewer: false,
         loginLoading: false,
         loginError: null,
+        oauthPending: null,
+        oauthError: null,
       };
 
     case 'LOGIN_FAIL':
@@ -157,20 +170,52 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
         permissionGrants: undefined,
         isPublicViewer: false,
         loginError: null,
+        oauthPending: null,
+        oauthError: null,
       };
 
     case 'CLEAR_LOGIN_ERROR':
       return { ...state, loginError: null };
+
+    case 'SET_OAUTH_PENDING':
+      return {
+        ...state,
+        oauthPending: action.payload,
+        loginError: null,
+        oauthError: null,
+      };
+
+    case 'CLEAR_OAUTH_PENDING':
+      return { ...state, oauthPending: null, loginError: null };
+
+    case 'SET_OAUTH_ERROR':
+      return { ...state, oauthError: action.payload, loginError: null };
+
+    case 'CLEAR_OAUTH_ERROR':
+      return { ...state, oauthError: null };
 
     default:
       return state;
   }
 }
 
-export function getBrowserLoginCode(hash: string): string | null {
+export function getHashParam(hash: string, key: string): string | null {
   if (!hash.startsWith('#')) return null;
-  return new URLSearchParams(hash.slice(1)).get('browser_login_code');
+  return new URLSearchParams(hash.slice(1)).get(key);
 }
+
+export function getBrowserLoginCode(hash: string): string | null {
+  return getHashParam(hash, 'browser_login_code');
+}
+
+const AUTH_HASH_PARAMS = [
+  'browser_login_code',
+  'oauth_login_code',
+  'oauth_pending',
+  'oauth_provider',
+  'oauth_error',
+  'oauth_bind',
+] as const;
 
 export function buildUrlWithoutAuthCredentials(location: Pick<Location, 'pathname' | 'search' | 'hash'>): string {
   const params = new URLSearchParams(location.search);
@@ -178,11 +223,19 @@ export function buildUrlWithoutAuthCredentials(location: Pick<Location, 'pathnam
   const query = params.toString();
 
   let hash = location.hash;
-  if (getBrowserLoginCode(hash)) {
+  if (hash.startsWith('#')) {
     const hashParams = new URLSearchParams(hash.slice(1));
-    hashParams.delete('browser_login_code');
-    const cleanHash = hashParams.toString();
-    hash = cleanHash ? `#${cleanHash}` : '';
+    let changed = false;
+    for (const key of AUTH_HASH_PARAMS) {
+      if (hashParams.has(key)) {
+        hashParams.delete(key);
+        changed = true;
+      }
+    }
+    if (changed) {
+      const cleanHash = hashParams.toString();
+      hash = cleanHash ? `#${cleanHash}` : '';
+    }
   }
 
   return `${location.pathname}${query ? `?${query}` : ''}${hash}`;
@@ -268,6 +321,10 @@ interface AuthContextValue {
   dispatch: React.Dispatch<AuthAction>;
   login: (token: string) => Promise<boolean>;
   loginWithPassword: (username: string, password: string) => Promise<boolean>;
+  /** 用令牌或用户名密码把待绑定的 OAuth 身份绑定到现有账号并登录 */
+  bindPendingOAuth: (credential: OAuthBindLoginRequest) => Promise<boolean>;
+  /** 放弃待绑定的 OAuth 身份 */
+  cancelOAuthPending: () => void;
   logout: () => void;
   /** 已认证（含公开观察者） */
   isAuthenticated: boolean;
@@ -307,15 +364,54 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // 1. Capture and remove URL credentials before making any network request.
         const urlParams = new URLSearchParams(window.location.search);
         const urlToken = urlParams.get('auth_token');
-        const browserLoginCode = getBrowserLoginCode(window.location.hash);
+        const hash = window.location.hash;
+        const browserLoginCode = getBrowserLoginCode(hash);
+        const oauthLoginCode = getHashParam(hash, 'oauth_login_code');
+        const oauthPending = getHashParam(hash, 'oauth_pending');
+        const oauthProvider = getHashParam(hash, 'oauth_provider');
+        const oauthError = getHashParam(hash, 'oauth_error');
+        const oauthBindResult = getHashParam(hash, 'oauth_bind');
         logger.info('Initializing auth, URL credentials present:', {
           browserLoginCode: browserLoginCode ? 'yes' : 'no',
+          oauthLoginCode: oauthLoginCode ? 'yes' : 'no',
+          oauthPending: oauthPending ? 'yes' : 'no',
+          oauthBindResult: oauthBindResult ?? 'no',
           legacyToken: urlToken ? 'yes' : 'no',
         });
 
-        if (browserLoginCode || urlToken) {
+        if (
+          browserLoginCode
+          || oauthLoginCode
+          || oauthPending
+          || oauthProvider
+          || oauthError
+          || oauthBindResult
+          || urlToken
+        ) {
           const cleanUrl = buildUrlWithoutAuthCredentials(window.location);
           window.history.replaceState({}, '', cleanUrl);
+        }
+
+        if (oauthError && !cancelled) {
+          dispatch({ type: 'SET_OAUTH_ERROR', payload: oauthError });
+        }
+        if (oauthPending && !cancelled) {
+          dispatch({
+            type: 'SET_OAUTH_PENDING',
+            payload: { ticket: oauthPending, providerName: oauthProvider || 'OAuth' },
+          });
+        }
+        if (oauthBindResult) {
+          const bindToastKey = oauthBindResult === 'success'
+            ? 'auth:accountSecurity.bindResult.success'
+            : oauthBindResult === 'already_bound'
+              ? 'auth:accountSecurity.bindResult.alreadyBound'
+              : 'auth:accountSecurity.bindResult.failed';
+          addToast({
+            title: i18n.t(bindToastKey),
+            color: oauthBindResult === 'success' ? 'success' : 'danger',
+            timeout: 4000,
+          });
         }
 
         const acceptLoginResponse = (resp: Awaited<ReturnType<typeof api.login>>) => {
@@ -333,6 +429,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
             },
           });
         };
+
+        if (oauthLoginCode) {
+          try {
+            const oauthLogin = await api.exchangeOAuthLoginCode({ code: oauthLoginCode });
+            logger.info('OAuth login code exchange succeeded', { role: oauthLogin.role, label: oauthLogin.label });
+            if (!cancelled) acceptLoginResponse(oauthLogin);
+            return;
+          } catch (err) {
+            logger.warn('OAuth login code exchange failed', err);
+            if (!cancelled) dispatch({ type: 'SET_OAUTH_ERROR', payload: 'exchange_failed' });
+          }
+        }
 
         const urlLogin = await authenticateUrlCredentials({ browserLoginCode, legacyToken: urlToken });
         if (urlLogin) {
@@ -396,7 +504,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
 
         // 5. 未认证：如果允许公开查看，自动设为公开观察者
-        if (authStatus.allowPublicViewing && !cancelled) {
+        // 待绑定的 OAuth 身份或 OAuth 错误必须留在登录页处理，不能直接落到公开观察者
+        if (authStatus.allowPublicViewing && !cancelled && !oauthPending && !oauthError) {
           dispatch({ type: 'SET_PUBLIC_VIEWER' });
         } else if (!cancelled) {
           dispatch({ type: 'RESOLVE_UNAUTHENTICATED' });
@@ -464,6 +573,37 @@ export function AuthProvider({ children }: AuthProviderProps) {
       return false;
     }
   }, [getAuthErrorMessage]);
+
+  const bindPendingOAuth = useCallback(async (credential: OAuthBindLoginRequest): Promise<boolean> => {
+    const pending = state.oauthPending;
+    if (!pending) return false;
+    dispatch({ type: 'LOGIN_START' });
+    try {
+      const resp = await api.bindOAuthLogin(pending.ticket, credential);
+      saveJwt(resp.jwt);
+      configureAuthToken(resp.jwt);
+      dispatch({
+        type: 'LOGIN_SUCCESS',
+        payload: {
+          jwt: resp.jwt,
+          role: resp.role,
+          label: resp.label,
+          operatorIds: resp.operatorIds,
+          maxOperators: resp.maxOperators,
+          permissionGrants: resp.permissionGrants,
+        },
+      });
+      return true;
+    } catch (err: unknown) {
+      const message = getAuthErrorMessage(err);
+      dispatch({ type: 'LOGIN_FAIL', payload: message });
+      return false;
+    }
+  }, [getAuthErrorMessage, state.oauthPending]);
+
+  const cancelOAuthPending = useCallback(() => {
+    dispatch({ type: 'CLEAR_OAUTH_PENDING' });
+  }, []);
 
   // 登出方法
   const logout = useCallback(() => {
@@ -551,13 +691,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const isAuthenticated = state.role !== null;
-  const requiresLogin = state.initialized && state.authEnabled && !state.allowPublicViewing && !isAuthenticated;
+  const requiresLogin = state.initialized
+    && state.authEnabled
+    && !isAuthenticated
+    && (!state.allowPublicViewing || Boolean(state.oauthPending) || Boolean(state.oauthError));
 
   const value: AuthContextValue = {
     state,
     dispatch,
     login,
     loginWithPassword,
+    bindPendingOAuth,
+    cancelOAuthPending,
     logout,
     isAuthenticated,
     requiresLogin,

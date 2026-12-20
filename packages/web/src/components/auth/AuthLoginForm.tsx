@@ -3,6 +3,9 @@ import { Button, InputGroup, Label, Spinner, Tabs, TextField } from '@heroui/rea
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faKey, faLock, faUser } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
+import { api } from '@tx5dr/core';
+import type { OAuthProviderPublic } from '@tx5dr/contracts';
+import { isDesktopShell } from '../../utils/config';
 import { useAuth } from '../../store/authStore';
 
 export type AuthLoginMethod = 'token' | 'password';
@@ -11,6 +14,8 @@ interface AuthLoginFormProps {
   initialMethod?: AuthLoginMethod;
   compact?: boolean;
   autoFocus?: boolean;
+  /** Show "sign in with" provider buttons on the full login page. */
+  showOAuth?: boolean;
   /**
    * Field style; the full-screen login page uses the filled `flat` style.
    * `bordered` maps to the v3 `primary` field, `flat` to the lower-emphasis `secondary` field.
@@ -23,21 +28,35 @@ export function AuthLoginForm({
   initialMethod = 'token',
   compact = false,
   autoFocus = false,
+  showOAuth = false,
   inputVariant = 'bordered',
   onSuccess,
 }: AuthLoginFormProps) {
   const { t } = useTranslation();
-  const { state, dispatch, login, loginWithPassword } = useAuth();
+  const { state, dispatch, login, loginWithPassword, bindPendingOAuth, cancelOAuthPending } = useAuth();
   const [method, setMethod] = useState<AuthLoginMethod>(initialMethod);
   const [token, setToken] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [oauthProviders, setOAuthProviders] = useState<OAuthProviderPublic[]>([]);
+
+  useEffect(() => {
+    if (!showOAuth || !state.authEnabled || isDesktopShell()) return;
+    let cancelled = false;
+    api.getOAuthProviders()
+      .then((response) => {
+        if (!cancelled) setOAuthProviders(response.providers);
+      })
+      .catch(() => { /* provider list is optional; password/token login still works */ });
+    return () => { cancelled = true; };
+  }, [showOAuth, state.authEnabled]);
 
   const fieldVariant = inputVariant === 'flat' ? 'secondary' : 'primary';
   const fieldTextClass = compact ? 'text-sm' : undefined;
 
   const clearError = useCallback(() => {
     dispatch({ type: 'CLEAR_LOGIN_ERROR' });
+    dispatch({ type: 'CLEAR_OAUTH_ERROR' });
   }, [dispatch]);
 
   useEffect(() => {
@@ -51,15 +70,21 @@ export function AuthLoginForm({
     return username.trim().length > 0 && password.length > 0;
   }, [method, password.length, token, username]);
 
+  const pendingBind = state.oauthPending;
+
   const handleSubmit = useCallback(async () => {
     let success = false;
     if (method === 'token') {
-      success = await login(token.trim());
+      success = pendingBind
+        ? await bindPendingOAuth({ token: token.trim() })
+        : await login(token.trim());
       if (success) {
         setToken('');
       }
     } else {
-      success = await loginWithPassword(username.trim(), password);
+      success = pendingBind
+        ? await bindPendingOAuth({ username: username.trim(), password })
+        : await loginWithPassword(username.trim(), password);
       if (success) {
         setUsername('');
         setPassword('');
@@ -70,7 +95,7 @@ export function AuthLoginForm({
       clearError();
       onSuccess?.();
     }
-  }, [clearError, login, loginWithPassword, method, onSuccess, password, token, username]);
+  }, [bindPendingOAuth, clearError, login, loginWithPassword, method, onSuccess, password, pendingBind, token, username]);
 
   const handleTokenKeyDown = useCallback((event: React.KeyboardEvent) => {
     if (event.key === 'Enter' && token.trim()) {
@@ -84,8 +109,30 @@ export function AuthLoginForm({
     }
   }, [handleSubmit, password, username]);
 
+  const oauthErrorMessage = state.oauthError
+    ? t(`auth:oauth.errors.${state.oauthError}`, { defaultValue: t('auth:oauth.errors.generic') })
+    : null;
+
   return (
     <div className="flex flex-col gap-3">
+      {state.oauthPending && (
+        <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2">
+          <p className="text-sm text-foreground">
+            {t('auth:oauth.bindPrompt', { provider: state.oauthPending.providerName })}
+          </p>
+          <button
+            type="button"
+            className="mt-1 text-xs text-muted underline underline-offset-2 transition-colors hover:text-foreground"
+            onClick={cancelOAuthPending}
+            disabled={state.loginLoading}
+          >
+            {t('auth:oauth.bindCancel')}
+          </button>
+        </div>
+      )}
+      {oauthErrorMessage && (
+        <p className="text-danger text-sm">{oauthErrorMessage}</p>
+      )}
       <Tabs
         className="w-full"
         selectedKey={method}
@@ -180,8 +227,32 @@ export function AuthLoginForm({
         onPress={() => void handleSubmit()}
       >
         {state.loginLoading && <Spinner size="sm" color="current" />}
-        {method === 'token' ? t('auth:login.submitToken') : t('auth:login.submitPassword')}
+        {pendingBind
+          ? (method === 'token' ? t('auth:oauth.bindSubmitToken') : t('auth:oauth.bindSubmitPassword'))
+          : (method === 'token' ? t('auth:login.submitToken') : t('auth:login.submitPassword'))}
       </Button>
+
+      {showOAuth && !pendingBind && oauthProviders.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-3 py-1">
+            <span className="h-px flex-1 bg-separator" />
+            <span className="text-xs text-muted">{t('auth:oauth.or')}</span>
+            <span className="h-px flex-1 bg-separator" />
+          </div>
+          {oauthProviders.map((provider) => (
+            <Button
+              key={provider.id}
+              variant="secondary"
+              fullWidth
+              onPress={() => {
+                window.location.href = api.getOAuthStartUrl(provider.id);
+              }}
+            >
+              {t('auth:oauth.signInWith', { provider: provider.displayName })}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

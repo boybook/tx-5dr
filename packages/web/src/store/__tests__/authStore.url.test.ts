@@ -5,6 +5,7 @@ import {
   buildUrlWithoutAuthToken,
   authenticateUrlCredentials,
   getBrowserLoginCode,
+  getHashParam,
 } from '../authStore';
 
 describe('auth URL token cleanup', () => {
@@ -49,6 +50,35 @@ describe('auth URL token cleanup', () => {
       search: '',
       hash: '#recent',
     })).toBe('/#recent');
+  });
+
+  it('reads OAuth callback fragments and removes them from the URL', () => {
+    const location = {
+      pathname: '/',
+      search: '',
+      hash: '#oauth_pending=txdr_oauth_pending_secret&oauth_provider=QQ',
+    };
+    expect(getHashParam(location.hash, 'oauth_pending')).toBe('txdr_oauth_pending_secret');
+    expect(getHashParam(location.hash, 'oauth_provider')).toBe('QQ');
+    expect(buildUrlWithoutAuthCredentials(location)).toBe('/');
+  });
+
+  it('removes OAuth login and bind result fragments', () => {
+    expect(buildUrlWithoutAuthCredentials({
+      pathname: '/',
+      search: '',
+      hash: '#oauth_login_code=txdr_blc_secret',
+    })).toBe('/');
+    expect(buildUrlWithoutAuthCredentials({
+      pathname: '/',
+      search: '',
+      hash: '#oauth_bind=success',
+    })).toBe('/');
+    expect(buildUrlWithoutAuthCredentials({
+      pathname: '/',
+      search: '',
+      hash: '#oauth_error=state_invalid',
+    })).toBe('/');
   });
 
   it('prefers a one-time code over a legacy sharing token', async () => {

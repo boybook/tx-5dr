@@ -15,6 +15,7 @@ import { requireRole } from '../auth/authPlugin.js';
 import { BrowserLoginCodeCapacityError } from '../auth/BrowserLoginCodeStore.js';
 import { WSServer } from '../websocket/WSServer.js';
 import { LoginAttemptLimiter } from '../auth/LoginAttemptLimiter.js';
+import { oauthRoutes } from './oauth.js';
 import { getTrustedClientIp } from '../security/trusted-client.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -209,6 +210,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo?.maxOperators,
       permissionGrants: tokenInfo?.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
+      oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
   });
 
@@ -254,6 +256,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo.maxOperators,
       permissionGrants: tokenInfo.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
+      oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
   });
 
@@ -402,4 +405,8 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     return result;
   });
+
+  await fastify.register(async (scope) => {
+    oauthRoutes(scope, loginLimiter);
+  }, { prefix: '/oauth' });
 }

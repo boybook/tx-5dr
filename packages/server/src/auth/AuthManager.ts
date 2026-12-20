@@ -14,9 +14,16 @@ import {
   type UpdateAuthConfigRequest,
   type UpdateRemoteAccessSecurityRequest,
   type PermissionGrant,
+  type OAuthConfig,
+  type OAuthConfigResponse,
+  type OAuthConfigUpdateRequest,
+  type OAuthIdentity,
+  type OAuthProviderConfig,
   UserRole,
   USER_ROLE_LEVEL,
   AuthConfigSchema,
+  OAuthConfigSchema,
+  OAuthProviderConfigSchema,
   normalizeRemoteAccessOrigin,
   RemoteAccessSecurityConfigSchema,
 } from '@tx5dr/contracts';
@@ -35,6 +42,7 @@ const logger = createLogger('AuthManager');
 const BCRYPT_ROUNDS = 10;
 const TOKEN_PREFIX = 'txdr_';
 const TOKEN_BYTES = 32;
+const RESERVED_OAUTH_PROVIDER_IDS = new Set(['pending', 'providers', 'exchange', 'config', 'links']);
 const DUMMY_PASSWORD_HASH = '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
 
 export interface BrowserLoginIdentity {
@@ -547,6 +555,7 @@ export class AuthManager {
       permissionGrants: token.permissionGrants,
       allowSelfLoginCredential: token.allowSelfLoginCredential,
       loginCredential: this.buildLoginCredentialSummary(token),
+      ...(token.oauthIdentities?.length ? { oauthIdentities: token.oauthIdentities.map(identity => ({ ...identity })) } : {}),
     };
   }
 
@@ -690,6 +699,193 @@ export class AuthManager {
     await this.saveConfig();
     logger.info('Auth config updated:', this.getAuthConfig());
     return this.getAuthConfig();
+  }
+
+  // ===== OAuth =====
+
+  getOAuthConfig(): OAuthConfig {
+    return this.config.oauth;
+  }
+
+  getOAuthProvider(providerId: string): OAuthProviderConfig | null {
+    return this.config.oauth.providers.find(provider => provider.id === providerId) ?? null;
+  }
+
+  listPublicOAuthProviders(): Array<{ id: string; type: OAuthProviderConfig['type']; displayName: string }> {
+    return this.config.oauth.providers
+      .filter(provider => provider.enabled)
+      .map(provider => ({ id: provider.id, type: provider.type, displayName: provider.displayName }));
+  }
+
+  getOAuthConfigForAdmin(): OAuthConfigResponse {
+    return {
+      providers: this.config.oauth.providers.map(({ clientSecret: _clientSecret, ...provider }) => ({
+        ...provider,
+        hasClientSecret: Boolean(_clientSecret),
+      })),
+    };
+  }
+
+  async updateOAuthConfig(request: OAuthConfigUpdateRequest): Promise<OAuthConfigResponse> {
+    const existingById = new Map(this.config.oauth.providers.map(provider => [provider.id, provider]));
+    const seen = new Set<string>();
+    const providers: OAuthProviderConfig[] = request.providers.map((update) => {
+      if (seen.has(update.id)) {
+        throw new AuthManagerError('DUPLICATE_PROVIDER_ID', 'OAuth provider ids must be unique');
+      }
+      if (RESERVED_OAUTH_PROVIDER_IDS.has(update.id)) {
+        throw new AuthManagerError('RESERVED_PROVIDER_ID', 'OAuth provider id is reserved');
+      }
+      seen.add(update.id);
+      const existing = existingById.get(update.id);
+      const clientSecret = update.clientSecret?.trim() ? update.clientSecret : existing?.clientSecret;
+      if (!clientSecret) {
+        throw new AuthManagerError('CLIENT_SECRET_REQUIRED', 'A client secret is required for a new OAuth provider');
+      }
+      return OAuthProviderConfigSchema.parse({ ...update, clientSecret });
+    });
+
+    this.config.oauth = OAuthConfigSchema.parse({ providers });
+    await this.saveConfig();
+    logger.info('OAuth configuration updated', { providerCount: providers.length });
+    return this.getOAuthConfigForAdmin();
+  }
+
+  findTokenByOAuthIdentity(providerId: string, subject: string): AuthToken | null {
+    return this.config.tokens.find(token => token.oauthIdentities?.some(identity => (
+      identity.providerId === providerId && identity.subject === subject
+    ))) ?? null;
+  }
+
+  getOAuthLinks(tokenId: string): OAuthIdentity[] {
+    const token = this.config.tokens.find(candidate => candidate.id === tokenId);
+    return (token?.oauthIdentities ?? []).map(identity => ({ ...identity }));
+  }
+
+  async linkOAuthIdentity(
+    tokenId: string,
+    input: { providerId: string; subject: string; displayName?: string; email?: string },
+  ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'OAUTH_ALREADY_BOUND' }> {
+    const token = this.config.tokens.find(candidate => candidate.id === tokenId);
+    if (!token) return { success: false, error: 'NOT_FOUND' };
+
+    const existingOnOther = this.config.tokens.find(candidate => (
+      candidate.id !== tokenId
+      && candidate.oauthIdentities?.some(identity => identity.providerId === input.providerId && identity.subject === input.subject)
+    ));
+    if (existingOnOther) return { success: false, error: 'OAUTH_ALREADY_BOUND' };
+
+    const identities = token.oauthIdentities ?? (token.oauthIdentities = []);
+    const existing = identities.find(identity => identity.providerId === input.providerId && identity.subject === input.subject);
+    if (existing) {
+      if (input.displayName) existing.displayName = input.displayName;
+      if (input.email) existing.email = input.email;
+    } else {
+      identities.push({
+        providerId: input.providerId,
+        subject: input.subject,
+        ...(input.displayName ? { displayName: input.displayName } : {}),
+        ...(input.email ? { email: input.email } : {}),
+        boundAt: Date.now(),
+      });
+    }
+
+    await this.saveConfig();
+    logger.info('OAuth identity linked', { tokenId, providerId: input.providerId });
+    return { success: true };
+  }
+
+  async unlinkOAuthIdentity(
+    tokenId: string,
+    providerId: string,
+    subject?: string,
+  ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'OAUTH_LINK_NOT_FOUND'; oauthLinks?: OAuthIdentity[] }> {
+    const token = this.config.tokens.find(candidate => candidate.id === tokenId);
+    if (!token) return { success: false, error: 'NOT_FOUND' };
+
+    const before = token.oauthIdentities?.length ?? 0;
+    if (token.oauthIdentities) {
+      token.oauthIdentities = token.oauthIdentities.filter(identity => (
+        !(identity.providerId === providerId && (subject === undefined || identity.subject === subject))
+      ));
+      if (token.oauthIdentities.length === 0) delete token.oauthIdentities;
+    }
+    if ((token.oauthIdentities?.length ?? 0) === before) {
+      return { success: false, error: 'OAUTH_LINK_NOT_FOUND' };
+    }
+
+    await this.saveConfig();
+    logger.info('OAuth identity unlinked', { tokenId, providerId });
+    return { success: true, oauthLinks: this.getOAuthLinks(tokenId) };
+  }
+
+  /**
+   * Return the token bound to this OAuth identity, or create a viewer token when
+   * the provider allows automatic registration. The identity check and push are
+   * not separated by an await, so concurrent callbacks cannot register twice.
+   */
+  async createOrGetOAuthUserToken(
+    provider: OAuthProviderConfig,
+    input: { providerId: string; subject: string; displayName?: string; email?: string },
+  ): Promise<AuthToken> {
+    const tokenPlain = this.generateToken();
+    const tokenHash = await bcrypt.hash(tokenPlain, BCRYPT_ROUNDS);
+
+    const existing = this.findTokenByOAuthIdentity(input.providerId, input.subject);
+    if (existing) return existing;
+
+    const label = (input.displayName?.trim() || `${provider.displayName} user`).slice(0, 100);
+    const token: AuthToken = {
+      id: `token-${Date.now()}-${randomBytes(4).toString('hex')}`,
+      tokenHash,
+      tokenPlain,
+      label,
+      role: UserRole.VIEWER,
+      operatorIds: [],
+      createdBy: null,
+      createdAt: Date.now(),
+      revoked: false,
+      maxOperators: 0,
+      oauthIdentities: [{
+        providerId: input.providerId,
+        subject: input.subject,
+        ...(input.displayName ? { displayName: input.displayName } : {}),
+        ...(input.email ? { email: input.email } : {}),
+        boundAt: Date.now(),
+      }],
+    };
+    registerSensitiveLogValue(tokenPlain);
+    this.config.tokens.push(token);
+    await this.saveConfig();
+    logger.info('OAuth user auto-registered', { providerId: input.providerId, tokenId: token.id });
+    return token;
+  }
+
+  createOAuthLoginCode(tokenId: string): CreatedBrowserLoginCode {
+    if (!this.isAuthEnabled()) {
+      throw new AuthManagerError('AUTH_DISABLED', 'Authentication is disabled');
+    }
+    if (!this.isTokenStillValid(tokenId)) {
+      throw new AuthManagerError('INVALID_TOKEN', 'Token is invalid or expired');
+    }
+    return this.browserLoginCodes.create(tokenId);
+  }
+
+  consumeOAuthLoginCode(code: string): BrowserLoginIdentity | null {
+    const record = this.browserLoginCodes.consume(code);
+    if (!record || !this.isAuthEnabled() || !this.isTokenStillValid(record.issuerTokenId)) {
+      return null;
+    }
+    const token = this.config.tokens.find(candidate => candidate.id === record.issuerTokenId);
+    if (!token) return null;
+    return {
+      tokenId: token.id,
+      role: token.role,
+      label: token.label,
+      operatorIds: [...token.operatorIds],
+      maxOperators: token.maxOperators,
+      permissionGrants: token.permissionGrants,
+    };
   }
 
   // ===== 操作员自动分配 =====
