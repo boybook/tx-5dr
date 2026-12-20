@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use serde_json::Value;
 
@@ -20,6 +21,7 @@ pub struct AppState {
     #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub page_zoom: Mutex<f64>,
     pub is_quitting: AtomicBool,
+    pub last_renderer_recovery: Mutex<Option<Instant>>,
     pub registered_shortcuts: Mutex<HashMap<String, String>>,
     pub downloaded_update_bytes: Mutex<Option<DownloadedUpdate>>,
     pub _power: PowerAssertion,
@@ -43,6 +45,7 @@ impl AppState {
             embedded_origin: Mutex::new(None),
             page_zoom: Mutex::new(1.0),
             is_quitting: AtomicBool::new(false),
+            last_renderer_recovery: Mutex::new(None),
             registered_shortcuts: Mutex::new(HashMap::new()),
             downloaded_update_bytes: Mutex::new(None),
             _power: PowerAssertion::start(),

@@ -14,6 +14,7 @@ use crate::state::AppState;
 struct MenuStrings {
     about: &'static str,
     open_main: &'static str,
+    recover_main: &'static str,
     open_devtools: &'static str,
     log_viewer: &'static str,
     open_browser: &'static str,
@@ -50,6 +51,7 @@ fn strings_for(locale: &str) -> MenuStrings {
         AppLanguage::Zh => MenuStrings {
             about: "关于 TX-5DR",
             open_main: "打开主窗口",
+            recover_main: "重新加载主窗口",
             open_devtools: "打开开发者工具",
             log_viewer: "日志查看器",
             open_browser: "在浏览器中打开",
@@ -78,6 +80,7 @@ fn strings_for(locale: &str) -> MenuStrings {
         AppLanguage::Ja => MenuStrings {
             about: "TX-5DR について",
             open_main: "メインウインドウを開く",
+            recover_main: "メインウインドウを再読み込み",
             open_devtools: "開発者ツールを開く",
             log_viewer: "ログビューア",
             open_browser: "ブラウザで開く",
@@ -106,6 +109,7 @@ fn strings_for(locale: &str) -> MenuStrings {
         AppLanguage::En => MenuStrings {
             about: "About TX-5DR",
             open_main: "Open Main Window",
+            recover_main: "Reload Main Window",
             open_devtools: "Open DevTools",
             log_viewer: "Log Viewer",
             open_browser: "Open in Browser",
@@ -144,6 +148,7 @@ pub fn setup_menus_and_tray(app: &AppHandle, locale: &str) -> Result<(), String>
             .item(&MenuItem::with_id(app, "app:about", s.about, true, None::<&str>).map_err(|e| e.to_string())?)
             .separator()
             .item(&MenuItem::with_id(app, "app:open-main", s.open_main, true, None::<&str>).map_err(|e| e.to_string())?)
+            .item(&MenuItem::with_id(app, "app:recover-main", s.recover_main, true, None::<&str>).map_err(|e| e.to_string())?)
             .item(&MenuItem::with_id(app, "app:open-browser", s.open_browser, true, None::<&str>).map_err(|e| e.to_string())?)
             .item(&MenuItem::with_id(app, "app:manage-stations", s.manage_stations, true, None::<&str>).map_err(|e| e.to_string())?)
             .separator()
@@ -257,6 +262,7 @@ fn build_tray_menu(app: &AppHandle, s: &MenuStrings) -> Result<Menu<tauri::Wry>,
         .item(&MenuItem::with_id(app, "tray:about", s.about, true, None::<&str>).map_err(|e| e.to_string())?)
         .separator()
         .item(&MenuItem::with_id(app, "tray:open-main", s.open_main, true, None::<&str>).map_err(|e| e.to_string())?)
+        .item(&MenuItem::with_id(app, "tray:recover-main", s.recover_main, true, None::<&str>).map_err(|e| e.to_string())?)
         .item(&MenuItem::with_id(app, "tray:open-devtools", s.open_devtools, true, None::<&str>).map_err(|e| e.to_string())?)
         .item(&MenuItem::with_id(app, "tray:log-viewer", s.log_viewer, true, None::<&str>).map_err(|e| e.to_string())?)
         .separator()
@@ -286,6 +292,13 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
         "open-main" => {
             tauri::async_runtime::spawn(async move {
                 let _ = crate::windows::ensure_main_window_visible(&app_handle).await;
+            });
+        }
+        "recover-main" => {
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = crate::windows::recover_main_window(&app_handle).await {
+                    eprintln!("Main window recovery failed: {error}");
+                }
             });
         }
         "open-devtools" => {

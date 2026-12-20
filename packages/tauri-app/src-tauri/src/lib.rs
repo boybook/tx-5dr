@@ -204,6 +204,13 @@ pub fn run() {
             Ok(())
         });
 
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        if webview.label() == "main" {
+            windows::queue_main_renderer_recovery(webview.app_handle());
+        }
+    });
+
     let app = builder
         .build(build_context())
         .expect("error while building TX-5DR application");
