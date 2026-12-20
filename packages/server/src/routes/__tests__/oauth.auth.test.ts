@@ -288,6 +288,9 @@ describe('OAuth auth routes', () => {
     expect(hash.get('oauth_pending')).toEqual(expect.any(String));
     expect(hash.get('oauth_provider')).toBe('Test OIDC');
     expect(oidcFake.calls).toHaveLength(1);
+    const grantUrl = new URL(oidcFake.calls[0].url);
+    expect(`${grantUrl.origin}${grantUrl.pathname}`).toBe(TEST_OIDC_PROVIDER.redirectUri);
+    expect(grantUrl.searchParams.get('code')).toBe('oidc-code');
     expect(oidcFake.calls[0].checks).toMatchObject({
       pkceCodeVerifier: 'pkce-verifier',
       expectedState: state,

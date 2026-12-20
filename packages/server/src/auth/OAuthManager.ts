@@ -52,6 +52,23 @@ interface CachedOidcConfiguration {
   configuration: oidcClient.Configuration;
 }
 
+function describeOAuthError(error: unknown): Record<string, unknown> {
+  if (!(error instanceof Error)) return { error: String(error) };
+  const details = error as Error & {
+    error?: unknown;
+    error_description?: unknown;
+    status?: unknown;
+    code?: unknown;
+  };
+  return {
+    error: details.message,
+    ...(typeof details.code === 'string' ? { code: details.code } : {}),
+    ...(typeof details.status === 'number' ? { status: details.status } : {}),
+    ...(typeof details.error === 'string' ? { oauthError: details.error } : {}),
+    ...(typeof details.error_description === 'string' ? { oauthErrorDescription: details.error_description } : {}),
+  };
+}
+
 export class OAuthManager {
   private static instance: OAuthManager | undefined;
 
@@ -134,7 +151,7 @@ export class OAuthManager {
     } catch (error) {
       logger.warn('OAuth authorization code exchange failed', {
         providerId,
-        error: error instanceof Error ? error.message : String(error),
+        ...describeOAuthError(error),
       });
       return { kind: 'error', error: 'exchange_failed' };
     }
@@ -249,7 +266,12 @@ export class OAuthManager {
   ): Promise<OAuthIdentityInput> {
     if (provider.type === 'oidc') {
       const configuration = await this.getOidcConfiguration(provider);
-      const tokens = await this.oidc.authorizationCodeGrant(configuration, callbackUrl, {
+      // The token request must repeat the redirect_uri sent to the authorization endpoint.
+      // The callback can reach us with a different host than the public redirect URI (dev
+      // proxy, reverse proxy, port mapping), so rebuild the grant URL from the recorded URI.
+      const grantUrl = new URL(record.redirectUri);
+      grantUrl.search = callbackUrl.search;
+      const tokens = await this.oidc.authorizationCodeGrant(configuration, grantUrl, {
         pkceCodeVerifier: record.codeVerifier,
         expectedState: callbackUrl.searchParams.get('state') ?? undefined,
         expectedNonce: record.nonce,

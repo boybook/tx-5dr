@@ -59,9 +59,12 @@ export function AuthLoginForm({
     dispatch({ type: 'CLEAR_OAUTH_ERROR' });
   }, [dispatch]);
 
-  useEffect(() => {
+  const handleMethodChange = useCallback((key: React.Key) => {
+    const nextMethod = key as AuthLoginMethod;
+    if (nextMethod === method) return;
+    setMethod(nextMethod);
     clearError();
-  }, [method, clearError]);
+  }, [clearError, method]);
 
   const canSubmit = useMemo(() => {
     if (method === 'token') {
@@ -136,7 +139,7 @@ export function AuthLoginForm({
       <Tabs
         className="w-full"
         selectedKey={method}
-        onSelectionChange={(key) => setMethod(key as AuthLoginMethod)}
+        onSelectionChange={handleMethodChange}
       >
         <Tabs.ListContainer>
           <Tabs.List aria-label={t('auth:login.methods.label')} className="w-full">
