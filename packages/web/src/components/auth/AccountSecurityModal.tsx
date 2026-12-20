@@ -202,6 +202,10 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
                   </Description>
                 </TextField>
 
+                {!canSelfManage && (
+                  <p className="text-warning text-sm">{t('auth:accountSecurity.selfServiceDisabled')}</p>
+                )}
+
                 {oauthProviders.length > 0 && (
                   <div className="flex flex-col gap-2 border-t border-separator pt-4">
                     <p className="text-sm font-medium text-foreground">{t('auth:oauth.bindingsTitle')}</p>
@@ -245,10 +249,6 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
                       <p className="text-warning text-sm">{t('auth:accountSecurity.oauthBindingDisabled')}</p>
                     )}
                   </div>
-                )}
-
-                {!canSelfManage && (
-                  <p className="text-warning text-sm">{t('auth:accountSecurity.selfServiceDisabled')}</p>
                 )}
               </>
             ) : null}
