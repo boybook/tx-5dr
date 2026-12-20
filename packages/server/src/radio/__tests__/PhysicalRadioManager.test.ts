@@ -1794,6 +1794,85 @@ describe('PhysicalRadioManager', () => {
     await manager.disconnect('test cleanup');
   });
 
+  describe('slow cold-start connections (#118)', () => {
+    function setupSlowBootstrap(testManager: PhysicalRadioManagerTestAccessor) {
+      const bootstrapGate = createDeferred<void>();
+      const connection: TestRadioConnection = {
+        on: vi.fn(),
+        off: vi.fn(),
+        connect: vi.fn().mockResolvedValue(undefined),
+        disconnect: vi.fn().mockResolvedValue(undefined),
+        isHealthy: vi.fn().mockReturnValue(true),
+        isCriticalOperationActive: vi.fn().mockReturnValue(false),
+        getType: vi.fn().mockReturnValue(RadioConnectionType.HAMLIB),
+        startBackgroundTasks: vi.fn(),
+        setPTT: vi.fn().mockResolvedValue(undefined),
+        setKnownFrequency: vi.fn(),
+        getTunerCapabilities: vi.fn().mockResolvedValue({ supported: false, hasSwitch: false, hasManualTune: false }),
+        applyOperatingState: vi.fn().mockResolvedValue({ frequencyApplied: true, modeApplied: true }),
+        getFrequency: vi.fn().mockResolvedValue(7074000),
+      };
+      vi.spyOn(RadioConnectionFactory, 'create').mockReturnValue(connection as never);
+      vi.spyOn(testManager.configManager, 'getLastEngineMode').mockReturnValue('digital');
+      vi.spyOn(testManager.configManager, 'getLastSelectedFrequency').mockReturnValue(null);
+      vi.spyOn(testManager.configManager, 'getLastVoiceFrequency').mockReturnValue(null);
+      // Capability probing on a slow CAT link is the long pole of a cold start.
+      vi.spyOn(testManager.capabilityManager, 'onConnected').mockImplementation(() => bootstrapGate.promise);
+      vi.spyOn(testManager, 'startFrequencyMonitoring').mockImplementation(() => undefined);
+      testManager.radioActor = null;
+      return { connection, bootstrapGate };
+    }
+
+    const config = { type: 'network', network: { host: '127.0.0.1', port: 4532 } } as HamlibConfig;
+
+    it('keeps waiting while bootstrap and capability probing take over 30 seconds', async () => {
+      vi.useFakeTimers();
+      try {
+        const { bootstrapGate } = setupSlowBootstrap(asTestManager(manager));
+        let settled = false;
+        const applying = manager.applyConfig(config).finally(() => { settled = true; });
+
+        await vi.advanceTimersByTimeAsync(62_000);
+        expect(settled).toBe(false);
+
+        bootstrapGate.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        await applying;
+        expect(manager.isConnected()).toBe(true);
+
+        await manager.disconnect('test cleanup');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('abandons a timed-out attempt instead of connecting after the caller gave up', async () => {
+      vi.useFakeTimers();
+      try {
+        const testManager = asTestManager(manager);
+        const { connection, bootstrapGate } = setupSlowBootstrap(testManager);
+        const connected = vi.fn();
+        manager.on('connected', connected);
+
+        const applying = manager.applyConfig(config);
+        const outcome = expect(applying).rejects.toThrow('waiting for connection timed out');
+        await vi.advanceTimersByTimeAsync(120_000);
+        await outcome;
+
+        // The radio answers late: the abandoned attempt must not come back as CONNECTED.
+        bootstrapGate.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        await vi.waitFor(() => expect(connection.disconnect).toHaveBeenCalled());
+
+        expect(connected).not.toHaveBeenCalled();
+        expect(manager.isConnected()).toBe(false);
+        expect(testManager.connection).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('runs capability bootstrap probes for ICOM WLAN connections', async () => {
     const order: string[] = [];
     const testManager = asTestManager(manager);

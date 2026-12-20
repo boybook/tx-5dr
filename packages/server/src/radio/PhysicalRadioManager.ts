@@ -81,6 +81,14 @@ const FREQUENCY_POLL_FAILURE_THRESHOLD = 3;
 /** Hamlib valid frequency range: 1 kHz to 10 GHz */
 const HAMLIB_MIN_FREQUENCY_HZ = 1000;
 const HAMLIB_MAX_FREQUENCY_HZ = 10_000_000_000;
+/**
+ * Backstop for a full connect (open + bootstrap + capability probe). A failed
+ * attempt rejects as soon as the state machine returns to DISCONNECTED, so this
+ * only bounds an attempt that is still making progress; slow CAT links (old
+ * CI-V rigs, rigctl hubs) have been measured above 60 s on a cold start.
+ */
+const RADIO_CONNECT_TIMEOUT_MS = 120_000;
+const CONNECT_TIMEOUT_ERROR_MESSAGE = 'waiting for connection timed out';
 const RECOVERABLE_TCI_WRITE_TIMEOUT_PATTERNS = [
   'timed out waiting for tci state',
   'timed out waiting for tci reply',
@@ -632,7 +640,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
 
     // 等待连接成功或失败（状态机会自动处理重连）
     try {
-      await this.waitForConnected(30000); // 30秒超时
+      await this.waitForConnectAttempt('initial connection');
       logger.info('Connection established');
     } catch (error) {
       // 首次连接失败，不自动重连，由用户手动重试
@@ -904,7 +912,36 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     this.radioActor.send({ type: 'CONNECT', config: this.currentConfig });
 
     // 等待连接成功
-    await this.waitForConnected(30000);
+    await this.waitForConnectAttempt('reconnect');
+  }
+
+  /**
+   * Waits for a CONNECT that was just sent. When the backstop expires the
+   * attempt is abandoned rather than left running: otherwise it can still
+   * reach CONNECTED after the caller (e.g. engine start) has given up,
+   * leaving a radio that reports connected while the engine is idle.
+   */
+  private async waitForConnectAttempt(label: string): Promise<void> {
+    const actor = this.radioActor;
+    try {
+      await this.waitForConnected(RADIO_CONNECT_TIMEOUT_MS);
+    } catch (error) {
+      if ((error as Error).message === CONNECT_TIMEOUT_ERROR_MESSAGE && actor && actor === this.radioActor) {
+        logger.warn(`Abandoning ${label} attempt after ${RADIO_CONNECT_TIMEOUT_MS}ms`);
+        // Leave CONNECTING now so the in-flight connect can no longer complete
+        // into CONNECTED; the session it may still open is torn down once the
+        // pending connect mutation finishes.
+        actor.send({ type: 'DISCONNECT', reason: 'connection attempt timed out' });
+        void this.runSessionMutation('abandon timed-out connect', async () => {
+          if (this.radioActor === actor && actor.getSnapshot().value === RadioState.DISCONNECTED) {
+            await this.doDisconnect('connection attempt timed out');
+          }
+        }).catch((teardownError) => {
+          logger.warn('Failed to tear down timed-out connection attempt', teardownError);
+        });
+      }
+      throw error;
+    }
   }
 
 
@@ -3503,7 +3540,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
   /**
    * 等待状态机进入连接状态
    */
-  private async waitForConnected(timeout: number = 30000): Promise<void> {
+  private async waitForConnected(timeout: number = RADIO_CONNECT_TIMEOUT_MS): Promise<void> {
     if (!this.radioActor) {
       throw new Error('state machine not initialized');
     }
@@ -3511,7 +3548,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     return new Promise((resolve, reject) => {
       const timeoutId = setTimeout(() => {
         subscription?.unsubscribe();
-        reject(new Error('waiting for connection timed out'));
+        reject(new Error(CONNECT_TIMEOUT_ERROR_MESSAGE));
       }, timeout);
 
       // 注意：此方法在 CONNECT 事件发送之后调用，此时状态已经是 CONNECTING 或更后面。
@@ -3524,7 +3561,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
           this.pendingConnectionError = undefined;
           resolve();
         } else if (snapshot.value === RadioState.DISCONNECTED) {
-          // 连接失败回到 DISCONNECTED，立即 reject（不等 30 秒超时）
+          // 连接失败回到 DISCONNECTED，立即 reject（不等兜底超时）
           // 注意：DISCONNECTED entry action 会清除 context.error，
           // 所以使用 pendingConnectionError（由 onError 回调在清除前保存）
           clearTimeout(timeoutId);
