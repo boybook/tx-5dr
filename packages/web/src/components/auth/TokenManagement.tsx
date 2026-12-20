@@ -1105,24 +1105,24 @@ export function TokenManagement() {
                     )}
                   </>
                 )}
+                  <div>
+                    <Checkbox
+                      isSelected={allowSelfOAuthBinding}
+                      onChange={setAllowSelfOAuthBinding}
+                    >
+                      <Checkbox.Content className="text-sm">
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        {t('auth:token.loginCredential.allowSelfOAuthBinding')}
+                      </Checkbox.Content>
+                    </Checkbox>
+                    <p className="mt-1 pl-6 text-xs text-muted">
+                      {t('auth:token.loginCredential.allowSelfOAuthBindingHint')}
+                    </p>
+                  </div>
                 </Card.Content>
               </Card>
-              <div className="mt-3">
-                <Checkbox
-                  isSelected={allowSelfOAuthBinding}
-                  onChange={setAllowSelfOAuthBinding}
-                >
-                  <Checkbox.Content className="text-sm">
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    {t('auth:token.loginCredential.allowSelfOAuthBinding')}
-                  </Checkbox.Content>
-                </Checkbox>
-                <p className="mt-1 pl-6 text-xs text-muted">
-                  {t('auth:token.loginCredential.allowSelfOAuthBindingHint')}
-                </p>
-              </div>
             </div>
 
             {/* 额外权限（仅 OPERATOR 角色显示） */}
