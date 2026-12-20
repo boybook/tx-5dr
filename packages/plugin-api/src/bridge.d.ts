@@ -154,6 +154,10 @@ interface Tx5drBridge {
    *
    * Recommended: use a `ResizeObserver` on `document.body` and call
    * `tx5dr.resize(document.body.scrollHeight)` on every change.
+   *
+   * The height is rounded up and repeated values are not re-sent. When the
+   * host sizes the iframe to its content, the first call also hides the
+   * page's own scrollbar, so the page never scrolls inside the iframe.
    */
   resize(height: number): void;
 

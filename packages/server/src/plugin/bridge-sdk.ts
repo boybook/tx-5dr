@@ -37,7 +37,8 @@ export function getPluginBridgeSdkScript(): string {
     return {
       params: params,
       theme: normalizeTheme(query.get('_theme')),
-      locale: query.get('_locale') || 'en'
+      locale: query.get('_locale') || 'en',
+      autoHeight: query.get('_autoHeight') === '1'
     };
   }
 
@@ -147,6 +148,30 @@ export function getPluginBridgeSdkScript(): string {
 
   applyThemeTokens(state.theme);
 
+  // === Auto-height sizing ===
+  // When the host sizes the iframe to its content (_autoHeight=1), the page
+  // must never show its own scrollbar: a classic (non-overlay) scrollbar
+  // narrows the content, rewraps text, changes the reported height and makes
+  // the host resize the iframe again, so the frame jitters back and forth.
+  var lastReportedHeight = 0;
+  var documentScrollLocked = false;
+
+  function lockDocumentScroll() {
+    if (documentScrollLocked || !urlState.autoHeight) return;
+    documentScrollLocked = true;
+    var root = document.documentElement;
+    if (root && root.style) root.style.overflow = 'hidden';
+  }
+
+  function reportHeight(height) {
+    var h = Math.ceil(Number(height));
+    if (!isFinite(h) || h <= 0) return;
+    lockDocumentScroll();
+    if (h === lastReportedHeight) return;
+    lastReportedHeight = h;
+    window.parent.postMessage({ type: 'tx5dr:resize', height: h }, '*');
+  }
+
   window.addEventListener('message', function(e) {
     var msg = e.data;
     if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('tx5dr:')) return;
@@ -249,7 +274,7 @@ export function getPluginBridgeSdkScript(): string {
       if (arr) pushListeners[action] = arr.filter(function(f) { return f !== cb; });
     },
     openExternal: function(url) { window.parent.postMessage({ type: 'tx5dr:open-external', url: url }, '*'); },
-    resize: function(height) { window.parent.postMessage({ type: 'tx5dr:resize', height: height }, '*'); },
+    resize: function(height) { reportHeight(height); },
   };
 })();
 `;

@@ -52,7 +52,9 @@ export function SyncConfigModal({ isOpen, onClose, callsign, initialTab, onAfter
             <Modal.Heading className="text-xl font-bold">{t('logbook:logbookSyncSettings.title')}</Modal.Heading>
           </Modal.Header>
 
-          <Modal.Body>
+          {/* Stable scrollbar gutter: the auto-sized plugin iframe keeps one
+              width whether or not the body scrolls. */}
+          <Modal.Body className="[scrollbar-gutter:stable]">
             {/* `plugin-request-close` is a custom DOM event bubbled from
                 PluginIframeHost when the iframe calls `tx5dr.requestClose()`. */}
             <div ref={setBodyNode}>
