@@ -364,4 +364,33 @@ describe('RealtimeTransportManager', () => {
     expect(source.listenerCount('audioFrame')).toBe(0);
     expect(source.listenerCount('unavailable')).toBe(0);
   });
+
+  it('releases voice PTT when a ws-compat uplink socket closes', async () => {
+    const handleParticipantDisconnect = vi.fn(async () => undefined);
+    const { RealtimeTransportManager } = await import('../RealtimeTransportManager.js');
+    const manager = RealtimeTransportManager.initialize(
+      { getVoiceSessionManager: () => ({ handleParticipantDisconnect }) } as never,
+      { resolveSource: mockResolveSource, isSourceAvailable: () => true } as never,
+    );
+    const session = await manager.issueSession(createIssueSessionParams({
+      direction: 'send',
+      role: UserRole.OPERATOR,
+      transportOverride: 'ws-compat',
+      label: 'Operator',
+    }));
+    const offer = session.offers[0];
+    expect(offer?.participantIdentity).toBeTruthy();
+    const socket = Object.assign(new EventEmitter(), {
+      readyState: 1,
+      send: vi.fn(),
+      close: vi.fn(),
+    });
+
+    manager.acceptCompatConnection(socket as never, `/api/realtime/ws-compat?token=${offer?.token}`);
+    socket.emit('close');
+    socket.emit('error', new Error('late error'));
+
+    expect(handleParticipantDisconnect).toHaveBeenCalledTimes(1);
+    expect(handleParticipantDisconnect).toHaveBeenCalledWith(offer?.participantIdentity);
+  });
 });

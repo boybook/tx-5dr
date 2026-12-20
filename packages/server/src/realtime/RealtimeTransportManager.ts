@@ -41,6 +41,7 @@ import { buildRtcDataAudioConnectivityHints, RtcDataAudioManager } from './RtcDa
 
 const logger = createLogger('RealtimeTransportManager');
 const COMPAT_TOKEN_TTL_MS = 10 * 60 * 1000;
+const MAX_PENDING_COMPAT_SESSIONS = 512;
 
 interface CompatSessionRecord {
   token: string;
@@ -104,6 +105,12 @@ export class RealtimeTransportManager {
   }
 
   private readonly compatSessions = new Map<string, CompatSessionRecord>();
+
+  private pruneCompatSessions(now = Date.now()): void {
+    for (const [token, session] of this.compatSessions) {
+      if (session.expiresAt <= now) this.compatSessions.delete(token);
+    }
+  }
   private readonly compatSocketContexts = new WeakMap<WebSocket, CompatSocketContext>();
   private readonly rtcDataAudioManager: RtcDataAudioManager;
 
@@ -115,6 +122,10 @@ export class RealtimeTransportManager {
   }
 
   async issueSession(params: IssueRealtimeSessionParams): Promise<RealtimeSessionResponse> {
+    this.pruneCompatSessions();
+    if (this.compatSessions.size >= MAX_PENDING_COMPAT_SESSIONS) {
+      throw new Error('Too many pending realtime compatibility sessions');
+    }
     const hints = buildRtcDataAudioConnectivityHints({
       headers: params.requestHeaders,
       requestProtocol: params.requestProtocol,
@@ -227,6 +238,7 @@ export class RealtimeTransportManager {
       return;
     }
 
+    this.pruneCompatSessions();
     const session = this.compatSessions.get(token);
     if (!session || session.expiresAt <= Date.now()) {
       this.compatSessions.delete(token);
@@ -388,7 +400,8 @@ export class RealtimeTransportManager {
               ...(decoded.concealment ? { concealment: decoded.concealment } : {}),
               ...(session.voiceTxBufferPolicy ? { voiceTxBufferPolicy: session.voiceTxBufferPolicy } : {}),
             };
-            void this.engine.getVoiceSessionManager()?.handleParticipantAudioFrame(meta, decoded.samples);
+            void this.engine.getVoiceSessionManager()?.handleParticipantAudioFrame(meta, decoded.samples)
+              .catch((error: unknown) => logger.warn('Compatibility uplink voice output failed', error));
           }
         } catch (error) {
           logger.debug('Failed to decode compatibility uplink audio frame', error);
@@ -396,10 +409,17 @@ export class RealtimeTransportManager {
       });
     }
 
+    let socketCleanedUp = false;
     const cleanup = () => {
+      if (socketCleanedUp) return;
+      socketCleanedUp = true;
       const current = this.compatSocketContexts.get(socket);
       current?.cleanup?.();
       this.compatSocketContexts.delete(socket);
+      if (session.direction === 'send' && session.participantIdentity) {
+        void this.engine.getVoiceSessionManager()?.handleParticipantDisconnect(session.participantIdentity)
+          .catch((error: unknown) => logger.error('Failed to stop voice TX after compatibility media disconnect', error));
+      }
     };
 
     socket.once('close', cleanup);
