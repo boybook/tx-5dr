@@ -1218,7 +1218,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
             try {
             logger.info('creating audio input stream (Audify/RtAudio)');
 
-            this.rtAudioInput = createRtAudioInstance({ logger, purpose: 'audio-input-stream' });
+            this.rtAudioInput = await createRtAudioInstance({ logger, purpose: 'audio-input-stream' });
             const audioDeviceManager = AudioDeviceManager.getInstance();
             const resolvedDevice = await audioDeviceManager.resolveInputDeviceForStream(
               configuredDeviceName,
@@ -1283,7 +1283,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
             try {
             logger.info('creating audio output stream (Audify/RtAudio)');
 
-            this.rtAudioOutput = createRtAudioInstance({ logger, purpose: 'audio-output-stream' });
+            this.rtAudioOutput = await createRtAudioInstance({ logger, purpose: 'audio-output-stream' });
             const audioDeviceManager = AudioDeviceManager.getInstance();
             const resolvedDevice = await audioDeviceManager.resolveOutputDeviceForStream(
               configuredDeviceName,

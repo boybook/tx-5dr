@@ -371,10 +371,10 @@ export class AudioDeviceManager {
       return this.refreshInFlight;
     }
 
-    this.refreshInFlight = Promise.resolve().then(() => {
+    this.refreshInFlight = Promise.resolve().then(async () => {
       const observedAt = Date.now();
       logger.debug('Refreshing audio device registry');
-      const rawDevices = this.getRtAudioDevices();
+      const rawDevices = isAndroidBridgeRuntime() ? [] : await this.getRtAudioDevices();
       logger.debug(`Audify returned ${rawDevices.length} devices`);
       rawDevices.forEach((device: any, index: number) => {
         logger.debug(`Device ${index}: id=${device.id}, name=${device.name}, inputCh=${device.inputChannels}, outputCh=${device.outputChannels}, sampleRate=${device.preferredSampleRate}`);
@@ -1032,12 +1032,12 @@ export class AudioDeviceManager {
     };
   }
 
-  private createRtAudioInstance(): RtAudioInstance {
+  private createRtAudioInstance(): Promise<RtAudioInstance> {
     return createRtAudioInstance({ logger, purpose: 'audio-device-enumeration' });
   }
 
-  private getRtAudioDevices(): any[] {
-    const rtAudio = this.createRtAudioInstance();
+  private async getRtAudioDevices(): Promise<any[]> {
+    const rtAudio = await this.createRtAudioInstance();
     return rtAudio.getDevices();
   }
 
