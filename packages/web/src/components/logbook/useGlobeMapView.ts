@@ -7,6 +7,7 @@ import {
   needsSidePasses,
   type GlobeMapProjection,
 } from '../../utils/globeMapProjection';
+import { createArcDashTailFadeSync } from '../../utils/globeShell';
 import { createLogger } from '../../utils/logger';
 import { installGlobeDragFeel } from './globeDragFeel';
 
@@ -124,7 +125,8 @@ export function useGlobeMapView(
         getFov: () => camera.fov,
         isFlat: () => flatRef.current,
       });
-      const sceneSync = createGlobeMapSceneSync(projection);
+      const arcDashFadeSync = createArcDashTailFadeSync();
+      const sceneSync = createGlobeMapSceneSync(projection, arcDashFadeSync.visit);
       let root = findGlobeRoot(scene);
       uninstall = installGlobeMapPasses({
         composer: globe.postProcessingComposer() as unknown as Parameters<typeof installGlobeMapPasses>[0]['composer'],

@@ -280,6 +280,7 @@ describe('buildSignalFlightArc', () => {
     // One streak: it starts just before the arc, and the gap behind it is longer than the arc.
     expect(arc.dashGap! + arc.dashLength!).toBeGreaterThan(1);
     expect(arc.dashInitialGap).toBeCloseTo(arc.dashGap! + arc.dashLength! - arc.dashLength!);
+    expect(arc.dashTailFade).toBe(true);
     expect(durationMs).toBeGreaterThan(arc.dashAnimateTime!);
   });
 
