@@ -223,6 +223,38 @@ describe('patching materials', () => {
     sync.sync(haze as never);
     expect(haze.visible).toBe(true);
   });
+
+  it('runs beforeVisit in the same single traverse before patching child materials', () => {
+    const material = new THREE.ShaderMaterial({
+      vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float dashOffset; uniform float dashSize; uniform float gapSize; varying vec4 vColor; varying float vRelDistance; void main() { gl_FragColor = vColor; }',
+    });
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    const group = new THREE.Group();
+    Object.assign(group, { __globeObjType: 'arc', __data: { dashTailFade: true } });
+    group.add(mesh);
+
+    const events: string[] = [];
+    const originalTraverse = group.traverse.bind(group);
+    let traverseCount = 0;
+    group.traverse = (callback) => {
+      traverseCount += 1;
+      originalTraverse(callback);
+    };
+
+    const sync = createGlobeMapSceneSync(createGlobeMapProjection(), (node) => {
+      events.push(node === group ? 'group' : 'child');
+      if ((node as { __globeObjType?: string }).__globeObjType === 'arc') {
+        material.depthWrite = false;
+      }
+    });
+    sync.sync(group as never);
+
+    expect(traverseCount).toBe(1);
+    expect(events).toEqual(['group', 'child']);
+    expect(material.depthWrite).toBe(false);
+    expect(material.customProgramCacheKey()).toContain('globe-map-map');
+  });
 });
 
 describe('pass margins', () => {

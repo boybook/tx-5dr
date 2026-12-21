@@ -6,8 +6,10 @@ import {
   LAND_CAP_DEPTH_BIAS,
   MIN_CAMERA_NEAR,
   applyGlobeLayerOrder,
+  createArcDashTailFadeSync,
   getCameraNear,
   getSphereFacetSag,
+  patchArcDashTailFadeShader,
 } from './globeShell';
 import { GRID_SHELL_ALTITUDE, GRID_SHELL_SEGMENTS } from './maidenheadGridLayer';
 import { TERMINATOR_SHELL_ALTITUDE, TERMINATOR_SHELL_SEGMENTS } from './solarTerminator';
@@ -116,5 +118,60 @@ describe('camera near plane', () => {
     expect(resolution).toBeLessThan(0.01);
     // Never past the ground right below the camera.
     expect(getCameraNear(height)).toBeLessThan(height);
+  });
+});
+
+const THREE_GLOBE_ARC_FRAGMENT = `
+  uniform float dashOffset;
+  uniform float dashSize;
+  uniform float gapSize;
+  varying vec4 vColor;
+  varying float vRelDistance;
+  void main() {
+    if (vRelDistance < dashOffset) discard;
+    if (mod(vRelDistance - dashOffset, dashSize + gapSize) > dashSize) discard;
+    gl_FragColor = vColor;
+  }
+`;
+
+describe('arc dash tail fade', () => {
+  it('rewrites the dashed arc fragment shader so the trailing end fades out', () => {
+    const patched = patchArcDashTailFadeShader(THREE_GLOBE_ARC_FRAGMENT);
+    expect(patched).not.toBeNull();
+    expect(patched).toContain('float dashPhase = mod(vRelDistance - dashOffset, dashSize + gapSize);');
+    expect(patched).toContain('clamp(1.0 - dashPhase / dashSize, 0.0, 1.0)');
+    expect(patched).toContain('smoothstep(0.0, 1.0, headToTail)');
+    expect(patched).not.toContain('gl_FragColor = vColor;');
+    // Idempotent when called again.
+    expect(patchArcDashTailFadeShader(patched!)).toBe(patched);
+  });
+
+  it('rejects shaders that do not match the dashed arc shape', () => {
+    expect(patchArcDashTailFadeShader('void main() { gl_FragColor = vec4(1.0); }')).toBeNull();
+  });
+
+  it('patches only arcs opting into dashTailFade and turns off depthWrite on them', () => {
+    const fadingMat = { fragmentShader: THREE_GLOBE_ARC_FRAGMENT, depthWrite: true, needsUpdate: false };
+    const solidMat = { fragmentShader: THREE_GLOBE_ARC_FRAGMENT, depthWrite: true, needsUpdate: false };
+    const nodes = [
+      { __globeObjType: 'arc', __data: { dashTailFade: true }, children: [{ material: fadingMat }] },
+      { __globeObjType: 'arc', __data: {}, children: [{ material: solidMat }] },
+      { __globeObjType: 'polygon', __data: { dashTailFade: true }, children: [{ material: solidMat }] },
+    ];
+    const sync = createArcDashTailFadeSync();
+    sync.sync({ traverse: callback => nodes.forEach(callback) });
+
+    expect(fadingMat.fragmentShader).toContain('smoothstep(0.0, 1.0, headToTail)');
+    expect(fadingMat.depthWrite).toBe(false);
+    expect(fadingMat.needsUpdate).toBe(true);
+
+    expect(solidMat.fragmentShader).toBe(THREE_GLOBE_ARC_FRAGMENT);
+    expect(solidMat.depthWrite).toBe(true);
+    expect(solidMat.needsUpdate).toBe(false);
+
+    // Calling sync again does not re-flag an already patched material.
+    fadingMat.needsUpdate = false;
+    sync.sync({ traverse: callback => nodes.forEach(callback) });
+    expect(fadingMat.needsUpdate).toBe(false);
   });
 });

@@ -6,11 +6,17 @@ interface BridgeHarness {
   window: any;
   dispatch(data: Record<string, unknown>): void;
   styleValues: Record<string, string>;
+  rootStyle: Record<string, unknown>;
 }
 
 function createBridgeHarness(search: string): BridgeHarness {
   const listeners: Array<(event: { data: unknown }) => void> = [];
   const styleValues: Record<string, string> = {};
+  const rootStyle: Record<string, unknown> = {
+    setProperty(name: string, value: string) {
+      styleValues[name] = value;
+    },
+  };
   const window: any = {
     location: { search },
     parent: { postMessage: vi.fn() },
@@ -24,11 +30,7 @@ function createBridgeHarness(search: string): BridgeHarness {
     window,
     document: {
       documentElement: {
-        style: {
-          setProperty(name: string, value: string) {
-            styleValues[name] = value;
-          },
-        },
+        style: rootStyle,
       },
     },
     URLSearchParams,
@@ -48,6 +50,7 @@ function createBridgeHarness(search: string): BridgeHarness {
   return {
     window,
     styleValues,
+    rootStyle,
     dispatch(data: Record<string, unknown>) {
       for (const listener of listeners) {
         listener({ data });
@@ -152,5 +155,49 @@ describe('plugin bridge SDK state', () => {
 
     expect(harness.window.tx5dr.theme).toBe('light');
     expect(themeListener).not.toHaveBeenCalled();
+  });
+});
+
+describe('plugin bridge SDK resize', () => {
+  const resizeCalls = (harness: BridgeHarness) => harness.window.parent.postMessage.mock.calls
+    .map(([msg]: [Record<string, unknown>]) => msg)
+    .filter((msg: Record<string, unknown>) => msg.type === 'tx5dr:resize');
+
+  it('rounds heights up and does not resend an unchanged height', () => {
+    const harness = createBridgeHarness('?_autoHeight=1');
+
+    harness.window.tx5dr.resize(612.2);
+    harness.window.tx5dr.resize(613);
+    harness.window.tx5dr.resize(640);
+    harness.window.tx5dr.resize(0);
+
+    expect(resizeCalls(harness)).toEqual([
+      { type: 'tx5dr:resize', height: 613 },
+      { type: 'tx5dr:resize', height: 640 },
+    ]);
+  });
+
+  it('hides the page scrollbar once an auto-height page reports its height', () => {
+    const harness = createBridgeHarness('?_autoHeight=1');
+    expect(harness.rootStyle.overflow).toBeUndefined();
+
+    harness.window.tx5dr.resize(400);
+
+    expect(harness.rootStyle.overflow).toBe('hidden');
+  });
+
+  it('keeps page scrolling when the host does not size the iframe to its content', () => {
+    const harness = createBridgeHarness('?_locale=en');
+
+    harness.window.tx5dr.resize(400);
+
+    expect(harness.rootStyle.overflow).toBeUndefined();
+    expect(resizeCalls(harness)).toEqual([{ type: 'tx5dr:resize', height: 400 }]);
+  });
+
+  it('does not expose the auto-height flag as a page param', () => {
+    const harness = createBridgeHarness('?_autoHeight=1&callsign=BA1ABC');
+
+    expect(harness.window.tx5dr.params).toEqual({ callsign: 'BA1ABC' });
   });
 });

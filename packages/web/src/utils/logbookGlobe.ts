@@ -61,6 +61,8 @@ export interface GlobeArc {
   dashAnimateTime?: number;
   /** Where the dashes start along the arc, as a share of its length. */
   dashInitialGap?: number;
+  /** Fades the trailing end of each moving dash smoothly to transparent. */
+  dashTailFade?: boolean;
   /** In-progress arcs: the operator working this QSO. */
   operatorId?: string;
 }
@@ -759,6 +761,7 @@ export function buildSignalFlightArc(signal: LiveSignal, pace = 1): { arc: Globe
       dashGap: 1,
       dashInitialGap: 1,
       dashAnimateTime: crossMs,
+      dashTailFade: true,
       grid: '',
       callsign: `${from.callsign} ${to.callsign}`,
       startTime: 0,

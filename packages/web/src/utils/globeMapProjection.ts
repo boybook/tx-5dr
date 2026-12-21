@@ -478,7 +478,10 @@ export const GLOBE_MAP_HIDDEN_FLAT = 'globeMapHiddenFlat';
  * their first compile, and switches frustum culling off while unrolled (the
  * bounding spheres describe the globe, not the map).
  */
-export function createGlobeMapSceneSync(projection: GlobeMapProjection) {
+export function createGlobeMapSceneSync(
+  projection: GlobeMapProjection,
+  beforeVisit?: (node: SceneNode) => void,
+) {
   const kinds = new WeakMap<object, GlobeMapMaterialKind>();
   const culledBefore = new WeakSet<object>();
   const hiddenNodes = new WeakSet<SceneNode>();
@@ -513,6 +516,7 @@ export function createGlobeMapSceneSync(projection: GlobeMapProjection) {
   };
 
   const visit = (node: SceneNode) => {
+    beforeVisit?.(node);
     const morph = projection.morph;
     if (node.userData?.[GLOBE_MAP_NATIVE]) {
       if (node.userData[GLOBE_MAP_HIDDEN_FLAT]) setHidden(node, morph >= 1);

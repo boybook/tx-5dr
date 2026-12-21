@@ -154,3 +154,84 @@ export function getCameraNear(heightAboveSurface: number): number {
   if (!(heightAboveSurface > 0)) return MIN_CAMERA_NEAR;
   return Math.max(MIN_CAMERA_NEAR, heightAboveSurface * CAMERA_NEAR_SHARE);
 }
+
+const ARC_FRAG_COLOR = /gl_FragColor\s*=\s*vColor\s*;/;
+const ARC_TAIL_FADE_ASSIGNMENT = [
+  'float dashPhase = mod(vRelDistance - dashOffset, dashSize + gapSize);',
+  '      float headToTail = dashSize > 0.0 ? clamp(1.0 - dashPhase / dashSize, 0.0, 1.0) : 1.0;',
+  '      gl_FragColor = vec4(vColor.rgb, vColor.a * smoothstep(0.0, 1.0, headToTail));',
+].join('\n');
+
+/**
+ * Rewrites globe.gl's dashed arc fragment shader so each moving dash keeps its
+ * leading edge opaque and fades its trailing end smoothly to transparent.
+ * Returns null when the shader does not match the expected dashed-arc shape.
+ *
+ * three-globe assigns `relDistance` from 1 at the start to 0 at the end and
+ * adds `dashTranslate` as time advances, so `dashPhase = 0` is the leading head
+ * and `dashPhase = dashSize` is the trailing tail.
+ */
+export function patchArcDashTailFadeShader(fragmentShader: string): string | null {
+  if (fragmentShader.includes('headToTail')) return fragmentShader;
+  if (
+    !fragmentShader.includes('dashOffset')
+    || !fragmentShader.includes('dashSize')
+    || !fragmentShader.includes('gapSize')
+    || !fragmentShader.includes('vRelDistance')
+    || !ARC_FRAG_COLOR.test(fragmentShader)
+  ) {
+    return null;
+  }
+  return fragmentShader.replace(ARC_FRAG_COLOR, ARC_TAIL_FADE_ASSIGNMENT);
+}
+
+type ArcFadeMaterial = {
+  fragmentShader?: string;
+  depthWrite?: boolean;
+  needsUpdate?: boolean;
+};
+
+type ArcFadeNode = {
+  __globeObjType?: string;
+  __data?: { dashTailFade?: boolean };
+  children?: Array<{ material?: ArcFadeMaterial | ArcFadeMaterial[] }>;
+};
+
+/**
+ * Patches cloned materials of globe.gl arcs that opt into `dashTailFade`.
+ * Run before the first compile/flat-map sync so new arcs render faded on
+ * frame 1 and still unroll seamlessly with the flat map.
+ */
+export function createArcDashTailFadeSync() {
+  const handled = new WeakSet<object>();
+
+  const patchMaterial = (material: ArcFadeMaterial) => {
+    if (handled.has(material) || typeof material.fragmentShader !== 'string') return;
+    handled.add(material);
+    const patched = patchArcDashTailFadeShader(material.fragmentShader);
+    if (!patched || patched === material.fragmentShader) return;
+    material.fragmentShader = patched;
+    // The fading tail must not punch depth holes in arcs or markers behind it.
+    material.depthWrite = false;
+    material.needsUpdate = true;
+  };
+
+  const visit = (node: ArcFadeNode) => {
+    if (node.__globeObjType !== 'arc' || node.__data?.dashTailFade !== true) return;
+    for (const child of node.children ?? []) {
+      if (!child.material) continue;
+      if (Array.isArray(child.material)) {
+        child.material.forEach(patchMaterial);
+      } else {
+        patchMaterial(child.material);
+      }
+    }
+  };
+
+  return {
+    visit,
+    sync(scene: { traverse(callback: (node: ArcFadeNode) => void): void }) {
+      scene.traverse(visit);
+    },
+  };
+}

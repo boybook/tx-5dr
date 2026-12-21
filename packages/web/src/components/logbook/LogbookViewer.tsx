@@ -2960,7 +2960,10 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
             <Modal.Header>
               <Modal.Heading>{actionModal?.title}</Modal.Heading>
             </Modal.Header>
-            <Modal.Body className="min-h-0 overflow-y-auto p-0">
+            {/* Reserve the scrollbar's width so the auto-sized iframe keeps one width
+                whether or not the body scrolls; otherwise its content rewraps,
+                changes height and toggles the scrollbar again. */}
+            <Modal.Body className="min-h-0 overflow-y-auto p-0 [scrollbar-gutter:stable]">
               {/* `plugin-request-close` bubbles from PluginIframeHost when the iframe calls `tx5dr.requestClose()`. */}
               <div ref={setActionBodyNode}>{actionModal && (
                 <PluginIframeHost

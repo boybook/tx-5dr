@@ -8,6 +8,7 @@ import { getAuthHeaders, getStoredJwt } from '../../utils/authHeaders';
 import { forwardPluginIframeKeyboardEvent } from '../../utils/pluginIframeKeyboardEvents';
 import { openExternal } from '../../utils/openExternal';
 import { PluginIframeRequestGate } from './PluginIframeRequestGate';
+import { nextPluginIframeHeight } from './pluginIframeHeight';
 
 const logger = createLogger('PluginIframeHost');
 
@@ -91,12 +92,17 @@ export const PluginIframeHost: React.FC<PluginIframeHostProps> = ({
     const query = new URLSearchParams(params);
     query.set('_locale', i18n.language);
     query.set('_theme', getTheme());
+    if (!fillHeight) {
+      // Tells the bridge SDK the iframe is sized to its content, so the page
+      // must not scroll on its own.
+      query.set('_autoHeight', '1');
+    }
     const jwt = getStoredJwt();
     if (jwt) {
       query.set('auth_token', jwt);
     }
     return `/api/plugins/${encodeURIComponent(pluginName)}/ui/${encodeURIComponent(pageId)}.html?${query.toString()}`;
-  }, [pluginName, pageId, params, i18n.language, getTheme]);
+  }, [pluginName, pageId, params, i18n.language, getTheme, fillHeight]);
 
   // Send a message to the iframe
   const postToIframe = useCallback((msg: Record<string, unknown>) => {
@@ -334,11 +340,13 @@ export const PluginIframeHost: React.FC<PluginIframeHostProps> = ({
           void handleFileRequest(msg, msg.requestId);
           break;
 
-        case 'tx5dr:resize':
-          if (!fillHeight && typeof msg.height === 'number' && msg.height > 0) {
-            setHeight(Math.max(msg.height, minHeight));
+        case 'tx5dr:resize': {
+          const reported = msg.height;
+          if (!fillHeight && typeof reported === 'number' && reported > 0) {
+            setHeight((current) => nextPluginIframeHeight(current, reported, minHeight));
           }
           break;
+        }
 
         case 'tx5dr:request-close':
           // Bubble up as a custom DOM event for parent components to handle
