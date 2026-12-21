@@ -1,5 +1,6 @@
+import { cwTargetMaxHz, type CWDecoderConfig } from '@tx5dr/contracts';
+
 export const CW_DECODER_TARGET_MIN_HZ = 100;
-export const CW_DECODER_TARGET_MAX_HZ = 1500;
 export const CW_DECODER_FILTER_MIN_WIDTH_HZ = 100;
 export const CW_DECODER_FILTER_MAX_WIDTH_HZ = 800;
 export const CW_DECODER_TARGET_TUNING_STEP_HZ = 5;
@@ -12,9 +13,9 @@ export function snapCWDecoderTuningValue(value: number, stepHz = CW_DECODER_TUNI
   return Math.round(value / step) * step;
 }
 
-export function clampCWDecoderTargetFreq(value: number): number {
+export function clampCWDecoderTargetFreq(value: number, sideband?: CWDecoderConfig['rxSideband']): number {
   const snapped = snapCWDecoderTuningValue(value, CW_DECODER_TARGET_TUNING_STEP_HZ);
-  return Math.max(CW_DECODER_TARGET_MIN_HZ, Math.min(CW_DECODER_TARGET_MAX_HZ, snapped));
+  return Math.max(CW_DECODER_TARGET_MIN_HZ, Math.min(cwTargetMaxHz(sideband), snapped));
 }
 
 export function clampCWDecoderFilterWidth(value: number): number {

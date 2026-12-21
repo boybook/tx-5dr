@@ -15,6 +15,7 @@ import {
   Ft8DecoderSchema,
   DEFAULT_RIGCTLD_BRIDGE_CONFIG,
   CWDecoderConfigSchema,
+  cwTargetMaxHz,
   EngineModeSchema,
   RttyConfigSchema,
   type RealtimeTransportPolicy,
@@ -1378,6 +1379,7 @@ export class ConfigManager {
       }),
       enabled: false,
     };
+    next.targetFreqHz = Math.min(next.targetFreqHz, cwTargetMaxHz(next.rxSideband));
     this.config.cwDecoder = next;
     await this.saveConfig();
     return next;

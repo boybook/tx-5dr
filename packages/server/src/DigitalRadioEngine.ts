@@ -71,7 +71,7 @@ import { FrequencyManager } from './radio/FrequencyManager.js';
 import { isUserSplitMode, ModeSplitCoordinator } from './radio/ModeSplitCoordinator.js';
 import {
   buildFrequencyOperatingStateRequest,
-  resolveCWRadioMode,
+  resolveCWReception,
   resolveModeConfirmation,
   resolveFrequencyRadioMode,
 } from './radio/frequencyRadioMode.js';
@@ -1168,7 +1168,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       return configManager.getLastVoiceFrequency()?.radioMode ?? null;
     }
     if (this.engineMode === 'cw') {
-      return resolveCWRadioMode(configManager.getLastCWFrequency()?.radioMode);
+      return resolveCWReception(configManager.getCWDecoderConfig?.(), configManager.getLastCWFrequency()?.radioMode).mode;
     }
     if (this.engineMode === 'image') {
       return configManager.getLastImageFrequency()?.radioMode ?? null;
@@ -1212,6 +1212,9 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       this.cwKeyerManager = new CWKeyerManager(
         () => this.radioManager,
         this.physicalTxCoordinator,
+        () => this.engineMode === 'cw' && !this.isModeSwitchPending()
+          && this.engineLifecycle.getIsRunning()
+          && this.audioStreamManager.getAudioPlaybackReadiness('cw').ready,
       );
       this.cwKeyerManager.on('cwKeyerStatusChanged', (status) => {
         this.handleCWKeyerStatusChanged(status);
@@ -1343,6 +1346,37 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
   }
 
   public async updateCWDecoderConfig(update: Partial<CWDecoderConfig>) {
+    if (!update.rxSideband && update.cwDataMode === undefined) return this.saveCWDecoderConfig(update);
+    if (this.isModeSwitchPending()) throw new Error('Radio mode switch pending');
+    const apply = async () => {
+      const config = ConfigManager.getInstance();
+      const current = config.getCWDecoderConfig();
+      const next = { ...current, ...update };
+      if (this.engineMode !== 'cw' || ((current.rxSideband ?? 'native') === (next.rxSideband ?? 'native')
+        && Boolean(current.cwDataMode) === Boolean(next.cwDataMode))) {
+        return this.saveCWDecoderConfig(update);
+      }
+      return this.physicalTxCoordinator.runIdleMaintenance({ reason: 'CW reception change', busyPolicy: 'reject' }, async () => {
+        if (this.radioManager.isConnected()) {
+          const generation = this.radioManager.getConnectionGeneration();
+          const reception = resolveCWReception(next, config.getLastCWFrequency()?.radioMode);
+          const result = await this.applyModeOperatingState({
+            ...reception, bandwidth: 'nochange', tolerateModeFailure: false,
+          }, generation);
+          if (resolveModeConfirmation(result, reception.mode) === 'unconfirmed'
+            || this.radioManager.getConnectionGeneration() !== generation || !this.radioManager.isConnected()) {
+            throw new Error(`Radio did not apply ${reception.mode}`);
+          }
+        }
+        return this.saveCWDecoderConfig(update);
+      });
+    };
+    const queued = this.modeSwitchTail.then(apply);
+    this.modeSwitchTail = queued.then(() => undefined, () => undefined);
+    return queued;
+  }
+
+  private async saveCWDecoderConfig(update: Partial<CWDecoderConfig>) {
     const saved = await ConfigManager.getInstance().updateCWDecoderConfig(update);
     const runtimeEnabled = this.cwDecoderManager?.getStatus().enabled ?? false;
     await this.getCWDecoderManager().updateConfig(this.toServerCWDecoderConfig({ ...saved, enabled: runtimeEnabled }));
@@ -3004,21 +3038,19 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
 
     const lastCW = configManager.getLastCWFrequency();
     let targetFrequency: number;
-    let targetRadioMode: string | undefined;
+    const { mode: targetRadioMode, options } = resolveCWReception(configManager.getCWDecoderConfig?.(), lastCW?.radioMode);
 
     if (lastCW?.frequency) {
       targetFrequency = lastCW.frequency;
-      targetRadioMode = resolveCWRadioMode(lastCW.radioMode);
     } else {
-      // First time switching to CW: use current radio frequency and force CW mode
+      // First use: retain the dial and change only the demodulator.
       const currentFreq = await this.radioManager.getFrequency();
       if (!currentFreq || currentFreq <= 0) {
         logger.warn('Cannot restore CW operating state: no saved frequency and failed to read current frequency');
         return { status: 'failed', detail: 'current radio frequency is unavailable' };
       }
       targetFrequency = currentFreq;
-      targetRadioMode = 'CW';
-      logger.info(`No saved CW frequency, switching radio to CW mode on current frequency: ${formatFrequencyMHz(currentFreq)} MHz`);
+      logger.info(`No saved CW frequency, switching radio to ${targetRadioMode} on current frequency: ${formatFrequencyMHz(currentFreq)} MHz`);
     }
 
     try {
@@ -3026,7 +3058,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
         ...(lastCW?.frequency ? { frequency: targetFrequency } : {}),
         mode: targetRadioMode,
         bandwidth: targetRadioMode ? 'nochange' : undefined,
-        options: targetRadioMode ? { intent: 'cw' } : undefined,
+        options,
         tolerateModeFailure: true,
       }, expectedConnectionGeneration);
 

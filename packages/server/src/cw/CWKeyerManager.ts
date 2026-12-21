@@ -11,6 +11,7 @@ import type {
 } from '@tx5dr/contracts';
 import { RadioCatCWKeyerBackend } from './RadioCatCWKeyerBackend.js';
 import { SerialCWKeyerBackend } from './SerialCWKeyerBackend.js';
+import { CWAudioTx } from './CWAudioTx.js';
 import type { CWKeyerBackend } from './CWKeyerBackend.js';
 import { getDataFilePath } from '../utils/app-paths.js';
 import { ConfigManager } from '../config/config-manager.js';
@@ -67,6 +68,7 @@ const DEFAULT_CW_MESSAGE_SLOTS: MessagePanelPreset[] = [
 ];
 
 interface ActiveKeying {
+  audio?: CWAudioTx;
   clientId: string;
   label: string;
   mode: 'manual' | 'text' | 'message';
@@ -171,6 +173,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
   constructor(
     private readonly getRadioManager?: () => PhysicalRadioManager,
     private readonly physicalTxCoordinator?: PhysicalTxCoordinator,
+    private readonly canSendAudio: () => boolean = () => false,
   ) {
     super();
     this.backends = {
@@ -201,6 +204,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
   async updateConfig(update: Partial<CWKeyerConfig>): Promise<void> {
     await this.ensureConfigLoaded();
     this.assertNotTuning();
+    if (this.active?.audio) throw new Error('Stop SSB CW before changing keyer settings');
     const filtered = this.filterConfigUpdate(update);
     const previousBackend = this.resolveRuntimeConfig().backend;
     if (filtered.backend) {
@@ -371,7 +375,25 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
     }
   }
 
+  private isAudioCW(): boolean {
+    const sideband = ConfigManager.getInstance().getCWDecoderConfig?.()?.rxSideband;
+    return sideband === 'USB' || sideband === 'LSB';
+  }
+
+  private assertNativeCW(): void {
+    if (this.isAudioCW()) throw new Error('Native CW keying is unavailable in SSB mode');
+  }
+
+  private createAudioSession(): CWAudioTx | undefined {
+    if (!this.isAudioCW()) return undefined;
+    const radio = this.getRadioManager?.();
+    if (!radio || !this.physicalTxCoordinator) throw new Error('CW audio output unavailable');
+    return new CWAudioTx(this.physicalTxCoordinator, radio,
+      () => ConfigManager.getInstance().getCWDecoderConfig(), this.canSendAudio);
+  }
+
   private assertTuneLease(leaseId: string): void {
+    this.assertNativeCW();
     const lease = this.physicalTxCoordinator?.getSnapshot();
     if (this.active || this._startingPromise || lease?.leaseId !== leaseId || lease.source !== 'tune-tone'
       || (lease.phase !== 'starting' && lease.phase !== 'active')) {
@@ -443,6 +465,8 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
 
   async handleKeyAction(clientId: string, label: string, action: 'key-down' | 'key-up'): Promise<void> {
     await this.ensureConfigLoaded();
+    if (action === 'key-down') this.assertNativeCW();
+    if (this.active?.audio) return;
     const backend = this.getBackend();
     if (!backend.supportsManualKeying || !backend.keyDown || !backend.keyUp) {
       throw new Error('CAT backend does not support real-time manual keying');
@@ -541,6 +565,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
       clientId,
       label,
       mode: 'text',
+      audio: this.createAudioSession(),
       messageId: null,
       repeating: false,
       stopRequested: false,
@@ -555,9 +580,10 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
     this.setStatus(this.statusFor(clientId, label, 'playing', null, null, replaced));
 
     try {
-      await this.ensureStarted();
+      if (!active.audio) await this.ensureStarted();
       await this.executePlayback(active, replaced);
     } catch (error) {
+      if (active.stopRequested || this.active !== active) return;
       this.active = null;
       this.setStatus(this.idleStatus());
       throw error;
@@ -616,7 +642,9 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
       await this.stopActive('replaced by message playback');
     }
 
+    const audio = this.createAudioSession();
     const slot = await this.panels.getSlot(normalized, slotId);
+    if (this.active) throw new Error('CW keyer busy');
     if (!slot.text) {
       throw new Error('CW message slot has no text');
     }
@@ -630,6 +658,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
       clientId,
       label,
       mode: 'message',
+      audio,
       messageId: slotId,
       repeating: repeat,
       stopRequested: false,
@@ -643,7 +672,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
     this.lastText = replaced;
 
     try {
-      await this.ensureStarted();
+      if (!active.audio) await this.ensureStarted();
       if (active.repeating && !startImmediately) {
         await this.continueRepeat(active);
       } else {
@@ -651,6 +680,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
         await this.executePlayback(active, replaced);
       }
     } catch (error) {
+      if (active.stopRequested || this.active !== active) return;
       this.active = null;
       this.setStatus(this.idleStatus());
       throw error;
@@ -666,6 +696,18 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
 
     active.stopRequested = true;
     this.clearActiveDelay(active);
+
+    if (active.audio) {
+      try {
+        await active.audio.stop(reason);
+      } finally {
+        if (this.active === active) {
+          this.active = null;
+          this.setStatus(this.idleStatus());
+        }
+      }
+      return;
+    }
 
     try {
       await this.getBackend().stopActive();
@@ -693,6 +735,21 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
       return;
     }
 
+    if (active.audio) {
+      await active.audio.send(text, this.config.wpm);
+    } else {
+      await this.sendNative(active, text);
+    }
+    if (active.stopRequested || this.active !== active) return;
+    if (active.repeating && active.mode === 'message') {
+      await this.continueRepeat(active);
+    } else {
+      this.active = null;
+      this.setStatus(this.idleStatus());
+    }
+  }
+
+  private async sendNative(active: ActiveKeying, text: string): Promise<void> {
     const backend = this.getBackend();
     await this.acquirePhysicalLease('CW message', () => backend.stopActive());
     if (active.stopRequested || this.active !== active) {
@@ -717,24 +774,11 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
       await this.releasePhysicalLease('CW message complete');
     }
 
-    if (active.stopRequested || this.active !== active) {
-      return;
-    }
-
-    // 事件序列完成
-    if (this.active === active && !active.stopRequested) {
-      if (active.repeating && active.mode === 'message') {
-        await this.continueRepeat(active);
-      } else {
-        // 正常结束
-        this.active = null;
-        this.setStatus(this.idleStatus());
-      }
-    }
   }
 
   private async continueRepeat(active: ActiveKeying): Promise<void> {
     const slot = await this.getActiveSlot(active);
+    if (active.stopRequested || this.active !== active) return;
     if (!slot?.text || !slot.repeatEnabled) {
       this.active = null;
       this.setStatus(this.idleStatus());
@@ -753,6 +797,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
 
     // 重新读取报文和配置（可能有配置变更）
     const latestSlot = await this.getActiveSlot(active);
+    if (active.stopRequested || this.active !== active) return;
     if (!latestSlot?.text || !latestSlot.repeatEnabled) {
       this.active = null;
       this.setStatus(this.idleStatus());
@@ -779,6 +824,7 @@ export class CWKeyerManager extends EventEmitter<CWKeyerManagerEvents> {
 
   private async acquirePhysicalLease(reason: string, interrupt: () => Promise<void>): Promise<void> {
     if (!this.physicalTxCoordinator) return;
+    this.assertNativeCW();
     this.physicalLeaseId = await this.physicalTxCoordinator.acquireLease({
       source: 'cw',
       reason,

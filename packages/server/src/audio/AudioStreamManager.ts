@@ -288,7 +288,7 @@ export interface PlayAudioOptions {
   txEnvelopeProfile?: TxAudioEnvelopeProfile;
 }
 
-export type PlaybackKind = 'digital' | 'voice-keyer' | 'sstv' | 'rtty' | 'tune-tone';
+export type PlaybackKind = 'digital' | 'voice-keyer' | 'sstv' | 'rtty' | 'tune-tone' | 'cw';
 /** Playback kinds that use the deterministic (pull-written) session API. */
 export type DeterministicPlaybackKind = 'sstv' | 'rtty';
 

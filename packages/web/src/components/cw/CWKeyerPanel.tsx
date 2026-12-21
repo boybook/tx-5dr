@@ -79,6 +79,7 @@ const CW_MESSAGE_PANEL_ADAPTER: MacroPanelAdapter = {
 
 interface CWKeyerPanelProps {
   embedded?: boolean;
+  audioToneHz?: number;
 }
 
 function formatDuration(durationMs: number): string {
@@ -95,7 +96,8 @@ function getTxProgressStyle(durationMs: number): React.CSSProperties {
   };
 }
 
-export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
+export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProps = {}) {
+  const audioCW = audioToneHz !== undefined;
   const { t } = useTranslation();
   const { cwKeyerStatus, cwConfig, isCWMode, sendText, playMessage, stopMessage } = useCWKeyer();
   const radioState = useRadioConnectionState();
@@ -110,11 +112,12 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
   const realtimeBlockedUntilRef = useRef(0);
   const [textInput, setTextInput] = useState('');
   const [lastSentText, setLastSentText] = useState<string | null>(null);
-  const [textInputMode, setTextInputMode] = useState<CWTextInputMode>(() => {
+  const [preferredInputMode, setTextInputMode] = useState<CWTextInputMode>(() => {
     try {
       return localStorage.getItem(CW_TEXT_INPUT_MODE_STORAGE_KEY) === 'realtime' ? 'realtime' : 'buffered';
     } catch { return 'buffered'; }
   });
+  const textInputMode = audioCW ? 'buffered' : preferredInputMode;
   const [realtimeQueueVersion, setRealtimeQueueVersion] = useState(0);
   const [loadedConfig, setLoadedConfig] = useState<CWKeyerConfig | null>(null);
   const [wpm, setWpm] = useState(cwConfig?.wpm ?? 20);
@@ -142,7 +145,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
   const backend: CWKeyerBackend = effectiveConfig?.backend ?? 'cat';
   const isSerialBackend = backend === 'serial';
   const serialKeyPort = effectiveConfig?.keyPort?.trim() ?? '';
-  const showSerialPortAlert = isSerialBackend && !serialKeyPort;
+  const showSerialPortAlert = !audioCW && isSerialBackend && !serialKeyPort;
   const radioConnected = radioState.radioConnected;
   const radioConfigType = radioState.radioConfig?.type;
   const isRadioKeyerCapableConfig = radioConfigType === 'serial'
@@ -162,7 +165,7 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
       : catUnsupportedSendMorse
         ? t('radio:cw.catUnsupportedSendMorse', 'The radio does not report CAT/radio CW text sending support. Use Key jack instead, or verify Hamlib SEND_MORSE / ICOM CI-V CW support.')
         : catBackendError;
-  const showCatAlert = backend === 'cat' && Boolean(catUnavailableReason);
+  const showCatAlert = !audioCW && backend === 'cat' && Boolean(catUnavailableReason);
 
   const myCallsign = operators.find(o => o.id === currentOperatorId)?.context?.myCall?.trim() || '';
   const placeholderValues = useMemo<CWPlaceholderValues>(() => ({
@@ -503,6 +506,10 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
         )}
         settingsContent={(
           <div className="flex w-full flex-col gap-3">
+            {audioCW ? (
+              <div className="text-xs font-medium">SSB CW · RX/TX {audioToneHz} Hz</div>
+            ) : (
+              <>
             <div className="flex items-center justify-between gap-2">
               <span className="w-20 shrink-0 text-xs text-muted">{t('radio:cw.backendTabs', 'CW backend')}</span>
               {/* Navigation only: picks the backend, no panels. */}
@@ -548,9 +555,12 @@ export function CWKeyerPanel({ embedded = false }: CWKeyerPanelProps = {}) {
                 </Switch.Content>
               </Switch>
             </div>
+              </>
+            )}
             <div className="flex items-center gap-3">
               <span className="w-20 shrink-0 whitespace-nowrap text-xs text-muted">{t('radio:cw.wpm', 'WPM')}</span>
               <Slider
+                isDisabled={audioCW && isActive}
                 step={1}
                 minValue={WPM_MIN}
                 maxValue={WPM_MAX}

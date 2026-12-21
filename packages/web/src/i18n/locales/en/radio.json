@@ -1,4 +1,8 @@
 {
+  "cwReception": {
+    "source": "CW mode",
+    "rxTx": "RX/TX"
+  },
   "connection": {
     "none": "No Radio",
     "connecting": "Connecting...",

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'eventemitter3';
+import { cwTargetMaxHz } from '@tx5dr/contracts';
 import { createLogger } from '../utils/logger.js';
 import { DeepCWDecoderBackend } from './DeepCWDecoderBackend.js';
 import { probeDeepCWRuntime } from '../worker-pool/CWDecoderWorkerCore.js';
@@ -286,6 +287,7 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
       ...DEFAULT_CW_DECODER_CONFIG,
       ...config,
       backend: config.backend ?? DEFAULT_CW_DECODER_CONFIG.backend,
+      targetFreqHz: Math.min(config.targetFreqHz ?? DEFAULT_CW_DECODER_CONFIG.targetFreqHz, cwTargetMaxHz(config.rxSideband)),
       modelSize: 'tiny',
       language: 'en',
       inputSampleRate: positiveInteger(config.inputSampleRate, DEFAULT_CW_DECODER_CONFIG.inputSampleRate),

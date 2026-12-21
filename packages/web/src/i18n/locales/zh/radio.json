@@ -1,4 +1,8 @@
 {
+  "cwReception": {
+    "source": "CW 收发方式",
+    "rxTx": "RX/TX"
+  },
   "connection": {
     "none": "无电台",
     "connecting": "连接中...",
