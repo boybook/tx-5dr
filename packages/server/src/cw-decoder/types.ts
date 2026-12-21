@@ -5,6 +5,7 @@ export type CWDecoderBackendId = 'deepcw-onnx';
 export type CWDecoderLifecycleState = 'stopped' | 'starting' | 'running' | 'stopping' | 'unavailable' | 'error';
 
 export interface CWDecoderConfig {
+  rxSideband?: 'native' | 'USB' | 'LSB';
   enabled: boolean;
   backend: CWDecoderBackendId;
   windowSeconds: number;

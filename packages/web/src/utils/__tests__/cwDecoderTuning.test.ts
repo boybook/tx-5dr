@@ -7,6 +7,12 @@ import {
 } from '../cwDecoderTuning';
 
 describe('cwDecoderTuning', () => {
+  it.each(['USB', 'LSB'] as const)('allows high audio targets in %s only', sideband => {
+    expect(clampCWDecoderTargetFreq(2399, sideband)).toBe(2400);
+    expect(clampCWDecoderTargetFreq(3100, sideband)).toBe(3000);
+    expect(clampCWDecoderTargetFreq(3000, 'native')).toBe(1500);
+  });
+
   it('matches official bandwidth shortcuts', () => {
     expect([...CW_DECODER_FILTER_WIDTH_OPTIONS]).toEqual([100, 150, 250, 500, 800]);
   });

@@ -20,7 +20,14 @@ export type CWDecoderModelSize = z.infer<typeof CWDecoderModelSizeSchema>;
 export const CWDecoderModeSchema = z.enum(['streaming']);
 export type CWDecoderMode = z.infer<typeof CWDecoderModeSchema>;
 
+export const CW_SSB_TARGET_MAX_HZ = 3000;
+export function cwTargetMaxHz(sideband?: 'native' | 'USB' | 'LSB'): number {
+  return sideband === 'USB' || sideband === 'LSB' ? CW_SSB_TARGET_MAX_HZ : 1500;
+}
+
 export const CWDecoderConfigSchema = z.object({
+  rxSideband: z.enum(['native', 'USB', 'LSB']).optional(),
+  cwDataMode: z.boolean().optional(),
   enabled: z.boolean().default(false),
   backend: CWDecoderBackendSchema.default('deepcw-onnx'),
   runtimeBackend: CWDecoderRuntimeBackendSchema.default('cpu'),
@@ -42,7 +49,7 @@ export type CWDecoderConfig = z.infer<typeof CWDecoderConfigSchema>;
 export const CWDecoderConfigPatchSchema = configPatchSchema(CWDecoderConfigSchema);
 
 export const CWDecoderTuningUpdateSchema = z.object({
-  targetFreqHz: z.number().int().min(100).max(1500).optional(),
+  targetFreqHz: z.number().int().min(100).max(CW_SSB_TARGET_MAX_HZ).optional(),
   filterWidthHz: z.number().int().min(100).max(800).optional(),
 }).refine(value => value.targetFreqHz !== undefined || value.filterWidthHz !== undefined, {
   message: 'At least one CW decoder tuning field is required',

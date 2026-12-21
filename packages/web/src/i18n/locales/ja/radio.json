@@ -1,4 +1,9 @@
 {
+  "cwReception": {
+    "source": "CW 送受信方式",
+    "rxTx": "送受信",
+    "error": "CW の操作に失敗しました：{{message}}"
+  },
   "connection": {
     "none": "無線機なし",
     "connecting": "接続中...",

@@ -59,7 +59,7 @@ import {
 } from '../state-machines/radioStateMachine.js';
 import { RadioState, type RadioInput } from '../state-machines/types.js';
 import { ConfigManager } from '../config/config-manager.js';
-import { buildFrequencyOperatingStateRequest, resolveCWRadioMode } from './frequencyRadioMode.js';
+import { buildFrequencyOperatingStateRequest, resolveCWReception } from './frequencyRadioMode.js';
 import { isCapabilityTemporarilyDisabled } from './capabilities/definitions.js';
 import { TxDialOffsetState } from './TxDialOffsetState.js';
 import { formatFrequencyMHz } from '@tx5dr/core';
@@ -3239,7 +3239,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       if (!this.validateSavedStartupFrequency(frequency, 'cw')) {
         return null;
       }
-      const radioMode = resolveCWRadioMode(lastCW?.radioMode);
+      const { mode: radioMode, options } = resolveCWReception(this.configManager.getCWDecoderConfig?.(), lastCW?.radioMode);
       return {
         engineMode,
         frequency,
@@ -3247,7 +3247,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
           ...(lastCW?.frequency ? { frequency } : {}),
           mode: radioMode,
           bandwidth: 'nochange',
-          options: { intent: 'cw' },
+          options,
           tolerateModeFailure: true,
         },
       };

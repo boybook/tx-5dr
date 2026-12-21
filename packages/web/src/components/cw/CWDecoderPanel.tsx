@@ -118,7 +118,7 @@ export function CWDecoderPanel() {
   const backendId = status.backend ?? config?.backend ?? effectiveBackend?.id ?? '';
   const modelSize = String(config?.modelSize ?? config?.model ?? status.model ?? effectiveBackend?.model ?? 'tiny');
   const runtimeBackend = String(config?.runtimeBackend ?? config?.runtime ?? status.runtime ?? effectiveBackend?.runtime ?? 'cpu');
-  const targetFreqHz = clampCWDecoderTargetFreq(typeof config?.targetFreqHz === 'number' ? config.targetFreqHz : 800);
+  const targetFreqHz = clampCWDecoderTargetFreq(config?.targetFreqHz ?? 800, config?.rxSideband);
   const filterWidthHz = clampCWDecoderFilterWidth(typeof config?.filterWidthHz === 'number' ? config.filterWidthHz : 800);
   const model = (status.model ?? modelSize) || t('cw.decoder.modelUnknown', 'default');
   const runtime = getCWDecoderRuntimeLabel((status.runtime ?? runtimeBackend) || t('cw.decoder.runtimeUnknown', 'auto'));

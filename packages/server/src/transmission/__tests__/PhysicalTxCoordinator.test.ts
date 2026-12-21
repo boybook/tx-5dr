@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PhysicalTxCoordinator } from '../PhysicalTxCoordinator.js';
+import { CWAudioTx } from '../../cw/CWAudioTx.js';
 import { TxFaultMonitor } from '../TxFaultMonitor.js';
 import { AudioSidecarStatus } from '@tx5dr/contracts';
 import {
@@ -114,6 +115,79 @@ function createHarness(options: {
     getAudio: (index: number) => audioDones[index] ?? (audioDones[index] = deferred<void>()),
   };
 }
+
+describe('SSB audio CW', () => {
+  function setup(mode = 'USB', cwDataMode = false, rxSideband: 'USB' | 'LSB' = 'USB') {
+    const h = createHarness();
+    const session = new CWAudioTx(h.coordinator, {
+      isConnected: () => true,
+      getConnectionGeneration: () => 1,
+      getMode: async () => ({ mode, bandwidth: 2400, passband: 2400 }),
+    }, () => ({ rxSideband, cwDataMode, targetFreqHz: 800 }), () => true);
+    return { ...h, session };
+  }
+
+  it('releases PTT after playback', async () => {
+    const h = setup();
+    const sent = h.session.send('CQ', 20);
+    await vi.waitFor(() => expect(h.playAudio).toHaveBeenCalledOnce());
+    expect(h.setPTT.mock.calls).toEqual([[true]]);
+    h.audio.resolve();
+    await sent;
+    expect(h.setPTT.mock.calls).toEqual([[true], [false]]);
+  });
+
+  const dataReadbacks = [
+    ...['USB-D', 'PKTUSB', 'USB-DATA', 'DIGU', 'DATA-U'].map(mode => ({ mode, sideband: 'USB' as const })),
+    ...['LSB-D', 'PKTLSB', 'LSB-DATA', 'DIGL', 'DATA-L'].map(mode => ({ mode, sideband: 'LSB' as const })),
+  ];
+
+  it.each(dataReadbacks)(
+    'accepts matching $sideband data readback $mode and releases PTT',
+    async ({ mode, sideband }) => {
+      const h = setup(mode, true, sideband);
+      const sent = h.session.send('CQ', 20);
+      await vi.waitFor(() => expect(h.playAudio).toHaveBeenCalledOnce());
+      h.audio.resolve();
+      await sent;
+      expect(h.setPTT.mock.calls).toEqual([[true], [false]]);
+    },
+  );
+
+  it.each(dataReadbacks)('blocks $mode on opposite DATA sideband or plain SSB', async ({ mode, sideband }) => {
+    for (const h of [setup(mode, true, sideband === 'USB' ? 'LSB' : 'USB'), setup(mode, false, sideband)]) {
+      await expect(h.session.send('CQ', 20)).rejects.toThrow();
+      expect(h.setPTT).not.toHaveBeenCalledWith(true);
+      expect(h.playAudio).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(['USB', 'LSB-D', 'CW', ''])('blocks USB data TX on readback "%s"', async mode => {
+    const h = setup(mode, true);
+    await expect(h.session.send('CQ', 20)).rejects.toThrow();
+    expect(h.setPTT).not.toHaveBeenCalledWith(true);
+    expect(h.playAudio).not.toHaveBeenCalled();
+  });
+
+  it('rejects a mismatched sideband before PTT', async () => {
+    const h = setup('LSB');
+    await expect(h.session.send('CQ', 20)).rejects.toThrow();
+    expect(h.setPTT).not.toHaveBeenCalledWith(true);
+    expect(h.playAudio).not.toHaveBeenCalled();
+  });
+
+  it('interrupts playback and blocks further repeats after stop', async () => {
+    const h = setup();
+    const failed = expect(h.session.send('CQ', 20)).rejects.toThrow();
+    await vi.waitFor(() => expect(h.playAudio).toHaveBeenCalledOnce());
+    await h.session.stop('operator stop');
+    await failed;
+    expect(h.stopCurrentPlayback).toHaveBeenCalled();
+    expect(h.setPTT).toHaveBeenLastCalledWith(false);
+    await expect(h.session.send('CQ', 20)).rejects.toThrow(/cancelled/);
+    expect(h.playAudio).toHaveBeenCalledOnce();
+  });
+});
 
 function preparedReplacement(
   harness: ReturnType<typeof createHarness>,

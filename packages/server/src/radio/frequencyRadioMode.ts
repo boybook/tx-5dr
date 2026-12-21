@@ -22,6 +22,17 @@ export function resolveCWRadioMode(...candidates: unknown[]): 'CW' | 'CW-R' {
   return 'CW';
 }
 
+export function resolveCWReception(
+  config: { rxSideband?: 'native' | 'USB' | 'LSB'; cwDataMode?: boolean } | undefined,
+  ...nativeModes: unknown[]
+) {
+  const sideband = config?.rxSideband;
+  if (sideband === 'USB' || sideband === 'LSB') {
+    return { mode: sideband, options: { intent: config?.cwDataMode ? 'digital' : 'voice' } } as const;
+  }
+  return { mode: resolveCWRadioMode(...nativeModes), options: { intent: 'cw' } } as const;
+}
+
 export interface FrequencyRadioModeResolution {
   displayRadioMode?: string;
   writeRadioMode?: string;
@@ -64,6 +75,8 @@ export function inferModeOptions(
 }
 
 export function resolveFrequencyRadioMode({
+  rxSideband,
+  cwDataMode,
   effectiveMode,
   requestedRadioMode,
   observedRadioMode,
@@ -71,6 +84,8 @@ export function resolveFrequencyRadioMode({
   engineMode,
   digitalModeRadioMode,
 }: {
+  rxSideband?: 'USB' | 'LSB' | 'native';
+  cwDataMode?: boolean;
   effectiveMode?: string;
   requestedRadioMode?: string;
   observedRadioMode?: unknown;
@@ -79,8 +94,9 @@ export function resolveFrequencyRadioMode({
   digitalModeRadioMode?: DigitalModeRadioModePreference | null;
 }): FrequencyRadioModeResolution {
   if (engineMode === 'cw') {
-    const mode = resolveCWRadioMode(requestedRadioMode, observedRadioMode, savedRadioMode);
-    return { displayRadioMode: mode, writeRadioMode: mode, modeOptions: { intent: 'cw' } };
+    const { mode, options } = resolveCWReception({ rxSideband, cwDataMode }, requestedRadioMode, observedRadioMode, savedRadioMode);
+    const displayRadioMode = options.intent === 'digital' ? `${mode}-DATA` : mode;
+    return { displayRadioMode, writeRadioMode: mode, modeOptions: options };
   }
   if (isDigitalAppMode(effectiveMode)) {
     switch (normalizeDigitalModeRadioModePreference(digitalModeRadioMode)) {
@@ -116,6 +132,8 @@ export function resolveFrequencyRadioMode({
 
 export function buildFrequencyOperatingStateRequest({
   frequency,
+  rxSideband,
+  cwDataMode,
   radioMode,
   observedRadioMode,
   savedRadioMode,
@@ -124,6 +142,8 @@ export function buildFrequencyOperatingStateRequest({
   digitalModeRadioMode,
 }: {
   frequency: number;
+  rxSideband?: 'native' | 'USB' | 'LSB';
+  cwDataMode?: boolean;
   radioMode?: string;
   observedRadioMode?: unknown;
   savedRadioMode?: string;
@@ -132,6 +152,8 @@ export function buildFrequencyOperatingStateRequest({
   digitalModeRadioMode?: DigitalModeRadioModePreference | null;
 }): ApplyOperatingStateRequest {
   const resolution = resolveFrequencyRadioMode({
+    rxSideband,
+    cwDataMode,
     effectiveMode,
     requestedRadioMode: radioMode,
     observedRadioMode,

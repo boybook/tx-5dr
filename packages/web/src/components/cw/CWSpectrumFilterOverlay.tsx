@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cwTargetMaxHz, type CWDecoderConfig } from '@tx5dr/contracts';
 import { SpectrumDisplay } from '../radio/spectrum/SpectrumDisplay';
 import type { FrequencyBandOverlayChange } from '../radio/spectrum/WebGLWaterfall';
 import { useCWDecoderTuning } from '../../hooks/useCWDecoder';
@@ -8,7 +9,6 @@ import {
   CW_DECODER_FILTER_MAX_WIDTH_HZ,
   CW_DECODER_FILTER_MIN_WIDTH_HZ,
   CW_DECODER_FILTER_WIDTH_TUNING_STEP_HZ,
-  CW_DECODER_TARGET_MAX_HZ,
   CW_DECODER_TARGET_MIN_HZ,
   CW_DECODER_TARGET_TUNING_STEP_HZ,
   clampCWDecoderFilterWidth,
@@ -28,9 +28,9 @@ type TuningPatch = {
   filterWidthHz: number;
 };
 
-function normalizeChange(change: FrequencyBandOverlayChange): TuningPatch {
+function normalizeChange(change: FrequencyBandOverlayChange, sideband?: CWDecoderConfig['rxSideband']): TuningPatch {
   return {
-    targetFreqHz: clampCWDecoderTargetFreq(change.centerFrequency),
+    targetFreqHz: clampCWDecoderTargetFreq(change.centerFrequency, sideband),
     filterWidthHz: clampCWDecoderFilterWidth(change.widthHz),
   };
 }
@@ -40,12 +40,12 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
   showMarkers = true,
 }) => {
   const { t } = useTranslation('radio');
-  const { targetFreqHz: configuredTarget, filterWidthHz: configuredWidth, decoderVisible, tuneRuntime, updateConfig } = useCWDecoderTuning();
+  const { rxSideband, targetFreqHz: configuredTarget, filterWidthHz: configuredWidth, decoderVisible, tuneRuntime, updateConfig } = useCWDecoderTuning();
   const canConfigureDecoder = useCan('update', 'CWDecoderConfig');
   const pendingRuntimePatchRef = useRef<TuningPatch | null>(null);
   const runtimeTuningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const targetFreqHz = clampCWDecoderTargetFreq(typeof configuredTarget === 'number' ? configuredTarget : 800);
+  const targetFreqHz = clampCWDecoderTargetFreq(configuredTarget ?? 800, rxSideband);
   const filterWidthHz = clampCWDecoderFilterWidth(typeof configuredWidth === 'number' ? configuredWidth : 800);
 
   useEffect(() => () => {
@@ -74,16 +74,16 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
   }, [canConfigureDecoder, flushRuntimeTuning]);
 
   const handlePreview = useCallback((_id: string, change: FrequencyBandOverlayChange) => {
-    scheduleRuntimeTuning(normalizeChange(change));
-  }, [scheduleRuntimeTuning]);
+    scheduleRuntimeTuning(normalizeChange(change, rxSideband));
+  }, [scheduleRuntimeTuning, rxSideband]);
 
   const handleCommit = useCallback((_id: string, change: FrequencyBandOverlayChange) => {
     if (!canConfigureDecoder) return;
-    const patch = normalizeChange(change);
+    const patch = normalizeChange(change, rxSideband);
     pendingRuntimePatchRef.current = patch;
     flushRuntimeTuning();
     void updateConfig(patch);
-  }, [canConfigureDecoder, flushRuntimeTuning, updateConfig]);
+  }, [canConfigureDecoder, flushRuntimeTuning, updateConfig, rxSideband]);
 
   const frequencyBandOverlays = useMemo(() => {
     if (!decoderVisible) return [];
@@ -98,7 +98,7 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
       draggable: canConfigureDecoder,
       resizable: canConfigureDecoder,
       minCenterFrequency: CW_DECODER_TARGET_MIN_HZ,
-      maxCenterFrequency: CW_DECODER_TARGET_MAX_HZ,
+      maxCenterFrequency: cwTargetMaxHz(rxSideband),
       minWidthHz: CW_DECODER_FILTER_MIN_WIDTH_HZ,
       maxWidthHz: CW_DECODER_FILTER_MAX_WIDTH_HZ,
       centerStepHz: CW_DECODER_TARGET_TUNING_STEP_HZ,
@@ -108,7 +108,7 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
         width: filterWidthHz,
       }),
     }];
-  }, [canConfigureDecoder, decoderVisible, filterWidthHz, t, targetFreqHz]);
+  }, [canConfigureDecoder, decoderVisible, filterWidthHz, t, targetFreqHz, rxSideband]);
 
   return (
     <SpectrumDisplay

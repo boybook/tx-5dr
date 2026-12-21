@@ -12,6 +12,8 @@ import {
 type CWDecoderRunState = 'idle' | 'starting' | 'running' | 'stopping' | 'error' | 'unavailable';
 
 export interface CWDecoderConfig {
+  rxSideband?: 'native' | 'USB' | 'LSB';
+  cwDataMode?: boolean;
   enabled?: boolean;
   backend?: string;
   model?: string;
@@ -372,7 +374,7 @@ function useCWDecoderController() {
 
   const updateConfig = useCallback(async (patch: Partial<CWDecoderConfig>) => {
     setError(null);
-    setConfig(prev => ({ ...(prev ?? {}), ...patch }));
+    if (!patch.rxSideband) setConfig(prev => ({ ...(prev ?? {}), ...patch }));
     try {
       const response = await decoderApi.updateCWDecoderConfig?.(patch);
       if (response) {
@@ -460,6 +462,7 @@ export type CWDecoderContextValue = ReturnType<typeof useCWDecoderController>;
 
 const CWDecoderContext = createContext<CWDecoderContextValue | null>(null);
 type CWDecoderTuning = Pick<CWDecoderContextValue, 'tuneRuntime' | 'updateConfig'> & {
+  rxSideband: CWDecoderConfig['rxSideband'];
   targetFreqHz: CWDecoderConfig['targetFreqHz'];
   filterWidthHz: CWDecoderConfig['filterWidthHz'];
   decoderVisible: boolean;
@@ -470,12 +473,13 @@ export function CWDecoderProvider({ children }: { children: ReactNode }) {
   const value = useCWDecoderController();
   const decoderVisible = value.status.state === 'starting' || value.status.state === 'running' || value.status.running;
   const tuning = useMemo(() => ({
+    rxSideband: value.config?.rxSideband,
     targetFreqHz: value.config?.targetFreqHz,
     filterWidthHz: value.config?.filterWidthHz,
     decoderVisible,
     tuneRuntime: value.tuneRuntime,
     updateConfig: value.updateConfig,
-  }), [value.config?.targetFreqHz, value.config?.filterWidthHz, decoderVisible, value.tuneRuntime, value.updateConfig]);
+  }), [value.config?.rxSideband, value.config?.targetFreqHz, value.config?.filterWidthHz, decoderVisible, value.tuneRuntime, value.updateConfig]);
   return createElement(CWDecoderTuningContext.Provider, { value: tuning },
     createElement(CWDecoderContext.Provider, { value }, children));
 }

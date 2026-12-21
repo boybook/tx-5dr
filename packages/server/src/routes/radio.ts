@@ -705,7 +705,10 @@ export async function radioRoutes(fastify: FastifyInstance) {
     const normalizedRadioMode = normalizeRadioMode(radioMode);
     const activeRadioConfig = configManager.getRadioConfig();
     const observed = engineMode === 'cw' ? radioManager.getCapabilityState('radio_mode') : undefined;
+    const cwConfig = engineMode === 'cw' ? configManager.getCWDecoderConfig?.() : undefined;
     const radioModeResolution = resolveFrequencyRadioMode({
+      rxSideband: cwConfig?.rxSideband,
+      cwDataMode: cwConfig?.cwDataMode,
       effectiveMode,
       requestedRadioMode: normalizedRadioMode,
       engineMode,
@@ -778,7 +781,7 @@ export async function radioRoutes(fastify: FastifyInstance) {
             frequency,
             band,
             description,
-            ...(!modeFailed && effectiveRadioMode ? { radioMode: effectiveRadioMode } : {}),
+            ...(!modeFailed && radioModeResolution.modeOptions?.intent === 'cw' && effectiveRadioMode ? { radioMode: effectiveRadioMode } : {}),
           });
         } else if (effectiveMode === 'RTTY') {
           const previousRttyFrequency = configManager.getLastRTTYFrequency();

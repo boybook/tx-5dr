@@ -1,4 +1,5 @@
 import { EventEmitter } from 'eventemitter3';
+import { AudioCWFilter } from './AudioCWFilter.js';
 import { createLogger } from '../utils/logger.js';
 import { CWDecoderWorkerPool } from '../worker-pool/CWDecoderWorkerPool.js';
 import { probeDeepCWRuntime } from '../worker-pool/CWDecoderWorkerCore.js';
@@ -33,7 +34,16 @@ export interface DeepCWDecoderBackendOptions {
 export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> implements CWDecoderBackend {
   readonly id = 'deepcw-onnx' as const;
   private config: CWDecoderConfig = { ...DEFAULT_CW_DECODER_CONFIG };
-  private pendingAudio = new Float32Array(0);
+  private pendingAudio: Float32Array = new Float32Array(0);
+  private audioFilter?: AudioCWFilter;
+
+  private get isAudioCW(): boolean {
+    return this.config.rxSideband === 'USB' || this.config.rxSideband === 'LSB';
+  }
+
+  private get modelCenterHz(): number {
+    return this.isAudioCW ? 800 : this.config.targetFreqHz;
+  }
   private pool: CWDecoderWorkerPool | null = null;
   private decodeTimer: ReturnType<typeof setInterval> | null = null;
   private decodeInFlight = false;
@@ -79,7 +89,7 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
     this.beginTranscriptSession();
     this.setStatus(this.makeStatus('starting', false, null));
 
-    const pool = this.poolFactory(this.config);
+    const pool = this.poolFactory({ ...this.config, targetFreqHz: this.modelCenterHz });
     this.pool = pool;
     await pool.start();
     const telemetry = pool.getTelemetrySnapshot();
@@ -156,7 +166,7 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
       || nextConfig.filterWidthHz !== this.config.filterWidthHz;
     this.config = nextConfig;
     this.pool?.updateTuning({
-      targetFreqHz: nextConfig.targetFreqHz,
+      targetFreqHz: this.modelCenterHz,
       filterWidthHz: nextConfig.filterWidthHz,
     });
     if (!changed) {
@@ -178,12 +188,22 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
 
   pushAudio(chunk: Float32Array, sampleRate: number): void {
     if (chunk.length === 0) return;
-    if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+    const invalidAudioRate = this.isAudioCW
+      && (sampleRate < DEEP_CW_SAMPLE_RATE || sampleRate / 2 <= this.config.targetFreqHz);
+    if (!Number.isFinite(sampleRate) || sampleRate <= 0 || invalidAudioRate) {
       this.handleInputSampleRateMismatch(sampleRate);
       return;
     }
     if (this.status.state === 'error' && this.isInputSampleRateMismatchError(this.status.backendError)) {
       this.setStatus(this.makeStatus('running', true, null));
+    }
+    if (this.isAudioCW) {
+      if (this.audioFilter?.sampleRate !== sampleRate) {
+        if (this.audioFilter) this.resetPendingAudioState();
+        this.audioFilter = new AudioCWFilter(sampleRate, this.config.targetFreqHz, this.config.filterWidthHz);
+      }
+      this.appendDecodeRateAudio(this.audioFilter.process(chunk));
+      return;
     }
     const decodeAudio = sampleRate === this.config.decodeSampleRate
       ? new Float32Array(chunk)
@@ -314,6 +334,7 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
   }
 
   private resetStreamingState(): void {
+    this.audioFilter = undefined;
     this.resetGeneration += 1;
     this.pendingAudio = new Float32Array(0);
     this.totalSamplesReceived = 0;
@@ -322,6 +343,7 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
   }
 
   private resetPendingAudioState(): void {
+    this.audioFilter = undefined;
     this.resetGeneration += 1;
     this.pendingAudio = new Float32Array(0);
     this.totalSamplesReceived = 0;
@@ -376,7 +398,7 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
     const analysis = analyzeDeepCWSignal(
       audio,
       this.config.decodeSampleRate,
-      this.config.targetFreqHz,
+      this.modelCenterHz,
       this.config.filterWidthHz,
       updatedAt,
     );

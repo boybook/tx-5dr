@@ -5,10 +5,10 @@ import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { RadioMetersPanel } from '../components/radio/control/RadioMetersPanel';
 import { CWKeyerPanel } from '../components/cw/CWKeyerPanel';
 import { CWDecoderPanel } from '../components/cw/CWDecoderPanel';
-import { CWFrequencyControl } from '../components/cw/CWFrequencyControl';
+import { CWFrequencyControl, CWReceptionControl } from '../components/cw/CWFrequencyControl';
 import { CWLeftPluginSlot } from '../components/cw/CWLeftPluginSlot';
 import { CWSpectrumFilterOverlay } from '../components/cw/CWSpectrumFilterOverlay';
-import { CWDecoderProvider } from '../hooks/useCWDecoder';
+import { CWDecoderProvider, useCWDecoder } from '../hooks/useCWDecoder';
 import { RemoteAccessPopover } from '../components/system/RemoteAccessPopover';
 import { ClockDisplay } from '../components/system/ClockDisplay';
 import { useStationTagVisible } from '../components/station/StationInfoPopover';
@@ -116,6 +116,7 @@ export const CWLeftLayout: React.FC = React.memo(() => {
           <CWLeftPluginSlot operatorId={activeOperatorId} />
 
           <CWFrequencyControl />
+          <CWReceptionControl />
 
           {/* Spectrum Display (CW filter on audio, RF TX marker on radio SDR) */}
           <Card className="rounded-2xl gap-0 p-0 shrink-0 overflow-hidden">
@@ -132,10 +133,16 @@ export const CWLeftLayout: React.FC = React.memo(() => {
           <CWDecoderPanel />
 
           <div className="min-h-0 flex-1">
-            <CWKeyerPanel embedded />
+            <NativeCWKeyer />
           </div>
         </div>
       </CWDecoderProvider>
     </div>
   );
 });
+
+function NativeCWKeyer() {
+  const { config } = useCWDecoder();
+  const audioCW = config?.rxSideband === 'USB' || config?.rxSideband === 'LSB';
+  return <CWKeyerPanel embedded audioToneHz={audioCW ? config?.targetFreqHz : undefined} />;
+}
