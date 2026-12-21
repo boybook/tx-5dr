@@ -143,7 +143,6 @@ export const CWLeftLayout: React.FC = React.memo(() => {
 
 function NativeCWKeyer() {
   const { config } = useCWDecoder();
-  if (!config) return null;
-  const audioCW = config.rxSideband === 'USB' || config.rxSideband === 'LSB';
-  return <CWKeyerPanel embedded audioToneHz={audioCW ? config.targetFreqHz : undefined} />;
+  const audioCW = config?.rxSideband === 'USB' || config?.rxSideband === 'LSB';
+  return <CWKeyerPanel embedded audioToneHz={audioCW ? config?.targetFreqHz : undefined} />;
 }

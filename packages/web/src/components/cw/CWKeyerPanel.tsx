@@ -507,7 +507,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
         settingsContent={(
           <div className="flex w-full flex-col gap-3">
             {audioCW ? (
-              <div className="text-xs font-medium">SSB CW · RX/TX {audioToneHz} Hz</div>
+              <div className="text-xs font-medium">SSB CW · {t('radio:cwReception.rxTx')} {audioToneHz} Hz</div>
             ) : (
               <>
             <div className="flex items-center justify-between gap-2">

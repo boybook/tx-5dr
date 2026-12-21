@@ -1,7 +1,8 @@
 {
   "cwReception": {
     "source": "CW 收发方式",
-    "rxTx": "RX/TX"
+    "rxTx": "收发",
+    "error": "CW 操作失败：{{message}}"
   },
   "connection": {
     "none": "无电台",

@@ -62,8 +62,11 @@ export class CWAudioTx {
           this.checkState();
           const actual = mode.trim().toUpperCase();
           const expected = this.dataMode ? `${this.sideband}-D` : this.sideband;
+          const dataModes = this.sideband === 'USB'
+            ? ['USB-D', 'PKTUSB', 'USB-DATA', 'DIGU', 'DATA-U']
+            : ['LSB-D', 'PKTLSB', 'LSB-DATA', 'DIGL', 'DATA-L'];
           const matches = this.dataMode
-            ? [expected, `PKT${this.sideband}`, `${this.sideband}-DATA`].includes(actual)
+            ? dataModes.includes(actual)
             : actual === expected;
           if (!matches) throw new Error(`CW TX cancelled: expected ${expected}, got ${mode}`);
         },

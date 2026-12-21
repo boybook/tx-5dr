@@ -137,10 +137,15 @@ describe('SSB audio CW', () => {
     expect(h.setPTT.mock.calls).toEqual([[true], [false]]);
   });
 
-  it.each(['USB-D', 'PKTUSB', 'USB-DATA', 'LSB-D', 'PKTLSB', 'LSB-DATA'])(
-    'accepts matching data readback %s and releases PTT',
-    async mode => {
-      const h = setup(mode, true, mode.includes('LSB') ? 'LSB' : 'USB');
+  const dataReadbacks = [
+    ...['USB-D', 'PKTUSB', 'USB-DATA', 'DIGU', 'DATA-U'].map(mode => ({ mode, sideband: 'USB' as const })),
+    ...['LSB-D', 'PKTLSB', 'LSB-DATA', 'DIGL', 'DATA-L'].map(mode => ({ mode, sideband: 'LSB' as const })),
+  ];
+
+  it.each(dataReadbacks)(
+    'accepts matching $sideband data readback $mode and releases PTT',
+    async ({ mode, sideband }) => {
+      const h = setup(mode, true, sideband);
       const sent = h.session.send('CQ', 20);
       await vi.waitFor(() => expect(h.playAudio).toHaveBeenCalledOnce());
       h.audio.resolve();
@@ -148,6 +153,14 @@ describe('SSB audio CW', () => {
       expect(h.setPTT.mock.calls).toEqual([[true], [false]]);
     },
   );
+
+  it.each(dataReadbacks)('blocks $mode on opposite DATA sideband or plain SSB', async ({ mode, sideband }) => {
+    for (const h of [setup(mode, true, sideband === 'USB' ? 'LSB' : 'USB'), setup(mode, false, sideband)]) {
+      await expect(h.session.send('CQ', 20)).rejects.toThrow();
+      expect(h.setPTT).not.toHaveBeenCalledWith(true);
+      expect(h.playAudio).not.toHaveBeenCalled();
+    }
+  });
 
   it.each(['USB', 'LSB-D', 'CW', ''])('blocks USB data TX on readback "%s"', async mode => {
     const h = setup(mode, true);

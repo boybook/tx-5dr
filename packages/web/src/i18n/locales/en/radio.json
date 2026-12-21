@@ -1,7 +1,8 @@
 {
   "cwReception": {
     "source": "CW mode",
-    "rxTx": "RX/TX"
+    "rxTx": "RX/TX",
+    "error": "CW operation failed: {{message}}"
   },
   "connection": {
     "none": "No Radio",

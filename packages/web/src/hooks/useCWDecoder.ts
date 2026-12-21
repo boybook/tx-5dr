@@ -13,6 +13,7 @@ type CWDecoderRunState = 'idle' | 'starting' | 'running' | 'stopping' | 'error' 
 
 export interface CWDecoderConfig {
   rxSideband?: 'native' | 'USB' | 'LSB';
+  cwDataMode?: boolean;
   enabled?: boolean;
   backend?: string;
   model?: string;
