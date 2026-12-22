@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { resolveMeterProfile } from '../index.js';
-import { xieguAlcReading, xieguProfile } from '../xiegu.js';
+import { createX6100AlcProfile, xieguAlcReading, xieguProfile } from '../xiegu.js';
 import type { MeterProfileMatchContext, MeterReadContext } from '../../types.js';
 
 function matchCtx(
@@ -30,6 +30,72 @@ function readCtx(level: number | null): MeterReadContext {
     levelDecodeStrategy: { name: 'generic', sourceLevel: 'STRENGTH', displayStyle: 's-meter', label: 'generic' },
   } as unknown as MeterReadContext;
 }
+
+describe('X6100 RX ALC calibration', () => {
+  it('requires three RX zeros, then reports action without further PTT queries', async () => {
+    const ptt = vi.fn(async () => false);
+    const read = createX6100AlcProfile(ptt).readAlc!;
+    expect(await read(readCtx(0))).toBeNull();
+    expect(await read(readCtx(0))).toBeNull();
+    expect(await read(readCtx(0))).toMatchObject({ percent: 0, alert: false });
+    ptt.mockResolvedValue(true);
+    expect(await read(readCtx(0.25))).toMatchObject({ raw: 30, percent: 25, alert: false });
+    expect(await read(readCtx(0.5))).toMatchObject({ percent: 50, alert: true });
+    expect(await read(readCtx(1))).toMatchObject({ percent: 100, alert: true });
+    expect(await read(readCtx(null))).toBeNull();
+    expect(await read(readCtx(NaN))).toBeNull();
+    expect(ptt).toHaveBeenCalledTimes(6);
+  });
+
+  it('keeps stock polarity after three RX ones and isolates separate connections', async () => {
+    const ptt = vi.fn(async () => false);
+    const stock = createX6100AlcProfile(ptt).readAlc!;
+    const direct = createX6100AlcProfile(ptt).readAlc!;
+    for (let i = 0; i < 3; i++) {
+      await stock(readCtx(1));
+      await direct(readCtx(0));
+    }
+    expect(await stock(readCtx(0.2))).toMatchObject({ percent: 80, alert: true });
+    expect(await direct(readCtx(0.2))).toMatchObject({ percent: 20, alert: false });
+    expect(ptt).toHaveBeenCalledTimes(12);
+    expect(await createX6100AlcProfile(ptt).readAlc!(readCtx(0))).toBeNull();
+  });
+
+  it('discards a zero if the radio switches to TX during the read', async () => {
+    const ptt = vi.fn(async () => false);
+    const read = createX6100AlcProfile(ptt).readAlc!;
+    await read(readCtx(0));
+    await read(readCtx(0));
+    ptt.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    expect(await read(readCtx(0))).toMatchObject({ percent: 100 });
+    expect(await read(readCtx(0))).toBeNull();
+    expect(await read(readCtx(0))).toBeNull();
+    expect(await read(readCtx(0))).toMatchObject({ percent: 0 });
+  });
+
+  it.each([null, NaN, 0.3, 1, -0.1])('restarts the zero streak after %s', async (level) => {
+    const read = createX6100AlcProfile(async () => false).readAlc!;
+    await read(readCtx(0));
+    await read(readCtx(0));
+    await read(readCtx(level));
+    expect(await read(readCtx(0))).toBeNull();
+    expect(await read(readCtx(0))).toBeNull();
+    expect(await read(readCtx(0))).toMatchObject({ percent: 0 });
+  });
+
+  it('bounds probing and never treats TX or a failed PTT query as RX', async () => {
+    const ptt = vi.fn(async () => true);
+    const read = createX6100AlcProfile(ptt).readAlc!;
+    for (let i = 0; i < 10; i++) {
+      if (i === 5) ptt.mockRejectedValue(new Error('CAT timeout'));
+      expect(await read(readCtx(0))).toMatchObject({ percent: 100 });
+    }
+    ptt.mockResolvedValue(false);
+    for (let i = 0; i < 3; i++) await read(readCtx(0));
+    expect(await read(readCtx(0.25))).toMatchObject({ percent: 75 });
+    expect(ptt).toHaveBeenCalledTimes(10);
+  });
+});
 
 describe('xiegu meter profile', () => {
   it('matches Xiegu radios with evidence and not other brands', () => {
