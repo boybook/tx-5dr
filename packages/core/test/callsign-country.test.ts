@@ -13,6 +13,10 @@ test('离线呼号核验区分格式、已知前缀和未知前缀', () => {
   assert.equal(portable.status, 'prefix-known');
   assert.equal(portable.normalizedCallsign, 'BG5DRB/QRP');
 
+  const prefixed = verifyCallsign('VK2/BG5DRB');
+  assert.equal(prefixed.status, 'prefix-known');
+  assert.equal(prefixed.normalizedCallsign, 'VK2/BG5DRB');
+
   const unknown = verifyCallsign('QQ9QQQ');
   assert.equal(unknown.status, 'prefix-unknown');
   assert.equal(unknown.isFormatValid, true);

@@ -1231,10 +1231,17 @@ export function verifyCallsign(callsign: string): CallsignVerification {
   const segments = normalizedCallsign.split('/');
   const baseCallsign = extractBaseCallsign(normalizedCallsign);
   const suffix = segments.length === 2 ? segments[1] : undefined;
-  // Keep the supported portable suffixes explicit. Do not silently discard
+  // Keep supported portable suffixes explicit. Also preserve the existing
+  // prefix/base form (for example VK2/BG5DRB). Do not silently discard
   // malformed or unknown slash segments before checking the base callsign.
+  const isPrefixBaseForm = segments.length === 2
+    && Boolean(segments[0])
+    && Boolean(segments[1])
+    && /^[A-Z0-9]+$/.test(segments[0])
+    && isValidCallsign(segments[1]);
   const supportedSuffix = suffix === undefined
-    || /^(?:P|MM|AM|QRP|\d)$/.test(suffix);
+    || /^(?:P|MM|AM|QRP|\d)$/.test(suffix)
+    || isPrefixBaseForm;
   const isFormatValid = segments.length <= 2
     && segments.every((segment) => segment.length > 0)
     && supportedSuffix
