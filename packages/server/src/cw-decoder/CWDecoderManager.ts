@@ -1,7 +1,7 @@
 import { EventEmitter } from 'eventemitter3';
-import { cwTargetMaxHz } from '@tx5dr/contracts';
+import { CW_MAX_RX_CHANNELS, cwTargetMaxHz } from '@tx5dr/contracts';
 import { createLogger } from '../utils/logger.js';
-import { DeepCWDecoderBackend } from './DeepCWDecoderBackend.js';
+import { CWChannelGroup } from './CWChannelGroup.js';
 import { probeDeepCWRuntime } from '../worker-pool/CWDecoderWorkerCore.js';
 import {
   DEFAULT_CW_DECODER_CONFIG,
@@ -59,7 +59,7 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
   constructor(options: CWDecoderManagerOptions = {}) {
     super();
     this.backends = {
-      'deepcw-onnx': options.backends?.['deepcw-onnx'] ?? new DeepCWDecoderBackend(),
+      'deepcw-onnx': options.backends?.['deepcw-onnx'] ?? new CWChannelGroup(),
     };
     this.config = this.normalizeConfig({ ...DEFAULT_CW_DECODER_CONFIG, ...options.initialConfig });
     this.status = this.disabledStatus();
@@ -287,6 +287,9 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
       ...DEFAULT_CW_DECODER_CONFIG,
       ...config,
       backend: config.backend ?? DEFAULT_CW_DECODER_CONFIG.backend,
+      channelCount: Math.max(1, Math.min(CW_MAX_RX_CHANNELS,
+        positiveInteger(config.channelCount, CW_MAX_RX_CHANNELS))),
+      channelMode: config.channelMode === 'fixed' ? 'fixed' : 'auto',
       targetFreqHz: Math.min(config.targetFreqHz ?? DEFAULT_CW_DECODER_CONFIG.targetFreqHz, cwTargetMaxHz(config.rxSideband)),
       modelSize: 'tiny',
       language: 'en',

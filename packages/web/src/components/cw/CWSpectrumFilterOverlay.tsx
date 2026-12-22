@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cwTargetMaxHz, type CWDecoderConfig } from '@tx5dr/contracts';
+import { CW_RX_CHANNEL_WIDTH_HZ, cwTargetMaxHz, type CWDecoderConfig } from '@tx5dr/contracts';
 import { SpectrumDisplay } from '../radio/spectrum/SpectrumDisplay';
 import type { FrequencyBandOverlayChange } from '../radio/spectrum/WebGLWaterfall';
 import { useCWDecoderTuning } from '../../hooks/useCWDecoder';
@@ -40,8 +40,17 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
   showMarkers = true,
 }) => {
   const { t } = useTranslation('radio');
-  const { rxSideband, targetFreqHz: configuredTarget, filterWidthHz: configuredWidth, decoderVisible, tuneRuntime, updateConfig } = useCWDecoderTuning();
-  const canConfigureDecoder = useCan('update', 'CWDecoderConfig');
+  const {
+    rxSideband, targetFreqHz: configuredTarget, filterWidthHz: configuredWidth,
+    decoderVisible, tuneRuntime, updateConfig, channelCount, channels, channelMode, channelFrequenciesHz,
+  } = useCWDecoderTuning();
+  const canUpdate = useCan('update', 'CWDecoderConfig');
+  const canConfigureDecoder = canUpdate && channelCount === 1;
+  const canDragFixed = canUpdate && channelCount > 1 && channelMode === 'fixed';
+  const fixedFrequencies = useMemo(() => Array.from(
+    { length: Math.max(channelCount, channelFrequenciesHz?.length ?? 0) },
+    (_, index) => channelFrequenciesHz?.[index] ?? Math.round((index + 0.5) * CW_RX_CHANNEL_WIDTH_HZ),
+  ), [channelCount, channelFrequenciesHz]);
   const pendingRuntimePatchRef = useRef<TuningPatch | null>(null);
   const runtimeTuningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -51,8 +60,10 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
   useEffect(() => () => {
     if (runtimeTuningTimerRef.current) {
       clearTimeout(runtimeTuningTimerRef.current);
+      runtimeTuningTimerRef.current = null;
     }
-  }, []);
+    pendingRuntimePatchRef.current = null;
+  }, [channelCount, rxSideband, decoderVisible, canConfigureDecoder]);
 
   const flushRuntimeTuning = useCallback(() => {
     if (runtimeTuningTimerRef.current) {
@@ -77,16 +88,53 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
     scheduleRuntimeTuning(normalizeChange(change, rxSideband));
   }, [scheduleRuntimeTuning, rxSideband]);
 
-  const handleCommit = useCallback((_id: string, change: FrequencyBandOverlayChange) => {
-    if (!canConfigureDecoder) return;
+  const handleCommit = useCallback((id: string, change: FrequencyBandOverlayChange) => {
+    if (canDragFixed) {
+      const index = fixedFrequencies.findIndex((_, i) => id === `${CW_FILTER_OVERLAY_ID}-${i + 1}`);
+      if (index < 0 || index >= channelCount || !Number.isFinite(change.centerFrequency)) return;
+      const frequency = Math.max(CW_DECODER_TARGET_MIN_HZ,
+        Math.min(cwTargetMaxHz(rxSideband), Math.round(change.centerFrequency)));
+      if (frequency === fixedFrequencies[index]) return;
+      const next = [...fixedFrequencies];
+      next[index] = frequency;
+      void updateConfig({ channelFrequenciesHz: next });
+      return;
+    }
+    if (!canConfigureDecoder || id !== CW_FILTER_OVERLAY_ID) return;
     const patch = normalizeChange(change, rxSideband);
     pendingRuntimePatchRef.current = patch;
     flushRuntimeTuning();
     void updateConfig(patch);
-  }, [canConfigureDecoder, flushRuntimeTuning, updateConfig, rxSideband]);
+  }, [canConfigureDecoder, canDragFixed, channelCount, fixedFrequencies, flushRuntimeTuning, updateConfig, rxSideband]);
 
   const frequencyBandOverlays = useMemo(() => {
     if (!decoderVisible) return [];
+    if (channelCount > 1) {
+      const width = Math.min(filterWidthHz, CW_RX_CHANNEL_WIDTH_HZ);
+      const visibleChannels = channelMode === 'fixed'
+        ? fixedFrequencies.slice(0, channelCount).map((hz, index) => ({ channelId: index + 1, targetFreqHz: hz }))
+        : channels ?? [];
+      return visibleChannels.flatMap(({ channelId, targetFreqHz: center }) => {
+        if (center == null || channelId > channelCount) return [];
+        return [{
+          id: `${CW_FILTER_OVERLAY_ID}-${channelId}`,
+          label: `CW ${channelId}`,
+          compactLabel: true,
+          centerFrequency: center,
+          rangeStartFrequency: center - width / 2,
+          rangeEndFrequency: center + width / 2,
+          draggable: canDragFixed,
+          resizable: false,
+          minCenterFrequency: CW_DECODER_TARGET_MIN_HZ,
+          maxCenterFrequency: cwTargetMaxHz(rxSideband),
+          centerStepHz: 1,
+          description: t('cw.decoder.filterOverlayDescription', '{{target}} Hz · {{width}} Hz audio filter', {
+            target: Math.round(center),
+            width,
+          }),
+        }];
+      });
+    }
     const start = targetFreqHz - filterWidthHz / 2;
     const end = targetFreqHz + filterWidthHz / 2;
     return [{
@@ -108,7 +156,8 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
         width: filterWidthHz,
       }),
     }];
-  }, [canConfigureDecoder, decoderVisible, filterWidthHz, t, targetFreqHz, rxSideband]);
+  }, [canConfigureDecoder, canDragFixed, decoderVisible, filterWidthHz, t, targetFreqHz, rxSideband,
+    channelCount, channelMode, channels, fixedFrequencies]);
 
   return (
     <SpectrumDisplay
@@ -116,7 +165,7 @@ export const CWSpectrumFilterOverlay: React.FC<CWSpectrumFilterOverlayProps> = (
       showMarkers={showMarkers}
       frequencyBandOverlays={frequencyBandOverlays}
       onFrequencyBandOverlayPreviewChange={canConfigureDecoder ? handlePreview : undefined}
-      onFrequencyBandOverlayCommit={canConfigureDecoder ? handleCommit : undefined}
+      onFrequencyBandOverlayCommit={canConfigureDecoder || canDragFixed ? handleCommit : undefined}
     />
   );
 };

@@ -25,8 +25,17 @@ export function cwTargetMaxHz(sideband?: 'native' | 'USB' | 'LSB'): number {
   return sideband === 'USB' || sideband === 'LSB' ? CW_SSB_TARGET_MAX_HZ : 1500;
 }
 
+export const CW_MAX_RX_CHANNELS = 10;
+export const CW_RX_CHANNEL_WIDTH_HZ = 300;
+const CWChannelIdSchema = z.number().int().min(1).max(CW_MAX_RX_CHANNELS);
+
 export const CWDecoderConfigSchema = z.object({
   rxSideband: z.enum(['native', 'USB', 'LSB']).optional(),
+  channelCount: z.number().int().min(1).max(CW_MAX_RX_CHANNELS).optional(),
+  channelMode: z.enum(['fixed', 'auto']).optional(),
+  channelFrequenciesHz: z.array(
+    z.number().int().min(100).max(CW_SSB_TARGET_MAX_HZ),
+  ).max(CW_MAX_RX_CHANNELS).optional(),
   cwDataMode: z.boolean().optional(),
   enabled: z.boolean().default(false),
   backend: CWDecoderBackendSchema.default('deepcw-onnx'),
@@ -93,7 +102,16 @@ export const CWDecoderErrorCodeSchema = z.enum([
 ]);
 export type CWDecoderErrorCode = z.infer<typeof CWDecoderErrorCodeSchema>;
 
+export const CWDecoderChannelStatusSchema = z.object({
+  channelId: z.number().int().min(1).max(CW_MAX_RX_CHANNELS),
+  targetFreqHz: z.number().positive().max(CW_SSB_TARGET_MAX_HZ).nullable(),
+  queuedSamples: z.number().int().nonnegative(),
+  lastDecodeAt: z.number().nullable(),
+});
+export type CWDecoderChannelStatus = z.infer<typeof CWDecoderChannelStatusSchema>;
+
 export const CWDecoderStatusSchema = z.object({
+  channels: z.array(CWDecoderChannelStatusSchema).max(CW_MAX_RX_CHANNELS).optional(),
   enabled: z.boolean(),
   state: CWDecoderStatusStateSchema,
   config: CWDecoderConfigSchema,
@@ -126,6 +144,7 @@ export const CWDecoderCharacterSpanSchema = z.object({
 export type CWDecoderCharacterSpan = z.infer<typeof CWDecoderCharacterSpanSchema>;
 
 export const CWDecoderTranscriptSegmentSchema = z.object({
+  channelId: CWChannelIdSchema.optional(),
   id: z.string(),
   sessionId: z.string(),
   sequence: z.number().int().nonnegative(),
@@ -146,6 +165,7 @@ export const CWDecoderTranscriptSegmentSchema = z.object({
 export type CWDecoderTranscriptSegment = z.infer<typeof CWDecoderTranscriptSegmentSchema>;
 
 export const CWDecoderPendingSegmentSchema = z.object({
+  channelId: CWChannelIdSchema.optional(),
   sessionId: z.string(),
   version: z.number().int().nonnegative(),
   text: z.string(),
@@ -172,12 +192,17 @@ export const CWDecoderTranscriptEventSchema = z.object({
 
 export const CWDecoderTranscriptResetEventSchema = z.object({
   kind: z.literal('transcript_reset'),
+  channelId: CWChannelIdSchema.optional(),
+  preserveHistory: z.boolean().optional(),
   sessionId: z.string(),
   timestamp: z.number(),
 });
 
 export const CWDecoderTranscriptPendingEventSchema = z.object({
   kind: z.literal('transcript_pending'),
+  channelId: CWChannelIdSchema.optional(),
+  sessionId: z.string().optional(),
+  version: z.number().int().nonnegative().optional(),
   pending: CWDecoderPendingSegmentSchema.nullable(),
   timestamp: z.number(),
 });
@@ -190,6 +215,7 @@ export const CWDecoderTranscriptCommitEventSchema = z.object({
 
 export const CWDecoderPendingEventSchema = z.object({
   kind: z.literal('pending'),
+  channelId: CWChannelIdSchema.optional(),
   text: z.string(),
   confidence: z.number().min(0).max(1).optional(),
   timestamp: z.number(),
