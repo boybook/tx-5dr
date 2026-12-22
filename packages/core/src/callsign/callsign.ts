@@ -1228,8 +1228,18 @@ export interface CallsignVerification {
 
 export function verifyCallsign(callsign: string): CallsignVerification {
   const normalizedCallsign = typeof callsign === 'string' ? callsign.trim().toUpperCase() : '';
+  const segments = normalizedCallsign.split('/');
   const baseCallsign = extractBaseCallsign(normalizedCallsign);
-  const isFormatValid = Boolean(baseCallsign) && isValidCallsign(baseCallsign);
+  const suffix = segments.length === 2 ? segments[1] : undefined;
+  // Keep the supported portable suffixes explicit. Do not silently discard
+  // malformed or unknown slash segments before checking the base callsign.
+  const supportedSuffix = suffix === undefined
+    || /^(?:P|MM|AM|QRP|\d)$/.test(suffix);
+  const isFormatValid = segments.length <= 2
+    && segments.every((segment) => segment.length > 0)
+    && supportedSuffix
+    && Boolean(baseCallsign)
+    && isValidCallsign(baseCallsign);
   if (!isFormatValid) {
     return {
       callsign,

@@ -20,6 +20,10 @@ test('离线呼号核验区分格式、已知前缀和未知前缀', () => {
   const invalid = verifyCallsign('NOT-A-CALLSIGN');
   assert.equal(invalid.status, 'format-invalid');
   assert.equal(invalid.hasKnownPrefix, false);
+
+  for (const malformed of ['BG5DRB/', 'BG5DRB/FOO/BAR', 'BG5DRB/UNKNOWN']) {
+    assert.equal(verifyCallsign(malformed).status, 'format-invalid', malformed);
+  }
 });
 
 test('日本呼号基础国家解析', () => {
