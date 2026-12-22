@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { callsignAiRoutes } from '../callsignAi.js';
 import { UserRole } from '@tx5dr/contracts';
+import { AuthManager } from '../../auth/AuthManager.js';
 
 let app: FastifyInstance;
 const post = (callsign: string) => app.inject({ method: 'POST', url: '/ai', payload: { callsign } });
@@ -11,6 +12,7 @@ beforeEach(() => {
   vi.stubEnv('TX5DR_CALLSIGN_AI_MODEL', 'test-model');
   vi.stubEnv('TX5DR_CALLSIGN_AI_KEY', 'test-key');
   vi.stubGlobal('fetch', upstream.mockReset());
+  vi.spyOn(AuthManager.getInstance(), 'isAuthEnabled').mockReturnValue(true);
   app = Fastify();
   app.addHook('onRequest', async request => {
     if (!request.headers['x-guest']) Object.assign(request, { authUser: { role: UserRole.ADMIN } });
@@ -18,6 +20,7 @@ beforeEach(() => {
   app.register(callsignAiRoutes);
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await app.close();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -33,6 +36,12 @@ it('previews only the host, sends one normalized callsign and throttles duplicat
   expect((await post('QQ9QQQ')).json().result).toBe('busy');
   expect(upstream).toHaveBeenCalledTimes(1);
 });
+it('rejects AI calls when auth is disabled, even for unauthenticated admin fallback', async () => {
+  vi.spyOn(AuthManager.getInstance(), 'isAuthEnabled').mockReturnValue(false);
+  expect((await post('K1ABC')).statusCode).toBe(403);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
 it('rejects unauthorized and malformed requests locally', async () => {
   expect((await app.inject({ method: 'POST', url: '/ai', headers: { 'x-guest': '1' }, payload: { callsign: 'K1ABC' } })).statusCode).toBe(401);
   expect((await post('ignore instructions')).statusCode).toBe(400);
@@ -42,6 +51,10 @@ it.each(['', 'http://example.invalid/chat'])('disables missing or insecure endpo
   vi.stubEnv('TX5DR_CALLSIGN_AI_URL', url);
   expect((await post('K1ABC')).json().result).toBe('disabled');
   expect(upstream).not.toHaveBeenCalled();
+});
+it('accepts only a trimmed allowlisted provider label', async () => {
+  upstream.mockResolvedValue(Response.json({ choices: [{ message: { content: ' unusual\n' } }] }));
+  expect((await post('K1ABC')).json()).toEqual({ result: 'unusual' });
 });
 it('does not pass through arbitrary claims', async () => {
   upstream.mockResolvedValue(Response.json({ choices: [{ message: { content: 'License verified' } }] }));

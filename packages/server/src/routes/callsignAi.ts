@@ -1,5 +1,6 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { UserRole } from '@tx5dr/contracts';
+import { AuthManager } from '../auth/AuthManager.js';
 import { requireRole } from '../auth/authPlugin.js';
 
 // Only these labels can reach the client. Never render provider-generated text.
@@ -21,7 +22,15 @@ function provider() {
 
 export async function callsignAiRoutes(app: FastifyInstance) {
   const config = provider();
-  const admin = { preHandler: requireRole(UserRole.ADMIN) };
+  const authManager = AuthManager.getInstance();
+  // AI calls can incur provider charges; never expose them while auth is off,
+  // even though the general auth plugin treats unauthenticated requests as admin.
+  const admin = { preHandler: async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!authManager.isAuthEnabled()) {
+      return reply.code(403).send({ message: 'AI calls require authentication to control provider charges' });
+    }
+    return requireRole(UserRole.ADMIN)(request, reply);
+  } };
   let nextRequest = 0;
   let busy = false;
   app.get('/ai', admin, async () => ({
@@ -54,7 +63,9 @@ export async function callsignAiRoutes(app: FastifyInstance) {
       }
       const data = await response.json() as { choices?: { message?: { content?: unknown } }[] };
       const content = data.choices?.[0]?.message?.content;
-      const result = outcomes.find(label => label === content);
+      const result = typeof content === 'string'
+        ? outcomes.find(label => label === content.trim())
+        : undefined;
       return { result: result ?? 'failed' };
     } catch {
       return { result: 'failed' };
