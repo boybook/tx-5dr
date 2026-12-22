@@ -152,6 +152,20 @@
     "messageCount": "{{count}} messages"
   },
   "callsignPopover": {
+    "ai": {
+      "open": "AI callsign check",
+      "disclosure": "Send {{callsign}} to {{provider}}. Fees may apply. Anomaly check only, not license verification.",
+      "send": "Confirm and check",
+      "loading": "Working…",
+      "disabled": "AI check not configured on server.",
+      "access": "Check connection and admin permissions.",
+      "failed": "Check failed. Try again later.",
+      "busy": "Too many requests. Try later.",
+      "plausible": "AI: No obvious structural anomaly.",
+      "unusual": "AI: Review unusual prefix or structure.",
+      "typo": "AI: Possible decoding error. Compare original message.",
+      "uncertain": "AI: Insufficient evidence."
+    },
     "grid": "Grid",
     "gridLocation": "Grid location",
     "gridLocationCurrent": "this message",

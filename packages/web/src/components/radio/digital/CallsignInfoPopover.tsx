@@ -191,6 +191,40 @@ function SnrSparkline({ values, timestamps }: { values: number[]; timestamps: st
   );
 }
 
+function CallsignAiCheck({ callsign }: { callsign: string }) {
+  const { t } = useTranslation('common');
+  type Result = Awaited<ReturnType<typeof api.checkCallsignAi>>['result'];
+  const [provider, setProvider] = useState('');
+  const [status, setStatus] = useState<Result | 'loading' | 'access' | 'idle'>('idle');
+
+  async function check() {
+    setStatus('loading');
+    try {
+      if (!provider) {
+        const info = await api.getCallsignAiProvider();
+        setProvider(info.provider ?? '');
+        setStatus(info.provider ? 'idle' : 'disabled');
+        return;
+      }
+      const response = await api.checkCallsignAi(callsign);
+      setStatus(response.result);
+    } catch {
+      setStatus(provider ? 'failed' : 'access');
+    }
+  }
+
+  return (
+    <div className="mt-1 text-xs break-words">
+      {provider && <div>{t('callsignPopover.ai.disclosure', { provider, callsign })}</div>}
+      <button type="button" className="text-accent underline disabled:opacity-60"
+        onClick={check} disabled={status === 'loading'}>
+        {provider ? t('callsignPopover.ai.send') : t('callsignPopover.ai.open')}
+      </button>
+      <div role="status">{status !== 'idle' && t(`callsignPopover.ai.${status}`)}</div>
+    </div>
+  );
+}
+
 // ─── Popover Content ────────────────────────────────────────────────────────
 
 function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, countryEn, countryCode, flag, directGrid, directGridLocation, state, stateConfidence, loading }: {
@@ -288,6 +322,8 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
         </span>
         <span className="ml-1 text-muted/60">{t('callsignPopover.verification.localOnly')}</span>
       </div>
+
+      {/^[a-zA-Z0-9/]{1,24}$/.test(callsign) && <CallsignAiCheck key={callsign} callsign={callsign} />}
 
       {/* Grid + DXCC + Distance/Bearing */}
       <div className="flex items-center justify-between mt-1.5 text-xs text-muted">

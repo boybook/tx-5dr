@@ -2331,6 +2331,16 @@ export const api = {
 
   // ===== 呼号追踪 =====
 
+  getCallsignAiProvider(): Promise<{ provider: string | null }> {
+    return apiRequest('/callsigns/ai');
+  },
+
+  checkCallsignAi(callsign: string): Promise<{
+    result: 'plausible' | 'unusual' | 'typo' | 'uncertain' | 'failed' | 'busy' | 'disabled';
+  }> {
+    return apiRequest('/callsigns/ai', { method: 'POST', body: JSON.stringify({ callsign }) });
+  },
+
   async getCallsignTracking(callsign: string, apiBase?: string): Promise<{
     success: boolean;
     data: {
