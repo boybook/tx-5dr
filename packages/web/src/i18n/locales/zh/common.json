@@ -177,7 +177,14 @@
     "avg": "平均",
     "last": "最新",
     "seenTimes": "出现 {{count}} 次",
-    "noGrid": "未知网格"
+    "noGrid": "未知网格",
+    "verification": {
+      "label": "呼号离线核验",
+      "format-invalid": "格式无效",
+      "prefix-unknown": "格式通过，前缀未知",
+      "prefix-known": "格式通过，前缀已识别",
+      "localOnly": "仅基于本地数据，非牌照验证"
+    }
   },
   "myFrames": {
     "noRecords": "暂无相关通联记录",

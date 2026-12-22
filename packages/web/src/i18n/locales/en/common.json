@@ -177,7 +177,14 @@
     "avg": "Avg",
     "last": "Last",
     "seenTimes": "Seen {{count}} times",
-    "noGrid": "Unknown grid"
+    "noGrid": "Unknown grid",
+    "verification": {
+      "label": "Offline callsign check",
+      "format-invalid": "Invalid format",
+      "prefix-unknown": "Format valid, prefix unknown",
+      "prefix-known": "Format valid, prefix recognized",
+      "localOnly": "Local data only; not a license check"
+    }
   },
   "myFrames": {
     "noRecords": "No related QSO records",

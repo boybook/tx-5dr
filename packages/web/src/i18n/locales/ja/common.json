@@ -177,7 +177,14 @@
     "avg": "平均的な",
     "last": "最新の",
     "seenTimes": "{{count}} 回登場",
-    "noGrid": "未知のグリッド"
+    "noGrid": "未知のグリッド",
+    "verification": {
+      "label": "オフラインのコールサイン確認",
+      "format-invalid": "形式が無効です",
+      "prefix-unknown": "形式は有効、プレフィックスは不明",
+      "prefix-known": "形式は有効、プレフィックスを認識",
+      "localOnly": "ローカルデータのみ（免許確認ではありません）"
+    }
   },
   "myFrames": {
     "noRecords": "現在該当する交信記録はありません",

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { Popover, Separator, Spinner } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
-import { api, calculateGridPath, getCallsignInfo, resolveGridLocation, type GridLocation } from '@tx5dr/core';
+import { api, calculateGridPath, getCallsignInfo, resolveGridLocation, verifyCallsign, type GridLocation } from '@tx5dr/core';
 import { FlagDisplay } from '../../common/FlagDisplay';
 import { QrzCallsignLink } from '../../common/QrzCallsignLink';
 import { useCurrentOperatorId, useOperators, useStationInfo } from '../../../store/radioStore';
@@ -244,6 +244,7 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
   const countryName = isZh
     ? (countryZh || countryEn || country)
     : (countryEn || country);
+  const callsignVerification = useMemo(() => verifyCallsign(callsign), [callsign]);
 
   const snrValues = tracking.snrHistory.map(h => h.snr);
   const snrTimestamps = tracking.snrHistory.map(h => {
@@ -279,6 +280,13 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
             {countryName}
           </span>
         )}
+      </div>
+
+      <div className="mt-1 text-[11px]" role="status" aria-label={t('callsignPopover.verification.label')}>
+        <span className={callsignVerification.status === 'format-invalid' ? 'text-danger' : callsignVerification.status === 'prefix-known' ? 'text-success' : 'text-warning'}>
+          {t(`callsignPopover.verification.${callsignVerification.status}`)}
+        </span>
+        <span className="ml-1 text-muted/60">{t('callsignPopover.verification.localOnly')}</span>
       </div>
 
       {/* Grid + DXCC + Distance/Bearing */}

@@ -1208,6 +1208,53 @@ export function isCallableCallsign(callsign: string): boolean {
 }
 
 /**
+ * 仅使用本地规则和 CTY 数据检查呼号的可识别性。
+ *
+ * 这不是牌照或持证人验证：CTY 只能提供格式/前缀/DXCC 归属信息，
+ * 不应将“未找到”解释为呼号虚假。
+ */
+export type CallsignVerificationStatus = 'format-invalid' | 'prefix-unknown' | 'prefix-known';
+
+export interface CallsignVerification {
+  callsign: string;
+  normalizedCallsign: string;
+  status: CallsignVerificationStatus;
+  isFormatValid: boolean;
+  hasKnownPrefix: boolean;
+  entity?: DXCCEntity;
+  matchedPrefix?: string;
+  dataSource: 'local';
+}
+
+export function verifyCallsign(callsign: string): CallsignVerification {
+  const normalizedCallsign = typeof callsign === 'string' ? callsign.trim().toUpperCase() : '';
+  const baseCallsign = extractBaseCallsign(normalizedCallsign);
+  const isFormatValid = Boolean(baseCallsign) && isValidCallsign(baseCallsign);
+  if (!isFormatValid) {
+    return {
+      callsign,
+      normalizedCallsign,
+      status: 'format-invalid',
+      isFormatValid: false,
+      hasKnownPrefix: false,
+      dataSource: 'local',
+    };
+  }
+
+  const resolution = resolveDXCCEntity(baseCallsign);
+  return {
+    callsign,
+    normalizedCallsign,
+    status: resolution.entity ? 'prefix-known' : 'prefix-unknown',
+    isFormatValid: true,
+    hasKnownPrefix: Boolean(resolution.entity),
+    entity: resolution.entity ?? undefined,
+    matchedPrefix: resolution.matchedPrefix,
+    dataSource: 'local',
+  };
+}
+
+/**
  * 根据频率获取频段
  * @param frequency 频率（Hz）
  * @returns 频段信息
