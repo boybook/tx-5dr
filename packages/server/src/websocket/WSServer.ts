@@ -430,6 +430,10 @@ export class WSServer extends WSMessageHandler {
   private spectrumCoordinator: SpectrumCoordinator;
   private spectrumSessionCoordinator: SpectrumSessionCoordinator;
   private slotPackProjectionService: OperatorScopedSlotPackProjectionService;
+  private slotPackDeliveries = new WeakMap<WSConnection, {
+    replayLiveIds: Set<SlotPack['slotId']> | null;
+    pendingLive: Map<SlotPack['slotId'], symbol>;
+  }>();
   private lastRadioConnectedForToast: boolean | null = null;
   private sstvTxOwners = new Map<string, { sessionId: string; operatorId: string }>();
   private spectrumProjectionCache = new Map<string, SpectrumFrame>();
@@ -606,6 +610,9 @@ export class WSServer extends WSMessageHandler {
     });
 
     this.digitalRadioEngine.on('slotPacksReset', (data) => {
+      if (data.phase === 'start') {
+        this.slotPackDeliveries = new WeakMap();
+      }
       this.broadcast(WSMessageType.SLOT_PACKS_RESET, data);
     });
 
@@ -2170,6 +2177,7 @@ export class WSServer extends WSMessageHandler {
       }
 
       connection.removeAllListeners();
+      this.slotPackDeliveries?.delete(connection);
       this.connections.delete(id);
       this.connectionIps.delete(id);
       this.clearConnectionTimers(id);
@@ -2676,13 +2684,25 @@ export class WSServer extends WSMessageHandler {
 
     // 为每个客户端分别生成定制化的SlotPack
     const customizedPromises = activeConnections.map(async (connection) => {
+      const delivery = this.slotPackDeliveries?.get(connection) ?? this.beginSlotPackDelivery(connection);
+      const { slotId } = slotPack;
+      const request = Symbol();
+      delivery.pendingLive.set(slotId, request);
       try {
         const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
+        if (!connection.isAlive || this.slotPackDeliveries.get(connection) !== delivery
+          || delivery.pendingLive.get(slotId) !== request) {
+          return;
+        }
+        delivery.replayLiveIds?.add(slotId);
         connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
       } catch (error) {
+        // 投影失败时不发送未经当前操作员过滤的原始数据。
         logger.error(`failed to customize SlotPack for connection ${connection.getId()}`, error);
-        // 发送原始数据作为后备
-        connection.send(WSMessageType.SLOT_PACK_UPDATED, slotPack);
+      } finally {
+        if (delivery.pendingLive.get(slotId) === request) {
+          delivery.pendingLive.delete(slotId);
+        }
       }
     });
 
@@ -2781,11 +2801,26 @@ export class WSServer extends WSMessageHandler {
     connection.send(WSMessageType.OPERATORS_LIST, { operators: filteredOperators });
   }
 
+  private beginSlotPackDelivery(connection: WSConnection) {
+    this.slotPackDeliveries ??= new WeakMap();
+    const delivery = {
+      replayLiveIds: null as Set<SlotPack['slotId']> | null,
+      pendingLive: new Map<SlotPack['slotId'], symbol>(),
+    };
+    this.slotPackDeliveries.set(connection, delivery);
+    return delivery;
+  }
+
   private async sendProjectedRecentSlotPacks(
     connection: WSConnection,
     options?: { reset?: boolean; limit?: number },
   ): Promise<void> {
+    if (!connection.isAlive) return;
     const { reset = false, limit = SLOT_PACK_HISTORY_LIMIT } = options ?? {};
+    const delivery = this.beginSlotPackDelivery(connection);
+    const liveIds = new Set<SlotPack['slotId']>();
+    delivery.replayLiveIds = liveIds;
+    const isCurrent = () => connection.isAlive && this.slotPackDeliveries.get(connection) === delivery;
     if (reset) {
       connection.send(WSMessageType.SLOT_PACKS_RESET, { phase: 'start' });
     }
@@ -2800,12 +2835,27 @@ export class WSServer extends WSMessageHandler {
         .filter((slotPack) => slotPack.frames.length > 0)
         .sort((a, b) => a.startMs - b.startMs)
         .slice(-limit);
+      // 已完成的 Promise 只让出微任务队列，必须显式让音频及其他 I/O 回调运行。
+      let batchStart = performance.now();
+      let batchSize = 0;
       for (const slotPack of recentSlotPacks) {
+        if (batchSize >= 16 || performance.now() - batchStart >= 4) {
+          await new Promise<void>(resolve => setImmediate(resolve));
+          batchStart = performance.now();
+          batchSize = 0;
+        }
+        if (!isCurrent()) return;
+        if (liveIds.has(slotPack.slotId)) continue;
+        batchSize++;
         const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
-        connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
+        if (!isCurrent()) return;
+        if (!liveIds.has(slotPack.slotId)) {
+          connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
+        }
       }
     } finally {
-      if (reset) {
+      delivery.replayLiveIds = null;
+      if (reset && isCurrent()) {
         connection.send(WSMessageType.SLOT_PACKS_RESET, { phase: 'complete' });
       }
     }

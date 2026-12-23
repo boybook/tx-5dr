@@ -45,6 +45,8 @@ const ICOM_WLAN_TX_TARGET_BUFFER_LEAD_MS = 150;
 const ICOM_WLAN_TX_MAX_WAIT_SLICE_MS = 20;
 const TCI_AUDIO_DEVICE_NAME = 'TCI Audio';
 const RTAUDIO_TX_CONSUME_WATCHDOG_MS = 750;
+const RTAUDIO_TX_WATCHDOG_INTERVAL_MS = Math.floor(RTAUDIO_TX_CONSUME_WATCHDOG_MS / 3);
+const RTAUDIO_TX_CONSUME_RECHECK_MS = 20;
 const RTAUDIO_TX_DRAIN_TIMEOUT_FLOOR_MS = 1000;
 const RTAUDIO_TX_START_ACK_TIMEOUT_MS = 2000;
 const RTAUDIO_TX_WATCHDOG_MIN_SUBMITTED_CHUNKS = 3;
@@ -390,6 +392,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   private outputFramesConsumed = 0;
   private outputFirstFrameConsumedAt: number | null = null;
   private outputLastFrameConsumedAt: number | null = null;
+  private outputLastFrameConsumedMonotonicMs: number | null = null;
   private outputStreamOpenedAt: number | null = null;
   private outputRtAudioErrors: RtAudioIssue[] = [];
   private outputRtAudioIssueLogState = new Map<string, RtAudioIssueLogState>();
@@ -1655,6 +1658,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     this.outputFramesConsumed = 0;
     this.outputFirstFrameConsumedAt = null;
     this.outputLastFrameConsumedAt = null;
+    this.outputLastFrameConsumedMonotonicMs = null;
     this.outputRtAudioErrors = [];
     this.outputWatchdogGeneration++;
   }
@@ -1745,6 +1749,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       this.outputFirstFrameConsumedAt = now;
     }
     this.outputLastFrameConsumedAt = now;
+    this.outputLastFrameConsumedMonotonicMs = performance.now();
 
     const waiter = this.rtAudioPlaybackStartWaiters.find((candidate) =>
       candidate.consumedChunks < candidate.submittedChunks,
@@ -3506,51 +3511,70 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       let postGainSampleCount = 0;
       let watchdogTriggered = false;
       let watchdogTimer: NodeJS.Timeout | null = null;
-      const watchdogStartedAt = Date.now();
+      const watchdogStartedAt = performance.now();
+      let lastWatchdogTick = watchdogStartedAt;
+      let recheckTimer: NodeJS.Timeout | null = null;
 
       const stopWatchdog = () => {
-        if (watchdogTimer) {
-          clearInterval(watchdogTimer);
-          watchdogTimer = null;
+        if (watchdogTimer) clearInterval(watchdogTimer);
+        if (recheckTimer) clearTimeout(recheckTimer);
+        watchdogTimer = null;
+        recheckTimer = null;
+      };
+
+      const checkConsumption = (delayed: boolean) => {
+        if (
+          watchdogGeneration !== this.outputWatchdogGeneration ||
+          this.isPlaybackStopRequested(playbackId) ||
+          this.outputRuntimeIssueError
+        ) {
+          stopWatchdog();
+          return;
+        }
+        if (watchdogTriggered || recheckTimer) return;
+
+        const consumedChunks = this.outputFramesConsumed;
+        const lastConsumeAt = this.outputLastFrameConsumedMonotonicMs ?? watchdogStartedAt;
+        const msSinceConsume = performance.now() - lastConsumeAt;
+        if (
+          submittedChunks >= RTAUDIO_TX_WATCHDOG_MIN_SUBMITTED_CHUNKS &&
+          submittedChunks > consumedChunks + 1 &&
+          msSinceConsume >= RTAUDIO_TX_CONSUME_WATCHDOG_MS
+        ) {
+          // A late timer can run before queued native callbacks. Never defer the recheck itself.
+          if (delayed) {
+            recheckTimer = setTimeout(() => {
+              recheckTimer = null;
+              checkConsumption(false);
+            }, RTAUDIO_TX_CONSUME_RECHECK_MS);
+            return;
+          }
+          watchdogTriggered = true;
+          const message = 'RtAudio output submitted audio but no frame consumption was observed';
+          const error = this.recordOutputConsumptionStall(playbackStreamGeneration, message);
+          logger.error('RtAudio output consume watchdog fired', {
+            playbackId,
+            ...diagnosticContext,
+            submittedChunks,
+            submittedSamples,
+            consumedChunks,
+            msSinceConsume,
+            totalChunks,
+            backend: this.getOutputBackendSnapshot(),
+            recentRtAudioErrors: this.outputRtAudioErrors,
+            issueId: error?.audioIssue.issueId,
+            streamGeneration: playbackStreamGeneration,
+          });
+          stopWatchdog();
         }
       };
 
       watchdogTimer = setInterval(() => {
-          if (watchdogGeneration !== this.outputWatchdogGeneration) {
-            stopWatchdog();
-            return;
-          }
-          if (watchdogTriggered) {
-            return;
-          }
-
-          const consumedChunks = this.outputFramesConsumed;
-          const lastConsumeAt = this.outputLastFrameConsumedAt;
-          const msSinceConsume = Date.now() - (lastConsumeAt ?? watchdogStartedAt);
-          if (
-            submittedChunks >= RTAUDIO_TX_WATCHDOG_MIN_SUBMITTED_CHUNKS &&
-            submittedChunks > consumedChunks + 1 &&
-            msSinceConsume >= RTAUDIO_TX_CONSUME_WATCHDOG_MS
-          ) {
-            watchdogTriggered = true;
-            const message = 'RtAudio output submitted audio but no frame consumption was observed';
-            const error = this.recordOutputConsumptionStall(playbackStreamGeneration, message);
-            logger.error('RtAudio output consume watchdog fired', {
-              playbackId,
-              ...diagnosticContext,
-              submittedChunks,
-              submittedSamples,
-              consumedChunks,
-              msSinceConsume,
-              totalChunks,
-              backend: this.getOutputBackendSnapshot(),
-              recentRtAudioErrors: this.outputRtAudioErrors,
-              issueId: error?.audioIssue.issueId,
-              streamGeneration: playbackStreamGeneration,
-            });
-            stopWatchdog();
-          }
-      }, Math.max(50, Math.floor(RTAUDIO_TX_CONSUME_WATCHDOG_MS / 3)));
+        const now = performance.now();
+        const lateness = now - lastWatchdogTick - RTAUDIO_TX_WATCHDOG_INTERVAL_MS;
+        lastWatchdogTick = now;
+        checkConsumption(lateness >= AUDIO_PLAYBACK_EVENT_LOOP_WARN_MS);
+      }, RTAUDIO_TX_WATCHDOG_INTERVAL_MS);
 
       // setInterval-based playback loop wrapped in a Promise
       await new Promise<void>((resolve, reject) => {
@@ -3819,13 +3843,23 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
 
       if (consumeDiagnosticsEnabled) {
         const drainTimeoutMs = Math.max(RTAUDIO_TX_DRAIN_TIMEOUT_FLOOR_MS, prebufferMs + 500);
-        const drainDeadline = Date.now() + drainTimeoutMs;
+        let lastDrainPoll = performance.now();
+        const drainDeadline = lastDrainPoll + drainTimeoutMs;
         while (
           !this.isPlaybackStopRequested(playbackId) &&
           !this.outputRuntimeIssueError &&
-          this.outputFramesConsumed < submittedChunks &&
-          Date.now() < drainDeadline
+          this.outputFramesConsumed < submittedChunks
         ) {
+          const now = performance.now();
+          if (now >= drainDeadline) {
+            // The drain poll may be the first timer dispatched after a pause.
+            if (recheckTimer || now - lastDrainPoll >= AUDIO_PLAYBACK_EVENT_LOOP_WARN_MS) {
+              await new Promise<void>(res => setTimeout(res, RTAUDIO_TX_CONSUME_RECHECK_MS));
+              checkConsumption(false);
+            }
+            break;
+          }
+          lastDrainPoll = now;
           await new Promise<void>(res => setTimeout(res, 10));
         }
         stopWatchdog();

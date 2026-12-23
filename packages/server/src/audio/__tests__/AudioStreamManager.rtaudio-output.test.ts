@@ -787,6 +787,49 @@ describe('AudioStreamManager RtAudio output diagnostics', () => {
     );
   });
 
+  it.each(['recover', 'stall', 'cancel'] as const)(
+    'rechecks delayed RtAudio consumption after an event-loop pause: %s',
+    async (outcome) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+      vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
+      process.env.TX5DR_RTAUDIO_CONSUME_DIAGNOSTICS = '1';
+      mockRtAudioState.consumeOnWrite = false;
+      const manager = new AudioStreamManager();
+      const errors = vi.fn();
+      manager.on('error', errors);
+      await manager.startOutput();
+      const output = (manager as unknown as { rtAudioOutput: InstanceType<typeof MockRtAudio> }).rtAudioOutput;
+      const playback = manager.playAudio(new Float32Array(256).fill(0.5), 48000)
+        .then(() => null, (error: unknown) => error);
+
+      await vi.advanceTimersByTimeAsync(50);
+      expect(mockRtAudioState.writes).toHaveLength(4);
+      output.consumeNextFrame();
+      await vi.advanceTimersByTimeAsync(199);
+      // Advance the clock without dispatching callbacks. The watchdog runs first.
+      vi.setSystemTime(Date.now() + 600);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(errors).not.toHaveBeenCalled();
+
+      if (outcome === 'recover') {
+        for (let i = 0; i < 3; i++) output.consumeNextFrame();
+      }
+      const stopping = outcome === 'cancel' ? manager.stopCurrentPlayback() : undefined;
+      await vi.advanceTimersByTimeAsync(1500);
+      await stopping;
+      const result = await playback;
+      if (outcome === 'stall') {
+        expect(errors).toHaveBeenCalledTimes(1);
+        expect(result).toMatchObject({
+          audioIssue: { kind: 'consumption-stall', disposition: 'restart-required' },
+        });
+      } else {
+        expect(errors).not.toHaveBeenCalled();
+        if (outcome === 'recover') expect(result).toBeNull();
+      }
+    },
+  );
+
   it('acknowledges RtAudio playback only after the device consumes a frame', async () => {
     mockRtAudioState.consumeOnWrite = false;
     const manager = new AudioStreamManager();
