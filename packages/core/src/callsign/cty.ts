@@ -58,6 +58,13 @@ export interface CtyParseResult {
 const TOKEN_OVERRIDE_START = /[({[<~]/;
 const VERSION_PATTERN = /^VER\d{8}$/i;
 const NON_PREFIX_SUFFIX = /^(?:[0-9AMPQR]|QRP|F[DF]|[AM]M|L[HT]|LGT)$/;
+const US_CALL_AREA = /^(?:A[A-L]|[KNW][A-Z]?)[0-9]/;
+/**
+ * US call area plus state, as in W1AW/7OR. Many of these also start with
+ * another entity's prefix (7O is Yemen). Alaska and Hawaii are left out: they
+ * are separate entities, signed as /KL7 and /KH6.
+ */
+const US_AREA_STATE_SUFFIX = /^[0-9](?:A[LRZ]|C[AOT]|D[CE]|FL|GA|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])$/;
 
 function parseNumber(value: string): number {
   const parsed = Number(value.trim());
@@ -299,14 +306,16 @@ export function effectivePrefix(callsign: string): string {
   const slashIndex = upper.indexOf('/');
   if (slashIndex < 0) return upper;
 
-  // Mirrors WSJT-X Radio::effective_prefix for portable/slash calls.
+  // Mirrors WSJT-X Radio::effective_prefix for portable/slash calls, plus the
+  // US area/state suffix it does not know.
   const right = upper.slice(slashIndex + 1);
   let prefix: string;
   if (right.length >= slashIndex) {
     prefix = upper.slice(0, slashIndex);
   } else {
     prefix = right;
-    if (NON_PREFIX_SUFFIX.test(prefix)) {
+    if (NON_PREFIX_SUFFIX.test(prefix)
+      || (US_AREA_STATE_SUFFIX.test(prefix) && US_CALL_AREA.test(upper))) {
       prefix = upper.slice(0, slashIndex);
     }
   }

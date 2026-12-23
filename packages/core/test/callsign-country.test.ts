@@ -151,6 +151,17 @@ test('美国特殊实体与州/属地识别', () => {
   assert.equal(californiaAlt?.stateConfidence, 'low');
 });
 
+test('US call area and state suffixes stay in the United States', () => {
+  for (const callsign of ['W1AW/7OR', 'W1AW/6CA', 'W1AW/4FL', 'W1AW/5TX', 'W1AW/9IL', 'W1AW/2NY', 'W1AW/3DE', 'K1ABC/0CO', 'AA1A/1MA']) {
+    const { entity } = resolveDXCCEntity(callsign);
+    assert.equal(entity?.entityCode, 291, callsign);
+  }
+  // Real prefixes of the same shape, and calls that are not from the US, keep the suffix.
+  assert.equal(resolveDXCCEntity('K1ABC/3DA').entity?.name, 'Kingdom of Eswatini');
+  assert.equal(resolveDXCCEntity('W1AW/KH6').entity?.name, 'Hawaii');
+  assert.equal(resolveDXCCEntity('DL1ABC/7OR').entity?.entityCode, 492);
+});
+
 test('slash 位置指示应优先匹配美国特殊实体', () => {
   const w1awHawaii = getCallsignInfo('W1AW/KH6');
   const kh6Portable = getCallsignInfo('KH6/W1AW');
