@@ -102,6 +102,66 @@ export function xieguAlcReading(level: number): {
   };
 }
 
+/**
+ * Per-connection heuristic for serial X6100 with CAT PTT only (#135).
+ * OpenX6X00 reports ALC action (CI-V 0..120), zero in RX. Stock reports
+ * headroom, saturated at 1 in RX. Neither endpoint identifies a firmware.
+ * Run inside the existing serial I/O task; never enqueue a nested PTT poll.
+ */
+export function createX6100AlcProfile(readPtt: () => Promise<boolean>): MeterProfile {
+  let previous: number | null = null;
+  let consecutive = 0;
+  let remaining = 10;
+  let direct = false;
+
+  async function confirmedRx(): Promise<boolean> {
+    try {
+      return (await readPtt()) === false;
+    } catch {
+      return false;
+    }
+  }
+
+  return {
+    ...xieguProfile,
+    name: 'x6100-auto-alc',
+    label: 'X6100 - RX-calibrated ALC polarity',
+    async readAlc(ctx: MeterReadContext): Promise<MeterData['alc']> {
+      const probing = remaining > 0;
+      const rxBefore = probing && await confirmedRx();
+      const level = await ctx.getLevel('ALC');
+
+      if (probing) {
+        remaining--;
+        if (rxBefore && (level === 0 || level === 1) && await confirmedRx()) {
+          consecutive = previous === level ? consecutive + 1 : 1;
+          previous = level;
+          if (consecutive >= 3) {
+            direct = level === 0;
+            remaining = 0;
+          } else if (level === 0 && remaining > 0) {
+            // Avoid a spurious full-compression alarm during RX calibration.
+            return null;
+          }
+        } else {
+          previous = null;
+          consecutive = 0;
+        }
+      }
+
+      if (level === null || !Number.isFinite(level)) return null;
+      if (!direct) return xieguAlcReading(level);
+      const action = clamp01(level);
+      return {
+        raw: Math.round(action * 120),
+        percent: Math.round(action * 1000) / 10,
+        alert: action >= ALERT_AT_ACTION,
+        unit: 'percent',
+      };
+    },
+  };
+}
+
 export const xieguProfile: MeterProfile = {
   name: 'xiegu-inverted-alc',
   label: 'Xiegu (X6100/X6200/G90/X5105) - ALC polarity inverted',

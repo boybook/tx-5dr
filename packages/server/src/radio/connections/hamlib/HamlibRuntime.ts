@@ -21,7 +21,8 @@ import {
 } from '../meterUtils.js';
 import type { RigMetadata, MeterReadContext } from '../meter/types.js';
 import { HamlibMeterReader } from '../meter/HamlibMeterReader.js';
-import { resolveMeterProfile, defaultHamlibProfile } from '../meter/profiles/index.js';
+import { resolveMeterProfile, defaultHamlibProfile, xieguProfile } from '../meter/profiles/index.js';
+import { createX6100AlcProfile } from '../meter/profiles/xiegu.js';
 import { RadioError, RadioErrorCode, RadioErrorSeverity } from '../../../utils/errors/RadioError.js';
 import { createLogger } from '../../../utils/logger.js';
 import { SustainedConditionLog } from '../../../utils/sustained-log.js';
@@ -1874,7 +1875,15 @@ export class HamlibRuntime
       supportedLevels: this.supportedLevels as ReadonlySet<string>,
       connectionType: this.currentConfig?.type === 'serial' ? 'serial' as const : 'network' as const,
     };
-    const profile = resolveMeterProfile(profileMatchCtx);
+    let profile = resolveMeterProfile(profileMatchCtx);
+    const meterRig = this.rig;
+    if (profile === xieguProfile && profileMatchCtx.connectionType === 'serial'
+      && profileMatchCtx.modelName?.trim().toUpperCase() === 'X6100'
+      && this.pttMethod === 'cat' && !this.androidLineControl?.drivesPtt && meterRig) {
+      // Already inside pollMeters' serialized I/O task. A line-control PTT
+      // readback would only tell us what the host asserted, not actual RX.
+      profile = createX6100AlcProfile(() => meterRig.getPtt());
+    }
     this.meterReader = new HamlibMeterReader(profile, defaultHamlibProfile);
 
     logger.info('Meter decode strategy selected', {
