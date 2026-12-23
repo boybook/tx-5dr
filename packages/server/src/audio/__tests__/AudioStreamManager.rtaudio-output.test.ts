@@ -155,10 +155,14 @@ vi.mock('../../config/config-manager.js', () => ({
   },
 }));
 
-vi.mock('../../utils/audioUtils.js', () => ({
-  clearResamplerCache: vi.fn(),
-  resampleAudioProfessional: mockResampleAudioProfessional,
-}));
+vi.mock('../../utils/audioUtils.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/audioUtils.js')>();
+  return {
+    ...actual,
+    clearResamplerCache: vi.fn(),
+    resampleAudioProfessional: mockResampleAudioProfessional,
+  };
+});
 
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => mockLogger,
@@ -550,6 +554,38 @@ describe('AudioStreamManager RtAudio output diagnostics', () => {
     expect(processedFrames).toEqual([{ samples: processed, sampleRate: 9600 }]);
 
     await manager.stopStream();
+  });
+
+  it('plays independent 12 kHz TX frames at 48 kHz without truncation or carry-over', async () => {
+    const manager = new AudioStreamManager();
+    manager.setVolumeGain(1);
+    await manager.startOutput();
+
+    const source = Float32Array.from(
+      { length: 1_024 },
+      (_, i) => 0.5 * Math.sin(2 * Math.PI * 750 * i / 12_000),
+    );
+    const playFrame = async (samples: Float32Array) => {
+      mockRtAudioState.writes = [];
+      await manager.playAudio(samples, 12_000);
+      expect(mockRtAudioState.writes).toHaveLength(64);
+      return Buffer.concat(mockRtAudioState.writes);
+    };
+
+    try {
+      const first = await playFrame(source);
+      expect(first.some((byte) => byte !== 0)).toBe(true);
+      expect(mockRtAudioState.writes[63].some((byte) => byte !== 0)).toBe(true);
+
+      const repeated = await playFrame(source);
+      expect(repeated.equals(first)).toBe(true);
+
+      const silence = await playFrame(new Float32Array(source.length));
+      expect(silence.every((byte) => byte === 0)).toBe(true);
+      expect(mockResampleAudioProfessional).not.toHaveBeenCalled();
+    } finally {
+      await manager.stopOutput();
+    }
   });
 
   it('logs submitted and consumed RtAudio output chunks with playback amplitude stats', async () => {

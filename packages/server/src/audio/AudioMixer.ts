@@ -1,5 +1,5 @@
 import { EventEmitter } from 'eventemitter3';
-import { resampleAudioProfessional } from '../utils/audioUtils.js';
+import { resampleTxFrame } from '../utils/audioUtils.js';
 import { createLogger } from '../utils/logger.js';
 import {
   FrameAudioRepository,
@@ -175,7 +175,9 @@ export class AudioMixer extends EventEmitter {
       let samples = track.audioData;
       if (track.sampleRate !== targetSampleRate) {
         try {
-          samples = await resampleAudioProfessional(samples, track.sampleRate, targetSampleRate, 1);
+          // Each track is a complete waveform, not a continuation of another
+          // track or the previous mix of this frame.
+          samples = await resampleTxFrame(samples, track.sampleRate, targetSampleRate);
         } catch (error) {
           logger.warn('Professional resample failed; using linear fallback', {
             operatorId: track.operatorId,
