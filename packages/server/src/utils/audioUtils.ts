@@ -26,6 +26,43 @@ const Quality = {
 const resamplerCache = new Map<string, Resampler>();
 
 /**
+ * Resample one complete mono TX frame without joining the cached RX stream.
+ * Rubato's one-shot API also includes filter delay and trailing block padding.
+ */
+export async function resampleTxFrame(
+  samples: Float32Array,
+  inputSampleRate: number,
+  outputSampleRate: number,
+): Promise<Float32Array> {
+  if (inputSampleRate === outputSampleRate || samples.length === 0) return samples;
+
+  const length = Math.round(samples.length * outputSampleRate / inputSampleRate);
+  const resampler = new Resampler(inputSampleRate, outputSampleRate, 1, Quality.Medium);
+  try {
+    const delay = resampler.outputDelay;
+    // flush() only completes a partial native block. Feed one full Medium
+    // sinc kernel (64 input samples) so even block-aligned frames drain.
+    const padded = new Float32Array(samples.length + 64);
+    padded.set(samples);
+    const body = await resampler.process(padded);
+    const tail = await resampler.flush();
+    if (body.length + tail.length < delay + length) {
+      throw new Error(`Incomplete TX resample: need ${delay + length} samples, got ${body.length + tail.length}`);
+    }
+
+    // Short frames may be entirely buffered until flush().
+    const output = new Float32Array(length);
+    const first = body.subarray(delay, delay + length);
+    output.set(first);
+    const tailStart = Math.max(0, delay - body.length);
+    output.set(tail.subarray(tailStart, tailStart + length - first.length), first.length);
+    return output;
+  } finally {
+    resampler.dispose();
+  }
+}
+
+/**
  * 保存音频数据为 WAV 文件
  * @param audioData Float32Array 音频数据
  * @param filename 文件名（不包含扩展名）

@@ -3,7 +3,7 @@ import { createRtAudioInstance, type RtAudioInstance } from './rtaudio-api.js';
 import { RingBufferAudioProvider } from './AudioBufferProvider.js';
 import type { AudioClock } from './ringBuffer.js';
 import { EventEmitter } from 'eventemitter3';
-import { clearResamplerCache, resampleAudioProfessional } from '../utils/audioUtils.js';
+import { clearResamplerCache, resampleAudioProfessional, resampleTxFrame } from '../utils/audioUtils.js';
 import { ConfigManager } from '../config/config-manager.js';
 import { AudioDeviceManager } from './audio-device-manager.js';
 import { performance } from 'node:perf_hooks';
@@ -3319,7 +3319,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       const playbackPromise = (async () => {
         const resampledData = targetSampleRate === this.outputSampleRate
           ? audioData
-          : await resampleAudioProfessional(audioData, targetSampleRate, this.outputSampleRate, 1);
+          : await resampleTxFrame(audioData, targetSampleRate, this.outputSampleRate);
         const playbackData = this.prepareTxPlaybackData(resampledData, this.outputSampleRate, options.txEnvelopeProfile);
         const chunkSize = Math.max(64, this.outputBufferSize || 1024);
         const hrStart = performance.now();
@@ -3441,11 +3441,10 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       // 检查是否需要重采样（12kHz → 设备采样率）
       if (targetSampleRate !== this.outputSampleRate) {
         logger.debug(`resampling for playback: ${targetSampleRate}Hz -> ${this.outputSampleRate}Hz`);
-        playbackData = await resampleAudioProfessional(
+        playbackData = await resampleTxFrame(
           audioData,
           targetSampleRate,
           this.outputSampleRate,
-          1 // 单声道
         );
         logger.debug(`resample complete: ${audioData.length} -> ${playbackData.length} samples`);
       } else {

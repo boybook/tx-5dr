@@ -4,7 +4,7 @@ import { buildTrackId } from '../../transmission/TransmissionIntent.js';
 
 const resampleDeferred = vi.hoisted(() => vi.fn());
 vi.mock('../../utils/audioUtils.js', () => ({
-  resampleAudioProfessional: resampleDeferred,
+  resampleTxFrame: resampleDeferred,
 }));
 
 describe('AudioMixer frame identity', () => {
