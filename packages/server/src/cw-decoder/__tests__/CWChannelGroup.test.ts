@@ -463,6 +463,23 @@ describe('CWChannelGroup', () => {
     },
   );
 
+  it.each(['auto', 'fixed'] as const)('keeps %s channels running when only the transmit pitch is saved', async channelMode => {
+    const { group, poolFactory } = setup();
+    const saved = (targetFreqHz: number) => config({
+      channelCount: 3, channelMode, channelFrequenciesHz: [500, 900, 1400], targetFreqHz,
+    });
+    const manager = new CWDecoderManager({ initialConfig: saved(800), backends: { 'deepcw-onnx': group } });
+    await manager.start();
+    const onReset = vi.fn();
+    group.on('reset', onReset);
+
+    await manager.updateConfig(saved(900));
+
+    expect(manager.getConfig().targetFreqHz).toBe(900);
+    expect(poolFactory).toHaveBeenCalledTimes(1);
+    expect(onReset).not.toHaveBeenCalled();
+  });
+
   it('releases the old pool when switching from SSB to native CW and back', async () => {
     const { group, pools } = setup();
     await group.start(config({ channelCount: 10 }));

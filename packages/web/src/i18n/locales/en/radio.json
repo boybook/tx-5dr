@@ -3,6 +3,7 @@
     "source": "CW mode",
     "rxTx": "RX/TX",
     "tx": "TX",
+    "txFrequency": "TX frequency",
     "error": "CW operation failed: {{message}}"
   },
   "connection": {

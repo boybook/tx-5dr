@@ -17,6 +17,7 @@ import { useCWDecoder } from '../../hooks/useCWDecoder';
 import { deriveCWChannelConfirmedText } from '../../hooks/cwDecoderTranscript';
 import { setCWQSOHisCallsign } from '../../store/cwQsoDraftStore';
 import { useCan } from '../../store/authStore';
+import { useCWState } from '../../store/radioStore';
 import { openExternal } from '../../utils/openExternal';
 import {
   getCWDecoderErrorMessageKey,
@@ -27,6 +28,7 @@ import {
 } from '../../utils/cwDecoderRuntimeOptions';
 import {
   CW_DECODER_FILTER_WIDTH_OPTIONS,
+  CW_DECODER_TARGET_MIN_HZ,
   clampCWDecoderFilterWidth,
   clampCWDecoderTargetFreq,
 } from '../../utils/cwDecoderTuning';
@@ -102,8 +104,10 @@ export function CWDecoderPanel() {
   const [selectedChannel, setSelectedChannel] = useState(1);
   const canControlDecoder = useCan('execute', 'CWDecoder');
   const canConfigureDecoder = useCan('update', 'CWDecoderConfig');
+  const { cwKeyerStatus } = useCWState();
   const {
     config,
+    txTuningPending,
     backends,
     effectiveBackend,
     status,
@@ -226,6 +230,16 @@ export function CWDecoderPanel() {
   const channelControlsDisabled = !canConfigureDecoder || loading || savingChannels || savingFilterWidth !== null
     || status.state === 'starting' || status.state === 'stopping';
 
+  const selectChannel = (id: number, frequency: number | null | undefined) => {
+    setSelectedChannel(id);
+    // Snapshot the displayed tone on click; scanner updates must not retune TX.
+    if (!ssb || channelControlsDisabled || txTuningPending || cwKeyerStatus?.active
+      || frequency == null || !Number.isFinite(frequency)) return;
+    const hz = Math.round(frequency);
+    if (hz < CW_DECODER_TARGET_MIN_HZ || hz > CW_SSB_TARGET_MAX_HZ || hz === config?.targetFreqHz) return;
+    void updateConfig({ targetFreqHz: hz });
+  };
+
   const changeChannels = async (patch: { channelCount: number } | { channelMode: 'auto' | 'fixed' } | { channelFrequenciesHz: number[] }) => {
     if (!ssb || channelControlsDisabled) return;
     setSavingChannels(true);
@@ -241,8 +255,8 @@ export function CWDecoderPanel() {
     const nextWidth = clampCWDecoderFilterWidth(width);
     setSavingFilterWidth(nextWidth);
     try {
-      await tuneRuntime({ targetFreqHz, filterWidthHz: nextWidth });
-      await updateConfig({ targetFreqHz, filterWidthHz: nextWidth });
+      await tuneRuntime({ filterWidthHz: nextWidth });
+      await updateConfig({ filterWidthHz: nextWidth });
     } finally {
       setSavingFilterWidth(null);
     }
@@ -445,7 +459,8 @@ export function CWDecoderPanel() {
                   key={id}
                   type="button"
                   aria-pressed={activeChannel === id}
-                  onClick={() => setSelectedChannel(id)}
+                  disabled={ssb && txTuningPending}
+                  onClick={() => selectChannel(id, frequency)}
                   className={`flex w-full items-center gap-2 px-2 py-1 text-left font-mono text-xs hover:bg-surface-secondary ${
                     activeChannel === id ? 'bg-accent/10 text-accent' : 'text-foreground'
                   }`}
