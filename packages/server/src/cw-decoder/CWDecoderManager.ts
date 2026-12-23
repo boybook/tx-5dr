@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { EventEmitter } from 'eventemitter3';
 import { CW_DEFAULT_RX_CHANNELS, CW_MAX_RX_CHANNELS, cwTargetMaxHz } from '@tx5dr/contracts';
 import { createLogger } from '../utils/logger.js';
@@ -340,7 +341,8 @@ function getConfigChangeKind(previous: CWDecoderConfig, next: CWDecoderConfig): 
       tuningChanged = tuningChanged || previousRecord[key] !== nextRecord[key];
       continue;
     }
-    if (previousRecord[key] !== nextRecord[key]) {
+    // Every save re-parses the settings, so an unchanged channel list is a new array.
+    if (!isDeepStrictEqual(previousRecord[key], nextRecord[key])) {
       return 'other';
     }
   }
