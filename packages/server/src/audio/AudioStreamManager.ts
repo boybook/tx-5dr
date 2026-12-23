@@ -51,6 +51,8 @@ const RTAUDIO_TX_WATCHDOG_MIN_SUBMITTED_CHUNKS = 3;
 const AUDIO_PLAYBACK_EVENT_LOOP_WARN_MS = 100;
 const RTAUDIO_WRITE_WARN_MS = 100;
 const RTAUDIO_TX_MAX_CONSECUTIVE_WRITE_FAILURES = 20;
+/** Beyond this share an FT8/FT4 frame may not decode, so it must not count as sent. */
+const DIGITAL_TX_MAX_SKIPPED_FRACTION = 0.25;
 const RTAUDIO_OUTPUT_WARNING_LOG_WINDOW_MS = 5000;
 const MAX_SERIALIZED_INPUT_INGEST_DEPTH = 3;
 
@@ -1767,6 +1769,17 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     waiter.onConsumed?.();
   }
 
+  /**
+   * RtAudio plays on its own thread and reports consumption through callbacks
+   * queued to this event loop. After the loop was blocked, expired timers can
+   * run before those callbacks, so a deadline alone proves nothing about the
+   * device. `setImmediate` runs after the next poll phase has delivered them:
+   * judge the device only from there.
+   */
+  private afterQueuedOutputCallbacks(judge: () => void): void {
+    setImmediate(judge);
+  }
+
   private beginRtAudioPlaybackStartWaiter(
     playbackId: number,
     onStarted: () => void,
@@ -2348,7 +2361,9 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       waiter.resolve = () => finish();
       waiter.reject = (error) => finish(error);
       const timer = setTimeout(() => {
-        finish(new Error(`RtAudio output drain timed out after ${timeoutMs}ms`));
+        this.afterQueuedOutputCallbacks(() => {
+          finish(new Error(`RtAudio output drain timed out after ${timeoutMs}ms`));
+        });
       }, timeoutMs);
       this.rtAudioOutputDrainWaiters.add(waiter);
 
@@ -2662,11 +2677,13 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
             if (!settled && observedSamples >= sampleRate * 0.1 && !observation) observation = setImmediate(flushObservation);
           };
           this.on('error', handleOutputError);
+          const isStalled = () => waiter!.submittedChunks > waiter!.consumedChunks
+            && performance.now() - lastActivityAt >= RTAUDIO_TX_START_ACK_TIMEOUT_MS;
           watchdog = setInterval(() => {
-            if (waiter!.submittedChunks > waiter!.consumedChunks
-              && performance.now() - lastActivityAt >= RTAUDIO_TX_START_ACK_TIMEOUT_MS) {
-              finish(new Error('RtAudio SSTV audio consumption stalled'));
-            }
+            if (!isStalled()) return;
+            this.afterQueuedOutputCallbacks(() => {
+              if (isStalled()) finish(new Error('RtAudio SSTV audio consumption stalled'));
+            });
           }, 250);
           logger.info('SSTV RtAudio event-driven output started', { playbackId, sampleRate, frameSamples, fifoCapacityChunks: capacity });
           pump();
@@ -3504,7 +3521,9 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       let postGainPeak = 0;
       let postGainSumSquares = 0;
       let postGainSampleCount = 0;
-      let watchdogTriggered = false;
+      let skips = 0;
+      let skippedSamples = 0;
+      const toOutputMs = (samples: number) => Math.round((samples / this.outputSampleRate) * 1000);
       let watchdogTimer: NodeJS.Timeout | null = null;
       const watchdogStartedAt = Date.now();
 
@@ -3515,41 +3534,39 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
         }
       };
 
-      watchdogTimer = setInterval(() => {
-          if (watchdogGeneration !== this.outputWatchdogGeneration) {
-            stopWatchdog();
-            return;
-          }
-          if (watchdogTriggered) {
-            return;
-          }
+      const msSinceConsume = () => Date.now() - (this.outputLastFrameConsumedAt ?? watchdogStartedAt);
+      const isConsumptionStalled = () =>
+        submittedChunks >= RTAUDIO_TX_WATCHDOG_MIN_SUBMITTED_CHUNKS
+        && submittedChunks > this.outputFramesConsumed + 1
+        && msSinceConsume() >= RTAUDIO_TX_CONSUME_WATCHDOG_MS;
 
-          const consumedChunks = this.outputFramesConsumed;
-          const lastConsumeAt = this.outputLastFrameConsumedAt;
-          const msSinceConsume = Date.now() - (lastConsumeAt ?? watchdogStartedAt);
-          if (
-            submittedChunks >= RTAUDIO_TX_WATCHDOG_MIN_SUBMITTED_CHUNKS &&
-            submittedChunks > consumedChunks + 1 &&
-            msSinceConsume >= RTAUDIO_TX_CONSUME_WATCHDOG_MS
-          ) {
-            watchdogTriggered = true;
-            const message = 'RtAudio output submitted audio but no frame consumption was observed';
-            const error = this.recordOutputConsumptionStall(playbackStreamGeneration, message);
-            logger.error('RtAudio output consume watchdog fired', {
-              playbackId,
-              ...diagnosticContext,
-              submittedChunks,
-              submittedSamples,
-              consumedChunks,
-              msSinceConsume,
-              totalChunks,
-              backend: this.getOutputBackendSnapshot(),
-              recentRtAudioErrors: this.outputRtAudioErrors,
-              issueId: error?.audioIssue.issueId,
-              streamGeneration: playbackStreamGeneration,
-            });
-            stopWatchdog();
-          }
+      watchdogTimer = setInterval(() => {
+        if (watchdogGeneration !== this.outputWatchdogGeneration) {
+          stopWatchdog();
+          return;
+        }
+        if (!isConsumptionStalled()) return;
+
+        this.afterQueuedOutputCallbacks(() => {
+          if (!watchdogTimer || watchdogGeneration !== this.outputWatchdogGeneration) return;
+          if (!isConsumptionStalled()) return;
+          stopWatchdog();
+          const message = 'RtAudio output submitted audio but no frame consumption was observed';
+          const error = this.recordOutputConsumptionStall(playbackStreamGeneration, message);
+          logger.error('RtAudio output consume watchdog fired', {
+            playbackId,
+            ...diagnosticContext,
+            submittedChunks,
+            submittedSamples,
+            consumedChunks: this.outputFramesConsumed,
+            msSinceConsume: msSinceConsume(),
+            totalChunks,
+            backend: this.getOutputBackendSnapshot(),
+            recentRtAudioErrors: this.outputRtAudioErrors,
+            issueId: error?.audioIssue.issueId,
+            streamGeneration: playbackStreamGeneration,
+          });
+        });
       }, Math.max(50, Math.floor(RTAUDIO_TX_CONSUME_WATCHDOG_MS / 3)));
 
       // setInterval-based playback loop wrapped in a Promise
@@ -3740,6 +3757,15 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
               const chunkDuration = Date.now() - chunkStartTime;
               const playDuration = Date.now() - playStartTime;
               logger.debug(`chunked write complete, duration: ${chunkDuration}ms`);
+              if (skips > 0) {
+                logger.warn('audio playback skipped waveform missed during event-loop stalls', {
+                  playbackId,
+                  ...diagnosticContext,
+                  skips,
+                  skippedMs: toOutputMs(skippedSamples),
+                  expectedDurationMs,
+                });
+              }
               logger.info('audio playback submit complete', {
                 playbackId,
                 ...diagnosticContext,
@@ -3761,7 +3787,35 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
 
             // Calculate target: how many samples should have been written by now + prebuffer
             const elapsedMs = performance.now() - hrStart;
-            const targetSamples = Math.floor((elapsedMs / 1000) * this.outputSampleRate) + prebufferSamples;
+            const elapsedSamples = Math.floor((elapsedMs / 1000) * this.outputSampleRate);
+            const targetSamples = elapsedSamples + prebufferSamples;
+
+            // A stall longer than the prebuffer ran the device FIFO dry. FT8/FT4
+            // symbols are bound to the slot clock: drop the part whose time has
+            // passed instead of queueing it, which would shift every later symbol
+            // and end the transmission late by the length of the stall. Failing
+            // writes also fall behind the clock but belong to the retry limit.
+            if (
+              options.txEnvelopeProfile === FT8_FT4_TX_ENVELOPE_POLICY.profile
+              && cursor > 0
+              && consecutiveWriteFailCount === 0
+            ) {
+              const missedChunks = Math.min(
+                totalChunks - cursor,
+                Math.floor((elapsedSamples - samplesWritten) / chunkSize),
+              );
+              if (missedChunks > 0) {
+                skips++;
+                skippedSamples += missedChunks * chunkSize;
+                cursor += missedChunks;
+                samplesWritten += missedChunks * chunkSize;
+                if (skippedSamples > totalSamples * DIGITAL_TX_MAX_SKIPPED_FRACTION) {
+                  throw new Error(
+                    `event-loop stalls dropped ${toOutputMs(skippedSamples)}ms of a ${expectedDurationMs}ms digital frame`,
+                  );
+                }
+              }
+            }
 
             // Catch-up write: write multiple chunks in one tick if behind schedule
             while (cursor < totalChunks && samplesWritten < targetSamples) {
@@ -3808,7 +3862,9 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
             playbackStartedPromise,
             new Promise<void>((_, reject) => {
               timer = setTimeout(() => {
-                reject(new Error('RtAudio playback did not reach device consumption in time'));
+                this.afterQueuedOutputCallbacks(() => {
+                  reject(new Error('RtAudio playback did not reach device consumption in time'));
+                });
               }, RTAUDIO_TX_START_ACK_TIMEOUT_MS);
             }),
           ]);
@@ -3827,6 +3883,9 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
           Date.now() < drainDeadline
         ) {
           await new Promise<void>(res => setTimeout(res, 10));
+        }
+        if (this.outputFramesConsumed < submittedChunks) {
+          await new Promise<void>(res => this.afterQueuedOutputCallbacks(res));
         }
         stopWatchdog();
         if (this.outputRuntimeIssueError?.audioIssue.streamGeneration === playbackStreamGeneration) {

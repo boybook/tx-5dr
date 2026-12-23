@@ -196,6 +196,15 @@ This removes
 timer-driven refill jitter but does not isolate the JS producer from long
 event-loop stalls: a stall longer than the native FIFO can still cause underrun.
 
+RtAudio consumption callbacks are queued to the event loop, so after a stall an
+expired timer can run before the callbacks that prove the device kept playing.
+Every RtAudio consumption, start, or drain deadline therefore re-checks after
+the next poll phase (`afterQueuedOutputCallbacks`) before it reports a fault.
+FT8/FT4 playback that ran the FIFO dry skips the waveform whose time has passed;
+queueing it would shift all later symbols and end the transmission late.
+A frame that lost more than a quarter of its waveform fails without a device
+fault, so it never produces a transmission receipt.
+
 `ImageRadioService` advances `samplesEmitted` and feeds the local decoder from
 the same PCM observation callback, independently of encoder read-ahead. RtAudio
 observations contain consumed frames only, with gain captured at submission;
