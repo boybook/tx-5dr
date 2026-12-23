@@ -1,9 +1,11 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import { api } from '@tx5dr/core';
+import { CW_DEFAULT_RX_CHANNELS, CW_MAX_RX_CHANNELS } from '@tx5dr/contracts';
 import { useConnection } from '../store/radioStore';
 import {
-  EMPTY_CW_DECODER_TRANSCRIPT,
-  cwDecoderTranscriptReducer,
+  EMPTY_CW_DECODER_TRANSCRIPTS,
+  cwDecoderTranscriptsReducer,
+  type CWDecoderTranscriptAction,
   deriveCWDecoderConfirmedText,
   type CWDecoderPendingSegment,
   type CWDecoderTranscriptSegment,
@@ -12,6 +14,9 @@ import {
 type CWDecoderRunState = 'idle' | 'starting' | 'running' | 'stopping' | 'error' | 'unavailable';
 
 export interface CWDecoderConfig {
+  channelCount?: number;
+  channelMode?: 'auto' | 'fixed';
+  channelFrequenciesHz?: number[];
   rxSideband?: 'native' | 'USB' | 'LSB';
   cwDataMode?: boolean;
   enabled?: boolean;
@@ -33,7 +38,15 @@ export interface CWDecoderBackendInfo {
   [key: string]: unknown;
 }
 
+export interface CWDecoderChannelStatus {
+  channelId: number;
+  targetFreqHz: number | null;
+  queuedSamples: number;
+  lastDecodeAt: number | null;
+}
+
 export interface CWDecoderStatus {
+  channels?: CWDecoderChannelStatus[];
   enabled: boolean;
   running: boolean;
   state: CWDecoderRunState;
@@ -145,6 +158,9 @@ function normalizeStatus(payload: CWDecoderStatusPayload, previous: CWDecoderSta
       : previous.lastErrorCode ?? null;
   return {
     ...previous,
+    channels: Array.isArray(payload.channels)
+      ? payload.channels
+      : running ? previous.channels : undefined,
     backend,
     model: stringValue(payload.model) ?? String(statusConfig?.modelSize ?? previous.model ?? ''),
     runtime: stringValue(payload.runtime) ?? String(statusConfig?.runtimeBackend ?? previous.runtime ?? ''),
@@ -216,7 +232,11 @@ function useCWDecoderController() {
   const [config, setConfig] = useState<CWDecoderConfig | null>(null);
   const [backends, setBackends] = useState<CWDecoderBackendInfo[]>([]);
   const [status, setStatus] = useState<CWDecoderStatus>(DEFAULT_STATUS);
-  const [transcript, dispatchTranscript] = useReducer(cwDecoderTranscriptReducer, EMPTY_CW_DECODER_TRANSCRIPT);
+  const [transcripts, dispatchTranscript] = useReducer(cwDecoderTranscriptsReducer, EMPTY_CW_DECODER_TRANSCRIPTS);
+  const transcript = transcripts.single;
+  const channelCount = config?.rxSideband === 'USB' || config?.rxSideband === 'LSB'
+    ? Math.min(CW_MAX_RX_CHANNELS, Math.max(1, config.channelCount ?? CW_DEFAULT_RX_CHANNELS))
+    : 1;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -278,15 +298,26 @@ function useCWDecoderController() {
     };
     const handleEvent = (payload: CWDecoderEventPayload) => {
       const kind = payload.type ?? String(payload.kind ?? 'partial');
+      const rawChannelId = payload.channelId ?? payload.segment?.channelId ?? payload.pending?.channelId;
+      const channelId = numberValue(rawChannelId);
+      if (rawChannelId != null && channelId === undefined) return;
+      const dispatchEvent = (action: CWDecoderTranscriptAction) => {
+        dispatchTranscript({ ...action, channelId });
+      };
       if (kind === 'transcript_reset') {
         const sessionId = stringValue(payload.sessionId);
         if (sessionId) {
-          dispatchTranscript({ type: 'reset', sessionId, timestamp: payload.timestamp });
+          dispatchEvent({
+            type: 'reset',
+            sessionId,
+            preserveHistory: payload.preserveHistory === true,
+            timestamp: payload.timestamp,
+          });
         }
         return;
       }
       if (kind === 'transcript_pending') {
-        dispatchTranscript({
+        dispatchEvent({
           type: 'pending',
           pending: payload.pending == null ? null : normalizeStructuredPending(payload.pending),
           timestamp: payload.timestamp,
@@ -296,7 +327,7 @@ function useCWDecoderController() {
       if (kind === 'transcript_commit' || kind === 'transcript') {
         const segment = normalizeStructuredSegment(payload.segment, payload);
         if (segment) {
-          dispatchTranscript({ type: 'commit', segment, timestamp: payload.timestamp });
+          dispatchEvent({ type: 'commit', segment, timestamp: payload.timestamp });
         }
         return;
       }
@@ -307,7 +338,7 @@ function useCWDecoderController() {
         ?? (isRecord(payload.segment) ? stringValue(payload.segment.text) : undefined)
         ?? '';
       if (kind === 'partial' || kind === 'pending') {
-        dispatchTranscript({
+        dispatchEvent({
           type: 'legacy_pending',
           text,
           confidence: payload.confidence,
@@ -319,7 +350,7 @@ function useCWDecoderController() {
       if (kind === 'segment' || kind === 'confirmed' || kind === 'final' || kind === 'commit') {
         const trimmed = text.trim();
         if (trimmed) {
-          dispatchTranscript({
+          dispatchEvent({
             type: 'legacy_commit',
             segment: normalizeStructuredSegment(payload.segment, payload) ?? undefined,
             text: trimmed,
@@ -374,7 +405,10 @@ function useCWDecoderController() {
 
   const updateConfig = useCallback(async (patch: Partial<CWDecoderConfig>) => {
     setError(null);
-    if (!patch.rxSideband) setConfig(prev => ({ ...(prev ?? {}), ...patch }));
+    if (!patch.rxSideband && patch.channelCount === undefined && patch.channelMode === undefined
+      && patch.channelFrequenciesHz === undefined) {
+      setConfig(prev => ({ ...(prev ?? {}), ...patch }));
+    }
     try {
       const response = await decoderApi.updateCWDecoderConfig?.(patch);
       if (response) {
@@ -447,6 +481,8 @@ function useCWDecoderController() {
     pendingText,
     confirmedText,
     confirmedSegments: transcript.segments,
+    channelCount,
+    channelTranscripts: transcripts.channels,
     loading,
     error,
     reload: load,
@@ -466,6 +502,10 @@ type CWDecoderTuning = Pick<CWDecoderContextValue, 'tuneRuntime' | 'updateConfig
   targetFreqHz: CWDecoderConfig['targetFreqHz'];
   filterWidthHz: CWDecoderConfig['filterWidthHz'];
   decoderVisible: boolean;
+  channelCount: number;
+  channelMode: 'auto' | 'fixed';
+  channelFrequenciesHz: CWDecoderConfig['channelFrequenciesHz'];
+  channels: CWDecoderStatus['channels'];
 };
 const CWDecoderTuningContext = createContext<CWDecoderTuning | null>(null);
 
@@ -473,13 +513,19 @@ export function CWDecoderProvider({ children }: { children: ReactNode }) {
   const value = useCWDecoderController();
   const decoderVisible = value.status.state === 'starting' || value.status.state === 'running' || value.status.running;
   const tuning = useMemo(() => ({
+    channelCount: value.channelCount,
+    channelMode: value.config?.channelMode ?? 'auto',
+    channelFrequenciesHz: value.config?.channelFrequenciesHz,
+    channels: value.status.channels,
     rxSideband: value.config?.rxSideband,
     targetFreqHz: value.config?.targetFreqHz,
     filterWidthHz: value.config?.filterWidthHz,
     decoderVisible,
     tuneRuntime: value.tuneRuntime,
     updateConfig: value.updateConfig,
-  }), [value.config?.rxSideband, value.config?.targetFreqHz, value.config?.filterWidthHz, decoderVisible, value.tuneRuntime, value.updateConfig]);
+  }), [value.channelCount, value.config?.channelMode, value.config?.channelFrequenciesHz,
+    value.status.channels, value.config?.rxSideband, value.config?.targetFreqHz,
+    value.config?.filterWidthHz, decoderVisible, value.tuneRuntime, value.updateConfig]);
   return createElement(CWDecoderTuningContext.Provider, { value: tuning },
     createElement(CWDecoderContext.Provider, { value }, children));
 }

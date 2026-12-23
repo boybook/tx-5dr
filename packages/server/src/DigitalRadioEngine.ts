@@ -1254,6 +1254,8 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       this.cwDecoderManager.on('cwDecoderTranscriptReset', (event) => {
         this.emit('cwDecoderEvent', {
           kind: 'transcript_reset',
+          channelId: event.channelId,
+          ...(event.preserveHistory ? { preserveHistory: true } : {}),
           sessionId: event.sessionId,
           timestamp: event.timestamp,
         });
@@ -1261,6 +1263,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       this.cwDecoderManager.on('cwDecoderPending', (event) => {
         this.emit('cwDecoderEvent', {
           kind: 'pending',
+          channelId: event.channelId,
           text: event.text,
           confidence: event.confidence,
           timestamp: event.timestamp,
@@ -1268,7 +1271,11 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
         if (event.sessionId && event.version != null) {
           this.emit('cwDecoderEvent', {
             kind: 'transcript_pending',
+            channelId: event.channelId,
+            sessionId: event.sessionId,
+            version: event.version,
             pending: event.text ? {
+              channelId: event.channelId,
               sessionId: event.sessionId,
               version: event.version,
               text: event.text,
@@ -1287,6 +1294,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       });
       this.cwDecoderManager.on('cwDecoderCommit', (event) => {
         const segment = {
+          channelId: event.channelId,
           id: event.id,
           sessionId: event.sessionId ?? 'legacy',
           sequence: event.sequence ?? 0,
@@ -3259,6 +3267,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       pendingText: status.lastPendingText,
       committedText: status.lastCommittedText,
       queuedSamples: status.queuedSamples,
+      ...(status.channels ? { channels: status.channels } : {}),
     };
   }
 

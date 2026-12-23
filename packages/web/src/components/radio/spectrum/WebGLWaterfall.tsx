@@ -104,6 +104,7 @@ export interface FrequencyBandOverlay {
   centerStepHz?: number;
   widthStepHz?: number;
   description?: string;
+  compactLabel?: boolean;
   /**
    * Optional tone lines drawn inside the band, as offsets from the centre so
    * they follow the band while it is dragged (for example RTTY mark/space).
@@ -4586,10 +4587,21 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                 onPointerDown={canDragCenter ? (event) => handleFrequencyBandOverlayPointerDown(event, overlay, 'center') : undefined}
               >
                 <div className={`mx-auto h-full w-px bg-cyan-100 transition-opacity ${isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
-                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-xs select-none">
-                  {label}
-                </div>
+                {!overlay.compactLabel && (
+                  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-xs select-none">
+                    {label}
+                  </div>
+                )}
               </div>
+              {overlay.compactLabel && centerPosition >= 0 && centerPosition <= 100 && (
+                <div
+                  className="pointer-events-none absolute bottom-1 z-10 w-20 max-w-full -translate-x-1/2 rounded-sm bg-black/75 py-0.5 text-center text-[10px] font-semibold leading-3 text-cyan-100 tabular-nums select-none"
+                  style={{ left: `clamp(min(2.5rem, 50%), ${centerPosition}%, max(50%, 100% - 2.5rem))` }}
+                >
+                  <div>{overlay.label} · {widthHz} Hz</div>
+                  <div>{Math.round(centerFrequency)} Hz</div>
+                </div>
+              )}
             </div>
           );
         })}

@@ -2,6 +2,7 @@
   "cwReception": {
     "source": "CW 送受信方式",
     "rxTx": "送受信",
+    "tx": "送信",
     "error": "CW の操作に失敗しました：{{message}}"
   },
   "connection": {
@@ -1429,6 +1430,13 @@
       "confidence": "自信",
       "filter": "オーディオフィルター",
       "filterSummary": "{{target}} Hzピッチ・{{width}} Hz幅",
+      "channelCount": "受信チャンネル数",
+      "channelMode": "同調方式",
+      "channelAuto": "自動スキャン",
+      "channelFixed": "固定周波数",
+      "channelWidth": "各チャンネルの帯域幅 {{width}} Hz",
+      "scanning": "スキャン中",
+      "clearAllChannels": "全チャンネルをクリア",
       "filterOverlayLabel": "CWフィルター",
       "filterOverlayDescription": "{{target}} Hz · {{width}} Hz オーディオ フィルター",
       "useCallsign": "コールサイン {{callsign}} を使用する",

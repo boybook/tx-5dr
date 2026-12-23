@@ -36,4 +36,22 @@ describe('CW decoder presentation subscriptions', () => {
     view.unmount();
     expect(bus.eventNames()).toEqual([]);
   });
+
+  it('shows one channel until several are configured for a sideband', async () => {
+    const bus = new EventEmitter();
+    mocks.service = { wsClientInstance: { onWSEvent: bus.on.bind(bus), offWSEvent: bus.off.bind(bus) } };
+    let decoder!: ReturnType<typeof useCWDecoder>;
+    function Reader() { decoder = useCWDecoder(); return null; }
+    render(<CWDecoderProvider><Reader /></CWDecoderProvider>);
+    await act(async () => {});
+    const configure = (config: object) => act(() => {
+      bus.emit('cwDecoderStatusChanged', { state: 'running', running: true, config });
+    });
+    configure({ rxSideband: 'USB', targetFreqHz: 1535 });
+    expect(decoder.channelCount).toBe(1);
+    configure({ rxSideband: 'USB', targetFreqHz: 1535, channelCount: 4 });
+    expect(decoder.channelCount).toBe(4);
+    configure({ rxSideband: 'native', targetFreqHz: 800, channelCount: 4 });
+    expect(decoder.channelCount).toBe(1);
+  });
 });

@@ -6,6 +6,9 @@ export type CWDecoderLifecycleState = 'stopped' | 'starting' | 'running' | 'stop
 
 export interface CWDecoderConfig {
   rxSideband?: 'native' | 'USB' | 'LSB';
+  channelCount?: number;
+  channelMode?: 'fixed' | 'auto';
+  channelFrequenciesHz?: number[];
   enabled: boolean;
   backend: CWDecoderBackendId;
   windowSeconds: number;
@@ -26,6 +29,13 @@ export interface CWDecoderConfig {
   modelPath?: string | null;
 }
 
+export interface CWDecoderChannelStatus {
+  channelId: number;
+  targetFreqHz: number | null;
+  queuedSamples: number;
+  lastDecodeAt: number | null;
+}
+
 export interface CWDecoderStatus {
   enabled: boolean;
   backend: CWDecoderBackendId;
@@ -37,10 +47,12 @@ export interface CWDecoderStatus {
   lastDecodeAt: number | null;
   queuedSamples: number;
   muted: boolean;
+  channels?: CWDecoderChannelStatus[];
 }
 
 export interface CWDecoderPendingEvent {
   type: 'pending';
+  channelId?: number;
   backend: CWDecoderBackendId;
   sessionId?: string;
   version?: number;
@@ -57,6 +69,7 @@ export interface CWDecoderPendingEvent {
 
 export interface CWDecoderCommitEvent {
   type: 'commit';
+  channelId?: number;
   id: string;
   backend: CWDecoderBackendId;
   sessionId?: string;
@@ -78,6 +91,8 @@ export interface CWDecoderCommitEvent {
 
 export interface CWDecoderTranscriptResetEvent {
   type: 'transcript_reset';
+  channelId?: number;
+  preserveHistory?: boolean;
   backend: CWDecoderBackendId;
   sessionId: string;
   timestamp: number;

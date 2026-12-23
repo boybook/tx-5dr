@@ -2,6 +2,7 @@
   "cwReception": {
     "source": "CW mode",
     "rxTx": "RX/TX",
+    "tx": "TX",
     "error": "CW operation failed: {{message}}"
   },
   "connection": {
@@ -1432,6 +1433,13 @@
       "confidence": "Confidence",
       "filter": "Audio filter",
       "filterSummary": "{{target}} Hz tone · {{width}} Hz width",
+      "channelCount": "RX channels",
+      "channelMode": "Tuning",
+      "channelAuto": "Auto scan",
+      "channelFixed": "Fixed frequencies",
+      "channelWidth": "{{width}} Hz per channel",
+      "scanning": "Scanning",
+      "clearAllChannels": "Clear all channels",
       "filterOverlayLabel": "CW filter",
       "filterOverlayDescription": "{{target}} Hz · {{width}} Hz audio filter",
       "useCallsign": "Use callsign {{callsign}}",

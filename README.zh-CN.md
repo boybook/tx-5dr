@@ -35,6 +35,7 @@ TX-5DR 可以连接 [OpenWebRX](https://www.openwebrx.de/) SDR 接收机作为�
 ### 核心功能
 
 - **数字模式**：FT8（15秒）、FT4（7.5秒）、语音（SSB/FM/AM），支持 Fox/Hound DXpedition 模式
+- **CW 收发**：支持原生 CW 和基于 USB/LSB 的音频 CW，提供 DeepCW 智能解码、最多 10 路并行接收、自动寻台及独立文本显示
 - **实时频谱**：GPU 加速 WebGL 瀑布图，支持缩放和平移
 - **电台控制**：Hamlib（网络/串口）、ICOM WLAN（IC-705 WiFi 直连）、无电台监听模式
 - **OpenWebRX SDR 接收**：连接远端 OpenWebRX 接收机，实现双全工解码与双周期发射
