@@ -56,11 +56,17 @@ const logger = createLogger('WSServer');
 const DECODE_WORKER_UNAVAILABLE_USER_MESSAGE_KEY = 'errors:code.DECODE_WORKER_UNAVAILABLE.userMessage';
 const SPECTRUM_CAPABILITIES_TIMEOUT_MS = 3000;
 const SPECTRUM_SLOW_CLIENT_BYTES = 256 * 1024;
+const SLOT_HISTORY_RESTORE_SLICE_MS = 5;
 const IMAGE_RX_SLOW_CLIENT_BYTES = 256 * 1024;
 const DECODE_WORKER_UNAVAILABLE_SUGGESTION_KEYS = [
   'errors:code.DECODE_WORKER_UNAVAILABLE.suggestions.0',
   'errors:code.DECODE_WORKER_UNAVAILABLE.suggestions.1',
 ];
+
+/** One running history restore of a connection; its identity is the supersession token. */
+interface SlotHistoryRestore {
+  heldSlotPacks: Map<string, SlotPack>;
+}
 
 /**
  * WebSocket连接包装器
@@ -82,6 +88,7 @@ export class WSConnection extends WSMessageHandler {
   private ws: WebSocketInstance; // WebSocket实例(支持不同的WebSocket库)
   private id: string;
   private clientInstanceId: string | null = null;
+  private slotHistoryRestore: SlotHistoryRestore | null = null;
   private enabledOperatorIds: Set<string> = new Set(); // 客户端启用的操作员ID列表
   // Handshake requested every operator (enabledOperatorIds: null). The enabled set is then
   // re-resolved by WSServer whenever the operator list changes, so operators created later
@@ -167,6 +174,36 @@ export class WSConnection extends WSMessageHandler {
    */
   getId(): string {
     return this.id;
+  }
+
+  /** Start a slot history restore. It supersedes the previous one and takes over its held updates. */
+  beginSlotHistoryRestore(): SlotHistoryRestore {
+    this.slotHistoryRestore = { heldSlotPacks: this.slotHistoryRestore?.heldSlotPacks ?? new Map() };
+    return this.slotHistoryRestore;
+  }
+
+  /** False once a newer restore or a history clear took over, or the client left. */
+  isSlotHistoryRestoreCurrent(restore: SlotHistoryRestore): boolean {
+    return this.slotHistoryRestore === restore && this.isAlive;
+  }
+
+  /** Keep the latest copy of a live update until the running restore ended. */
+  holdDuringSlotHistoryRestore(slotPack: SlotPack): boolean {
+    if (!this.slotHistoryRestore) return false;
+    this.slotHistoryRestore.heldSlotPacks.set(slotPack.slotId, slotPack);
+    return true;
+  }
+
+  /** End a restore that is still current and return the updates it held back. */
+  endSlotHistoryRestore(restore: SlotHistoryRestore): SlotPack[] {
+    if (this.slotHistoryRestore !== restore) return [];
+    this.slotHistoryRestore = null;
+    return this.isAlive ? [...restore.heldSlotPacks.values()] : [];
+  }
+
+  /** The history was cleared: whatever a restore still had to send is obsolete. */
+  cancelSlotHistoryRestore(): void {
+    this.slotHistoryRestore = null;
   }
 
   setClientInstanceId(clientInstanceId: string): void {
@@ -430,10 +467,6 @@ export class WSServer extends WSMessageHandler {
   private spectrumCoordinator: SpectrumCoordinator;
   private spectrumSessionCoordinator: SpectrumSessionCoordinator;
   private slotPackProjectionService: OperatorScopedSlotPackProjectionService;
-  private slotPackDeliveries = new WeakMap<WSConnection, {
-    replayLiveIds: Set<SlotPack['slotId']> | null;
-    pendingLive: Map<SlotPack['slotId'], symbol>;
-  }>();
   private lastRadioConnectedForToast: boolean | null = null;
   private sstvTxOwners = new Map<string, { sessionId: string; operatorId: string }>();
   private spectrumProjectionCache = new Map<string, SpectrumFrame>();
@@ -610,9 +643,8 @@ export class WSServer extends WSMessageHandler {
     });
 
     this.digitalRadioEngine.on('slotPacksReset', (data) => {
-      if (data.phase === 'start') {
-        this.slotPackDeliveries = new WeakMap();
-      }
+      // A restore still in progress would append the discarded history again.
+      for (const connection of this.connections.values()) connection.cancelSlotHistoryRestore();
       this.broadcast(WSMessageType.SLOT_PACKS_RESET, data);
     });
 
@@ -2177,7 +2209,6 @@ export class WSServer extends WSMessageHandler {
       }
 
       connection.removeAllListeners();
-      this.slotPackDeliveries?.delete(connection);
       this.connections.delete(id);
       this.connectionIps.delete(id);
       this.clearConnectionTimers(id);
@@ -2683,31 +2714,23 @@ export class WSServer extends WSMessageHandler {
     const activeConnections = this.getActiveConnections().filter(conn => conn.isHandshakeCompleted());
 
     // 为每个客户端分别生成定制化的SlotPack
-    const customizedPromises = activeConnections.map(async (connection) => {
-      const delivery = this.slotPackDeliveries?.get(connection) ?? this.beginSlotPackDelivery(connection);
-      const { slotId } = slotPack;
-      const request = Symbol();
-      delivery.pendingLive.set(slotId, request);
-      try {
-        const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
-        if (!connection.isAlive || this.slotPackDeliveries.get(connection) !== delivery
-          || delivery.pendingLive.get(slotId) !== request) {
-          return;
-        }
-        delivery.replayLiveIds?.add(slotId);
-        connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
-      } catch (error) {
-        // 投影失败时不发送未经当前操作员过滤的原始数据。
-        logger.error(`failed to customize SlotPack for connection ${connection.getId()}`, error);
-      } finally {
-        if (delivery.pendingLive.get(slotId) === request) {
-          delivery.pendingLive.delete(slotId);
-        }
-      }
-    });
+    const customizedPromises = activeConnections
+      .filter((connection) => !connection.holdDuringSlotHistoryRestore(slotPack))
+      .map((connection) => this.sendLiveSlotPack(connection, slotPack));
 
     await Promise.all(customizedPromises);
     logger.debug(`sent customized slot pack to ${activeConnections.length} clients`);
+  }
+
+  private async sendLiveSlotPack(connection: WSConnection, slotPack: SlotPack): Promise<void> {
+    try {
+      const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
+      connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
+    } catch (error) {
+      logger.error(`failed to customize SlotPack for connection ${connection.getId()}`, error);
+      // 发送原始数据作为后备
+      connection.send(WSMessageType.SLOT_PACK_UPDATED, slotPack);
+    }
   }
 
   /**
@@ -2801,26 +2824,22 @@ export class WSServer extends WSMessageHandler {
     connection.send(WSMessageType.OPERATORS_LIST, { operators: filteredOperators });
   }
 
-  private beginSlotPackDelivery(connection: WSConnection) {
-    this.slotPackDeliveries ??= new WeakMap();
-    const delivery = {
-      replayLiveIds: null as Set<SlotPack['slotId']> | null,
-      pendingLive: new Map<SlotPack['slotId'], symbol>(),
-    };
-    this.slotPackDeliveries.set(connection, delivery);
-    return delivery;
-  }
-
+  /**
+   * Restore the retained history, up to SLOT_PACK_HISTORY_LIMIT packs. Every
+   * step resolves in microtasks, so the loop must yield explicitly: otherwise
+   * one connecting browser blocks audio output and PTT for the whole history.
+   * Clients treat everything between start and complete as history and raise no
+   * reply notification for it, so live updates wait until the restore ended.
+   * A superseded restore sends nothing more, because its successor owns the
+   * client's reset buffer.
+   */
   private async sendProjectedRecentSlotPacks(
     connection: WSConnection,
     options?: { reset?: boolean; limit?: number },
   ): Promise<void> {
-    if (!connection.isAlive) return;
     const { reset = false, limit = SLOT_PACK_HISTORY_LIMIT } = options ?? {};
-    const delivery = this.beginSlotPackDelivery(connection);
-    const liveIds = new Set<SlotPack['slotId']>();
-    delivery.replayLiveIds = liveIds;
-    const isCurrent = () => connection.isAlive && this.slotPackDeliveries.get(connection) === delivery;
+    const restore = connection.beginSlotHistoryRestore();
+    const isCurrent = () => connection.isSlotHistoryRestoreCurrent(restore);
     if (reset) {
       connection.send(WSMessageType.SLOT_PACKS_RESET, { phase: 'start' });
     }
@@ -2835,29 +2854,27 @@ export class WSServer extends WSMessageHandler {
         .filter((slotPack) => slotPack.frames.length > 0)
         .sort((a, b) => a.startMs - b.startMs)
         .slice(-limit);
-      // 已完成的 Promise 只让出微任务队列，必须显式让音频及其他 I/O 回调运行。
-      let batchStart = performance.now();
-      let batchSize = 0;
+      let sliceStartedAt = performance.now();
       for (const slotPack of recentSlotPacks) {
-        if (batchSize >= 16 || performance.now() - batchStart >= 4) {
-          await new Promise<void>(resolve => setImmediate(resolve));
-          batchStart = performance.now();
-          batchSize = 0;
+        if (performance.now() - sliceStartedAt >= SLOT_HISTORY_RESTORE_SLICE_MS) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          sliceStartedAt = performance.now();
         }
         if (!isCurrent()) return;
-        if (liveIds.has(slotPack.slotId)) continue;
-        batchSize++;
         const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
         if (!isCurrent()) return;
-        if (!liveIds.has(slotPack.slotId)) {
-          connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
-        }
+        connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
       }
     } finally {
-      delivery.replayLiveIds = null;
       if (reset && isCurrent()) {
         connection.send(WSMessageType.SLOT_PACKS_RESET, { phase: 'complete' });
       }
+      // One turn later, so the rest of a handshake still precedes live updates.
+      setImmediate(() => {
+        for (const slotPack of connection.endSlotHistoryRestore(restore)) {
+          void this.sendLiveSlotPack(connection, slotPack);
+        }
+      });
     }
   }
 

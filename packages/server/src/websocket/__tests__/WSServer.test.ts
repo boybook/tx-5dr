@@ -794,60 +794,6 @@ describe('WSServer remote access admission', () => {
 });
 
 describe('WSServer slot pack history restore', () => {
-  function createReplayFixture() {
-    const { connection, sent } = createTestConnection('conn-replay');
-    const history = Array.from({ length: 128 }, (_, i) => createSlotPack(i));
-    const server = Object.create(WSServer.prototype) as any;
-    server.digitalRadioEngine = { getActiveSlotPacks: () => history };
-    server.getActiveConnections = () => [connection];
-    vi.spyOn(connection, 'isHandshakeCompleted').mockReturnValue(true);
-    server.customizeSlotPackForClient = async (_connection: WSConnection, pack: SlotPack) => pack;
-    const replay = () => server.sendProjectedRecentSlotPacks(connection, { reset: true }) as Promise<void>;
-    return { server, connection, sent, history, replay };
-  }
-
-  it('yields to I/O before finishing and never overwrites a newer live slot', async () => {
-    const { server, sent, history, replay } = createReplayFixture();
-    const latest = { ...history[127]!, startMs: history[127]!.startMs + 1 };
-    const turn = new Promise<void>(resolve => setImmediate(resolve));
-    const pending = replay();
-    await turn;
-    const countAtYield = sent.length;
-    await server.broadcastSlotPackUpdated(latest);
-    await pending;
-
-    expect(countAtYield).toBeGreaterThan(1);
-    expect(countAtYield).toBeLessThan(history.length + 1);
-    const matching = sent.filter(message => message.type === WSMessageType.SLOT_PACK_UPDATED
-      && message.data.slotId === latest.slotId);
-    expect(matching.at(-1)?.data.startMs).toBe(latest.startMs);
-  });
-
-  it('stops sending when the socket closes during projection', async () => {
-    const { server, connection, sent, replay } = createReplayFixture();
-    const alive = vi.spyOn(connection, 'isAlive', 'get').mockReturnValue(true);
-    server.customizeSlotPackForClient = async (_connection: WSConnection, pack: SlotPack) => {
-      alive.mockReturnValue(false);
-      return pack;
-    };
-
-    await replay();
-    expect(sent).toEqual([{ type: WSMessageType.SLOT_PACKS_RESET, data: { phase: 'start' } }]);
-  });
-
-  it('allows only the replacement replay to send updates and complete the reset', async () => {
-    const { sent, history, replay } = createReplayFixture();
-    const first = replay();
-    history.splice(0, history.length, createSlotPack(200));
-    await Promise.all([first, replay()]);
-
-    const updates = sent.filter(message => message.type === WSMessageType.SLOT_PACK_UPDATED);
-    expect(updates.map(message => message.data.slotId)).toEqual(['slot-200']);
-    const resets = sent.filter(message => message.type === WSMessageType.SLOT_PACKS_RESET);
-    expect(resets.filter(message => message.data.phase === 'complete')).toHaveLength(1);
-    expect(sent.at(-1)?.data).toEqual({ phase: 'complete' });
-  });
-
   it('sends reset-wrapped recent effective slot packs in chronological order', async () => {
     const { connection, sent } = createTestConnection('conn-history');
     const activeSlotPacks = [
@@ -869,6 +815,96 @@ describe('WSServer slot pack history restore', () => {
     expect((updates[0]?.data as SlotPack | undefined)?.slotId).toBe('slot-2');
     expect((updates.at(-1)?.data as SlotPack | undefined)?.slotId).toBe(`slot-${SLOT_PACK_HISTORY_LIMIT + 1}`);
     expect(updates.some((message) => (message.data as SlotPack).frames.length === 0)).toBe(false);
+  });
+
+  function createRestoringServer(packCount: number, busyMs: number) {
+    const server = Object.create(WSServer.prototype) as any;
+    server.digitalRadioEngine = {
+      getActiveSlotPacks: vi.fn(() => Array.from({ length: packCount }, (_, index) => createSlotPack(index))),
+    };
+    // Resolves in a microtask like the real projection, after busy work.
+    server.customizeSlotPackForClient = vi.fn(async (_connection: WSConnection, slotPack: SlotPack) => {
+      const until = performance.now() + busyMs;
+      while (performance.now() < until) { /* busy */ }
+      return slotPack;
+    });
+    return server;
+  }
+
+  it('lets other event-loop work run while restoring a long history', async () => {
+    const { connection, sent } = createTestConnection('conn-yield');
+    const server = createRestoringServer(40, 2);
+    const sentAtTurn: number[] = [];
+    let restoring = true;
+    const observe = () => {
+      if (!restoring) return;
+      sentAtTurn.push(sent.length);
+      setImmediate(observe);
+    };
+    setImmediate(observe);
+
+    await server.sendProjectedRecentSlotPacks(connection, { reset: true });
+    restoring = false;
+
+    expect(sentAtTurn.length).toBeGreaterThan(3);
+    expect(sent.filter((message) => message.type === WSMessageType.SLOT_PACK_UPDATED)).toHaveLength(40);
+    expect(sent.at(-1)).toEqual({ type: WSMessageType.SLOT_PACKS_RESET, data: { phase: 'complete' } });
+  });
+
+  it('stops a restore that a newer restore supersedes', async () => {
+    const { connection, sent } = createTestConnection('conn-superseded');
+    const server = createRestoringServer(20, 2);
+
+    const first = server.sendProjectedRecentSlotPacks(connection, { reset: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    const second = server.sendProjectedRecentSlotPacks(connection, { reset: true });
+    await Promise.all([first, second]);
+
+    const resets = sent.filter((message) => message.type === WSMessageType.SLOT_PACKS_RESET);
+    expect(resets.map((message) => message.data.phase)).toEqual(['start', 'start', 'complete']);
+    const lastStart = sent.map((message) => message.data.phase).lastIndexOf('start');
+    const restored = sent.slice(lastStart + 1, -1).map((message) => (message.data as SlotPack).slotId);
+    expect(restored).toEqual(Array.from({ length: 20 }, (_, index) => `slot-${index}`));
+  });
+
+  it('delivers live updates only after the restore, so clients do not treat them as history', async () => {
+    const { connection, sent } = createTestConnection('conn-live');
+    connection.setAuthenticated(UserRole.ADMIN, [], 'admin');
+    connection.completeHandshake([]);
+    const server = createRestoringServer(20, 2);
+    server.getActiveConnections = () => [connection];
+
+    const first = server.sendProjectedRecentSlotPacks(connection, { reset: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    await server.broadcastSlotPackUpdated(createSlotPack(500));
+    // The held update must survive a restore that supersedes the first one.
+    const second = server.sendProjectedRecentSlotPacks(connection, { reset: true });
+    await server.broadcastSlotPackUpdated(createSlotPack(501));
+    await Promise.all([first, second]);
+    // What the handshake sends in the same turn still precedes live updates.
+    connection.send('serverHandshakeComplete', {});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const order = sent.map((message) => message.data.slotId ?? message.data.phase ?? message.type);
+    expect(order.slice(-4)).toEqual(['complete', 'serverHandshakeComplete', 'slot-500', 'slot-501']);
+
+    await server.broadcastSlotPackUpdated(createSlotPack(502));
+    expect((sent.at(-1)?.data as SlotPack).slotId).toBe('slot-502');
+  });
+
+  it('sends nothing more once the history was cleared or the client left', async () => {
+    for (const interrupt of ['clear', 'close'] as const) {
+      const { connection, sent } = createTestConnection(`conn-${interrupt}`);
+      const server = createRestoringServer(20, 2);
+      const restore = server.sendProjectedRecentSlotPacks(connection, { reset: true });
+      await new Promise((resolve) => setImmediate(resolve));
+      if (interrupt === 'clear') connection.cancelSlotHistoryRestore();
+      else (connection as any).ws.readyState = 3;
+      const sentBefore = sent.length;
+      await restore;
+      expect(sentBefore).toBeLessThan(21);
+      expect(sent).toHaveLength(sentBefore);
+    }
   });
 });
 
