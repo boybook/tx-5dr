@@ -29,7 +29,7 @@ const modes = [
 
 export const CWReceptionControl: React.FC = () => {
   const { t } = useTranslation('radio');
-  const { config, updateConfig, loading, error } = useCWDecoder();
+  const { config, channelCount, updateConfig, loading, error } = useCWDecoder();
   const { currentRadioFrequency: dial } = useRadioModeState();
   const canConfigure = useCan('update', 'CWDecoderConfig');
   const [saving, setSaving] = React.useState(false);
@@ -71,7 +71,8 @@ export const CWReceptionControl: React.FC = () => {
       </Select>
       {sideband !== 'native' && (
         <output className="font-mono tabular-nums">
-          {t('cwReception.rxTx')} · AF {tone} Hz
+          {/* Multi-channel reception has its own pitches; this one is then transmit only. */}
+          {t(channelCount > 1 ? 'cwReception.tx' : 'cwReception.rxTx')} · AF {tone} Hz
           {dial && dial > 0 ? ` · RF ≈ ${((dial + offset) / 1e6).toFixed(6)} MHz` : null}
         </output>
       )}

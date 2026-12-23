@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { EventEmitter } from 'eventemitter3';
-import { CW_MAX_RX_CHANNELS, CW_RX_CHANNEL_WIDTH_HZ } from '@tx5dr/contracts';
+import { CW_DEFAULT_RX_CHANNELS, CW_MAX_RX_CHANNELS, CW_RX_CHANNEL_WIDTH_HZ } from '@tx5dr/contracts';
 import { CWChannelScanner, fixedCWChannelCenters } from './CWChannelScanner.js';
 import { DeepCWDecoderBackend } from './DeepCWDecoderBackend.js';
 import { FloatRingBuffer } from './FloatRingBuffer.js';
@@ -38,7 +38,7 @@ export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> impleme
     if (generation !== this.generation) return;
     this.config = { ...config };
     const ssb = config.rxSideband === 'USB' || config.rxSideband === 'LSB';
-    const count = ssb ? Math.max(1, Math.min(CW_MAX_RX_CHANNELS, Math.floor(config.channelCount ?? CW_MAX_RX_CHANNELS))) : 1;
+    const count = ssb ? Math.max(1, Math.min(CW_MAX_RX_CHANNELS, Math.floor(config.channelCount ?? CW_DEFAULT_RX_CHANNELS))) : 1;
     const multi = count > 1;
     const width = multi ? Math.min(config.filterWidthHz, CW_RX_CHANNEL_WIDTH_HZ) : config.filterWidthHz;
     if (multi && config.channelMode !== 'fixed') this.scanner = new CWChannelScanner(count);

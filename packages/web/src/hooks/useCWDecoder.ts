@@ -1,5 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import { api } from '@tx5dr/core';
+import { CW_DEFAULT_RX_CHANNELS, CW_MAX_RX_CHANNELS } from '@tx5dr/contracts';
 import { useConnection } from '../store/radioStore';
 import {
   EMPTY_CW_DECODER_TRANSCRIPTS,
@@ -234,7 +235,7 @@ function useCWDecoderController() {
   const [transcripts, dispatchTranscript] = useReducer(cwDecoderTranscriptsReducer, EMPTY_CW_DECODER_TRANSCRIPTS);
   const transcript = transcripts.single;
   const channelCount = config?.rxSideband === 'USB' || config?.rxSideband === 'LSB'
-    ? Math.min(10, Math.max(1, config.channelCount ?? 10))
+    ? Math.min(CW_MAX_RX_CHANNELS, Math.max(1, config.channelCount ?? CW_DEFAULT_RX_CHANNELS))
     : 1;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

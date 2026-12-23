@@ -482,6 +482,17 @@ describe('CWChannelGroup', () => {
     expect(pools[2]!.stop).not.toHaveBeenCalled();
   });
 
+  it('keeps SSB reception on the selected pitch until channels are chosen', async () => {
+    const { group } = setup();
+    // Settings saved before multi-channel reception existed.
+    const saved = { rxSideband: 'USB', targetFreqHz: 1535, filterWidthHz: 200 } as const;
+    expect(new CWDecoderManager({ initialConfig: saved }).getConfig().channelCount).toBe(1);
+
+    await group.start(config({ ...saved, channelCount: undefined, channelMode: undefined }));
+    expect(group.getStatus()).toMatchObject({ state: 'running' });
+    expect(group.getStatus().channels).toBeUndefined();
+  });
+
   it('does not create more channels than the receiver limit', async () => {
     const { group, poolFactory } = setup();
     await group.start(config({ channelCount: CW_MAX_RX_CHANNELS + 20 }));

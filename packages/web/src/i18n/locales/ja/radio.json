@@ -2,6 +2,7 @@
   "cwReception": {
     "source": "CW 送受信方式",
     "rxTx": "送受信",
+    "tx": "送信",
     "error": "CW の操作に失敗しました：{{message}}"
   },
   "connection": {
@@ -1433,7 +1434,6 @@
       "channelMode": "同調方式",
       "channelAuto": "自動スキャン",
       "channelFixed": "固定周波数",
-      "channelLoadWarning": "{{count}} チャンネルを同時にデコードすると、CPU とメモリの使用量が増え、デコードが遅れる場合があります。続行しますか？",
       "channelWidth": "各チャンネルの帯域幅 {{width}} Hz",
       "scanning": "スキャン中",
       "clearAllChannels": "全チャンネルをクリア",

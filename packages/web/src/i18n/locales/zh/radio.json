@@ -2,6 +2,7 @@
   "cwReception": {
     "source": "CW 收发方式",
     "rxTx": "收发",
+    "tx": "发射",
     "error": "CW 操作失败：{{message}}"
   },
   "connection": {
@@ -1436,7 +1437,6 @@
       "channelMode": "调谐方式",
       "channelAuto": "自动寻台",
       "channelFixed": "固定频点",
-      "channelLoadWarning": "同时解码 {{count}} 路信号会增加 CPU 和内存占用，可能导致解码延迟。是否继续？",
       "channelWidth": "每路带宽 {{width}} Hz",
       "scanning": "寻台中",
       "clearAllChannels": "清空所有通道",

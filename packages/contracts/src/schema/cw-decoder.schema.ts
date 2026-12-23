@@ -26,6 +26,8 @@ export function cwTargetMaxHz(sideband?: 'native' | 'USB' | 'LSB'): number {
 }
 
 export const CW_MAX_RX_CHANNELS = 10;
+/** Multi-channel reception is opt-in: only one channel shares its pitch with the transmitter. */
+export const CW_DEFAULT_RX_CHANNELS = 1;
 export const CW_RX_CHANNEL_WIDTH_HZ = 300;
 const CWChannelIdSchema = z.number().int().min(1).max(CW_MAX_RX_CHANNELS);
 

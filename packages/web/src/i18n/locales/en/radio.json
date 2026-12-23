@@ -2,6 +2,7 @@
   "cwReception": {
     "source": "CW mode",
     "rxTx": "RX/TX",
+    "tx": "TX",
     "error": "CW operation failed: {{message}}"
   },
   "connection": {
@@ -1436,7 +1437,6 @@
       "channelMode": "Tuning",
       "channelAuto": "Auto scan",
       "channelFixed": "Fixed frequencies",
-      "channelLoadWarning": "Decoding {{count}} channels increases CPU and memory use and may delay decoding. Continue?",
       "channelWidth": "{{width}} Hz per channel",
       "scanning": "Scanning",
       "clearAllChannels": "Clear all channels",

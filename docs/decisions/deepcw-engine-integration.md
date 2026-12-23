@@ -39,8 +39,10 @@ radios.
 5. Use the spectrum markers to identify the receive frequencies and read
    the independent channel transcripts.
 
-In SSB mode, you can select 1–10 receive channels without a confirmation
-prompt. Additional channels increase CPU and memory requirements and may
+SSB reception defaults to one channel, whose audio pitch is also the
+transmit pitch. Multi-channel reception is opt-in: select 2–10 channels.
+The transmit pitch then stays where single-channel mode left it, and is
+labelled as transmit only. Additional channels increase CPU and memory requirements and may
 introduce decoding latency.
 
 The channel list shows the audio frequency in a separate column. Neither
