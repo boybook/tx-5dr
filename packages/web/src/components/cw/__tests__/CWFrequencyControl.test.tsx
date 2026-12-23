@@ -7,6 +7,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStorageStub } from './cwTestStorage';
+import type { CWDecoderConfig } from '../../../hooks/useCWDecoder';
 
 const mocks = vi.hoisted(() => ({
   liveFrequency: null as number | null,
@@ -32,15 +33,36 @@ vi.mock('../../../store/radioStore', () => ({
   useProfiles: () => ({ activeProfileId: 'profile-1' }),
   useRadioConnectionState: () => ({ coreCapabilities: { writeFrequency: true } }),
   useRadioModeState: () => ({ currentRadioFrequency: mocks.liveFrequency }),
+  useCWState: () => ({ cwKeyerStatus: { active: false } }),
   useSplitState: () => ({ splitEnabled: false, splitTxFrequency: null, splitTxFrequencyWritable: false }),
 }));
 vi.mock('../../../utils/radioFrequencyIntent', () => ({ setRadioFrequencyWithIntent: mocks.setFrequency }));
 vi.mock('../../../utils/errorToast', () => ({ showErrorToast: vi.fn() }));
 vi.mock('../../radio/frequency/SplitSettingsPopover', () => ({ SplitSettingsPopover: () => null }));
 
-import { CWFrequencyControl } from '../CWFrequencyControl';
+const decoder = vi.hoisted(() => ({
+  config: {
+    rxSideband: 'USB' as const,
+    cwDataMode: false,
+    targetFreqHz: 800,
+  } as CWDecoderConfig,
+  channelCount: 1,
+  updateConfig: vi.fn(),
+}));
+
+vi.mock('../../../hooks/useCWDecoder', () => ({
+  useCWDecoder: () => ({
+    ...decoder,
+    txTuningPending: false,
+    loading: false,
+    error: null,
+  }),
+}));
+
+import { CWAudioToneControl, CWFrequencyControl, CWReceptionControl } from '../CWFrequencyControl';
 
 const mount = () => render(<><CWFrequencyControl /></>);
+const mountTone = () => render(<CWAudioToneControl />);
 
 function displayedFrequency(container: HTMLElement): string {
   return container.textContent?.replace(/[▲▼]/g, '').match(/\d{3}\.\d{3}\.\d{3}/)?.[0] ?? '';
@@ -48,6 +70,12 @@ function displayedFrequency(container: HTMLElement): string {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  decoder.config = {
+    rxSideband: 'USB',
+    cwDataMode: false,
+    targetFreqHz: 800,
+  };
+  decoder.channelCount = 1;
   vi.stubGlobal('localStorage', createStorageStub());
   mocks.liveFrequency = null;
   mocks.getLastFrequency.mockResolvedValue({ success: true, lastCWFrequency: { frequency: 7_025_000, mode: 'CW', band: '40m' } });
@@ -90,5 +118,40 @@ describe('CWFrequencyControl', () => {
       description: '7.026 MHz',
     });
     expect(displayedFrequency(container)).toBe('007.026.000');
+  });
+
+  it('keeps the RF estimate but no AF input beside the mode selector', () => {
+    mocks.liveFrequency = 14_025_000;
+    const { container } = render(<CWReceptionControl />);
+    expect(container.querySelector('input[type="number"]')).toBeNull();
+    expect(container.textContent).toContain('RF ≈ 14.025800 MHz');
+  });
+
+  it('saves the SSB audio tone used for transmit and receive', async () => {
+    const { container } = mountTone();
+    const input = container.querySelector('input[type="number"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '1200' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(decoder.updateConfig).toHaveBeenCalledWith({ targetFreqHz: 1200 }));
+  });
+
+  it('saves the transmit tone without changing fixed receive channels', async () => {
+    decoder.channelCount = 3;
+    decoder.config = {
+      rxSideband: 'USB',
+      cwDataMode: false,
+      targetFreqHz: 800,
+      channelCount: 3,
+      channelMode: 'fixed',
+      channelFrequenciesHz: [500, 900, 1300],
+    };
+    const { container } = mountTone();
+    const input = container.querySelector('input[type="number"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '1500' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(decoder.updateConfig).toHaveBeenCalledWith({ targetFreqHz: 1500 }));
+    expect(decoder.updateConfig).not.toHaveBeenCalledWith(
+      expect.objectContaining({ channelFrequenciesHz: expect.anything() }),
+    );
   });
 });

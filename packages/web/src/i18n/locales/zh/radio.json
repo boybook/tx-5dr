@@ -3,6 +3,7 @@
     "source": "CW 收发方式",
     "rxTx": "收发",
     "tx": "发射",
+    "txFrequency": "发射频率",
     "error": "CW 操作失败：{{message}}"
   },
   "connection": {

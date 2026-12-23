@@ -238,6 +238,7 @@ function useCWDecoderController() {
     ? Math.min(CW_MAX_RX_CHANNELS, Math.max(1, config.channelCount ?? CW_DEFAULT_RX_CHANNELS))
     : 1;
   const [loading, setLoading] = useState(false);
+  const [pendingTxUpdates, setPendingTxUpdates] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -405,7 +406,11 @@ function useCWDecoderController() {
 
   const updateConfig = useCallback(async (patch: Partial<CWDecoderConfig>) => {
     setError(null);
-    if (!patch.rxSideband && patch.channelCount === undefined && patch.channelMode === undefined
+    // The keyer reads persisted settings, not the decoder's runtime preview.
+    const changesTx = patch.targetFreqHz !== undefined || patch.rxSideband !== undefined || patch.cwDataMode !== undefined;
+    if (changesTx) {
+      setPendingTxUpdates(count => count + 1);
+    } else if (patch.channelCount === undefined && patch.channelMode === undefined
       && patch.channelFrequenciesHz === undefined) {
       setConfig(prev => ({ ...(prev ?? {}), ...patch }));
     }
@@ -425,6 +430,8 @@ function useCWDecoderController() {
       }
     } catch (err) {
       setError(String(err));
+    } finally {
+      if (changesTx) setPendingTxUpdates(count => count - 1);
     }
   }, [decoderApi, radioService]);
 
@@ -483,6 +490,7 @@ function useCWDecoderController() {
     confirmedSegments: transcript.segments,
     channelCount,
     channelTranscripts: transcripts.channels,
+    txTuningPending: pendingTxUpdates > 0,
     loading,
     error,
     reload: load,

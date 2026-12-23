@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CWAudioToneControl } from './CWFrequencyControl';
 import {
   Alert,
   Button,
@@ -80,6 +81,7 @@ const CW_MESSAGE_PANEL_ADAPTER: MacroPanelAdapter = {
 interface CWKeyerPanelProps {
   embedded?: boolean;
   audioToneHz?: number;
+  txTuningPending?: boolean;
 }
 
 function formatDuration(durationMs: number): string {
@@ -96,7 +98,12 @@ function getTxProgressStyle(durationMs: number): React.CSSProperties {
   };
 }
 
-export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProps = {}) {
+export function CWKeyerPanel({ embedded = false, audioToneHz, txTuningPending = false }: CWKeyerPanelProps = {}) {
+  // Invalidate any repeat start awaiting a slot save when tuning changes.
+  const tuningRevision = useRef(0);
+  React.useLayoutEffect(() => {
+    if (txTuningPending) tuningRevision.current += 1;
+  }, [txTuningPending]);
   const audioCW = audioToneHz !== undefined;
   const { t } = useTranslation();
   const { cwKeyerStatus, cwConfig, isCWMode, sendText, playMessage, stopMessage } = useCWKeyer();
@@ -251,6 +258,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
   }, [clearRealtimeInputQueue, stopMessage]);
 
   const enqueueRealtimeInput = useCallback((value: string) => {
+    if (txTuningPending) return;
     let queued = false;
     let displayText = '';
 
@@ -284,7 +292,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
     if (queued) {
       setRealtimeQueueVersion(value => value + 1);
     }
-  }, []);
+  }, [txTuningPending]);
 
   const handleTextInputModeChange = useCallback((enabled: boolean) => {
     const nextMode: CWTextInputMode = enabled ? 'realtime' : 'buffered';
@@ -295,11 +303,12 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
   }, [clearRealtimeInputQueue]);
 
   const handleSlotHotkey = useCallback((slot: CWMessageSlot) => {
+    if (txTuningPending) return;
     const resolvedFKey = resolveMessageForSend(slot.text);
     if (!resolvedFKey) return;
     sidetoneRef.current?.play(resolvedFKey);
     playMessage(myCallsign, slot.id, slot.repeatEnabled, true, placeholderValues);
-  }, [myCallsign, placeholderValues, playMessage, resolveMessageForSend]);
+  }, [myCallsign, placeholderValues, playMessage, resolveMessageForSend, txTuningPending]);
 
   useGlobalSlotHotkeys({
     enabled: isCWMode && Boolean(myCallsign) && macro.panelMode === 'operate',
@@ -311,15 +320,16 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
   });
 
   useEffect(() => {
-    if (textInputMode !== 'realtime' || isActive || statusMode !== 'idle' || realtimeInputQueueRef.current.length === 0) {
+    if (txTuningPending || textInputMode !== 'realtime' || isActive || statusMode !== 'idle' || realtimeInputQueueRef.current.length === 0) {
       return undefined;
     }
 
+    const revision = tuningRevision.current;
     const next = realtimeInputQueueRef.current[0];
     const dotMs = Math.round(1200 / Math.max(WPM_MIN, Math.min(WPM_MAX, Math.round(Number(wpm) || 20))));
     const delayMs = Math.max(0, realtimeBlockedUntilRef.current + (next.gapUnits * dotMs) - Date.now());
     const timer = window.setTimeout(() => {
-      if (textInputMode !== 'realtime' || isActive || statusMode !== 'idle') return;
+      if (revision !== tuningRevision.current || textInputMode !== 'realtime' || isActive || statusMode !== 'idle') return;
       const pending = realtimeInputQueueRef.current.shift();
       if (!pending) return;
       sidetoneRef.current?.play(pending.text);
@@ -330,13 +340,13 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
     }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [isActive, myCallsign, placeholderValues, realtimeQueueVersion, sendText, statusMode, textInputMode, wpm]);
+  }, [isActive, myCallsign, placeholderValues, realtimeQueueVersion, sendText, statusMode, textInputMode, txTuningPending, wpm]);
 
   useEffect(() => {
-    if (textInputMode !== 'realtime') {
+    if (txTuningPending || textInputMode !== 'realtime') {
       clearRealtimeInputQueue();
     }
-  }, [clearRealtimeInputQueue, textInputMode]);
+  }, [clearRealtimeInputQueue, textInputMode, txTuningPending]);
 
   useEffect(() => () => {
     realtimeInputQueueRef.current = [];
@@ -347,7 +357,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
 
   const handleSendText = useCallback((text = textInput) => {
     const trimmed = text.trim();
-    if (!trimmed || (isActive && statusMode !== 'idle')) return;
+    if (txTuningPending || !trimmed || (isActive && statusMode !== 'idle')) return;
     clearRealtimeInputQueue();
     const resolvedText = resolveMessageForSend(trimmed);
     if (!resolvedText) return;
@@ -360,7 +370,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
         textInputRef.current?.focus();
       });
     }
-  }, [clearRealtimeInputQueue, isActive, myCallsign, placeholderValues, resolveMessageForSend, sendText, statusMode, textInput]);
+  }, [clearRealtimeInputQueue, isActive, myCallsign, placeholderValues, resolveMessageForSend, sendText, statusMode, textInput, txTuningPending]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (textInputMode === 'realtime') {
@@ -462,7 +472,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
       handleStopCW();
       return;
     }
-    if (isActive) return;
+    if (isActive || txTuningPending) return;
     const resolvedText = resolveMessageForSend(slot.text);
     if (!resolvedText) return;
     sidetoneRef.current?.play(resolvedText);
@@ -471,6 +481,8 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
 
   const handleRepeatToggle = async (slot: CWMessageSlot) => {
     const repeatEnabled = !slot.repeatEnabled;
+    if (repeatEnabled && txTuningPending) return;
+    const revision = tuningRevision.current;
     const resolvedRepeatText = slot.text ? resolveMessageForSend(slot.text) : null;
     if (repeatEnabled && slot.text && !resolvedRepeatText) {
       return;
@@ -481,7 +493,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
       updateSlotLocal(slot.id, { repeatEnabled: slot.repeatEnabled });
       return;
     }
-    if (repeatEnabled && resolvedRepeatText && !isActive) {
+    if (repeatEnabled && resolvedRepeatText && !isActive && revision === tuningRevision.current) {
       sidetoneRef.current?.play(resolvedRepeatText);
       playMessage(myCallsign, slot.id, true, false, placeholderValues);
     } else if (!repeatEnabled && activeSlotId === slot.id) {
@@ -665,15 +677,17 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
         )}
         inputArea={(
           <>
-            <div className="flex gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {audioCW && <CWAudioToneControl />}
               {/*
                 Standalone InputGroup (no TextField): the input stays a plain controlled
                 <input> with native key/paste handlers, so realtime mode can own
                 Backspace/Delete and key events still bubble to the global shortcuts.
               */}
-              <InputGroup variant="secondary" fullWidth className="flex-1">
+              <InputGroup variant="secondary" fullWidth className="min-w-0 flex-1">
                 <InputGroup.Input
                   ref={textInputRef}
+                  className="min-w-0"
                   value={textInput}
                   onChange={(event) => {
                     if (textInputMode === 'buffered') {
@@ -693,7 +707,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
                       size="sm"
                       variant="ghost"
                       onPress={() => handleSendText()}
-                      isDisabled={!textInput.trim() || (isActive && statusMode !== 'idle')}
+                      isDisabled={txTuningPending || !textInput.trim() || (isActive && statusMode !== 'idle')}
                       aria-label={t('radio:cw.send', 'Send')}
                     >
                       <FontAwesomeIcon icon={faPaperPlane} />
@@ -709,7 +723,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
                   variant={isManualTextPlaying ? 'danger' : 'tertiary'}
                   className={`relative h-12 w-full overflow-hidden rounded-md px-2 transition-colors ${isManualTextPlaying ? '' : 'hover:bg-accent-soft dark:hover:bg-accent/10'}`}
                   onPress={() => isManualTextPlaying ? handleStopCW() : handleSendText(lastSentText)}
-                  isDisabled={isActive && !isManualTextPlaying}
+                  isDisabled={(isActive || txTuningPending) && !isManualTextPlaying}
                 >
                   {isManualTextPlaying && (
                     <span
@@ -735,7 +749,7 @@ export function CWKeyerPanel({ embedded = false, audioToneHz }: CWKeyerPanelProp
         macro={macro}
         shortcuts={shortcuts}
         placeholders={placeholders}
-        isBusy={isActive}
+        isBusy={isActive || txTuningPending}
         activeSlotId={activeSlotId}
         activeSlotPhase={activeSlotPhase}
         onPlaySlot={handlePlay}

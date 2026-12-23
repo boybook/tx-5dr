@@ -3,6 +3,7 @@
     "source": "CW 送受信方式",
     "rxTx": "送受信",
     "tx": "送信",
+    "txFrequency": "送信周波数",
     "error": "CW の操作に失敗しました：{{message}}"
   },
   "connection": {
