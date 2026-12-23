@@ -22,6 +22,8 @@ describe('settings navigation', () => {
     expect(resolveSettingsTab('system', admin)).toBe('remote_access');
     expect(resolveSettingsTab('help_improve', admin)).toBe('diagnostics');
     expect(resolveSettingsTab('plugins', admin)).toBe('plugins_automation');
+    expect(resolveSettingsTab('oauth', admin)).toBe('tokens');
+    expect(resolveSettingsTab('oauth', viewer)).toBe('display');
     expect(resolveSettingsTab('radio', admin)).toBe('operator');
     expect(resolveSettingsTab(undefined, viewer)).toBe('display');
   });
@@ -36,7 +38,7 @@ describe('settings navigation', () => {
     const viewerGroups = getVisibleSettingsGroups(viewer).map((group) => group.id);
     expect(viewerGroups).toEqual(['interface', 'advanced']);
     expect(getVisibleSettingsGroups(viewer).find((group) => group.id === 'advanced')?.pages).toEqual(['about']);
-    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(22);
+    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(21);
   });
 
   it('separates decoding and time sync while preserving old links and permissions', () => {

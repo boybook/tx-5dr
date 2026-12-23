@@ -62,9 +62,9 @@ describe('auth URL token cleanup', () => {
     const location = {
       pathname: '/',
       search: '',
-      hash: '#oauth_pending=abcdefghijklmnopqrstuv0123456789&oauth_provider=OIDC',
+      hash: '#oauth_pending=1&oauth_provider=OIDC',
     };
-    expect(getHashParam(location.hash, 'oauth_pending')).toBe('abcdefghijklmnopqrstuv0123456789');
+    expect(getHashParam(location.hash, 'oauth_pending')).toBe('1');
     expect(getHashParam(location.hash, 'oauth_provider')).toBe('OIDC');
     expect(buildUrlWithoutAuthCredentials(location)).toBe('/');
   });
@@ -150,24 +150,26 @@ describe('OAuth pending identity in a browser tab', () => {
     window.history.replaceState({}, '', '/');
   });
 
-  async function openPendingLink(info = pending) {
-    window.history.replaceState({}, '', `/#oauth_pending=${pendingId}&oauth_provider=unverified`);
+  async function openPendingLink(info: typeof pending | null = pending) {
+    window.history.replaceState({}, '', '/#oauth_pending=1&oauth_provider=unverified');
     vi.spyOn(api, 'getAuthStatus').mockResolvedValue({ enabled: true, allowPublicViewing: false });
-    const getPending = vi.spyOn(api, 'getOAuthPending').mockResolvedValue(info);
+    const getPending = vi.spyOn(api, 'getOAuthPending');
+    if (info) getPending.mockResolvedValue(info);
+    else getPending.mockRejectedValue({ code: 'OAUTH_PENDING_INVALID' });
     const { result } = renderHook(useAuth, { wrapper: AuthProvider });
     await waitFor(() => expect(result.current.state.sessionResolved).toBe(true));
     expect(window.location.hash).toBe('');
-    expect(getPending).toHaveBeenCalledWith(pendingId);
+    expect(getPending).toHaveBeenCalledWith();
     return result;
   }
 
-  it('discards the displayed identity if the server returns a different marker', async () => {
-    const result = await openPendingLink({ ...pending, pendingId: 'b'.repeat(32) });
+  it('rejects a forwarded fragment without a pending browser cookie', async () => {
+    const result = await openPendingLink(null);
     expect(result.current.state.oauthPending).toBeNull();
     expect(result.current.state.oauthError).toBe('state_expired');
   });
 
-  it('submits the displayed marker and drops the identity when it expires', async () => {
+  it('submits the displayed marker with credentials and drops the identity when it expires', async () => {
     const result = await openPendingLink();
     expect(result.current.state.oauthPending).toEqual(pending);
     const bind = vi.spyOn(api, 'bindOAuthLogin').mockRejectedValue({ code: 'OAUTH_PENDING_INVALID' });

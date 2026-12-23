@@ -965,9 +965,9 @@ export const api = {
   /**
    * 获取当前浏览器待绑定的 OAuth 外部账号名称
    */
-  async getOAuthPending(pendingId: string, apiBase?: string): Promise<OAuthPendingInfoResponse> {
+  async getOAuthPending(apiBase?: string): Promise<OAuthPendingInfoResponse> {
     return apiRequest<OAuthPendingInfoResponse>(
-      `/auth/oauth/pending?pendingId=${encodeURIComponent(pendingId)}`, undefined, apiBase,
+      '/auth/oauth/pending', undefined, apiBase,
     );
   },
 

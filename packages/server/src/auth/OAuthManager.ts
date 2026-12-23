@@ -54,32 +54,10 @@ export type OAuthCallbackResult =
   | { kind: 'bind_error'; error: 'oauth_already_bound' | 'bind_failed' }
   | { kind: 'error'; error: 'state_invalid' | 'provider_unavailable' | 'oauth_denied' | 'exchange_failed' | 'account_disabled' | 'login_failed' };
 
-// Retain only random identifiers and expiry times. The cookies carry the encrypted data.
-class OAuthTransactions {
-  private readonly live = new Map<string, number>();
-
-  add(id: string, expiresAt: number): void {
-    const now = Date.now();
-    for (const [key, expiry] of this.live) if (expiry <= now) this.live.delete(key);
-    if (this.live.size >= 1024) throw new OAuthManagerError('AUTHORIZATION_FAILED', 'Too many pending OAuth requests');
-    this.live.set(id, expiresAt);
-  }
-
-  has(id: string): boolean {
-    return (this.live.get(id) ?? 0) > Date.now();
-  }
-
-  consume(id: string): boolean {
-    return this.has(id) && this.live.delete(id);
-  }
-}
-
 export class OAuthManager {
   private static instance: OAuthManager | undefined;
 
   private readonly oidcConfigs = new WeakMap<OAuthProviderConfig, oidcClient.Configuration>();
-  private readonly states = new OAuthTransactions();
-  private readonly pendingLinks = new OAuthTransactions();
 
   constructor(
     private readonly authManager: AuthManager = AuthManager.getInstance(),
@@ -114,15 +92,11 @@ export class OAuthManager {
     return sealOAuthCookie(pending, this.authManager.getJwtSecret(), 'oauth-pending');
   }
 
-  decodePendingLink(cookie: string | undefined, pendingId: string, origin: string): OAuthPendingLink | null {
+  decodePendingLink(cookie: string | undefined, origin: string): OAuthPendingLink | null {
     const pending = openOAuthCookie<OAuthPendingLink>(cookie, this.authManager.getJwtSecret(), 'oauth-pending');
-    if (!pending || pending.pendingId !== pendingId || pending.origin !== origin
-      || !this.pendingLinks.has(pendingId) || !this.authManager.isOAuthContextCurrent(pending)) return null;
+    if (!pending || pending.origin !== origin || !this.authManager.isOAuthContextCurrent(pending)
+      || this.authManager.findTokenByOAuthIdentity(pending.identity.issuer, pending.identity.subject)) return null;
     return pending;
-  }
-
-  consumePendingLink(pending: OAuthPendingLink): boolean {
-    return this.authManager.isOAuthContextCurrent(pending) && this.pendingLinks.consume(pending.pendingId);
   }
 
   async handleCallback(
@@ -172,8 +146,7 @@ export class OAuthManager {
       return null;
     }
     const expected = new URL(record.redirectUri);
-    if (callbackUrl.origin !== expected.origin || callbackUrl.pathname !== expected.pathname
-      || !this.states.consume(record.state)) return null;
+    if (callbackUrl.origin !== expected.origin || callbackUrl.pathname !== expected.pathname) return null;
     return record;
   }
 
@@ -238,7 +211,6 @@ export class OAuthManager {
         nonce,
       });
       if (!this.authManager.isOAuthContextCurrent(stateRecord)) throw new Error('OAuth settings changed');
-      this.states.add(state, stateRecord.expiresAt);
       return { url: url.toString(), stateCookie: sealOAuthCookie(stateRecord, this.authManager.getJwtSecret(), 'oauth-state') };
     } catch {
       logger.warn('Unable to build OIDC authorization URL', { providerId: provider.id });
@@ -318,7 +290,6 @@ export class OAuthManager {
     }
     const pendingId = randomBytes(24).toString('base64url');
     const expiresAt = Date.now() + OAUTH_COOKIE_TTL_MS;
-    this.pendingLinks.add(pendingId, expiresAt);
     return {
       kind: 'pending_link',
       pending: { ...context, pendingId, providerName: provider.displayName, identity, expiresAt },

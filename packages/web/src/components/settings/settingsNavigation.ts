@@ -21,7 +21,6 @@ export type SettingsTab =
   | 'shortcuts'
   | 'remote_access'
   | 'tokens'
-  | 'oauth'
   | 'realtime_audio'
   | 'rigctld'
   | 'openwebrx'
@@ -34,7 +33,7 @@ export type SettingsTab =
  * Tab ids from before the regrouping. `openSettingsModal` events and saved links may
  * still use them; `resolveSettingsTab` maps them to the page that now holds that content.
  */
-export type LegacySettingsTab = 'radio' | 'audio' | 'system' | 'help_improve' | 'plugins' | 'decode_time';
+export type LegacySettingsTab = 'radio' | 'audio' | 'system' | 'help_improve' | 'plugins' | 'decode_time' | 'oauth';
 
 export type SettingsTabRequest = SettingsTab | LegacySettingsTab;
 
@@ -106,7 +105,6 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
     pages: [
       { id: 'remote_access', usesFooterSave: true, visible: (p) => p.isAdmin },
       { id: 'tokens', usesFooterSave: false, visible: (p) => p.isAdmin },
-      { id: 'oauth', usesFooterSave: false, visible: (p) => p.isAdmin },
       { id: 'realtime_audio', usesFooterSave: true, visible: (p) => p.isAdmin },
     ],
   },
@@ -160,6 +158,8 @@ export function resolveSettingsTab(request: SettingsTabRequest | undefined, perm
         return 'diagnostics';
       case 'plugins':
         return 'plugins_automation';
+      case 'oauth':
+        return 'tokens';
       default:
         return request;
     }

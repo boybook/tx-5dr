@@ -15,6 +15,7 @@ export function createFakeOidc(claims: FakeOidcClaims = {
   email: 'alice@example.test',
 }) {
   const calls: Array<{ url: string; checks: Record<string, unknown> }> = [];
+  const redeemedCodes = new Set<string>();
   let currentClaims = claims;
   const fake = {
     randomPKCECodeVerifier: () => 'pkce-verifier',
@@ -40,6 +41,9 @@ export function createFakeOidc(claims: FakeOidcClaims = {
       if (checks.expectedState !== currentUrl.searchParams.get('state')) throw new Error('state mismatch');
       if (checks.pkceCodeVerifier !== 'pkce-verifier') throw new Error('pkce verifier mismatch');
       if (checks.expectedNonce !== 'nonce-123') throw new Error('nonce mismatch');
+      const code = currentUrl.searchParams.get('code');
+      if (!code || redeemedCodes.has(code)) throw new Error('invalid_grant');
+      redeemedCodes.add(code);
       return { claims: () => ({ ...currentClaims }), access_token: 'oidc-access-token' };
     },
   };

@@ -105,6 +105,13 @@ describe('OAuth auth routes', () => {
     });
   }
 
+  async function pendingInfo(cookie: string) {
+    return fastify.inject({
+      method: 'GET', url: '/api/auth/oauth/pending',
+      headers: { host: '127.0.0.1:8076', cookie },
+    });
+  }
+
   it('keeps provider configuration OIDC-only and does not expose secrets', async () => {
     const providers = await fastify.inject({ method: 'GET', url: '/api/auth/oauth/providers' });
     expect(providers.statusCode).toBe(200);
@@ -175,7 +182,24 @@ describe('OAuth auth routes', () => {
       },
     });
     expect(response.statusCode).toBe(302);
-    expect(callbackHash(response).get('oauth_pending')).toEqual(expect.any(String));
+    expect(callbackHash(response).get('oauth_pending')).toBe('1');
+  });
+
+  it('rejects missing, mismatched and expired cookies before exchanging a code', async () => {
+    const started = await startLogin();
+    const other = await startLogin();
+    for (const cookie of ['', other.cookie]) {
+      const rejected = await callback(started.state, cookie);
+      expect(callbackHash(rejected).get('oauth_error')).toBe('state_invalid');
+    }
+    const response = await callback(started.state, started.cookie);
+    const pending = cookieValue(response, 'tx5dr_oauth_pending');
+    expect((await pendingInfo(pending)).statusCode).toBe(200);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
+    expect((await pendingInfo(pending)).statusCode).toBe(401);
+    const expired = await callback(other.state, other.cookie, 'other-code');
+    expect(callbackHash(expired).get('oauth_error')).toBe('state_invalid');
+    expect(oidcFake.calls).toHaveLength(1);
   });
 
   it('completes OIDC login with an encrypted browser-bound state cookie', async () => {
@@ -234,7 +258,8 @@ describe('OAuth auth routes', () => {
     });
     expect(secondExchange.statusCode).toBe(401);
     const replay = await callback(started.state, started.cookie);
-    expect(callbackHash(replay).get('oauth_error')).toBe('state_invalid');
+    expect(callbackHash(replay).get('oauth_error')).toBe('exchange_failed');
+    expect(callbackHash(replay).has('oauth_login_code')).toBe(false);
   });
 
   it('requires the browser pending cookie for binding and consumes it after success', async () => {
@@ -248,17 +273,16 @@ describe('OAuth auth routes', () => {
     }, null);
     const started = await startLogin();
     const pendingResponse = await callback(started.state, started.cookie);
-    const pendingId = callbackHash(pendingResponse).get('oauth_pending');
-    expect(pendingId).toEqual(expect.any(String));
+    expect(callbackHash(pendingResponse).get('oauth_pending')).toBe('1');
     const pendingCookie = cookieValue(pendingResponse, 'tx5dr_oauth_pending');
 
-    const pendingInfo = await fastify.inject({
-      method: 'GET',
-      url: `/api/auth/oauth/pending?pendingId=${encodeURIComponent(pendingId!)}`,
-      headers: { host: '127.0.0.1:8076', cookie: pendingCookie },
-    });
-    expect(pendingInfo.statusCode).toBe(200);
-    expect(pendingInfo.json()).toEqual({ pendingId, providerName: 'Test OIDC', accountName: 'OIDC Alice' });
+    const info = await pendingInfo(pendingCookie);
+    expect(info.statusCode).toBe(200);
+    const { pendingId } = info.json();
+    expect(pendingId).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(pendingResponse.headers.location).toBe('/#oauth_pending=1');
+    expect(info.json()).toEqual({ pendingId, providerName: 'Test OIDC', accountName: 'OIDC Alice' });
+    expect((await pendingInfo('')).statusCode).toBe(401);
 
     const forwarded = await fastify.inject({
       method: 'POST',
@@ -298,50 +322,45 @@ describe('OAuth auth routes', () => {
     expect(replay.json().error.code).toBe('OAUTH_PENDING_INVALID');
   });
 
-  it('rejects a pending marker from another browser tab', async () => {
+  it('rejects binding or cancellation from a tab displaying a previous identity', async () => {
     const first = await startLogin();
     const firstResponse = await callback(first.state, first.cookie);
-    const firstId = callbackHash(firstResponse).get('oauth_pending')!;
+    const firstCookie = cookieValue(firstResponse, 'tx5dr_oauth_pending');
+    const firstId = (await pendingInfo(firstCookie)).json().pendingId;
     oidcFake.setClaims({ sub: 'oidc-user-2', iss: TEST_OIDC_PROVIDER.issuer, name: 'Bob' });
 
     const second = await startLogin();
     const secondResponse = await callback(second.state, second.cookie, 'oidc-code-2');
-    const secondId = callbackHash(secondResponse).get('oauth_pending')!;
-    const secondPendingCookie = cookieValue(secondResponse, 'tx5dr_oauth_pending');
-    expect(secondId).not.toBe(firstId);
-
-    const staleTab = await fastify.inject({
-      method: 'GET',
-      url: `/api/auth/oauth/pending?pendingId=${encodeURIComponent(firstId)}`,
-      headers: { host: '127.0.0.1:8076', cookie: secondPendingCookie },
-    });
-    expect(staleTab.statusCode).toBe(401);
-    expect(staleTab.headers['set-cookie']).toBeUndefined();
-    const headers = { host: '127.0.0.1:8076', cookie: secondPendingCookie };
+    const cookie = cookieValue(secondResponse, 'tx5dr_oauth_pending');
+    const info = await pendingInfo(cookie);
+    const { pendingId, accountName } = info.json();
+    expect(accountName).toBe('Bob');
+    expect(pendingId).not.toBe(firstId);
+    const headers = { host: '127.0.0.1:8076', cookie };
     const staleSubmit = await fastify.inject({
       method: 'POST', url: '/api/auth/oauth/pending/bind-login', headers,
       payload: { pendingId: firstId, token: 'unused' },
     });
     expect(staleSubmit.json().error.code).toBe('OAUTH_PENDING_INVALID');
     expect(staleSubmit.headers['set-cookie']).toBeUndefined();
-
-    const pendingUrl = `/api/auth/oauth/pending?pendingId=${secondId}`;
-    const info = await fastify.inject({ method: 'GET', url: pendingUrl, headers });
-    expect(info.json().accountName).toBe('Bob');
-    const cancel = await fastify.inject({
-      method: 'DELETE', url: '/api/auth/oauth/pending', headers, payload: { pendingId: secondId },
+    const cancel = (id: string) => fastify.inject({
+      method: 'DELETE', url: '/api/auth/oauth/pending', headers, payload: { pendingId: id },
     });
-    expect(cancel.statusCode).toBe(200);
-    expect(String(cancel.headers['set-cookie'])).toContain('Max-Age=0');
-    const replay = await fastify.inject({ method: 'GET', url: pendingUrl, headers });
-    expect(replay.statusCode).toBe(401);
+    const staleCancel = await cancel(firstId);
+    expect(staleCancel.statusCode).toBe(401);
+    expect(staleCancel.headers['set-cookie']).toBeUndefined();
+    const cancelled = await cancel(pendingId);
+    expect(cancelled.statusCode).toBe(200);
+    expect(String(cancelled.headers['set-cookie'])).toContain('Max-Age=0');
+    expect((await pendingInfo(cookieValue(cancelled, 'tx5dr_oauth_pending'))).statusCode).toBe(401);
   });
 
   it('invalidates a pending link when its provider is disabled', async () => {
     const started = await startLogin();
     const pendingResponse = await callback(started.state, started.cookie);
-    const pendingId = callbackHash(pendingResponse).get('oauth_pending')!;
+    expect(callbackHash(pendingResponse).get('oauth_pending')).toBe('1');
     const pendingCookie = cookieValue(pendingResponse, 'tx5dr_oauth_pending');
+    const { pendingId } = (await pendingInfo(pendingCookie)).json();
     await authManager.updateOAuthConfig({ providers: [{ ...TEST_OIDC_PROVIDER, enabled: false }] });
 
     const response = await fastify.inject({
@@ -399,7 +418,7 @@ describe('OAuth auth routes', () => {
 
     const started = await startLogin();
     const response = await callback(started.state, started.cookie);
-    expect(callbackHash(response).get('oauth_pending')).toEqual(expect.any(String));
+    expect(callbackHash(response).get('oauth_pending')).toBe('1');
   });
 
   it('rejects a forwarded origin from a non-local peer and rejects a removed origin', async () => {
@@ -539,6 +558,23 @@ describe('OAuth auth routes', () => {
       displayName: 'OIDC Alice 2',
     });
 
+    const userHeaders = { authorization: `Bearer ${await loginWithToken(alice.token)}` };
+    const forbiddenList = await fastify.inject({ method: 'GET', url: '/api/auth/tokens', headers: userHeaders });
+    expect(forbiddenList.statusCode).toBe(403);
+    const forbiddenUnlink = await fastify.inject({
+      method: 'DELETE', url: `/api/auth/tokens/${alice.id}/oauth-links/oidc`, headers: userHeaders,
+      payload: { issuer: TEST_OIDC_PROVIDER.issuer, subject: 'oidc-user-1' },
+    });
+    expect(forbiddenUnlink.statusCode).toBe(403);
+    const list = await fastify.inject({
+      method: 'GET', url: '/api/auth/tokens', headers: { authorization: `Bearer ${adminJwt}` },
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().find((token: { id: string }) => token.id === alice.id).oauthIdentities).toMatchObject([
+      { subject: 'oidc-user-1', displayName: 'OIDC Alice' },
+      { subject: 'oidc-user-2', displayName: 'OIDC Alice 2' },
+    ]);
+
     const response = await fastify.inject({
       method: 'DELETE',
       url: `/api/auth/tokens/${encodeURIComponent(alice.id)}/oauth-links/oidc`,
@@ -563,5 +599,7 @@ describe('OAuth auth routes', () => {
       payload: { issuer: TEST_OIDC_PROVIDER.issuer },
     });
     expect(missingKey.statusCode).toBe(400);
+    await authManager.initialize();
+    expect(authManager.getOAuthLinks(alice.id).map(link => link.subject)).toEqual(['oidc-user-2']);
   });
 });

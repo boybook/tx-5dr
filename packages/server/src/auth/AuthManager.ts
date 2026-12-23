@@ -71,50 +71,8 @@ function validatePublicRemoteAccess(config: AuthConfig): AuthConfig {
   return config;
 }
 
-function normalizeAuthConfigInput(value: unknown): unknown {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-  const input = value as Record<string, unknown>;
-  const oauth = input.oauth && typeof input.oauth === 'object' && !Array.isArray(input.oauth)
-    ? input.oauth as Record<string, unknown>
-    : {};
-  const rawProviders = Array.isArray(oauth.providers) ? oauth.providers : [];
-  const providers = rawProviders
-    .filter((provider): provider is Record<string, unknown> => (
-      Boolean(provider) && typeof provider === 'object' && !Array.isArray(provider)
-    ))
-    .filter(provider => provider.type === 'oidc')
-    .map(({ redirectOrigins: _redirectOrigins, autoRegister: _autoRegister, ...provider }) => provider);
-  const providerIds = new Set(providers.map(provider => provider.id).filter((id): id is string => typeof id === 'string'));
-  const rawTokens = input.tokens;
-  const tokens = Array.isArray(rawTokens)
-    ? rawTokens.map((token) => {
-      if (!token || typeof token !== 'object' || Array.isArray(token)) return token;
-      const record = { ...(token as Record<string, unknown>) };
-      delete record.allowSelfOAuthBinding;
-      if (Array.isArray(record.oauthIdentities)) {
-        const identities = record.oauthIdentities as unknown[];
-        record.oauthIdentities = identities.filter((identity) => {
-          if (!identity || typeof identity !== 'object' || Array.isArray(identity)) return false;
-          const item = identity as Record<string, unknown>;
-          return typeof item.providerId === 'string'
-            && providerIds.has(item.providerId)
-            && typeof item.issuer === 'string'
-            && item.issuer.length > 0;
-        });
-        if ((record.oauthIdentities as unknown[]).length === 0) delete record.oauthIdentities;
-      }
-      return record;
-    })
-    : rawTokens;
-  return {
-    ...input,
-    oauth: { ...oauth, providers },
-    ...(tokens ? { tokens } : {}),
-  };
-}
-
 function parseAuthConfig(value: unknown): AuthConfig {
-  return validatePublicRemoteAccess(AuthConfigSchema.parse(normalizeAuthConfigInput(value)));
+  return validatePublicRemoteAccess(AuthConfigSchema.parse(value));
 }
 
 export class AuthManager {
@@ -859,6 +817,8 @@ export class AuthManager {
         return { success: false, error: 'INVALID_CONTEXT' };
       }
       const owner = this.findTokenByOAuthIdentity(input.issuer, input.subject);
+      // A second pending login can race the first while credentials are being verified.
+      if (owner && context && 'pendingId' in context) return { success: false, error: 'INVALID_CONTEXT' };
       if (owner && owner.id !== tokenId) return { success: false, error: 'OAUTH_ALREADY_BOUND' };
 
       const identities = this.getOAuthLinks(tokenId);

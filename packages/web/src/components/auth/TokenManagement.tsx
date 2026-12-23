@@ -38,6 +38,7 @@ import {
 import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest } from '@tx5dr/contracts';
 import { useOperators } from '../../store/radioStore';
 import { SettingsPage } from '../settings/SettingsLayout';
+import { OAuthSettings } from '../settings/OAuthSettings';
 import { SETTINGS_CARD_CLASS_NAME, SETTINGS_CARD_PROPS } from '../settings/settingsCardStyles';
 import { formatFrequencyMHz } from '@tx5dr/core';
 
@@ -327,7 +328,10 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, 
                 <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate text-xs text-foreground">{accountName}</p>
-                    <p className="truncate text-[11px] text-muted">{identity.providerId}{identity.email && identity.displayName ? ` · ${identity.email}` : ''}</p>
+                    <p className="truncate text-xs text-muted">
+                      {identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
+                    </p>
+                    <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
                   </div>
                   <Button
                     size="sm"
@@ -443,7 +447,6 @@ export function TokenManagement() {
   // 加载 Token 列表
   const loadTokens = useCallback(async () => {
     try {
-      setLoading(true);
       const list = await api.getTokens();
       setTokens(list);
     } catch (err) {
@@ -926,6 +929,8 @@ export function TokenManagement() {
           </div>
         );
       })()}
+
+      <OAuthSettings />
 
       {/* 创建 Token 弹窗 */}
       <Modal.Backdrop isOpen={createModalOpen} onOpenChange={(open) => !open && closeFormModal()}>

@@ -144,7 +144,7 @@ function mapCallbackResult(
         serializeCookie(OAUTH_PENDING_COOKIE, oauthManager.encodePendingLink(result.pending), OAUTH_COOKIE_TTL_MS / 1000, secure),
       ]);
       return redirectWithHash(reply, {
-        oauth_pending: result.pending.pendingId,
+        oauth_pending: '1',
       });
     case 'bind_ok':
       setCookies(reply, [clearCookie(OAUTH_STATE_COOKIE, secure)]);
@@ -217,15 +217,14 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     };
   });
 
-  function readPending(request: FastifyRequest, pendingId: string) {
+  function readPending(request: FastifyRequest) {
     const origin = requestOrigin(request);
-    return origin ? oauthManager.decodePendingLink(readCookie(request, OAUTH_PENDING_COOKIE), pendingId, origin) : null;
+    return origin ? oauthManager.decodePendingLink(readCookie(request, OAUTH_PENDING_COOKIE), origin) : null;
   }
 
   fastify.get('/pending', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const parsed = OAuthPendingRequestSchema.safeParse(request.query);
-    const pending = parsed.success && readPending(request, parsed.data.pendingId);
+    const pending = readPending(request);
     if (!pending) return invalidPending(reply);
     const accountName = pending.identity.displayName || pending.identity.email || pending.identity.subject;
     return { pendingId: pending.pendingId, providerName: pending.providerName, accountName };
@@ -234,8 +233,8 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
   fastify.delete('/pending', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const parsed = OAuthPendingRequestSchema.safeParse(request.body);
-    const pending = parsed.success && readPending(request, parsed.data.pendingId);
-    if (!pending || !oauthManager.consumePendingLink(pending)) return invalidPending(reply);
+    const pending = parsed.success && readPending(request);
+    if (!pending || pending.pendingId !== parsed.data.pendingId) return invalidPending(reply);
     setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, pending.origin.startsWith('https:'))]);
     return { success: true };
   });
@@ -369,8 +368,8 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     const parsed = OAuthBindLoginRequestSchema.safeParse(request.body);
     if (!parsed.success) return invalidPending(reply);
     const body = parsed.data;
-    const pending = readPending(request, body.pendingId);
-    if (!pending) return invalidPending(reply);
+    const pending = readPending(request);
+    if (!pending || pending.pendingId !== body.pendingId) return invalidPending(reply);
     const clientIp = getTrustedClientIp(request);
     const accountKey = 'token' in body ? undefined : body.username.trim().toLocaleLowerCase('en-US');
     const admission = loginLimiter.acquire(clientIp, accountKey);
@@ -405,10 +404,10 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
       );
     }
 
-    if (!oauthManager.consumePendingLink(pending)) return invalidPending(reply);
     setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, pending.origin.startsWith('https:'))]);
     const linked = await authManager.linkOAuthIdentity(authToken.id, pending.identity, pending);
     if (!linked.success) {
+      if (linked.error === 'INVALID_CONTEXT') return invalidPending(reply);
       if (linked.error === 'OAUTH_ALREADY_BOUND') {
         return sendError(
           reply,

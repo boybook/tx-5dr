@@ -395,10 +395,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         if (oauthError && !cancelled) {
           dispatch({ type: 'SET_OAUTH_ERROR', payload: oauthError });
         }
-        if (oauthPending && !cancelled) {
+        if (oauthPending === '1' && !cancelled) {
           try {
-            const info = await api.getOAuthPending(oauthPending);
-            if (info.pendingId !== oauthPending) throw new Error('OAuth binding changed');
+            const info = await api.getOAuthPending();
             if (!cancelled) dispatch({ type: 'SET_OAUTH_PENDING', payload: info });
           } catch {
             if (!cancelled) dispatch({ type: 'SET_OAUTH_ERROR', payload: 'state_expired' });

@@ -19,7 +19,6 @@ import { RadioProfileSettings } from './RadioProfileSettings';
 import { RigctldBridgeSettings } from './RigctldBridgeSettings';
 import { FrequencyPresetSettings } from './FrequencyPresetSettings';
 import { TokenManagement } from '../auth/TokenManagement';
-import { OAuthSettings } from './OAuthSettings';
 import { StationInfoSettings } from './StationInfoSettings';
 import { AnnouncementSettings } from './AnnouncementSettings';
 import { OpenWebRXSettings } from './OpenWebRXSettings';
@@ -308,8 +307,6 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         return <RemoteAccessSettings initialRemoteAccessPreset={request.remoteAccessPreset} />;
       case 'tokens':
         return <TokenManagement />;
-      case 'oauth':
-        return <OAuthSettings />;
       case 'realtime_audio':
         return <RealtimeAudioSettings />;
       case 'rigctld':

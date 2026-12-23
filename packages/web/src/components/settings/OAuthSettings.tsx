@@ -16,7 +16,7 @@ import {
 } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import { addToast } from '../../utils/toast';
-import { SettingsPage, SettingsSection } from './SettingsLayout';
+import { SettingsSection } from './SettingsLayout';
 
 const logger = createLogger('OAuthSettings');
 const MAX_PROVIDERS = 8;
@@ -59,6 +59,7 @@ export const OAuthSettings: React.FC = () => {
   const { t } = useTranslation('settings');
   const [drafts, setDrafts] = useState<OAuthProviderDraft[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [allowedOrigins, setAllowedOrigins] = useState<string[]>([]);
@@ -70,9 +71,11 @@ export const OAuthSettings: React.FC = () => {
         api.getOAuthConfig(),
         api.getRemoteAccessSettings(),
       ]);
+      setLoadFailed(false);
       setDrafts(response.providers.map(toDraft));
       setAllowedOrigins(remoteAccess.allowedOrigins.flatMap(value => normalizeRemoteAccessOrigin(value) ?? []));
     } catch (error) {
+      setLoadFailed(true);
       logger.error('Failed to load OAuth configuration', error);
       addToast({
         title: t('oauthPage.loadFailed'),
@@ -182,29 +185,34 @@ export const OAuthSettings: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-12">
+      <div className="flex justify-center py-6">
         <Spinner aria-label={t('common:status.loading')} />
       </div>
     );
   }
 
-  return (
-    <SettingsPage
-      title={t('oauthPage.title')}
-      actions={(
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="primary"
-            isDisabled={saving || drafts.length >= MAX_PROVIDERS}
-            onPress={addProvider}
-          >
-            <FontAwesomeIcon icon={faPlus} className="text-xs" />
-            {t('oauthPage.addOidc')}
-          </Button>
-        </div>
-      )}
+  if (loadFailed) {
+    return (
+      <SettingsSection bare title={t('oauthPage.title')}>
+        <p className="px-1 text-sm text-danger">{t('oauthPage.loadFailed')}</p>
+      </SettingsSection>
+    );
+  }
+
+  const addButton = (
+    <Button
+      size="sm"
+      variant="primary"
+      isDisabled={saving || drafts.length >= MAX_PROVIDERS}
+      onPress={addProvider}
     >
+      <FontAwesomeIcon icon={faPlus} className="text-xs" />
+      {t('oauthPage.addOidc')}
+    </Button>
+  );
+
+  return (
+    <SettingsSection bare title={t('oauthPage.title')} actions={addButton}>
       {drafts.length === 0 ? (
         <p className="px-1 text-sm text-muted">{t('oauthPage.empty')}</p>
       ) : drafts.map((draft) => {
@@ -342,6 +350,6 @@ export const OAuthSettings: React.FC = () => {
           {t('oauthPage.save')}
         </Button>
       </div>
-    </SettingsPage>
+    </SettingsSection>
   );
 };

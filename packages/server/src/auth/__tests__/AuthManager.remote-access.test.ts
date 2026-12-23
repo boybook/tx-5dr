@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { UserRole } from '@tx5dr/contracts';
+import { TEST_OIDC_PROVIDER } from './testOAuthFakes.js';
 import { AuthManager } from '../AuthManager.js';
 import { RuntimeStateManager } from '../../config/RuntimeStateManager.js';
 import { tx5drPaths } from '../../utils/app-paths.js';
@@ -168,63 +168,36 @@ describe('AuthManager remote access migration', () => {
     });
   });
 
-  it('drops removed providers and identities without an issuer during auth migration', async () => {
-    writeFileSync(path.join(configDir, 'auth.json'), JSON.stringify({
-      enabled: true,
-      allowPublicViewing: false,
-      remoteAccess: { preset: 'lan', allowedOrigins: [] },
-      jwtSecret: 'existing-secret',
-      oauth: {
-        providers: [
-          {
-            id: 'oidc',
-            type: 'oidc',
-            enabled: true,
-            displayName: 'OIDC',
-            clientId: 'client-id',
-            clientSecret: 'client-secret',
-            issuer: 'https://idp.example.test',
-            redirectOrigins: ['https://radio.example.test'],
-            autoRegister: true,
-          },
-          {
-            id: 'qq',
-            type: 'qq',
-            enabled: true,
-            displayName: 'QQ',
-            clientId: 'qq-client',
-            clientSecret: 'qq-secret',
-            redirectOrigins: ['https://radio.example.test'],
-            autoRegister: true,
-          },
-        ],
-      },
-      tokens: [{
-        id: 'legacy-token',
-        tokenHash: 'hash',
-        label: 'Legacy',
-        role: UserRole.VIEWER,
-        operatorIds: [],
-        createdBy: null,
-        createdAt: 1,
-        revoked: false,
-        allowSelfOAuthBinding: true,
-        oauthIdentities: [
-          { providerId: 'oidc', subject: 'missing-issuer', boundAt: 1 },
-          { providerId: 'oidc', issuer: 'https://idp.example.test', subject: 'kept', boundAt: 2 },
-          { providerId: 'qq', issuer: 'https://qq.example.test', subject: 'removed', boundAt: 3 },
-        ],
-      }],
-    }));
-
+  it('does not import callback origins or rewrite the OAuth configuration on startup', async () => {
     const manager = AuthManager.getInstance();
     await manager.initialize();
+    const file = path.join(configDir, 'auth.json');
+    const config = JSON.parse(readFileSync(file, 'utf8'));
+    config.oauth.providers = [{
+      ...TEST_OIDC_PROVIDER,
+      redirectUri: 'https://old.example.test/api/auth/oauth/oidc/callback',
+      redirectOrigins: ['https://unlisted.example.test'],
+    }];
+    const original = JSON.stringify(config);
+    writeFileSync(file, original);
+    await manager.initialize();
 
-    expect(manager.listPublicOAuthProviders()).toEqual([
-      { id: 'oidc', type: 'oidc', displayName: 'OIDC' },
-    ]);
-    expect(manager.getOAuthLinks('legacy-token')).toEqual([
-      expect.objectContaining({ providerId: 'oidc', issuer: 'https://idp.example.test', subject: 'kept' }),
-    ]);
+    expect(manager.getOAuthAllowedOrigins()).toEqual([]);
+    expect(readFileSync(file, 'utf8') === original).toBe(true);
+  });
+
+  it('preserves existing links when a provider is removed and the server restarts', async () => {
+    const manager = AuthManager.getInstance();
+    await manager.initialize();
+    const admin = manager.listTokens().find(token => token.system)!;
+    await manager.updateOAuthConfig({ providers: [TEST_OIDC_PROVIDER] });
+    const identity = { providerId: TEST_OIDC_PROVIDER.id, issuer: TEST_OIDC_PROVIDER.issuer, subject: 'alice' };
+    await manager.linkOAuthIdentity(admin.id, identity);
+    await manager.updateOAuthConfig({ providers: [] });
+    await manager.initialize();
+
+    expect(manager.getOAuthLinks(admin.id)).toEqual([expect.objectContaining(identity)]);
+    expect(manager.listPublicOAuthProviders()).toEqual([]);
+    expect(manager.getOAuthAllowedOrigins()).toEqual([]);
   });
 });

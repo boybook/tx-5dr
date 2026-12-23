@@ -23,6 +23,7 @@ function createProxyOptions(target: string, options?: { rewrite?: (path: string)
   return {
     target,
     changeOrigin: true,
+    xfwd: true,
     secure: false,
     ws: true,
     rewrite: options?.rewrite,
@@ -54,11 +55,11 @@ function createProxyOptions(target: string, options?: { rewrite?: (path: string)
           console.log('[proxy] error (cannot write response):', err?.code || '', err?.message || err);
         }
       });
-      proxy.on('proxyReq', (proxyReq, req, _res) => {
-        console.log('[proxy] ->', req.method, req.url, proxyReq.getHeader('host') + proxyReq.path);
-      });
-      proxy.on('proxyRes', (proxyRes, req, _res) => {
-        console.log('[proxy] <-', req.method, req.url, proxyRes.statusCode);
+      // Never log callback query strings or trust client-supplied forwarding headers.
+      proxy.on('proxyReq', (proxyReq, req) => {
+        if (req.headers.host) proxyReq.setHeader('x-forwarded-host', req.headers.host);
+        proxyReq.setHeader('x-forwarded-proto', 'encrypted' in req.socket && req.socket.encrypted ? 'https' : 'http');
+        proxyReq.removeHeader('x-real-ip');
       });
     },
   };
