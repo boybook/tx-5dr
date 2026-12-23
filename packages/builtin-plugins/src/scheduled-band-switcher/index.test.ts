@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockContext } from '@tx5dr/plugin-api/testing';
 import type { PluginRadioCommand } from '@tx5dr/plugin-api';
 import type { CapabilityList } from '@tx5dr/contracts';
@@ -102,7 +102,69 @@ function setRadioFrequency(
   (ctx.radio as unknown as { frequency: number }).frequency = frequency;
 }
 
+/** Closes Host access when a hook returns, as the Host does for work left running. */
+function createHookScopedContext<T extends object>(ctx: T) {
+  let open = false;
+  const scoped = new Proxy(ctx, {
+    get(target, property) {
+      if (!open && property !== 'log') throw new Error(`'${String(property)}' used after the hook returned`);
+      return Reflect.get(target, property, target);
+    },
+  });
+  const tick = async () => {
+    open = true;
+    try {
+      scheduledBandSwitcherPlugin.hooks?.onTimer?.('scheduled-band-switcher', scoped as never);
+    } finally {
+      open = false;
+    }
+    await vi.advanceTimersByTimeAsync(5_000);
+  };
+  return { tick };
+}
+
 describe('scheduled-band-switcher', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the rotation interval when a switch outlasts its timer hook', async () => {
+    vi.useFakeTimers();
+    const start = new Date(2026, 0, 1, 8, 0).getTime();
+    vi.setSystemTime(start);
+    const switches: Array<{ atSeconds: number; frequency: number }> = [];
+    const ctx = createMockContext({
+      permissions: ['radio:read', 'radio:control', 'radio:tuner-control'],
+      config: {
+        bandSwitchEnabled: true,
+        bandSwitchMode: 'rotation',
+        rotationFrequenciesMhz: ['14.074', '18.100', '21.074'],
+        rotationIntervalMinutes: 2,
+      },
+      radio: { frequency: 7_074_000, isConnected: true },
+      radioCommands: {
+        submit: async (command) => {
+          if (command.type !== 'switch-band') return;
+          switches.push({ atSeconds: (Date.now() - start) / 1000, frequency: command.frequency });
+          await new Promise(resolve => setTimeout(resolve, 300));
+          setRadioFrequency(ctx, command.frequency);
+        },
+      },
+      operator: { getOtherOperators: () => [] },
+    });
+    const logError = vi.spyOn(ctx.log, 'error');
+    const { tick } = createHookScopedContext(ctx);
+
+    for (let elapsed = 0; elapsed <= 240; elapsed += 5) await tick();
+
+    expect(switches).toEqual([
+      { atSeconds: 0, frequency: 14_074_000 },
+      { atSeconds: 120, frequency: 18_100_000 },
+      { atSeconds: 240, frequency: 21_074_000 },
+    ]);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
   it('selects a frequency from an active schedule window', () => {
     const ctx = createMockContext({
       permissions: ['radio:read', 'radio:control', 'radio:tuner-control'],
@@ -358,6 +420,9 @@ describe('scheduled-band-switcher', () => {
       await scheduledBandSwitcherTestables.runBandSwitchCheck(ctx, new Date(2026, 0, 1, 8, 0, 5));
 
       expect(commands).toEqual([{ type: 'switch-band', frequency: 14_074_000, autoTune: false }]);
+
+      await scheduledBandSwitcherTestables.runBandSwitchCheck(ctx, new Date(2026, 0, 1, 8, 0, 10));
+      expect(commands).toHaveLength(1);
       expect(scheduledBandSwitcherTestables.getAppliedWindow(ctx)).not.toBe('');
     });
 
@@ -380,6 +445,9 @@ describe('scheduled-band-switcher', () => {
       await scheduledBandSwitcherTestables.runBandSwitchCheck(ctx, new Date(2026, 0, 1, 8, 0, 5));
 
       expect(commands).toEqual([{ type: 'switch-band', frequency: 14_074_000, autoTune: false }]);
+
+      await scheduledBandSwitcherTestables.runBandSwitchCheck(ctx, new Date(2026, 0, 1, 8, 0, 10));
+      expect(commands).toHaveLength(1);
       expect(scheduledBandSwitcherTestables.getAppliedWindow(ctx)).not.toBe('');
     });
 
