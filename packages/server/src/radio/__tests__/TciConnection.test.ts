@@ -361,6 +361,44 @@ describe('TciConnection', () => {
     await connection.disconnect('test complete');
   });
 
+  it.each(['OpenX6X00', 'Mock ExpertSDR3'])('handles TX_SENSORS extensions for %s', async (device) => {
+    server = new MockTciServer({ startupCommands: [
+      'protocol:ExpertSDR3,1.9;', `device:${device};`, 'vfo:0,0,14074000;', 'trx:0,false;', 'ready;',
+    ] });
+    await server.start();
+    const endpoint = new URL(server.url());
+    const connection = new TciConnection();
+    const frames: MeterData[] = [];
+    connection.on('meterData', (data) => frames.push(data));
+    try {
+      await connection.connect({ type: 'tci', tci: {
+        host: endpoint.hostname, port: Number(endpoint.port), dialect: 'auto', autoDiscoverPorts: false,
+        receiver: 0, trx: 0, vfo: 0, audioEnabled: false, audioSampleRate: 12000,
+      } });
+      connection.startBackgroundTasks();
+      await waitFor(() => server!.receivedCommands.some((command) => command.name === 'tx_sensors_enable'));
+      server.broadcast('trx:0,true;');
+      const extensions = ['', ',', ',bad', ',-1', ',10.1', ',0.0', ',4.9', ',10.0'];
+      for (const [index, extension] of extensions.entries()) {
+        const watts = index + 1;
+        server.broadcast(`tx_sensors:0,-20.0,${watts},${watts},1.20${extension};`);
+        await waitFor(() => frames.at(-1)?.power?.watts === watts);
+        const reading = frames.at(-1)!;
+        expect(reading.swr?.swr).toBe(1.2);
+        const percent = device === 'OpenX6X00' ? [null, null, null, null, null, 0, 49, 100][index] : null;
+        expect(reading.alc).toEqual(percent == null ? null : {
+          raw: percent, percent, alert: percent === 100, unit: 'percent',
+        });
+        expect(connection.getMeterCapabilities().alc).toBe(percent != null);
+      }
+      server.broadcast('trx:0,false;');
+      await waitFor(() => frames.at(-1)?.power === null);
+      expect(frames.at(-1)?.alc).toBeNull();
+    } finally {
+      await connection.disconnect();
+    }
+  });
+
   it('maps AetherSDR ALC dBFS without inventing a power percentage', async () => {
     server = new MockTciServer({
       startupCommands: [
