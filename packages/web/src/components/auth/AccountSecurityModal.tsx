@@ -67,7 +67,6 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
   }, [isOpen, loadState]);
 
   const canSelfManage = me?.loginCredential.allowSelfService ?? false;
-  const canSelfBindOAuth = me?.allowSelfOAuthBinding ?? false;
   const isConfigured = me?.loginCredential.configured ?? false;
   const passwordRequired = canSelfManage && !isConfigured;
 
@@ -226,7 +225,7 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
                               size="sm"
                               variant="danger-soft"
                               isPending={busy}
-                              isDisabled={oauthBusy !== null || !canSelfBindOAuth}
+                              isDisabled={oauthBusy !== null || !canSelfManage}
                               onPress={() => void handleUnlinkOAuth(provider.id)}
                             >
                               {t('auth:oauth.unlink')}
@@ -236,7 +235,7 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
                               size="sm"
                               variant="secondary"
                               isPending={busy}
-                              isDisabled={oauthBusy !== null || !canSelfBindOAuth}
+                              isDisabled={oauthBusy !== null || !canSelfManage}
                               onPress={() => void handleBindOAuth(provider.id)}
                             >
                               {t('auth:oauth.bind')}
@@ -245,9 +244,6 @@ export function AccountSecurityModal({ isOpen, onClose }: AccountSecurityModalPr
                         </div>
                       );
                     })}
-                    {!canSelfBindOAuth && (
-                      <p className="text-warning text-sm">{t('auth:accountSecurity.oauthBindingDisabled')}</p>
-                    )}
                   </div>
                 )}
               </>

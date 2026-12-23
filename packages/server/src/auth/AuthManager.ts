@@ -69,8 +69,50 @@ function validatePublicRemoteAccess(config: AuthConfig): AuthConfig {
   return config;
 }
 
+function normalizeAuthConfigInput(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const input = value as Record<string, unknown>;
+  const oauth = input.oauth && typeof input.oauth === 'object' && !Array.isArray(input.oauth)
+    ? input.oauth as Record<string, unknown>
+    : {};
+  const rawProviders = Array.isArray(oauth.providers) ? oauth.providers : [];
+  const providers = rawProviders
+    .filter((provider): provider is Record<string, unknown> => (
+      Boolean(provider) && typeof provider === 'object' && !Array.isArray(provider)
+    ))
+    .filter(provider => provider.type === 'oidc')
+    .map(({ redirectOrigins: _redirectOrigins, autoRegister: _autoRegister, ...provider }) => provider);
+  const providerIds = new Set(providers.map(provider => provider.id).filter((id): id is string => typeof id === 'string'));
+  const rawTokens = input.tokens;
+  const tokens = Array.isArray(rawTokens)
+    ? rawTokens.map((token) => {
+      if (!token || typeof token !== 'object' || Array.isArray(token)) return token;
+      const record = { ...(token as Record<string, unknown>) };
+      delete record.allowSelfOAuthBinding;
+      if (Array.isArray(record.oauthIdentities)) {
+        const identities = record.oauthIdentities as unknown[];
+        record.oauthIdentities = identities.filter((identity) => {
+          if (!identity || typeof identity !== 'object' || Array.isArray(identity)) return false;
+          const item = identity as Record<string, unknown>;
+          return typeof item.providerId === 'string'
+            && providerIds.has(item.providerId)
+            && typeof item.issuer === 'string'
+            && item.issuer.length > 0;
+        });
+        if ((record.oauthIdentities as unknown[]).length === 0) delete record.oauthIdentities;
+      }
+      return record;
+    })
+    : rawTokens;
+  return {
+    ...input,
+    oauth: { ...oauth, providers },
+    ...(tokens ? { tokens } : {}),
+  };
+}
+
 function parseAuthConfig(value: unknown): AuthConfig {
-  return validatePublicRemoteAccess(AuthConfigSchema.parse(value));
+  return validatePublicRemoteAccess(AuthConfigSchema.parse(normalizeAuthConfigInput(value)));
 }
 
 export class AuthManager {
@@ -353,7 +395,6 @@ export class AuthManager {
       ...(req.maxOperators !== undefined ? { maxOperators: req.maxOperators } : {}),
       ...('permissionGrants' in req && req.permissionGrants ? { permissionGrants: req.permissionGrants } : {}),
       ...(req.allowSelfLoginCredential !== undefined ? { allowSelfLoginCredential: req.allowSelfLoginCredential } : {}),
-      ...(req.allowSelfOAuthBinding !== undefined ? { allowSelfOAuthBinding: req.allowSelfOAuthBinding } : {}),
     };
 
     if (req.loginCredential) {
@@ -372,7 +413,6 @@ export class AuthManager {
       maxOperators: authToken.maxOperators,
       permissionGrants: authToken.permissionGrants,
       allowSelfLoginCredential: authToken.allowSelfLoginCredential,
-      allowSelfOAuthBinding: authToken.allowSelfOAuthBinding,
       loginCredential: this.buildLoginCredentialSummary(authToken),
     };
   }
@@ -471,7 +511,6 @@ export class AuthManager {
       maxOperators: token.maxOperators,
       permissionGrants: token.permissionGrants,
       allowSelfLoginCredential: token.allowSelfLoginCredential,
-      allowSelfOAuthBinding: token.allowSelfOAuthBinding,
       loginCredential: this.buildLoginCredentialSummary(token),
     };
   }
@@ -494,9 +533,6 @@ export class AuthManager {
     }
     if (updates.allowSelfLoginCredential !== undefined) {
       token.allowSelfLoginCredential = updates.allowSelfLoginCredential;
-    }
-    if (updates.allowSelfOAuthBinding !== undefined) {
-      token.allowSelfOAuthBinding = updates.allowSelfOAuthBinding;
     }
     if (updates.loginCredential !== undefined) {
       if (updates.loginCredential === null) {
@@ -560,7 +596,6 @@ export class AuthManager {
       maxOperators: token.maxOperators,
       permissionGrants: token.permissionGrants,
       allowSelfLoginCredential: token.allowSelfLoginCredential,
-      allowSelfOAuthBinding: token.allowSelfOAuthBinding,
       loginCredential: this.buildLoginCredentialSummary(token),
       ...(token.oauthIdentities?.length ? { oauthIdentities: token.oauthIdentities.map(identity => ({ ...identity })) } : {}),
     };
@@ -718,6 +753,10 @@ export class AuthManager {
     return this.config.oauth.providers.find(provider => provider.id === providerId) ?? null;
   }
 
+  getOAuthAllowedOrigins(): string[] {
+    return [...this.config.remoteAccess.allowedOrigins];
+  }
+
   listPublicOAuthProviders(): Array<{ id: string; type: OAuthProviderConfig['type']; displayName: string }> {
     return this.config.oauth.providers
       .filter(provider => provider.enabled)
@@ -758,9 +797,9 @@ export class AuthManager {
     return this.getOAuthConfigForAdmin();
   }
 
-  findTokenByOAuthIdentity(providerId: string, subject: string): AuthToken | null {
+  findTokenByOAuthIdentity(issuer: string, subject: string): AuthToken | null {
     return this.config.tokens.find(token => token.oauthIdentities?.some(identity => (
-      identity.providerId === providerId && identity.subject === subject
+      identity.issuer === issuer && identity.subject === subject
     ))) ?? null;
   }
 
@@ -771,25 +810,26 @@ export class AuthManager {
 
   async linkOAuthIdentity(
     tokenId: string,
-    input: { providerId: string; subject: string; displayName?: string; email?: string },
+    input: { providerId: string; issuer: string; subject: string; displayName?: string; email?: string },
   ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'OAUTH_ALREADY_BOUND' }> {
     const token = this.config.tokens.find(candidate => candidate.id === tokenId);
     if (!token) return { success: false, error: 'NOT_FOUND' };
 
     const existingOnOther = this.config.tokens.find(candidate => (
       candidate.id !== tokenId
-      && candidate.oauthIdentities?.some(identity => identity.providerId === input.providerId && identity.subject === input.subject)
+      && candidate.oauthIdentities?.some(identity => identity.issuer === input.issuer && identity.subject === input.subject)
     ));
     if (existingOnOther) return { success: false, error: 'OAUTH_ALREADY_BOUND' };
 
     const identities = token.oauthIdentities ?? (token.oauthIdentities = []);
-    const existing = identities.find(identity => identity.providerId === input.providerId && identity.subject === input.subject);
+    const existing = identities.find(identity => identity.issuer === input.issuer && identity.subject === input.subject);
     if (existing) {
       if (input.displayName) existing.displayName = input.displayName;
       if (input.email) existing.email = input.email;
     } else {
       identities.push({
         providerId: input.providerId,
+        issuer: input.issuer,
         subject: input.subject,
         ...(input.displayName ? { displayName: input.displayName } : {}),
         ...(input.email ? { email: input.email } : {}),
@@ -806,6 +846,7 @@ export class AuthManager {
     tokenId: string,
     providerId: string,
     subject?: string,
+    issuer?: string,
   ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'OAUTH_LINK_NOT_FOUND'; oauthLinks?: OAuthIdentity[] }> {
     const token = this.config.tokens.find(candidate => candidate.id === tokenId);
     if (!token) return { success: false, error: 'NOT_FOUND' };
@@ -813,7 +854,11 @@ export class AuthManager {
     const before = token.oauthIdentities?.length ?? 0;
     if (token.oauthIdentities) {
       token.oauthIdentities = token.oauthIdentities.filter(identity => (
-        !(identity.providerId === providerId && (subject === undefined || identity.subject === subject))
+        !(
+          identity.providerId === providerId
+          && (subject === undefined || identity.subject === subject)
+          && (issuer === undefined || identity.issuer === issuer)
+        )
       ));
       if (token.oauthIdentities.length === 0) delete token.oauthIdentities;
     }
@@ -824,48 +869,6 @@ export class AuthManager {
     await this.saveConfig();
     logger.info('OAuth identity unlinked', { tokenId, providerId });
     return { success: true, oauthLinks: this.getOAuthLinks(tokenId) };
-  }
-
-  /**
-   * Return the token bound to this OAuth identity, or create a viewer token when
-   * the provider allows automatic registration. The identity check and push are
-   * not separated by an await, so concurrent callbacks cannot register twice.
-   */
-  async createOrGetOAuthUserToken(
-    provider: OAuthProviderConfig,
-    input: { providerId: string; subject: string; displayName?: string; email?: string },
-  ): Promise<AuthToken> {
-    const tokenPlain = this.generateToken();
-    const tokenHash = await bcrypt.hash(tokenPlain, BCRYPT_ROUNDS);
-
-    const existing = this.findTokenByOAuthIdentity(input.providerId, input.subject);
-    if (existing) return existing;
-
-    const label = (input.displayName?.trim() || `${provider.displayName} user`).slice(0, 100);
-    const token: AuthToken = {
-      id: `token-${Date.now()}-${randomBytes(4).toString('hex')}`,
-      tokenHash,
-      tokenPlain,
-      label,
-      role: UserRole.VIEWER,
-      operatorIds: [],
-      createdBy: null,
-      createdAt: Date.now(),
-      revoked: false,
-      maxOperators: 0,
-      oauthIdentities: [{
-        providerId: input.providerId,
-        subject: input.subject,
-        ...(input.displayName ? { displayName: input.displayName } : {}),
-        ...(input.email ? { email: input.email } : {}),
-        boundAt: Date.now(),
-      }],
-    };
-    registerSensitiveLogValue(tokenPlain);
-    this.config.tokens.push(token);
-    await this.saveConfig();
-    logger.info('OAuth user auto-registered', { providerId: input.providerId, tokenId: token.id });
-    return token;
   }
 
   createOAuthLoginCode(tokenId: string): CreatedBrowserLoginCode {

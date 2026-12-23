@@ -41,6 +41,15 @@ describe('server sensitive log redaction', () => {
     });
   });
 
+  it('redacts OAuth callback parameters and legacy pending tickets', () => {
+    const result = redactSensitiveText(
+      '/api/auth/oauth/oidc/callback?code=oauth-code&state=oauth-state /api/auth/oauth/pending/legacy-ticket/bind-login',
+    );
+    expect(result).toBe(
+      '/api/auth/oauth/oidc/callback?code=<redacted>&state=<redacted> /api/auth/oauth/pending/<redacted>/bind-login',
+    );
+  });
+
   it('never exposes query credentials from the Fastify request serializer', () => {
     const serialized = serializeRequestForLog({
       method: 'GET',

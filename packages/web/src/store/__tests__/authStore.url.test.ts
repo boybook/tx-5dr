@@ -56,10 +56,10 @@ describe('auth URL token cleanup', () => {
     const location = {
       pathname: '/',
       search: '',
-      hash: '#oauth_pending=txdr_oauth_pending_secret&oauth_provider=QQ',
+      hash: '#oauth_pending=1&oauth_provider=OIDC',
     };
-    expect(getHashParam(location.hash, 'oauth_pending')).toBe('txdr_oauth_pending_secret');
-    expect(getHashParam(location.hash, 'oauth_provider')).toBe('QQ');
+    expect(getHashParam(location.hash, 'oauth_pending')).toBe('1');
+    expect(getHashParam(location.hash, 'oauth_provider')).toBe('OIDC');
     expect(buildUrlWithoutAuthCredentials(location)).toBe('/');
   });
 

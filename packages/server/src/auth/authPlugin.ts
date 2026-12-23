@@ -25,7 +25,7 @@ const PUBLIC_AUTH_PATHS = new Set([
   '/api/auth/browser-login-codes/exchange',
 ]);
 
-const PUBLIC_OAUTH_PATH = /^\/api\/auth\/oauth\/(?:providers|exchange|[a-z0-9][a-z0-9-]*\/(?:start|callback)|pending\/[A-Za-z0-9_-]+\/bind-login)$/;
+const PUBLIC_OAUTH_PATH = /^\/api\/auth\/oauth\/(?:providers|exchange|[a-z0-9][a-z0-9-]*\/(?:start|callback)|pending(?:\/bind-login)?)$/;
 
 /** Whether an unauthenticated request may reach this path. */
 export function isPublicAuthPath(requestPath: string): boolean {

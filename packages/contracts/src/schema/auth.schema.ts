@@ -19,7 +19,7 @@ export const USER_ROLE_LEVEL: Record<UserRole, number> = {
 
 // ===== OAuth =====
 
-export const OAuthProviderTypeSchema = z.enum(['oidc', 'qq']);
+export const OAuthProviderTypeSchema = z.literal('oidc');
 export type OAuthProviderType = z.infer<typeof OAuthProviderTypeSchema>;
 
 export function getOAuthCallbackPath(providerId: string): string {
@@ -30,20 +30,6 @@ export function buildOAuthCallbackUrl(origin: string, providerId: string): strin
   return `${origin}${getOAuthCallbackPath(providerId)}`;
 }
 
-export const OAuthRedirectOriginSchema = z
-  .string()
-  .trim()
-  .max(256)
-  .url()
-  .refine((value) => normalizeRemoteAccessOrigin(value) !== null, 'Use an origin such as https://example.com')
-  .transform((value) => normalizeRemoteAccessOrigin(value) as string);
-
-export const OAuthRedirectOriginsSchema = z
-  .array(OAuthRedirectOriginSchema)
-  .min(1)
-  .max(8)
-  .transform((origins) => Array.from(new Set(origins)));
-
 const OAuthProviderConfigBaseSchema = z.object({
   id: z.string().trim().min(2).max(32).regex(/^[a-z0-9][a-z0-9-]*$/, 'Use lowercase letters, digits, and hyphens'),
   type: OAuthProviderTypeSchema,
@@ -51,8 +37,6 @@ const OAuthProviderConfigBaseSchema = z.object({
   displayName: z.string().trim().min(1).max(60),
   clientId: z.string().trim().min(1).max(256),
   clientSecret: z.string().min(1).max(512),
-  redirectOrigins: OAuthRedirectOriginsSchema,
-  autoRegister: z.boolean().default(false),
   issuer: z.string().url().optional(),
   scopes: z.string().trim().min(1).max(256).optional(),
 });
@@ -81,6 +65,7 @@ export type OAuthConfig = z.infer<typeof OAuthConfigSchema>;
 
 export const OAuthIdentitySchema = z.object({
   providerId: z.string(),
+  issuer: z.string().url(),
   subject: z.string(),
   displayName: z.string().optional(),
   email: z.string().optional(),
@@ -144,11 +129,23 @@ export const OAuthBindLoginRequestSchema = z.union([
 ]);
 export type OAuthBindLoginRequest = z.infer<typeof OAuthBindLoginRequestSchema>;
 
+export const OAuthPendingInfoResponseSchema = z.object({
+  providerName: z.string(),
+  accountName: z.string().optional(),
+});
+export type OAuthPendingInfoResponse = z.infer<typeof OAuthPendingInfoResponseSchema>;
+
 export const OAuthUnlinkResponseSchema = z.object({
   success: z.boolean(),
   oauthLinks: z.array(OAuthIdentitySchema),
 });
 export type OAuthUnlinkResponse = z.infer<typeof OAuthUnlinkResponseSchema>;
+
+export const OAuthAdminUnlinkRequestSchema = z.object({
+  issuer: z.string().url(),
+  subject: z.string().min(1),
+});
+export type OAuthAdminUnlinkRequest = z.infer<typeof OAuthAdminUnlinkRequestSchema>;
 
 // ===== Token 数据结构（持久化） =====
 
@@ -168,7 +165,6 @@ export const AuthTokenSchema = z.object({
   maxOperators: z.number().min(0).optional(), // 该 Token 可创建的操作员上限
   permissionGrants: z.array(PermissionGrantSchema).optional(), // CASL permission grants
   allowSelfLoginCredential: z.boolean().optional(),
-  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: z.object({
     username: z.string(),
     usernameNormalized: z.string(),
@@ -270,7 +266,6 @@ export const CreateTokenRequestSchema = z.object({
   maxOperators: z.number().min(0), // 必选，0 表示不限制
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   allowSelfLoginCredential: z.boolean().optional(),
-  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: CreateTokenLoginCredentialRequestSchema.optional(),
 });
 
@@ -285,7 +280,6 @@ export const CreateTokenResponseSchema = z.object({
   maxOperators: z.number().optional(),
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   allowSelfLoginCredential: z.boolean().optional(),
-  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: LoginCredentialSummarySchema.optional(),
 });
 
@@ -306,7 +300,6 @@ export const TokenInfoSchema = z.object({
   maxOperators: z.number().optional(),
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   allowSelfLoginCredential: z.boolean().optional(),
-  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: LoginCredentialSummarySchema.optional(),
   oauthIdentities: z.array(OAuthIdentitySchema).optional(),
 });
@@ -321,7 +314,6 @@ export const UpdateTokenRequestSchema = z.object({
   maxOperators: z.number().min(0).nullable().optional(), // null 表示移除限制
   permissionGrants: z.array(PermissionGrantSchema).nullable().optional(), // null to clear
   allowSelfLoginCredential: z.boolean().optional(),
-  allowSelfOAuthBinding: z.boolean().optional(),
   loginCredential: UpdateTokenLoginCredentialRequestSchema.nullable().optional(),
 });
 
@@ -346,7 +338,6 @@ export const AuthMeResponseSchema = z.object({
   maxOperators: z.number().optional(),
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   loginCredential: AuthMeLoginCredentialSchema,
-  allowSelfOAuthBinding: z.boolean().optional(),
   oauthLinks: z.array(OAuthIdentitySchema).optional(),
 });
 

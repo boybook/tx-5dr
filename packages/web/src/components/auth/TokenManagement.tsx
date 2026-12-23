@@ -167,9 +167,11 @@ interface TokenCardProps {
   onRegenerate: (id: string) => void;
   onShare: (token: TokenInfo) => void;
   onEdit: (token: TokenInfo) => void;
+  onUnlinkOAuth: (tokenId: string, providerId: string, issuer: string, subject: string) => void;
+  oauthUnlinkingKey: string | null;
 }
 
-function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }: TokenCardProps) {
+function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, onUnlinkOAuth, oauthUnlinkingKey }: TokenCardProps) {
   const { t } = useTranslation();
   const [tokenCopied, setTokenCopied] = useState(false);
   const [tokenVisible, setTokenVisible] = useState(false);
@@ -314,12 +316,33 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
               <Chip.Label>{t('auth:token.loginCredential.cardSelfService')}</Chip.Label>
             </Chip>
           )}
-          {token.allowSelfOAuthBinding && (
-            <Chip size="sm" variant="soft" color="accent" className="h-5 text-xs">
-              <Chip.Label>{t('auth:token.loginCredential.cardSelfOAuthBinding')}</Chip.Label>
-            </Chip>
-          )}
         </div>
+        {token.oauthIdentities && token.oauthIdentities.length > 0 && (
+          <div className="flex flex-col gap-1.5 border-t border-separator pt-2">
+            <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
+            {token.oauthIdentities.map((identity) => {
+              const bindingKey = `${token.id}:${identity.providerId}:${identity.issuer}:${identity.subject}`;
+              const accountName = identity.displayName || identity.email || identity.subject;
+              return (
+                <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs text-foreground">{accountName}</p>
+                    <p className="truncate text-[11px] text-muted">{identity.providerId}{identity.email && identity.displayName ? ` · ${identity.email}` : ''}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="danger-soft"
+                    isPending={oauthUnlinkingKey === bindingKey}
+                    isDisabled={oauthUnlinkingKey !== null}
+                    onPress={() => onUnlinkOAuth(token.id, identity.providerId, identity.issuer, identity.subject)}
+                  >
+                    {t('auth:oauth.adminUnlink')}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {token.token && !token.revoked && (
           <div className="flex items-center gap-1 rounded-(--field-radius) bg-default px-3 py-1.5">
             <code className="flex-1 text-xs break-all text-muted select-all">
@@ -394,6 +417,7 @@ export function TokenManagement() {
   const [justCreatedTokenValue, setJustCreatedTokenValue] = useState<string | null>(null);
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
+  const [oauthUnlinkingKey, setOauthUnlinkingKey] = useState<string | null>(null);
 
   // 创建表单状态
   const [newLabel, setNewLabel] = useState('');
@@ -405,7 +429,6 @@ export function TokenManagement() {
   const [loginCredentialUsername, setLoginCredentialUsername] = useState('');
   const [loginCredentialPassword, setLoginCredentialPassword] = useState('');
   const [allowSelfLoginCredential, setAllowSelfLoginCredential] = useState(false);
-  const [allowSelfOAuthBinding, setAllowSelfOAuthBinding] = useState(false);
   const [showCredentialEditor, setShowCredentialEditor] = useState(false);
   const [clearExistingCredential, setClearExistingCredential] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -506,7 +529,6 @@ export function TokenManagement() {
     setLoginCredentialUsername('');
     setLoginCredentialPassword('');
     setAllowSelfLoginCredential(false);
-    setAllowSelfOAuthBinding(false);
     setShowCredentialEditor(false);
     setClearExistingCredential(false);
     setSelectedPermissions([]);
@@ -548,7 +570,6 @@ export function TokenManagement() {
           : loginCredentialInitMode === 'admin'
             ? allowSelfLoginCredential
             : false,
-        allowSelfOAuthBinding,
         ...(permissionGrants ? { permissionGrants } : {}),
         ...(loginCredentialInitMode === 'admin' ? {
           loginCredential: {
@@ -570,7 +591,6 @@ export function TokenManagement() {
         maxOperators: resp.maxOperators,
         permissionGrants: resp.permissionGrants,
         allowSelfLoginCredential: resp.allowSelfLoginCredential,
-        allowSelfOAuthBinding: resp.allowSelfOAuthBinding,
         loginCredential: resp.loginCredential,
         createdBy: null,
         createdAt: Date.now(),
@@ -591,7 +611,7 @@ export function TokenManagement() {
     } finally {
       setCreating(false);
     }
-  }, [allowSelfLoginCredential, allowSelfOAuthBinding, buildPermissionGrants, closeFormModal, hasInvalidFrequencyRanges, loadTokens, loginCredentialInitMode, loginCredentialPassword, loginCredentialUsername, newExpiry, newLabel, newMaxOperators, newOperatorIds, newRole, t]);
+  }, [allowSelfLoginCredential, buildPermissionGrants, closeFormModal, hasInvalidFrequencyRanges, loadTokens, loginCredentialInitMode, loginCredentialPassword, loginCredentialUsername, newExpiry, newLabel, newMaxOperators, newOperatorIds, newRole, t]);
 
   // 打开编辑 Modal（复用创建 Modal 的表单状态）
   const handleEdit = useCallback((token: TokenInfo) => {
@@ -604,7 +624,6 @@ export function TokenManagement() {
     setLoginCredentialUsername(token.loginCredential?.username ?? '');
     setLoginCredentialPassword('');
     setAllowSelfLoginCredential(token.allowSelfLoginCredential ?? false);
-    setAllowSelfOAuthBinding(token.allowSelfOAuthBinding ?? false);
     setShowCredentialEditor(false);
     setClearExistingCredential(false);
     // 从现有 permissionGrants 恢复选中的权限和频率条件
@@ -676,7 +695,6 @@ export function TokenManagement() {
         operatorIds: newRole === UserRole.ADMIN ? [] : newOperatorIds,
         maxOperators: parseInt(newMaxOperators) || 1,
         allowSelfLoginCredential,
-        allowSelfOAuthBinding,
         permissionGrants,
         ...(clearExistingCredential
           ? { loginCredential: null }
@@ -714,7 +732,7 @@ export function TokenManagement() {
     } finally {
       setCreating(false);
     }
-  }, [allowSelfLoginCredential, allowSelfOAuthBinding, buildPermissionGrants, clearExistingCredential, closeFormModal, editingToken, hasInvalidFrequencyRanges, loadTokens, loginCredentialPassword, loginCredentialUiState.passwordRequired, loginCredentialUsername, newLabel, newMaxOperators, newOperatorIds, newRole, shouldShowCredentialInputs, t]);
+  }, [allowSelfLoginCredential, buildPermissionGrants, clearExistingCredential, closeFormModal, editingToken, hasInvalidFrequencyRanges, loadTokens, loginCredentialPassword, loginCredentialUiState.passwordRequired, loginCredentialUsername, newLabel, newMaxOperators, newOperatorIds, newRole, shouldShowCredentialInputs, t]);
 
   // 撤销 Token
   const handleRevoke = useCallback(async (tokenId: string) => {
@@ -729,6 +747,30 @@ export function TokenManagement() {
         color: 'danger',
         timeout: 5000,
       });
+    }
+  }, [loadTokens, t]);
+
+  const handleUnlinkOAuth = useCallback(async (
+    tokenId: string,
+    providerId: string,
+    issuer: string,
+    subject: string,
+  ) => {
+    const bindingKey = `${tokenId}:${providerId}:${issuer}:${subject}`;
+    try {
+      setOauthUnlinkingKey(bindingKey);
+      await api.unlinkOAuthLink(tokenId, providerId, { issuer, subject });
+      addToast({ title: t('auth:oauth.adminUnlinkSuccess'), color: 'success', timeout: 3000 });
+      await loadTokens();
+    } catch (err) {
+      addToast({
+        title: t('auth:oauth.adminUnlinkFailed'),
+        description: err instanceof Error ? err.message : t('errors:code.UNKNOWN_ERROR.userMessage'),
+        color: 'danger',
+        timeout: 5000,
+      });
+    } finally {
+      setOauthUnlinkingKey(null);
     }
   }, [loadTokens, t]);
 
@@ -748,7 +790,6 @@ export function TokenManagement() {
         maxOperators: resp.maxOperators,
         permissionGrants: resp.permissionGrants,
         allowSelfLoginCredential: resp.allowSelfLoginCredential,
-        allowSelfOAuthBinding: resp.allowSelfOAuthBinding,
         loginCredential: resp.loginCredential,
         createdBy: null,
         createdAt: Date.now(),
@@ -850,6 +891,8 @@ export function TokenManagement() {
                 onRegenerate={handleRegenerate}
                 onShare={handleShare}
                 onEdit={handleEdit}
+                onUnlinkOAuth={handleUnlinkOAuth}
+                oauthUnlinkingKey={oauthUnlinkingKey}
               />
             ))}
             {revokedTokens.length > 0 && (
@@ -874,6 +917,8 @@ export function TokenManagement() {
                     onRegenerate={handleRegenerate}
                     onShare={handleShare}
                     onEdit={handleEdit}
+                    onUnlinkOAuth={handleUnlinkOAuth}
+                    oauthUnlinkingKey={oauthUnlinkingKey}
                   />
                 ))}
               </>
@@ -1105,22 +1150,6 @@ export function TokenManagement() {
                     )}
                   </>
                 )}
-                  <div>
-                    <Checkbox
-                      isSelected={allowSelfOAuthBinding}
-                      onChange={setAllowSelfOAuthBinding}
-                    >
-                      <Checkbox.Content className="text-sm">
-                        <Checkbox.Control>
-                          <Checkbox.Indicator />
-                        </Checkbox.Control>
-                        {t('auth:token.loginCredential.allowSelfOAuthBinding')}
-                      </Checkbox.Content>
-                    </Checkbox>
-                    <p className="mt-1 pl-6 text-xs text-muted">
-                      {t('auth:token.loginCredential.allowSelfOAuthBindingHint')}
-                    </p>
-                  </div>
                 </Card.Content>
               </Card>
             </div>

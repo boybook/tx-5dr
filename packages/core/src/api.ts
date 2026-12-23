@@ -92,7 +92,9 @@ import type {
   OAuthStartResponse,
   OAuthExchangeRequest,
   OAuthBindLoginRequest,
+  OAuthPendingInfoResponse,
   OAuthUnlinkResponse,
+  OAuthAdminUnlinkRequest,
   RemoteAccessSecurityStatus,
   UpdateRemoteAccessSecurityRequest,
   NetworkInfo,
@@ -831,6 +833,22 @@ export const api = {
   },
 
   /**
+   * 解除指定 Token 的 OAuth 绑定（Admin）
+   */
+  async unlinkOAuthLink(
+    tokenId: string,
+    providerId: string,
+    request: OAuthAdminUnlinkRequest,
+    apiBase?: string,
+  ): Promise<OAuthUnlinkResponse> {
+    return apiRequest<OAuthUnlinkResponse>(
+      `/auth/tokens/${encodeURIComponent(tokenId)}/oauth-links/${encodeURIComponent(providerId)}`,
+      { method: 'DELETE', body: JSON.stringify(request) },
+      apiBase,
+    );
+  },
+
+  /**
    * 撤销 Token（Admin）
    */
   async revokeToken(tokenId: string, apiBase?: string): Promise<{ success: boolean }> {
@@ -933,15 +951,22 @@ export const api = {
   /**
    * 未绑定的 OAuth 身份：用现有令牌或用户名密码完成绑定并登录
    */
-  async bindOAuthLogin(ticket: string, request: OAuthBindLoginRequest, apiBase?: string): Promise<LoginResponse> {
+  async bindOAuthLogin(request: OAuthBindLoginRequest, apiBase?: string): Promise<LoginResponse> {
     return apiRequest<LoginResponse>(
-      `/auth/oauth/pending/${encodeURIComponent(ticket)}/bind-login`,
+      '/auth/oauth/pending/bind-login',
       {
         method: 'POST',
         body: JSON.stringify(request),
       },
       apiBase,
     );
+  },
+
+  /**
+   * 获取当前浏览器待绑定的 OAuth 外部账号名称
+   */
+  async getOAuthPending(apiBase?: string): Promise<OAuthPendingInfoResponse> {
+    return apiRequest<OAuthPendingInfoResponse>('/auth/oauth/pending', undefined, apiBase);
   },
 
   /**
@@ -2964,9 +2989,11 @@ export const {
   getAuthStatus,
   login,
   getAuthMe,
+  getOAuthPending,
   getTokens,
   createToken,
   updateToken: updateAuthToken,
+  unlinkOAuthLink,
   revokeToken,
   regenerateToken,
   getHello,

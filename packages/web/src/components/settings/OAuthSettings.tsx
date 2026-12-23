@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Description, Input, Label, Spinner, Switch, TextArea, TextField } from '@heroui/react';
+import { Button, Description, Input, Label, Spinner, Switch, TextField } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faCopy, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
@@ -13,17 +13,10 @@ import {
 } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import { addToast } from '../../utils/toast';
-import { SettingsPage, SettingsRow, SettingsSection } from './SettingsLayout';
+import { SettingsPage, SettingsSection } from './SettingsLayout';
 
 const logger = createLogger('OAuthSettings');
 const MAX_PROVIDERS = 8;
-
-function parseOrigins(value: string): string[] {
-  return value
-    .split(/\r?\n|;|,/)
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-}
 
 interface OAuthProviderDraft {
   key: string;
@@ -35,8 +28,6 @@ interface OAuthProviderDraft {
   clientId: string;
   clientSecret: string;
   hasClientSecret: boolean;
-  redirectOrigins: string;
-  autoRegister: boolean;
   issuer: string;
   scopes: string;
 }
@@ -52,8 +43,6 @@ function toDraft(provider: OAuthProviderAdmin): OAuthProviderDraft {
     clientId: provider.clientId,
     clientSecret: '',
     hasClientSecret: provider.hasClientSecret,
-    redirectOrigins: provider.redirectOrigins.join('\n'),
-    autoRegister: provider.autoRegister,
     issuer: provider.issuer ?? '',
     scopes: provider.scopes ?? '',
   };
@@ -65,12 +54,17 @@ export const OAuthSettings: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [allowedOrigins, setAllowedOrigins] = useState<string[]>([]);
 
   const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await api.getOAuthConfig();
+      const [response, remoteAccess] = await Promise.all([
+        api.getOAuthConfig(),
+        api.getRemoteAccessSettings(),
+      ]);
       setDrafts(response.providers.map(toDraft));
+      setAllowedOrigins(remoteAccess.allowedOrigins);
     } catch (error) {
       logger.error('Failed to load OAuth configuration', error);
       addToast({
@@ -95,9 +89,9 @@ export const OAuthSettings: React.FC = () => {
     setDrafts((current) => current.filter((draft) => draft.key !== key));
   }, []);
 
-  const addProvider = useCallback((type: OAuthProviderType) => {
+  const addProvider = useCallback(() => {
     setDrafts((current) => {
-      const baseId = type === 'oidc' ? 'oidc' : 'qq';
+      const baseId = 'oidc';
       let id = baseId;
       let suffix = 2;
       while (current.some((draft) => draft.id === id)) {
@@ -108,14 +102,12 @@ export const OAuthSettings: React.FC = () => {
         key: `new-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         persisted: false,
         id,
-        type,
+        type: 'oidc',
         enabled: true,
-        displayName: type === 'oidc' ? 'OIDC' : 'QQ',
+        displayName: 'OIDC',
         clientId: '',
         clientSecret: '',
         hasClientSecret: false,
-        redirectOrigins: window.location.origin,
-        autoRegister: false,
         issuer: '',
         scopes: '',
       };
@@ -143,12 +135,8 @@ export const OAuthSettings: React.FC = () => {
           enabled: draft.enabled,
           displayName: draft.displayName.trim(),
           clientId: draft.clientId.trim(),
-          redirectOrigins: parseOrigins(draft.redirectOrigins),
-          autoRegister: draft.autoRegister,
-          ...(draft.type === 'oidc' ? {
-            issuer: draft.issuer.trim(),
-            ...(draft.scopes.trim() ? { scopes: draft.scopes.trim() } : {}),
-          } : {}),
+          issuer: draft.issuer.trim(),
+          ...(draft.scopes.trim() ? { scopes: draft.scopes.trim() } : {}),
           ...(draft.clientSecret ? { clientSecret: draft.clientSecret } : {}),
         })),
       };
@@ -189,19 +177,10 @@ export const OAuthSettings: React.FC = () => {
             size="sm"
             variant="primary"
             isDisabled={saving || drafts.length >= MAX_PROVIDERS}
-            onPress={() => addProvider('oidc')}
+            onPress={addProvider}
           >
             <FontAwesomeIcon icon={faPlus} className="text-xs" />
             {t('oauthPage.addOidc')}
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            isDisabled={saving || drafts.length >= MAX_PROVIDERS}
-            onPress={() => addProvider('qq')}
-          >
-            <FontAwesomeIcon icon={faPlus} className="text-xs" />
-            {t('oauthPage.addQq')}
           </Button>
         </div>
       )}
@@ -211,15 +190,12 @@ export const OAuthSettings: React.FC = () => {
       ) : drafts.map((draft) => {
         const providerId = draft.id.trim() || draft.type;
         const callbackPath = getOAuthCallbackPath(providerId);
-        const origins = parseOrigins(draft.redirectOrigins).map((origin) => origin.replace(/\/+$/, ''));
-        const callbackValue = origins.length > 0
-          ? origins.map((origin) => buildOAuthCallbackUrl(origin, providerId)).join('\n')
-          : buildOAuthCallbackUrl(window.location.origin, providerId);
+        const callbackValue = allowedOrigins.map((origin) => buildOAuthCallbackUrl(origin, providerId)).join('\n');
         return (
           <SettingsSection
             key={draft.key}
             title={draft.displayName.trim() || draft.id || t('oauthPage.newProvider')}
-            description={draft.type === 'oidc' ? 'OIDC' : 'QQ'}
+            description="OIDC"
             actions={(
               <div className="flex items-center gap-2">
                 <Switch
@@ -291,9 +267,7 @@ export const OAuthSettings: React.FC = () => {
                     : t('oauthPage.secretPlaceholder')}
                 />
               </TextField>
-              {draft.type === 'oidc' && (
-                <>
-                  <TextField
+              <TextField
                     fullWidth
                     value={draft.issuer}
                     onChange={(issuer) => updateDraft(draft.key, { issuer })}
@@ -301,8 +275,8 @@ export const OAuthSettings: React.FC = () => {
                   >
                     <Label>{t('oauthPage.issuerLabel')}</Label>
                     <Input className="font-mono text-sm" placeholder="https://idp.example.com/application/o/app/" />
-                  </TextField>
-                  <TextField
+              </TextField>
+              <TextField
                     fullWidth
                     value={draft.scopes}
                     onChange={(scopes) => updateDraft(draft.key, { scopes })}
@@ -310,26 +284,17 @@ export const OAuthSettings: React.FC = () => {
                   >
                     <Label>{t('oauthPage.scopesLabel')}</Label>
                     <Input className="font-mono text-sm" placeholder="openid profile email" />
-                  </TextField>
-                </>
-              )}
+              </TextField>
               <div className="flex items-end gap-2 sm:col-span-2">
-                <TextField
-                  fullWidth
-                  value={draft.redirectOrigins}
-                  onChange={(redirectOrigins) => updateDraft(draft.key, { redirectOrigins })}
-                  isDisabled={saving}
-                >
-                  <Label>{t('oauthPage.redirectOriginsLabel')}</Label>
-                  <TextArea
-                    rows={2}
-                    className="resize-y font-mono text-xs"
-                    placeholder={t('oauthPage.redirectOriginsPlaceholder')}
-                  />
+                <div className="min-w-0 flex-1">
+                  <Label>{t('oauthPage.callbackUrlsLabel')}</Label>
+                  <pre className="mt-1 whitespace-pre-wrap break-all rounded-(--field-radius) bg-default px-3 py-2 font-mono text-xs text-muted">
+                    {callbackValue || t('oauthPage.noCallbackOrigins')}
+                  </pre>
                   <Description className="text-xs">
-                    {t('oauthPage.redirectOriginsHint', { path: callbackPath })}
+                    {t('oauthPage.callbackUrlsHint', { path: callbackPath })}
                   </Description>
-                </TextField>
+                </div>
                 <Button
                   size="sm"
                   variant="tertiary"
@@ -342,23 +307,6 @@ export const OAuthSettings: React.FC = () => {
                 </Button>
               </div>
             </div>
-            <SettingsRow
-              label={t('oauthPage.autoRegisterLabel')}
-              control={(
-                <Switch
-                  aria-label={t('oauthPage.autoRegisterLabel')}
-                  isSelected={draft.autoRegister}
-                  onChange={(autoRegister) => updateDraft(draft.key, { autoRegister })}
-                  isDisabled={saving}
-                >
-                  <Switch.Content>
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
-                  </Switch.Content>
-                </Switch>
-              )}
-            />
           </SettingsSection>
         );
       })}

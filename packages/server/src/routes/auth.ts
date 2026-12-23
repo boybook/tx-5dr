@@ -8,6 +8,7 @@ import {
   UpdateSelfLoginCredentialRequestSchema,
   UpdateAuthConfigRequestSchema,
   UpdateRemoteAccessSecurityRequestSchema,
+  OAuthAdminUnlinkRequestSchema,
   UserRole,
 } from '@tx5dr/contracts';
 import { AuthManager, AuthManagerError } from '../auth/AuthManager.js';
@@ -210,7 +211,6 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo?.maxOperators,
       permissionGrants: tokenInfo?.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
-      allowSelfOAuthBinding: tokenInfo?.allowSelfOAuthBinding ?? false,
       oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
   });
@@ -257,7 +257,6 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo.maxOperators,
       permissionGrants: tokenInfo.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
-      allowSelfOAuthBinding: tokenInfo?.allowSelfOAuthBinding ?? false,
       oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
   });
@@ -366,6 +365,43 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     }
 
     return result;
+  });
+
+  // DELETE /api/auth/tokens/:id/oauth-links/:provider — Admin 解除指定 OAuth 绑定
+  fastify.delete<{
+    Params: { id: string; provider: string };
+  }>('/tokens/:id/oauth-links/:provider', {
+    preHandler: [requireRole(UserRole.ADMIN)],
+  }, async (request, reply) => {
+    const { id, provider } = request.params;
+    const parsed = OAuthAdminUnlinkRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        success: false,
+        error: {
+          code: 'OAUTH_LINK_KEY_REQUIRED',
+          message: 'Issuer and subject are required to remove an OAuth link',
+          userMessage: 'Select a specific OAuth account to remove',
+        },
+      });
+    }
+    const { issuer, subject } = parsed.data;
+
+    const result = await authManager.unlinkOAuthIdentity(id, provider, subject, issuer);
+    if (!result.success) {
+      if (result.error === 'NOT_FOUND') {
+        return reply.code(404).send({
+          success: false,
+          error: { code: 'NOT_FOUND', message: 'Token does not exist', userMessage: 'Token does not exist' },
+        });
+      }
+      return reply.code(404).send({
+        success: false,
+        error: { code: 'OAUTH_LINK_NOT_FOUND', message: 'OAuth link not found', userMessage: 'This OAuth account is not linked' },
+      });
+    }
+
+    return { success: true, oauthLinks: result.oauthLinks ?? [] };
   });
 
   // DELETE /api/auth/tokens/:id — Admin 撤销 Token

@@ -123,6 +123,11 @@ export function AuthLoginForm({
           <p className="text-sm text-foreground">
             {t('auth:oauth.bindPrompt', { provider: state.oauthPending.providerName })}
           </p>
+          {state.oauthPending.accountName && (
+            <p className="mt-1 text-sm text-foreground">
+              {t('auth:oauth.bindAccount', { account: state.oauthPending.accountName })}
+            </p>
+          )}
           <button
             type="button"
             className="mt-1 text-xs text-muted underline underline-offset-2 transition-colors hover:text-foreground"

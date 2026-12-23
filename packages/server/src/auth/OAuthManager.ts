@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import * as oidcClient from 'openid-client';
 import {
   buildOAuthCallbackUrl,
@@ -9,27 +10,23 @@ import {
 import { AuthManager } from './AuthManager.js';
 import { createLogger } from '../utils/logger.js';
 import {
-  OAuthPendingLinkStore,
-  OAuthStateStore,
+  OAUTH_COOKIE_TTL_MS,
+  openOAuthCookie,
+  sealOAuthCookie,
   type OAuthAuthorizationState,
   type OAuthPendingLink,
-} from './oauth-stores.js';
+} from './oauth-cookie.js';
 
 const logger = createLogger('OAuthManager');
 
 export const DEFAULT_OIDC_SCOPES = 'openid profile email';
-export const QQ_AUTHORIZE_URL = 'https://graph.qq.com/oauth2.0/authorize';
-export const QQ_TOKEN_URL = 'https://graph.qq.com/oauth2.0/token';
-export const QQ_OPENID_URL = 'https://graph.qq.com/oauth2.0/me';
-export const QQ_USERINFO_URL = 'https://graph.qq.com/user/get_user_info';
-const QQ_FETCH_TIMEOUT_MS = 10_000;
 
 export type OAuthErrorCode =
   | 'PROVIDER_NOT_FOUND'
   | 'PROVIDER_DISABLED'
   | 'TOKEN_NOT_FOUND'
   | 'SELF_SERVICE_DISABLED'
-  | 'STATE_CAPACITY'
+  | 'ORIGIN_NOT_ALLOWED'
   | 'DISCOVERY_FAILED'
   | 'AUTHORIZATION_FAILED';
 
@@ -42,6 +39,7 @@ export class OAuthManagerError extends Error {
 
 export interface OAuthIdentityInput {
   providerId: string;
+  issuer: string;
   subject: string;
   displayName?: string;
   email?: string;
@@ -49,7 +47,7 @@ export interface OAuthIdentityInput {
 
 export type OAuthCallbackResult =
   | { kind: 'login_code'; code: string; expiresAt: number }
-  | { kind: 'pending_link'; ticket: string; providerName: string }
+  | { kind: 'pending_link'; pending: OAuthPendingLink }
   | { kind: 'bind_ok' }
   | { kind: 'bind_error'; error: 'oauth_already_bound' | 'bind_failed' }
   | { kind: 'error'; error: 'state_invalid' | 'provider_unavailable' | 'oauth_denied' | 'exchange_failed' | 'account_disabled' | 'login_failed' };
@@ -79,20 +77,15 @@ function describeOAuthError(error: unknown): Record<string, unknown> {
 export class OAuthManager {
   private static instance: OAuthManager | undefined;
 
-  private readonly stateStore = new OAuthStateStore();
-  private readonly pendingLinks = new OAuthPendingLinkStore();
   private readonly oidcConfigs = new Map<string, CachedOidcConfiguration>();
 
   constructor(
     private readonly authManager: AuthManager = AuthManager.getInstance(),
     private readonly oidc: typeof oidcClient = oidcClient,
-    private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
   static getInstance(): OAuthManager {
-    if (!OAuthManager.instance) {
-      OAuthManager.instance = new OAuthManager();
-    }
+    if (!OAuthManager.instance) OAuthManager.instance = new OAuthManager();
     return OAuthManager.instance;
   }
 
@@ -100,48 +93,46 @@ export class OAuthManager {
     return this.authManager.listPublicOAuthProviders();
   }
 
-  async startLogin(providerId: string, origin?: string): Promise<{ url: string }> {
+  async startLogin(providerId: string, origin?: string): Promise<{ url: string; stateCookie: string }> {
     const provider = this.requireEnabledProvider(providerId);
     return this.buildAuthorizationUrl(provider, 'login', undefined, origin);
   }
 
-  async startBind(providerId: string, tokenId: string, origin?: string): Promise<{ url: string }> {
+  async startBind(providerId: string, tokenId: string, origin?: string): Promise<{ url: string; stateCookie: string }> {
     const provider = this.requireEnabledProvider(providerId);
     const token = this.authManager.getTokenById(tokenId);
-    if (!token) {
-      throw new OAuthManagerError('TOKEN_NOT_FOUND', 'Current token no longer exists');
-    }
-    if (!token.allowSelfOAuthBinding) {
+    if (!token) throw new OAuthManagerError('TOKEN_NOT_FOUND', 'Current token no longer exists');
+    if (!token.allowSelfLoginCredential) {
       throw new OAuthManagerError('SELF_SERVICE_DISABLED', 'This account is not allowed to link third-party accounts');
     }
     return this.buildAuthorizationUrl(provider, 'bind', tokenId, origin);
   }
 
-  getPendingLink(ticket: string): OAuthPendingLink | null {
-    return this.pendingLinks.get(ticket);
+  encodePendingLink(pending: OAuthPendingLink): string {
+    return sealOAuthCookie(pending, this.authManager.getJwtSecret(), 'oauth-pending');
   }
 
-  consumePendingLink(ticket: string): OAuthPendingLink | null {
-    return this.pendingLinks.consume(ticket);
+  decodePendingLink(cookie: string | undefined): OAuthPendingLink | null {
+    const pending = openOAuthCookie<OAuthPendingLink>(cookie, this.authManager.getJwtSecret(), 'oauth-pending');
+    if (!pending || typeof pending.expiresAt !== 'number' || pending.expiresAt <= Date.now()) return null;
+    if (!pending.providerId || !pending.providerName || !pending.identity?.issuer || !pending.identity?.subject) return null;
+    return pending;
   }
 
   clearTransientState(): void {
-    this.stateStore.clear();
-    this.pendingLinks.clear();
     this.oidcConfigs.clear();
   }
 
-  async handleCallback(providerId: string, callbackUrl: URL): Promise<OAuthCallbackResult> {
-    const stateParam = callbackUrl.searchParams.get('state') ?? '';
-    const record = this.stateStore.consume(stateParam);
-    if (!record || record.providerId !== providerId) {
-      return { kind: 'error', error: 'state_invalid' };
-    }
+  async handleCallback(
+    providerId: string,
+    callbackUrl: URL,
+    stateCookie: string | undefined,
+  ): Promise<OAuthCallbackResult> {
+    const record = this.readAuthorizationState(stateCookie, providerId, callbackUrl);
+    if (!record) return { kind: 'error', error: 'state_invalid' };
 
     const provider = this.authManager.getOAuthProvider(providerId);
-    if (!provider || !provider.enabled) {
-      return { kind: 'error', error: 'provider_unavailable' };
-    }
+    if (!provider || !provider.enabled) return { kind: 'error', error: 'provider_unavailable' };
 
     if (callbackUrl.searchParams.get('error')) {
       logger.info('OAuth provider returned an authorization error', {
@@ -152,9 +143,7 @@ export class OAuthManager {
     }
 
     const code = callbackUrl.searchParams.get('code');
-    if (!code) {
-      return { kind: 'error', error: 'exchange_failed' };
-    }
+    if (!code) return { kind: 'error', error: 'exchange_failed' };
 
     let identity: OAuthIdentityInput;
     try {
@@ -167,10 +156,29 @@ export class OAuthManager {
       return { kind: 'error', error: 'exchange_failed' };
     }
 
-    if (record.mode === 'bind') {
-      return this.handleBindCallback(record, identity);
-    }
+    if (record.mode === 'bind') return this.handleBindCallback(record, identity);
     return this.handleLoginCallback(provider, identity);
+  }
+
+  private readAuthorizationState(
+    cookie: string | undefined,
+    providerId: string,
+    callbackUrl: URL,
+  ): OAuthAuthorizationState | null {
+    const record = openOAuthCookie<OAuthAuthorizationState>(cookie, this.authManager.getJwtSecret(), 'oauth-state');
+    if (!record
+      || record.providerId !== providerId
+      || typeof record.expiresAt !== 'number'
+      || record.expiresAt <= Date.now()
+      || record.state !== callbackUrl.searchParams.get('state')
+      || !record.redirectUri
+      || !record.codeVerifier
+      || !record.nonce) {
+      return null;
+    }
+    const expected = new URL(record.redirectUri);
+    if (callbackUrl.origin !== expected.origin || callbackUrl.pathname !== expected.pathname) return null;
+    return record;
   }
 
   private requireEnabledProvider(providerId: string): OAuthProviderConfig {
@@ -182,10 +190,10 @@ export class OAuthManager {
 
   private resolveCallbackUrl(provider: OAuthProviderConfig, requestedOrigin?: string): string {
     const normalizedOrigin = requestedOrigin ? normalizeRemoteAccessOrigin(requestedOrigin) : null;
-    const origin = normalizedOrigin && provider.redirectOrigins.includes(normalizedOrigin)
-      ? normalizedOrigin
-      : provider.redirectOrigins[0];
-    return buildOAuthCallbackUrl(origin, provider.id);
+    if (!normalizedOrigin || !this.authManager.getOAuthAllowedOrigins().includes(normalizedOrigin)) {
+      throw new OAuthManagerError('ORIGIN_NOT_ALLOWED', 'The requested OAuth origin is not allowed');
+    }
+    return buildOAuthCallbackUrl(normalizedOrigin, provider.id);
   }
 
   private async buildAuthorizationUrl(
@@ -193,82 +201,59 @@ export class OAuthManager {
     mode: OAuthAuthorizationState['mode'],
     tokenId?: string,
     requestedOrigin?: string,
-  ): Promise<{ url: string }> {
+  ): Promise<{ url: string; stateCookie: string }> {
     const redirectUri = this.resolveCallbackUrl(provider, requestedOrigin);
-    if (provider.type === 'oidc') {
-      const codeVerifier = this.oidc.randomPKCECodeVerifier();
-      const codeChallenge = await this.oidc.calculatePKCECodeChallenge(codeVerifier);
-      const nonce = this.oidc.randomNonce();
-      const state = this.createState({
-        providerId: provider.id,
-        mode,
-        redirectUri,
-        tokenId,
-        codeVerifier,
-        nonce,
-      });
-      let configuration: oidcClient.Configuration;
-      try {
-        configuration = await this.getOidcConfiguration(provider);
-      } catch (error) {
-        logger.warn('OIDC discovery failed', {
-          providerId: provider.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        throw new OAuthManagerError('DISCOVERY_FAILED', 'Unable to load OIDC provider configuration');
-      }
-      try {
-        const url = this.oidc.buildAuthorizationUrl(configuration, {
-          redirect_uri: redirectUri,
-          scope: provider.scopes?.trim() || DEFAULT_OIDC_SCOPES,
-          code_challenge: codeChallenge,
-          code_challenge_method: 'S256',
-          state,
-          nonce,
-        });
-        return { url: url.toString() };
-      } catch (error) {
-        logger.warn('Unable to build OIDC authorization URL', {
-          providerId: provider.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        throw new OAuthManagerError('AUTHORIZATION_FAILED', 'Unable to build OIDC authorization URL');
-      }
-    }
-
-    const state = this.createState({
+    const codeVerifier = this.oidc.randomPKCECodeVerifier();
+    const codeChallenge = await this.oidc.calculatePKCECodeChallenge(codeVerifier);
+    const nonce = this.oidc.randomNonce();
+    const state = randomBytes(32).toString('base64url');
+    const stateRecord: OAuthAuthorizationState = {
       providerId: provider.id,
       mode,
       redirectUri,
-      tokenId,
-    });
-    const url = new URL(QQ_AUTHORIZE_URL);
-    url.search = new URLSearchParams({
-      response_type: 'code',
-      client_id: provider.clientId,
-      redirect_uri: redirectUri,
+      ...(tokenId ? { tokenId } : {}),
+      codeVerifier,
+      nonce,
       state,
-      scope: 'get_user_info',
-    }).toString();
-    return { url: url.toString() };
-  }
+      createdAt: Date.now(),
+      expiresAt: Date.now() + OAUTH_COOKIE_TTL_MS,
+    };
 
-  private createState(input: Omit<OAuthAuthorizationState, 'createdAt' | 'expiresAt'>): string {
+    let configuration: oidcClient.Configuration;
     try {
-      return this.stateStore.create(input).state;
+      configuration = await this.getOidcConfiguration(provider);
     } catch (error) {
-      throw new OAuthManagerError('STATE_CAPACITY', error instanceof Error ? error.message : 'Too many outstanding OAuth requests');
+      logger.warn('OIDC discovery failed', {
+        providerId: provider.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw new OAuthManagerError('DISCOVERY_FAILED', 'Unable to load OIDC provider configuration');
+    }
+
+    try {
+      const url = this.oidc.buildAuthorizationUrl(configuration, {
+        redirect_uri: redirectUri,
+        scope: provider.scopes?.trim() || DEFAULT_OIDC_SCOPES,
+        code_challenge: codeChallenge,
+        code_challenge_method: 'S256',
+        state,
+        nonce,
+      });
+      return { url: url.toString(), stateCookie: sealOAuthCookie(stateRecord, this.authManager.getJwtSecret(), 'oauth-state') };
+    } catch (error) {
+      logger.warn('Unable to build OIDC authorization URL', {
+        providerId: provider.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw new OAuthManagerError('AUTHORIZATION_FAILED', 'Unable to build OIDC authorization URL');
     }
   }
 
   private async getOidcConfiguration(provider: OAuthProviderConfig): Promise<oidcClient.Configuration> {
-    if (!provider.issuer) {
-      throw new Error('OIDC provider is missing an issuer URL');
-    }
+    if (!provider.issuer) throw new Error('OIDC provider is missing an issuer URL');
     const fingerprint = `${provider.issuer}|${provider.clientId}|${provider.clientSecret}`;
     const cached = this.oidcConfigs.get(provider.id);
     if (cached && cached.fingerprint === fingerprint) return cached.configuration;
-
     const configuration = await this.oidc.discovery(
       new URL(provider.issuer),
       provider.clientId,
@@ -285,113 +270,32 @@ export class OAuthManager {
     code: string,
     callbackUrl: URL,
   ): Promise<OAuthIdentityInput> {
-    if (provider.type === 'oidc') {
-      const configuration = await this.getOidcConfiguration(provider);
-      // The token request must repeat the redirect_uri sent to the authorization endpoint.
-      // The callback can reach us with a different host than the public redirect URI (dev
-      // proxy, reverse proxy, port mapping), so rebuild the grant URL from the recorded URI.
-      const grantUrl = new URL(record.redirectUri);
-      grantUrl.search = callbackUrl.search;
-      const tokens = await this.oidc.authorizationCodeGrant(configuration, grantUrl, {
-        pkceCodeVerifier: record.codeVerifier,
-        expectedState: callbackUrl.searchParams.get('state') ?? undefined,
-        expectedNonce: record.nonce,
-        idTokenExpected: true,
-      });
-      const claims = tokens.claims();
-      if (!claims?.sub) throw new Error('OIDC ID token did not include a subject');
-      const displayName = firstNonEmptyString(claims.name, claims.preferred_username, claims.nickname, claims.email);
-      const email = typeof claims.email === 'string' && claims.email.trim() ? claims.email.trim() : undefined;
-      return {
-        providerId: provider.id,
-        subject: claims.sub,
-        ...(displayName ? { displayName } : {}),
-        ...(email ? { email } : {}),
-      };
-    }
-
-    return this.exchangeQqIdentity(provider, code, record.redirectUri);
-  }
-
-  private async exchangeQqIdentity(provider: OAuthProviderConfig, code: string, redirectUri: string): Promise<OAuthIdentityInput> {
-    const tokenUrl = new URL(QQ_TOKEN_URL);
-    tokenUrl.search = new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: provider.clientId,
-      client_secret: provider.clientSecret,
-      code,
-      redirect_uri: redirectUri,
-      fmt: 'json',
-    }).toString();
-    const tokenResponse = await this.fetchQqJson(tokenUrl);
-    const accessToken = typeof tokenResponse.access_token === 'string' ? tokenResponse.access_token : '';
-    if (!accessToken) throw new Error('QQ token response did not include an access token');
-
-    const openidUrl = new URL(QQ_OPENID_URL);
-    openidUrl.search = new URLSearchParams({ access_token: accessToken, fmt: 'json' }).toString();
-    const openidResponse = await this.fetchQqJson(openidUrl);
-    if (String(openidResponse.client_id ?? '') !== provider.clientId) {
-      throw new Error('QQ openid response does not match the configured client id');
-    }
-    const openid = typeof openidResponse.openid === 'string' ? openidResponse.openid : '';
-    if (!openid) throw new Error('QQ openid response did not include an openid');
-
-    let displayName: string | undefined;
-    try {
-      const userInfoUrl = new URL(QQ_USERINFO_URL);
-      userInfoUrl.search = new URLSearchParams({
-        access_token: accessToken,
-        oauth_consumer_key: provider.clientId,
-        openid,
-      }).toString();
-      const userInfo = await this.fetchQqJson(userInfoUrl);
-      if (userInfo.ret === 0 && typeof userInfo.nickname === 'string' && userInfo.nickname.trim()) {
-        displayName = userInfo.nickname.trim();
-      }
-    } catch (error) {
-      logger.debug('QQ user info lookup failed; continuing with openid only', {
-        providerId: provider.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-
+    const configuration = await this.getOidcConfiguration(provider);
+    const grantUrl = new URL(record.redirectUri);
+    grantUrl.search = callbackUrl.search;
+    const tokens = await this.oidc.authorizationCodeGrant(configuration, grantUrl, {
+      pkceCodeVerifier: record.codeVerifier,
+      expectedState: callbackUrl.searchParams.get('state') ?? undefined,
+      expectedNonce: record.nonce,
+      idTokenExpected: true,
+    });
+    const claims = tokens.claims();
+    if (!claims?.sub || !provider.issuer) throw new Error('OIDC ID token did not include a subject');
+    const displayName = firstNonEmptyString(claims.name, claims.preferred_username, claims.nickname, claims.email);
+    const email = typeof claims.email === 'string' && claims.email.trim() ? claims.email.trim() : undefined;
     return {
       providerId: provider.id,
-      subject: openid,
+      issuer: provider.issuer,
+      subject: claims.sub,
       ...(displayName ? { displayName } : {}),
+      ...(email ? { email } : {}),
     };
   }
 
-  private async fetchQqJson(url: URL): Promise<Record<string, unknown>> {
-    const response = await this.fetchImpl(url, { signal: AbortSignal.timeout(QQ_FETCH_TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`QQ endpoint returned HTTP ${response.status}`);
-    const text = await response.text();
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      const match = /^callback\(\s*([\s\S]*)\s*\);?\s*$/.exec(text.trim());
-      if (!match) throw new Error('Unexpected QQ response format');
-      parsed = JSON.parse(match[1]);
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('Unexpected QQ response payload');
-    }
-    const data = parsed as Record<string, unknown>;
-    if (data.error !== undefined && data.error !== null) {
-      throw new Error(`QQ OAuth error: ${String(data.error_description ?? data.error)}`);
-    }
-    return data;
-  }
-
   private async handleBindCallback(record: OAuthAuthorizationState, identity: OAuthIdentityInput): Promise<OAuthCallbackResult> {
-    if (!record.tokenId || !this.authManager.isTokenStillValid(record.tokenId)) {
-      return { kind: 'bind_error', error: 'bind_failed' };
-    }
+    if (!record.tokenId || !this.authManager.isTokenStillValid(record.tokenId)) return { kind: 'bind_error', error: 'bind_failed' };
     const token = this.authManager.getTokenById(record.tokenId);
-    if (!token?.allowSelfOAuthBinding) {
-      return { kind: 'bind_error', error: 'bind_failed' };
-    }
+    if (!token?.allowSelfLoginCredential) return { kind: 'bind_error', error: 'bind_failed' };
     const linked = await this.authManager.linkOAuthIdentity(record.tokenId, identity);
     if (!linked.success) {
       return { kind: 'bind_error', error: linked.error === 'OAUTH_ALREADY_BOUND' ? 'oauth_already_bound' : 'bind_failed' };
@@ -400,37 +304,21 @@ export class OAuthManager {
   }
 
   private async handleLoginCallback(provider: OAuthProviderConfig, identity: OAuthIdentityInput): Promise<OAuthCallbackResult> {
-    const existing = this.authManager.findTokenByOAuthIdentity(provider.id, identity.subject);
+    const existing = this.authManager.findTokenByOAuthIdentity(identity.issuer, identity.subject);
     if (existing) {
-      if (!this.authManager.isTokenStillValid(existing.id)) {
-        return { kind: 'error', error: 'account_disabled' };
-      }
+      if (!this.authManager.isTokenStillValid(existing.id)) return { kind: 'error', error: 'account_disabled' };
       return this.createLoginCodeResult(existing.id);
     }
-
-    if (!provider.autoRegister) {
-      let pending: ReturnType<OAuthPendingLinkStore['create']>;
-      try {
-        pending = this.pendingLinks.create({
-          providerId: provider.id,
-          providerName: provider.displayName,
-          identity: { ...identity },
-        });
-      } catch (error) {
-        logger.warn('Unable to hold a pending OAuth link', {
-          providerId: provider.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        return { kind: 'error', error: 'login_failed' };
-      }
-      return { kind: 'pending_link', ticket: pending.ticket, providerName: provider.displayName };
-    }
-
-    const token = await this.authManager.createOrGetOAuthUserToken(provider, identity);
-    if (!this.authManager.isTokenStillValid(token.id)) {
-      return { kind: 'error', error: 'account_disabled' };
-    }
-    return this.createLoginCodeResult(token.id);
+    return {
+      kind: 'pending_link',
+      pending: {
+        providerId: provider.id,
+        providerName: provider.displayName,
+        identity,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + OAUTH_COOKIE_TTL_MS,
+      },
+    };
   }
 
   private createLoginCodeResult(tokenId: string): OAuthCallbackResult {

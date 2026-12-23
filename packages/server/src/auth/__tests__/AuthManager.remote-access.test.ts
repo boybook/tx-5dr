@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { UserRole } from '@tx5dr/contracts';
 import { AuthManager } from '../AuthManager.js';
 import { RuntimeStateManager } from '../../config/RuntimeStateManager.js';
 import { tx5drPaths } from '../../utils/app-paths.js';
@@ -165,5 +166,65 @@ describe('AuthManager remote access migration', () => {
       preset: 'public',
       allowedOrigins: ['http://radio.example.com'],
     });
+  });
+
+  it('drops removed providers and identities without an issuer during auth migration', async () => {
+    writeFileSync(path.join(configDir, 'auth.json'), JSON.stringify({
+      enabled: true,
+      allowPublicViewing: false,
+      remoteAccess: { preset: 'lan', allowedOrigins: [] },
+      jwtSecret: 'existing-secret',
+      oauth: {
+        providers: [
+          {
+            id: 'oidc',
+            type: 'oidc',
+            enabled: true,
+            displayName: 'OIDC',
+            clientId: 'client-id',
+            clientSecret: 'client-secret',
+            issuer: 'https://idp.example.test',
+            redirectOrigins: ['https://radio.example.test'],
+            autoRegister: true,
+          },
+          {
+            id: 'qq',
+            type: 'qq',
+            enabled: true,
+            displayName: 'QQ',
+            clientId: 'qq-client',
+            clientSecret: 'qq-secret',
+            redirectOrigins: ['https://radio.example.test'],
+            autoRegister: true,
+          },
+        ],
+      },
+      tokens: [{
+        id: 'legacy-token',
+        tokenHash: 'hash',
+        label: 'Legacy',
+        role: UserRole.VIEWER,
+        operatorIds: [],
+        createdBy: null,
+        createdAt: 1,
+        revoked: false,
+        allowSelfOAuthBinding: true,
+        oauthIdentities: [
+          { providerId: 'oidc', subject: 'missing-issuer', boundAt: 1 },
+          { providerId: 'oidc', issuer: 'https://idp.example.test', subject: 'kept', boundAt: 2 },
+          { providerId: 'qq', issuer: 'https://qq.example.test', subject: 'removed', boundAt: 3 },
+        ],
+      }],
+    }));
+
+    const manager = AuthManager.getInstance();
+    await manager.initialize();
+
+    expect(manager.listPublicOAuthProviders()).toEqual([
+      { id: 'oidc', type: 'oidc', displayName: 'OIDC' },
+    ]);
+    expect(manager.getOAuthLinks('legacy-token')).toEqual([
+      expect.objectContaining({ providerId: 'oidc', issuer: 'https://idp.example.test', subject: 'kept' }),
+    ]);
   });
 });

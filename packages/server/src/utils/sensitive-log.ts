@@ -3,6 +3,8 @@ const SENSITIVE_KEYS = new Set([
   'browser_login_code',
   'token',
   'access_token',
+  'code',
+  'state',
   'jwt',
   'authorization',
   'signature',
@@ -24,9 +26,10 @@ export function registerSensitiveLogValue(value: string | null | undefined): voi
 
 export function redactSensitiveText(value: string): string {
   let redacted = value
-    .replace(/([?&#](?:auth_token|browser_login_code|token|access_token|jwt|authorization|signature|policy|credential|security_token|x-oss-signature|x-oss-security-token|accesskeyid|access_key_id|access_key_secret)=)[^&#\s]*/gi, '$1<redacted>')
+    .replace(/([?&#](?:auth_token|browser_login_code|token|access_token|code|state|jwt|authorization|signature|policy|credential|security_token|x-oss-signature|x-oss-security-token|accesskeyid|access_key_id|access_key_secret)=)[^&#\s]*/gi, '$1<redacted>')
     .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s,;}]+/gi, '$1<redacted>')
-    .replace(/((?:"|')?(?:auth_token|browser_login_code|token|access_token|jwt|authorization|signature|policy|credential|security_token|x-oss-signature|x-oss-security-token|accesskeyid|access_key_id|access_key_secret)(?:"|')?\s*[:=]\s*(?:"|')?)[^"'&#\s,;}]+/gi, '$1<redacted>');
+    .replace(/((?:"|')?(?:auth_token|browser_login_code|token|access_token|code|state|jwt|authorization|signature|policy|credential|security_token|x-oss-signature|x-oss-security-token|accesskeyid|access_key_id|access_key_secret)(?:"|')?\s*[:=]\s*(?:"|')?)[^"'&#\s,;}]+/gi, '$1<redacted>')
+    .replace(/(\/pending\/)[A-Za-z0-9_-]+(\/bind-login)/gi, '$1<redacted>$2');
 
   for (const secret of sensitiveValues) {
     redacted = redacted.split(secret).join('<redacted>');

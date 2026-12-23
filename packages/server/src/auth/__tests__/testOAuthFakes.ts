@@ -39,49 +39,6 @@ export function createFakeOidc(claims: FakeOidcClaims = { sub: 'oidc-user-1', na
   return { oidc: fake as unknown as typeof oidcClient, calls };
 }
 
-export function createQqFetchMock(options: { openid?: string; nickname?: string; clientId?: string } = {}) {
-  const requests: string[] = [];
-  const openid = options.openid ?? 'qq-openid-1';
-  const nickname = options.nickname ?? 'QQ Nick';
-  const clientId = options.clientId ?? 'qq-client';
-  const fetchMock = async (input: string | URL | Request): Promise<Response> => {
-    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    const url = new URL(rawUrl);
-    requests.push(`${url.hostname}${url.pathname}`);
-    if (url.hostname === 'graph.qq.com' && url.pathname === '/oauth2.0/token') {
-      return new Response(JSON.stringify({ access_token: 'qq-access-token', expires_in: 3600 }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }
-    if (url.hostname === 'graph.qq.com' && url.pathname === '/oauth2.0/me') {
-      return new Response(JSON.stringify({ client_id: clientId, openid }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }
-    if (url.hostname === 'graph.qq.com' && url.pathname === '/user/get_user_info') {
-      return new Response(JSON.stringify({ ret: 0, nickname }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }
-    return new Response('not found', { status: 404 });
-  };
-  return { fetch: fetchMock as unknown as typeof fetch, requests };
-}
-
-export const TEST_QQ_PROVIDER = {
-  id: 'qq',
-  type: 'qq' as const,
-  enabled: true,
-  displayName: 'QQ',
-  clientId: 'qq-client',
-  clientSecret: 'qq-secret',
-  redirectOrigins: ['http://127.0.0.1:8076'],
-  autoRegister: false,
-};
-
 export const TEST_OIDC_PROVIDER = {
   id: 'oidc',
   type: 'oidc' as const,
@@ -89,7 +46,5 @@ export const TEST_OIDC_PROVIDER = {
   displayName: 'Test OIDC',
   clientId: 'oidc-client',
   clientSecret: 'oidc-secret',
-  redirectOrigins: ['http://127.0.0.1:8076'],
-  autoRegister: false,
   issuer: 'https://idp.example.test/application/o/hezuo-tx5dr',
 };

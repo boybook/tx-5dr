@@ -38,8 +38,8 @@ export interface AuthState {
   loginError: string | null;
   /** 登录中 */
   loginLoading: boolean;
-  /** 等待绑定到现有账号的 OAuth 身份（票据 + 提供商显示名） */
-  oauthPending: { ticket: string; providerName: string } | null;
+  /** 等待绑定到现有账号的 OAuth 身份（浏览器 cookie + 提供商显示名） */
+  oauthPending: { providerName: string; accountName?: string } | null;
   /** OAuth 回调返回的错误码 */
   oauthError: string | null;
 }
@@ -55,7 +55,7 @@ export type AuthAction =
   | { type: 'RESOLVE_UNAUTHENTICATED' }
   | { type: 'LOGOUT' }
   | { type: 'CLEAR_LOGIN_ERROR' }
-  | { type: 'SET_OAUTH_PENDING'; payload: { ticket: string; providerName: string } }
+  | { type: 'SET_OAUTH_PENDING'; payload: { providerName: string; accountName?: string } }
   | { type: 'CLEAR_OAUTH_PENDING' }
   | { type: 'SET_OAUTH_ERROR'; payload: string }
   | { type: 'CLEAR_OAUTH_ERROR' };
@@ -396,9 +396,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
           dispatch({ type: 'SET_OAUTH_ERROR', payload: oauthError });
         }
         if (oauthPending && !cancelled) {
+          let pendingInfo: { providerName: string; accountName?: string } | null = null;
+          try {
+            pendingInfo = await api.getOAuthPending();
+          } catch {
+            // Keep the marker so the login page can report the normal pending error.
+          }
           dispatch({
             type: 'SET_OAUTH_PENDING',
-            payload: { ticket: oauthPending, providerName: oauthProvider || 'OAuth' },
+            payload: pendingInfo ?? { providerName: oauthProvider || 'OAuth' },
           });
         }
         if (oauthBindResult) {
@@ -579,7 +585,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (!pending) return false;
     dispatch({ type: 'LOGIN_START' });
     try {
-      const resp = await api.bindOAuthLogin(pending.ticket, credential);
+      const resp = await api.bindOAuthLogin(credential);
       saveJwt(resp.jwt);
       configureAuthToken(resp.jwt);
       dispatch({
