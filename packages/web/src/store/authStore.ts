@@ -2,7 +2,7 @@ import React, { createContext, useContext, useReducer, useEffect, useCallback, u
 import { createMongoAbility, type MongoAbility, type RawRuleOf } from '@casl/ability';
 import { api, configureAuthToken } from '@tx5dr/core';
 import { buildAbilityRules, type PermissionGrant, type AppAction, type AppSubject } from '@tx5dr/contracts';
-import type { UserRole, AuthStatus, AuthMeResponse, LoginResponse, OAuthBindLoginRequest } from '@tx5dr/contracts';
+import type { UserRole, AuthStatus, AuthMeResponse, LoginResponse, OAuthPendingInfoResponse, LoginRequest, PasswordLoginRequest } from '@tx5dr/contracts';
 import i18n from '../i18n/index';
 import { addToast } from '../utils/toast';
 import { createLogger } from '../utils/logger';
@@ -39,7 +39,7 @@ export interface AuthState {
   /** 登录中 */
   loginLoading: boolean;
   /** 等待绑定到现有账号的 OAuth 身份（浏览器 cookie + 提供商显示名） */
-  oauthPending: { providerName: string; accountName?: string } | null;
+  oauthPending: OAuthPendingInfoResponse | null;
   /** OAuth 回调返回的错误码 */
   oauthError: string | null;
 }
@@ -55,7 +55,7 @@ export type AuthAction =
   | { type: 'RESOLVE_UNAUTHENTICATED' }
   | { type: 'LOGOUT' }
   | { type: 'CLEAR_LOGIN_ERROR' }
-  | { type: 'SET_OAUTH_PENDING'; payload: { providerName: string; accountName?: string } }
+  | { type: 'SET_OAUTH_PENDING'; payload: OAuthPendingInfoResponse }
   | { type: 'CLEAR_OAUTH_PENDING' }
   | { type: 'SET_OAUTH_ERROR'; payload: string }
   | { type: 'CLEAR_OAUTH_ERROR' };
@@ -186,7 +186,7 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
       };
 
     case 'CLEAR_OAUTH_PENDING':
-      return { ...state, oauthPending: null, loginError: null };
+      return { ...state, oauthPending: null, loginLoading: false, loginError: null };
 
     case 'SET_OAUTH_ERROR':
       return { ...state, oauthError: action.payload, loginError: null };
@@ -322,9 +322,9 @@ interface AuthContextValue {
   login: (token: string) => Promise<boolean>;
   loginWithPassword: (username: string, password: string) => Promise<boolean>;
   /** 用令牌或用户名密码把待绑定的 OAuth 身份绑定到现有账号并登录 */
-  bindPendingOAuth: (credential: OAuthBindLoginRequest) => Promise<boolean>;
+  bindPendingOAuth: (credential: LoginRequest | PasswordLoginRequest) => Promise<boolean>;
   /** 放弃待绑定的 OAuth 身份 */
-  cancelOAuthPending: () => void;
+  cancelOAuthPending: () => Promise<void>;
   logout: () => void;
   /** 已认证（含公开观察者） */
   isAuthenticated: boolean;
@@ -375,7 +375,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           browserLoginCode: browserLoginCode ? 'yes' : 'no',
           oauthLoginCode: oauthLoginCode ? 'yes' : 'no',
           oauthPending: oauthPending ? 'yes' : 'no',
-          oauthBindResult: oauthBindResult ?? 'no',
+          oauthBindResult: oauthBindResult ? 'yes' : 'no',
           legacyToken: urlToken ? 'yes' : 'no',
         });
 
@@ -396,16 +396,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
           dispatch({ type: 'SET_OAUTH_ERROR', payload: oauthError });
         }
         if (oauthPending && !cancelled) {
-          let pendingInfo: { providerName: string; accountName?: string } | null = null;
           try {
-            pendingInfo = await api.getOAuthPending();
+            const info = await api.getOAuthPending(oauthPending);
+            if (info.pendingId !== oauthPending) throw new Error('OAuth binding changed');
+            if (!cancelled) dispatch({ type: 'SET_OAUTH_PENDING', payload: info });
           } catch {
-            // Keep the marker so the login page can report the normal pending error.
+            if (!cancelled) dispatch({ type: 'SET_OAUTH_ERROR', payload: 'state_expired' });
           }
-          dispatch({
-            type: 'SET_OAUTH_PENDING',
-            payload: pendingInfo ?? { providerName: oauthProvider || 'OAuth' },
-          });
         }
         if (oauthBindResult) {
           const bindToastKey = oauthBindResult === 'success'
@@ -580,12 +577,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [getAuthErrorMessage]);
 
-  const bindPendingOAuth = useCallback(async (credential: OAuthBindLoginRequest): Promise<boolean> => {
+  const bindPendingOAuth = useCallback(async (credential: LoginRequest | PasswordLoginRequest): Promise<boolean> => {
     const pending = state.oauthPending;
     if (!pending) return false;
     dispatch({ type: 'LOGIN_START' });
     try {
-      const resp = await api.bindOAuthLogin(credential);
+      const resp = await api.bindOAuthLogin({ ...credential, pendingId: pending.pendingId });
       saveJwt(resp.jwt);
       configureAuthToken(resp.jwt);
       dispatch({
@@ -601,15 +598,32 @@ export function AuthProvider({ children }: AuthProviderProps) {
       });
       return true;
     } catch (err: unknown) {
-      const message = getAuthErrorMessage(err);
-      dispatch({ type: 'LOGIN_FAIL', payload: message });
+      const code = err && typeof err === 'object' && 'code' in err ? err.code : undefined;
+      if (code === 'OAUTH_PENDING_INVALID') {
+        dispatch({ type: 'CLEAR_OAUTH_PENDING' });
+        dispatch({ type: 'LOGIN_FAIL', payload: i18n.t('auth:oauth.errors.state_expired') });
+      } else if (code === 'SELF_SERVICE_DISABLED') {
+        dispatch({ type: 'LOGIN_FAIL', payload: i18n.t('auth:accountSecurity.oauthBindingDisabled') });
+      } else {
+        dispatch({ type: 'LOGIN_FAIL', payload: getAuthErrorMessage(err) });
+      }
       return false;
     }
   }, [getAuthErrorMessage, state.oauthPending]);
 
-  const cancelOAuthPending = useCallback(() => {
+  const cancelOAuthPending = useCallback(async () => {
+    if (!state.oauthPending || state.loginLoading) return;
+    dispatch({ type: 'LOGIN_START' });
+    try {
+      await api.cancelOAuthPending(state.oauthPending.pendingId);
+    } catch (err) {
+      if (!(err && typeof err === 'object' && 'code' in err && err.code === 'OAUTH_PENDING_INVALID')) {
+        dispatch({ type: 'LOGIN_FAIL', payload: i18n.t('auth:oauth.errors.cancel_failed') });
+        return;
+      }
+    }
     dispatch({ type: 'CLEAR_OAUTH_PENDING' });
-  }, []);
+  }, [state.oauthPending, state.loginLoading]);
 
   // 登出方法
   const logout = useCallback(() => {

@@ -7,6 +7,9 @@ import { api } from '@tx5dr/core';
 import {
   buildOAuthCallbackUrl,
   getOAuthCallbackPath,
+  isSecureOAuthOrigin,
+  normalizeRemoteAccessOrigin,
+  isValidOidcIssuer,
   type OAuthConfigUpdateRequest,
   type OAuthProviderAdmin,
   type OAuthProviderType,
@@ -27,7 +30,7 @@ interface OAuthProviderDraft {
   displayName: string;
   clientId: string;
   clientSecret: string;
-  hasClientSecret: boolean;
+  savedClient?: { issuer: string; clientId: string };
   issuer: string;
   scopes: string;
 }
@@ -42,10 +45,14 @@ function toDraft(provider: OAuthProviderAdmin): OAuthProviderDraft {
     displayName: provider.displayName,
     clientId: provider.clientId,
     clientSecret: '',
-    hasClientSecret: provider.hasClientSecret,
+    savedClient: provider.hasClientSecret ? { issuer: provider.issuer ?? '', clientId: provider.clientId } : undefined,
     issuer: provider.issuer ?? '',
     scopes: provider.scopes ?? '',
   };
+}
+
+function canKeepSecret(draft: OAuthProviderDraft): boolean {
+  return draft.savedClient?.issuer === draft.issuer.trim() && draft.savedClient.clientId === draft.clientId.trim();
 }
 
 export const OAuthSettings: React.FC = () => {
@@ -64,7 +71,7 @@ export const OAuthSettings: React.FC = () => {
         api.getRemoteAccessSettings(),
       ]);
       setDrafts(response.providers.map(toDraft));
-      setAllowedOrigins(remoteAccess.allowedOrigins);
+      setAllowedOrigins(remoteAccess.allowedOrigins.flatMap(value => normalizeRemoteAccessOrigin(value) ?? []));
     } catch (error) {
       logger.error('Failed to load OAuth configuration', error);
       addToast({
@@ -82,7 +89,14 @@ export const OAuthSettings: React.FC = () => {
   }, [loadConfig]);
 
   const updateDraft = useCallback((key: string, patch: Partial<OAuthProviderDraft>) => {
-    setDrafts((current) => current.map((draft) => (draft.key === key ? { ...draft, ...patch } : draft)));
+    setDrafts((current) => current.map((draft) => {
+      if (draft.key !== key) return draft;
+      const next = { ...draft, ...patch };
+      if (next.issuer.trim() !== draft.issuer.trim() || next.clientId.trim() !== draft.clientId.trim()) {
+        next.clientSecret = '';
+      }
+      return next;
+    }));
   }, []);
 
   const removeDraft = useCallback((key: string) => {
@@ -107,7 +121,6 @@ export const OAuthSettings: React.FC = () => {
         displayName: 'OIDC',
         clientId: '',
         clientSecret: '',
-        hasClientSecret: false,
         issuer: '',
         scopes: '',
       };
@@ -126,6 +139,13 @@ export const OAuthSettings: React.FC = () => {
   }, []);
 
   const handleSave = useCallback(async () => {
+    for (const draft of drafts) {
+      const invalidIssuer = !isValidOidcIssuer(draft.issuer.trim());
+      if (invalidIssuer || (!canKeepSecret(draft) && !draft.clientSecret.trim())) {
+        addToast({ title: t(invalidIssuer ? 'oauthPage.invalidIssuer' : 'oauthPage.secretRequired'), color: 'danger' });
+        return;
+      }
+    }
     setSaving(true);
     try {
       const request: OAuthConfigUpdateRequest = {
@@ -190,7 +210,9 @@ export const OAuthSettings: React.FC = () => {
       ) : drafts.map((draft) => {
         const providerId = draft.id.trim() || draft.type;
         const callbackPath = getOAuthCallbackPath(providerId);
-        const callbackValue = allowedOrigins.map((origin) => buildOAuthCallbackUrl(origin, providerId)).join('\n');
+        const secureOrigins = allowedOrigins.filter(isSecureOAuthOrigin);
+        const callbackValue = secureOrigins.map((origin) => buildOAuthCallbackUrl(origin, providerId)).join('\n');
+        const hasInsecureOrigins = allowedOrigins.some(origin => !isSecureOAuthOrigin(origin));
         return (
           <SettingsSection
             key={draft.key}
@@ -254,6 +276,15 @@ export const OAuthSettings: React.FC = () => {
               </TextField>
               <TextField
                 fullWidth
+                value={draft.issuer}
+                onChange={(issuer) => updateDraft(draft.key, { issuer })}
+                isDisabled={saving}
+              >
+                <Label>{t('oauthPage.issuerLabel')}</Label>
+                <Input className="font-mono text-sm" placeholder="https://idp.example.com/application/o/app/" />
+              </TextField>
+              <TextField
+                fullWidth
                 type="password"
                 value={draft.clientSecret}
                 onChange={(clientSecret) => updateDraft(draft.key, { clientSecret })}
@@ -262,34 +293,25 @@ export const OAuthSettings: React.FC = () => {
                 <Label>{t('oauthPage.clientSecretLabel')}</Label>
                 <Input
                   className="font-mono text-sm"
-                  placeholder={draft.hasClientSecret
+                  placeholder={canKeepSecret(draft)
                     ? t('oauthPage.secretKeepPlaceholder')
                     : t('oauthPage.secretPlaceholder')}
                 />
               </TextField>
               <TextField
-                    fullWidth
-                    value={draft.issuer}
-                    onChange={(issuer) => updateDraft(draft.key, { issuer })}
-                    isDisabled={saving}
-                  >
-                    <Label>{t('oauthPage.issuerLabel')}</Label>
-                    <Input className="font-mono text-sm" placeholder="https://idp.example.com/application/o/app/" />
-              </TextField>
-              <TextField
-                    fullWidth
-                    value={draft.scopes}
-                    onChange={(scopes) => updateDraft(draft.key, { scopes })}
-                    isDisabled={saving}
-                  >
-                    <Label>{t('oauthPage.scopesLabel')}</Label>
-                    <Input className="font-mono text-sm" placeholder="openid profile email" />
+                fullWidth
+                value={draft.scopes}
+                onChange={(scopes) => updateDraft(draft.key, { scopes })}
+                isDisabled={saving}
+              >
+                <Label>{t('oauthPage.scopesLabel')}</Label>
+                <Input className="font-mono text-sm" placeholder="openid profile email" />
               </TextField>
               <div className="flex items-end gap-2 sm:col-span-2">
                 <div className="min-w-0 flex-1">
                   <Label>{t('oauthPage.callbackUrlsLabel')}</Label>
                   <pre className="mt-1 whitespace-pre-wrap break-all rounded-(--field-radius) bg-default px-3 py-2 font-mono text-xs text-muted">
-                    {callbackValue || t('oauthPage.noCallbackOrigins')}
+                    {callbackValue || t(hasInsecureOrigins ? 'oauthPage.noSecureCallbackOrigins' : 'oauthPage.noCallbackOrigins')}
                   </pre>
                   <Description className="text-xs">
                     {t('oauthPage.callbackUrlsHint', { path: callbackPath })}

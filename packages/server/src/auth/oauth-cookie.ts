@@ -2,22 +2,27 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 
 export const OAUTH_STATE_COOKIE = 'tx5dr_oauth_state';
 export const OAUTH_PENDING_COOKIE = 'tx5dr_oauth_pending';
+export const OAUTH_LOGIN_COOKIE = 'tx5dr_oauth_login';
 export const OAUTH_COOKIE_TTL_MS = 10 * 60_000;
 
-export interface OAuthAuthorizationState {
+export interface OAuthContext {
   providerId: string;
+  origin: string;
+  revision: string;
+  expiresAt: number;
+}
+
+export interface OAuthAuthorizationState extends OAuthContext {
   mode: 'login' | 'bind';
   redirectUri: string;
   tokenId?: string;
   codeVerifier: string;
   nonce: string;
   state: string;
-  createdAt: number;
-  expiresAt: number;
 }
 
-export interface OAuthPendingLink {
-  providerId: string;
+export interface OAuthPendingLink extends OAuthContext {
+  pendingId: string;
   providerName: string;
   identity: {
     providerId: string;
@@ -26,8 +31,12 @@ export interface OAuthPendingLink {
     displayName?: string;
     email?: string;
   };
-  createdAt: number;
-  expiresAt: number;
+}
+
+export interface OAuthLoginCookie extends OAuthContext {
+  code: string;
+  issuer: string;
+  subject: string;
 }
 
 function deriveKey(secret: string, purpose: string): Buffer {
@@ -54,6 +63,7 @@ export function openOAuthCookie<T>(value: string | undefined, secret: string, pu
       'aes-256-gcm',
       deriveKey(secret, purpose),
       Buffer.from(ivText, 'base64url'),
+      { authTagLength: 16 },
     );
     decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
     const plaintext = Buffer.concat([

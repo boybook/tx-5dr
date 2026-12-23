@@ -1,34 +1,39 @@
 # Authentication and OAuth login
 
-The server owns every authentication decision. A browser, desktop shell, device UI or WebSocket client only carries credentials; none of them can mint a session.
+The server owns every authentication decision. A browser, desktop shell, device UI or WebSocket client can present credentials. Only the server can issue a session.
 
 ## Identity model
 
-An account is an `AuthToken` record in `auth.json`, created by an administrator. Every account always has a random access token; a username/password credential and OAuth identities are additional ways to sign in to that same account.
+An administrator creates each account as an `AuthToken` in `auth.json`. Each account has a random access token. A username and password or linked OAuth identities offer additional ways to sign in to the same account.
 
-- `role` (`viewer`, `operator`, `admin`) and `operatorIds` live on the account, not on the login method. `authPlugin` resolves the JWT to the token id and reloads the current role, operator ids and permission grants on every request.
+- `authPlugin` resolves the JWT to a token id and reloads the account's current role, operator ids and permission grants on every request.
 - HTTP requests authenticate with `Authorization: Bearer <jwt>`. WebSocket clients pass the same JWT as a query parameter.
-- Token login (`POST /api/auth/login`), password login (`POST /api/auth/login-password`) and OAuth login all end by signing the same JWT payload shape and returning the same `LoginResponse` fields.
+- Token login (`POST /api/auth/login`), password login (`POST /api/auth/login-password`) and OAuth login all sign the same JWT payload shape and return the same `LoginResponse` fields.
 
-## OAuth providers
+## OAuth providers and origins
 
-`auth.json` persists `oauth.providers`. Each provider has an id (`[a-z0-9-]`), type `oidc`, display name, client id/secret, enabled flag, issuer and optional scopes. The default scope set is `openid profile email`.
+`auth.json` persists OIDC providers under `oauth.providers`. Each has an id, display name, client id and secret, enabled flag, issuer and optional scopes. The default scopes are `openid profile email`.
 
-- Secrets never leave the server: `GET /api/auth/oauth/config` omits `clientSecret` and reports `hasClientSecret`. Saving a provider without a secret keeps the stored one; a new provider without a secret is rejected.
-- The callback path is fixed to `/api/auth/oauth/:provider/callback`. Callback origins reuse `remoteAccess.allowedOrigins`, so an origin is configured once. The login page and Account security pass the current `window.location.origin`; the server rejects origins that are not in that list and requires the callback to return to the same origin.
-- OAuth state and pending-link data are encrypted with AES-256-GCM in short-lived, HttpOnly, `SameSite=Lax` cookies derived from the server JWT secret. The callback consumes the browser cookie and clears it. The URL contains only a non-sensitive pending marker, so forwarding it to another browser cannot transfer the identity.
-- OIDC uses `openid-client` discovery, authorization code + PKCE (`S256`), `state`, `nonce` and ID token validation. The ID token subject is the account link key; display name and email are optional profile claims.
+- The admin configuration API reports `hasClientSecret` and omits `clientSecret`. A blank secret retains the saved value only for the same provider id, type, issuer and client id. Changing the issuer or client id requires explicitly supplying a secret.
+- The issuer must be the exact HTTPS issuer identifier, including any tenant path and trailing slash. Discovery document URLs are rejected. Both the discovery metadata issuer and the ID token's `iss` must match. Use a tenant-specific identifier for multi-tenant providers. Each unique pair of `iss` and `sub` can belong to one account. Changing the issuer requires a new binding.
+- OAuth uses HTTPS origins in `remoteAccess.allowedOrigins` and also permits HTTP on `localhost`, `127.0.0.1` and `[::1]`. Other remote access features keep their existing origin rules. The browser supplies its origin at login or bind start. The request origin must match it. The callback path is fixed at `/api/auth/oauth/:provider/callback`.
+- The server uses the connection scheme and Host header. Only a loopback peer can supply the external host and scheme via `X-Forwarded-Host` and `X-Forwarded-Proto`. A local proxy rewriting Host or terminating TLS must overwrite these headers with the original values, including any non-default port. The callback, pending requests and exchange must use the same external origin as the start request.
+- The server redacts OAuth parameters in request logs. Proxies log independently. The Docker nginx `$request` format and the Vite proxy can record callback query strings containing `code` and `state`. Keep query strings out of access and debug logs for OAuth routes.
 
-## Login and binding behavior
+## Browser transactions
 
-- `GET /api/auth/oauth/providers` lists enabled providers for the login page. `GET /api/auth/oauth/:provider/start?origin=...`, the callback and `GET /api/auth/oauth/pending` are public; `/start` uses the shared per-IP login limiter, and `POST /api/auth/oauth/exchange` is public and single-use. `POST /api/auth/oauth/:provider/bind` accepts an optional `{ origin }` body for signed-in binding.
-- By default an OAuth identity signs in only if it is already linked to an account. An unlinked identity does not create an account: the callback redirects to the login page with a non-sensitive pending marker. The browser reads the external account name from `GET /api/auth/oauth/pending` using its HttpOnly cookie, then submits an existing access token or username/password to `POST /api/auth/oauth/pending/bind-login`. The server reads the pending identity from the browser-bound cookie, verifies credentials with the same checks and limiter as password/token login, binds the identity, and returns a normal login response.
-- Signed-in users manage links from Account security: `POST /api/auth/oauth/:provider/bind` returns a provider authorization URL, the callback records the link, and `DELETE /api/auth/oauth/links/:provider` removes it. An OAuth identity can belong to at most one account.
-- Self-service credential changes and OAuth linking use the same per-account `allowSelfLoginCredential` flag, which is off by default and toggled by administrators in token management. Starting a bind, unlinking and pending-link `bind-login` all require the flag.
-- OAuth identities are keyed by `issuer + sub`. Changing an issuer leaves old identities associated with the previous issuer and requires them to be bound again.
-- Login, bind and pending-link callbacks deliver a one-time login code in the URL fragment (`#oauth_login_code=...`), mirroring the existing browser login code flow. The frontend exchanges it for a JWT, stores it like other sessions, and strips the fragment. State, pending markers, error codes and bind results are also stripped from the URL.
-- OAuth UI is limited to browser sign-in. Desktop shells authenticate locally with the admin token and a one-time browser login code; they do not render OAuth provider buttons.
+`openid-client` handles discovery, authorization code exchange, PKCE (`S256`), `state`, `nonce` and ID token validation. The browser carries purpose-specific AES-256-GCM cookies under `/api/auth/oauth`. Cookies use `HttpOnly`, `SameSite=Lax` and, on HTTPS, `Secure`. The server checks the origin and provider configuration revision on each transaction. Saving provider settings or restarting the server invalidates outstanding transactions.
+
+Authorization states and pending links each have a ten-minute lifetime and a limit of 1,024 live identifiers per server process. Each state is consumed once. The browser removes OAuth fragments from the address bar before making requests.
+
+- **Linked identity.** The callback returns `#oauth_login_code=...` and a matching cookie. The browser exchanges both at `POST /api/auth/oauth/exchange` for a JWT. The server checks the provider, current binding and account validity again. These single-use codes expire after two minutes and have a separate store from desktop browser login codes.
+- **Unlinked identity.** The callback returns `#oauth_pending=...` and an encrypted pending cookie. No account is created. The tab reads the provider and account name from `GET /api/auth/oauth/pending?pendingId=...`. It submits the same `pendingId` and existing credentials to `POST /api/auth/oauth/pending/bind-login`, or cancels via `DELETE /api/auth/oauth/pending` with `pendingId` in the body. Each request must match the cookie. A stale tab cannot use or clear another tab's pending identity. Cancellation or a verified binding attempt consumes the pending link. A successful bind returns a normal login response.
+- **Signed-in binding.** `POST /api/auth/oauth/:provider/bind` returns the authorization URL. The callback records the link and returns a status fragment. `DELETE /api/auth/oauth/links/:provider` removes the account's links to the provider.
+
+The per-account `allowSelfLoginCredential` flag controls both self-service password changes and OAuth linking and unlinking. It defaults to off. Administrators upgrading an existing deployment should review accounts where this flag is already enabled. The legacy `allowSelfOAuthBinding` field is ignored. Provider and link updates are serialized and published in memory only after persistence succeeds.
+
+Desktop shells use local authentication and the desktop browser login code flow. OAuth provider buttons appear only in the browser.
 
 ## Public route boundary
 
-`authPlugin` skips JWT verification only for `GET /api/auth/oauth/providers`, `GET /api/auth/oauth/pending`, `GET /api/auth/oauth/:provider/start`, `GET /api/auth/oauth/:provider/callback`, `POST /api/auth/oauth/exchange` and `POST /api/auth/oauth/pending/bind-login`. Provider configuration, start-bind and unlink routes require an authenticated account, and configuration requires `admin`.
+Under `/api/auth/oauth`, the public operations are `GET /providers`, `GET /:provider/start`, `GET /:provider/callback`, `GET /pending`, `DELETE /pending`, `POST /pending/bind-login` and `POST /exchange`. Start and pending credential verification share the login limiter. Signed-in binding and unlinking require an authenticated account. Reading and updating provider settings require the admin role.

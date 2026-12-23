@@ -50,6 +50,28 @@ describe('server sensitive log redaction', () => {
     );
   });
 
+  it('keeps diagnostic codes and status while redacting OAuth callback fields', () => {
+    const diagnostic = { code: 'ECONNRESET', connection: { state: 'closed' } };
+    expect(redactSensitiveLogValue(diagnostic)).toEqual(diagnostic);
+    expect(redactSensitiveText(JSON.stringify(diagnostic))).toBe(JSON.stringify(diagnostic));
+    expect(redactSensitiveLogValue({ code: 'auth-code', state: 'auth-state' })).toEqual({
+      code: '<redacted>', state: '<redacted>',
+    });
+    expect(redactSensitiveLogValue({ code: 'txdr_blc_loginCode' })).toEqual({ code: '<redacted>' });
+  });
+
+  it('redacts OAuth secrets, binding identifiers and browser cookies', () => {
+    const result = redactSensitiveLogValue({
+      clientSecret: 'secret-value',
+      client_secret: 'secret-value',
+      cookie: 'tx5dr_oauth_login=secret-value; tx5dr_oauth_state=secret-value; tx5dr_oauth_pending=secret-value',
+      url: '/pending?pendingId=secret-value#oauth_login_code=secret-value&oauth_pending=secret-value',
+      raw: '{"clientSecret":"secret-value with spaces"}',
+    });
+    expect(JSON.stringify(result)).not.toContain('secret-value');
+    expect(JSON.stringify(result)).not.toContain('with spaces');
+  });
+
   it('never exposes query credentials from the Fastify request serializer', () => {
     const serialized = serializeRequestForLog({
       method: 'GET',

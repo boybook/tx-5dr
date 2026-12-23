@@ -965,8 +965,17 @@ export const api = {
   /**
    * 获取当前浏览器待绑定的 OAuth 外部账号名称
    */
-  async getOAuthPending(apiBase?: string): Promise<OAuthPendingInfoResponse> {
-    return apiRequest<OAuthPendingInfoResponse>('/auth/oauth/pending', undefined, apiBase);
+  async getOAuthPending(pendingId: string, apiBase?: string): Promise<OAuthPendingInfoResponse> {
+    return apiRequest<OAuthPendingInfoResponse>(
+      `/auth/oauth/pending?pendingId=${encodeURIComponent(pendingId)}`, undefined, apiBase,
+    );
+  },
+
+  async cancelOAuthPending(pendingId: string, apiBase?: string): Promise<{ success: boolean }> {
+    return apiRequest('/auth/oauth/pending', {
+      method: 'DELETE',
+      body: JSON.stringify({ pendingId }),
+    }, apiBase);
   },
 
   /**

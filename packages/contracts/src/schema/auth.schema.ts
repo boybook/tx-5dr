@@ -30,6 +30,26 @@ export function buildOAuthCallbackUrl(origin: string, providerId: string): strin
   return `${origin}${getOAuthCallbackPath(providerId)}`;
 }
 
+/** OAuth redirects require HTTPS except for loopback development origins. */
+export function isSecureOAuthOrigin(value: string): boolean {
+  const normalized = normalizeRemoteAccessOrigin(value);
+  if (!normalized) return false;
+  const parsed = new URL(normalized);
+  if (parsed.protocol === 'https:') return true;
+  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname.toLowerCase());
+}
+
+/** Require the exact tenant issuer identifier, never a discovery document URL. */
+export function isValidOidcIssuer(issuer: string): boolean {
+  try {
+    const url = new URL(issuer);
+    return url.protocol === 'https:' && !url.username && !url.password
+      && !issuer.includes('?') && !issuer.includes('#') && !url.href.includes('/.well-known/');
+  } catch {
+    return false;
+  }
+}
+
 const OAuthProviderConfigBaseSchema = z.object({
   id: z.string().trim().min(2).max(32).regex(/^[a-z0-9][a-z0-9-]*$/, 'Use lowercase letters, digits, and hyphens'),
   type: OAuthProviderTypeSchema,
@@ -97,7 +117,10 @@ export type OAuthConfigResponse = z.infer<typeof OAuthConfigResponseSchema>;
 
 export const OAuthProviderUpdateSchema = OAuthProviderConfigBaseSchema.extend({
   clientSecret: z.string().max(512).optional(),
-}).superRefine(validateOAuthProvider);
+}).superRefine(validateOAuthProvider).refine(
+  provider => !!provider.issuer && isValidOidcIssuer(provider.issuer),
+  { path: ['issuer'], message: 'Enter an HTTPS OIDC issuer identifier' },
+);
 export type OAuthProviderUpdate = z.infer<typeof OAuthProviderUpdateSchema>;
 
 export const OAuthConfigUpdateRequestSchema = z.object({
@@ -120,16 +143,20 @@ export const OAuthExchangeRequestSchema = z.object({
 });
 export type OAuthExchangeRequest = z.infer<typeof OAuthExchangeRequestSchema>;
 
+export const OAuthPendingRequestSchema = z.object({
+  pendingId: z.string().regex(/^[A-Za-z0-9_-]{32}$/),
+});
+
 export const OAuthBindLoginRequestSchema = z.union([
-  z.object({ token: z.string().min(1) }),
-  z.object({
+  OAuthPendingRequestSchema.extend({ token: z.string().min(1) }),
+  OAuthPendingRequestSchema.extend({
     username: z.string().trim().min(3).max(32),
     password: z.string().min(1),
   }),
 ]);
 export type OAuthBindLoginRequest = z.infer<typeof OAuthBindLoginRequestSchema>;
 
-export const OAuthPendingInfoResponseSchema = z.object({
+export const OAuthPendingInfoResponseSchema = OAuthPendingRequestSchema.extend({
   providerName: z.string(),
   accountName: z.string().optional(),
 });

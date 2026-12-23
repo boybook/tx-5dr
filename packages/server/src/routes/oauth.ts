@@ -4,15 +4,26 @@ import {
   OAuthBindStartRequestSchema,
   OAuthConfigUpdateRequestSchema,
   OAuthExchangeRequestSchema,
+  OAuthPendingRequestSchema,
+  normalizeRemoteAccessOrigin,
   UserRole,
 } from '@tx5dr/contracts';
 import { AuthManager, AuthManagerError } from '../auth/AuthManager.js';
 import { OAuthManager, OAuthManagerError, type OAuthCallbackResult } from '../auth/OAuthManager.js';
+import { BROWSER_LOGIN_CODE_TTL_MS } from '../auth/BrowserLoginCodeStore.js';
 import { LoginAttemptLimiter } from '../auth/LoginAttemptLimiter.js';
-import { getTrustedClientIp } from '../security/trusted-client.js';
+import { getTrustedClientIp, isLoopbackAddress } from '../security/trusted-client.js';
 import { requireRole } from '../auth/authPlugin.js';
 import { createLogger } from '../utils/logger.js';
-import { OAUTH_PENDING_COOKIE, OAUTH_STATE_COOKIE } from '../auth/oauth-cookie.js';
+import {
+  OAUTH_COOKIE_TTL_MS,
+  OAUTH_LOGIN_COOKIE,
+  OAUTH_PENDING_COOKIE,
+  OAUTH_STATE_COOKIE,
+  openOAuthCookie,
+  sealOAuthCookie,
+  type OAuthLoginCookie,
+} from '../auth/oauth-cookie.js';
 
 const logger = createLogger('OAuthRoutes');
 
@@ -84,19 +95,56 @@ function setCookies(reply: FastifyReply, cookies: string[]): void {
   reply.header('Set-Cookie', cookies);
 }
 
-function mapCallbackResult(reply: FastifyReply, result: OAuthCallbackResult, oauthManager: OAuthManager, secure: boolean) {
+/** Global trustProxy is permissive. Only the local gateway can assert a public origin here. */
+function requestOrigin(request: FastifyRequest): string | null {
+  const local = isLoopbackAddress(request.raw.socket.remoteAddress ?? '');
+  const host = (local ? request.headers['x-forwarded-host'] : undefined) ?? request.headers.host;
+  const scheme = (local ? request.headers['x-forwarded-proto'] : undefined)
+    ?? ((request.raw.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http');
+  if (typeof host !== 'string' || /[\s,\\/@?#]/.test(host) || (scheme !== 'http' && scheme !== 'https')) return null;
+  return normalizeRemoteAccessOrigin(`${scheme}://${host}`);
+}
+
+function checkedOrigin(request: FastifyRequest, requested: unknown): string {
+  const origin = requestOrigin(request);
+  if (!origin || typeof requested !== 'string' || normalizeRemoteAccessOrigin(requested) !== origin) {
+    throw new OAuthManagerError('ORIGIN_NOT_ALLOWED');
+  }
+  return origin;
+}
+
+function invalidPending(reply: FastifyReply) {
+  // A stale tab must not clear the cookie belonging to a newer transaction.
+  return sendError(reply, 401, 'OAUTH_PENDING_INVALID', 'OAuth binding expired. Please sign in with OAuth again.');
+}
+
+function mapCallbackResult(
+  reply: FastifyReply,
+  result: OAuthCallbackResult,
+  oauthManager: OAuthManager,
+  authManager: AuthManager,
+  secure: boolean,
+) {
   switch (result.kind) {
     case 'login_code':
-      setCookies(reply, [clearCookie(OAUTH_STATE_COOKIE, secure), clearCookie(OAUTH_PENDING_COOKIE, secure)]);
-      return redirectWithHash(reply, { oauth_login_code: result.code });
+      setCookies(reply, [
+        clearCookie(OAUTH_STATE_COOKIE, secure),
+        clearCookie(OAUTH_PENDING_COOKIE, secure),
+        serializeCookie(
+          OAUTH_LOGIN_COOKIE,
+          sealOAuthCookie(result.login, authManager.getJwtSecret(), 'oauth-login'),
+          BROWSER_LOGIN_CODE_TTL_MS / 1000,
+          secure,
+        ),
+      ]);
+      return redirectWithHash(reply, { oauth_login_code: result.login.code });
     case 'pending_link':
       setCookies(reply, [
         clearCookie(OAUTH_STATE_COOKIE, secure),
-        serializeCookie(OAUTH_PENDING_COOKIE, oauthManager.encodePendingLink(result.pending), 600, secure),
+        serializeCookie(OAUTH_PENDING_COOKIE, oauthManager.encodePendingLink(result.pending), OAUTH_COOKIE_TTL_MS / 1000, secure),
       ]);
       return redirectWithHash(reply, {
-        oauth_pending: '1',
-        oauth_provider: result.pending.providerName,
+        oauth_pending: result.pending.pendingId,
       });
     case 'bind_ok':
       setCookies(reply, [clearCookie(OAUTH_STATE_COOKIE, secure)]);
@@ -107,7 +155,7 @@ function mapCallbackResult(reply: FastifyReply, result: OAuthCallbackResult, oau
         oauth_bind: result.error === 'oauth_already_bound' ? 'already_bound' : 'failed',
       });
     case 'error':
-      setCookies(reply, [clearCookie(OAUTH_STATE_COOKIE, secure)]);
+      if (result.error !== 'state_invalid') setCookies(reply, [clearCookie(OAUTH_STATE_COOKIE, secure)]);
       return redirectCallbackError(reply, result.error);
   }
 }
@@ -169,25 +217,27 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     };
   });
 
-  // GET /api/auth/oauth/pending — public, browser-bound pending identity summary
+  function readPending(request: FastifyRequest, pendingId: string) {
+    const origin = requestOrigin(request);
+    return origin ? oauthManager.decodePendingLink(readCookie(request, OAUTH_PENDING_COOKIE), pendingId, origin) : null;
+  }
+
   fastify.get('/pending', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const pending = oauthManager.decodePendingLink(readCookie(request, OAUTH_PENDING_COOKIE));
-    if (!pending) {
-      setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, request.protocol === 'https')]);
-      return sendError(
-        reply,
-        401,
-        'OAUTH_PENDING_INVALID',
-        'OAuth binding request is invalid or expired',
-        'OAuth binding expired. Please sign in with OAuth again.',
-      );
-    }
-    const accountName = pending.identity.displayName || pending.identity.email;
-    return {
-      providerName: pending.providerName,
-      ...(accountName ? { accountName } : {}),
-    };
+    const parsed = OAuthPendingRequestSchema.safeParse(request.query);
+    const pending = parsed.success && readPending(request, parsed.data.pendingId);
+    if (!pending) return invalidPending(reply);
+    const accountName = pending.identity.displayName || pending.identity.email || pending.identity.subject;
+    return { pendingId: pending.pendingId, providerName: pending.providerName, accountName };
+  });
+
+  fastify.delete('/pending', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const parsed = OAuthPendingRequestSchema.safeParse(request.body);
+    const pending = parsed.success && readPending(request, parsed.data.pendingId);
+    if (!pending || !oauthManager.consumePendingLink(pending)) return invalidPending(reply);
+    setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, pending.origin.startsWith('https:'))]);
+    return { success: true };
   });
 
   // GET /api/auth/oauth/config — admin OAuth configuration
@@ -203,7 +253,9 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     preHandler: [requireRole(UserRole.ADMIN)],
   }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const body = OAuthConfigUpdateRequestSchema.parse(request.body);
+    const parsed = OAuthConfigUpdateRequestSchema.safeParse(request.body);
+    if (!parsed.success) return sendError(reply, 400, 'INVALID_OAUTH_CONFIG', 'Invalid OAuth configuration');
+    const body = parsed.data;
     try {
       return await authManager.updateOAuthConfig(body);
     } catch (error) {
@@ -215,7 +267,7 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
           return sendError(reply, 400, error.code, error.message, 'This provider id is reserved');
         }
         if (error.code === 'CLIENT_SECRET_REQUIRED') {
-          return sendError(reply, 400, error.code, error.message, 'A client secret is required for a new OAuth provider');
+          return sendError(reply, 400, error.code, error.message, 'Enter a client secret when adding or changing an OAuth provider');
         }
       }
       throw error;
@@ -231,10 +283,11 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     const admission = loginLimiter.acquire(getTrustedClientIp(request));
     if (!admission.allowed) return sendThrottled(reply, admission.retryAfterMs);
     try {
-      const { url, stateCookie } = await oauthManager.startLogin(request.params.provider, request.query.origin);
-      const secure = new URL(url).searchParams.get('redirect_uri')?.startsWith('https:') ?? false;
+      const origin = checkedOrigin(request, request.query.origin);
+      const { url, stateCookie } = await oauthManager.startLogin(request.params.provider, origin);
+      const secure = origin.startsWith('https:');
       setCookies(reply, [
-        serializeCookie(OAUTH_STATE_COOKIE, stateCookie, 600, secure),
+        serializeCookie(OAUTH_STATE_COOKIE, stateCookie, OAUTH_COOKIE_TTL_MS / 1000, secure),
         clearCookie(OAUTH_PENDING_COOKIE, secure),
       ]);
       return reply.redirect(url);
@@ -252,21 +305,21 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
   // GET /api/auth/oauth/:provider/callback — provider redirect target
   fastify.get<{ Params: { provider: string } }>('/:provider/callback', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const host = request.headers.host ?? 'localhost';
-    const callbackUrl = new URL(request.raw.url ?? request.url, `${request.protocol}://${host}`);
-    const secure = callbackUrl.protocol === 'https:';
+    reply.header('Referrer-Policy', 'no-referrer');
+    const origin = requestOrigin(request);
+    if (!origin) return redirectCallbackError(reply, 'state_invalid');
+    const secure = origin.startsWith('https:');
     try {
+      const callbackUrl = new URL(request.url, origin);
+      if (callbackUrl.origin !== origin) return redirectCallbackError(reply, 'state_invalid');
       const result = await oauthManager.handleCallback(
         request.params.provider,
         callbackUrl,
         readCookie(request, OAUTH_STATE_COOKIE),
       );
-      return mapCallbackResult(reply, result, oauthManager, secure);
-    } catch (error) {
-      logger.error('OAuth callback failed unexpectedly', {
-        providerId: request.params.provider,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      return mapCallbackResult(reply, result, oauthManager, authManager, secure);
+    } catch {
+      logger.error('OAuth callback failed unexpectedly', { providerId: request.params.provider });
       setCookies(reply, [clearCookie(OAUTH_STATE_COOKIE, secure)]);
       return redirectCallbackError(reply, 'login_failed');
     }
@@ -278,17 +331,19 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     if (!authManager.isAuthEnabled()) {
       return sendError(reply, 409, 'AUTH_DISABLED', 'Authentication is disabled', 'Authentication is disabled');
     }
-    const body = OAuthExchangeRequestSchema.parse(request.body);
-    const identity = authManager.consumeOAuthLoginCode(body.code);
+    const body = OAuthExchangeRequestSchema.safeParse(request.body);
+    const origin = requestOrigin(request);
+    const loginCookie = openOAuthCookie<OAuthLoginCookie>(
+      readCookie(request, OAUTH_LOGIN_COOKIE),
+      authManager.getJwtSecret(),
+      'oauth-login',
+    );
+    const identity = loginCookie && body.success && origin
+      ? authManager.consumeOAuthLoginCode(body.data.code, loginCookie, origin) : null;
     if (!identity) {
-      return sendError(
-        reply,
-        401,
-        'INVALID_OR_EXPIRED_OAUTH_LOGIN_CODE',
-        'OAuth login code is invalid or expired',
-        'OAuth login expired. Please try again.',
-      );
+      return sendError(reply, 401, 'INVALID_OR_EXPIRED_OAUTH_LOGIN_CODE', 'OAuth login expired. Please try again.');
     }
+    setCookies(reply, [clearCookie(OAUTH_LOGIN_COOKIE, origin?.startsWith('https:') === true)]);
     const jwt = await reply.jwtSign({
       tokenId: identity.tokenId,
       role: identity.role,
@@ -311,18 +366,11 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     if (!authManager.isAuthEnabled()) {
       return sendError(reply, 409, 'AUTH_DISABLED', 'Authentication is disabled', 'Authentication is disabled');
     }
-    const pending = oauthManager.decodePendingLink(readCookie(request, OAUTH_PENDING_COOKIE));
-    if (!pending) {
-      setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, request.protocol === 'https')]);
-      return sendError(
-        reply,
-        401,
-        'OAUTH_PENDING_INVALID',
-        'OAuth binding request is invalid or expired',
-        'OAuth binding expired. Please sign in with OAuth again.',
-      );
-    }
-    const body = OAuthBindLoginRequestSchema.parse(request.body);
+    const parsed = OAuthBindLoginRequestSchema.safeParse(request.body);
+    if (!parsed.success) return invalidPending(reply);
+    const body = parsed.data;
+    const pending = readPending(request, body.pendingId);
+    if (!pending) return invalidPending(reply);
     const clientIp = getTrustedClientIp(request);
     const accountKey = 'token' in body ? undefined : body.username.trim().toLocaleLowerCase('en-US');
     const admission = loginLimiter.acquire(clientIp, accountKey);
@@ -357,10 +405,11 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
       );
     }
 
-    const linked = await authManager.linkOAuthIdentity(authToken.id, pending.identity);
+    if (!oauthManager.consumePendingLink(pending)) return invalidPending(reply);
+    setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, pending.origin.startsWith('https:'))]);
+    const linked = await authManager.linkOAuthIdentity(authToken.id, pending.identity, pending);
     if (!linked.success) {
       if (linked.error === 'OAUTH_ALREADY_BOUND') {
-        setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, request.protocol === 'https')]);
         return sendError(
           reply,
           409,
@@ -372,7 +421,9 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
       return sendError(reply, 400, 'OAUTH_BIND_FAILED', 'Unable to bind OAuth account', 'Unable to bind OAuth account');
     }
 
-    setCookies(reply, [clearCookie(OAUTH_PENDING_COOKIE, request.protocol === 'https')]);
+    if (!authManager.isOAuthContextCurrent(pending) || !authManager.isTokenStillValid(authToken.id)) {
+      return invalidPending(reply);
+    }
     const jwt = await reply.jwtSign({
       tokenId: authToken.id,
       role: authToken.role,
@@ -399,11 +450,11 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     }
     try {
       const parsedBody = OAuthBindStartRequestSchema.safeParse(request.body ?? {});
-      const origin = parsedBody.success ? parsedBody.data.origin : undefined;
+      const origin = checkedOrigin(request, parsedBody.success ? parsedBody.data.origin : undefined);
       const { url, stateCookie } = await oauthManager.startBind(request.params.provider, request.authUser.tokenId, origin);
-      const secure = new URL(url).searchParams.get('redirect_uri')?.startsWith('https:') ?? false;
+      const secure = origin.startsWith('https:');
       setCookies(reply, [
-        serializeCookie(OAUTH_STATE_COOKIE, stateCookie, 600, secure),
+        serializeCookie(OAUTH_STATE_COOKIE, stateCookie, OAUTH_COOKIE_TTL_MS / 1000, secure),
         clearCookie(OAUTH_PENDING_COOKIE, secure),
       ]);
       return { url };

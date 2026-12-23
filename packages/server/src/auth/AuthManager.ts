@@ -24,6 +24,7 @@ import {
   AuthConfigSchema,
   OAuthConfigSchema,
   OAuthProviderConfigSchema,
+  isSecureOAuthOrigin,
   normalizeRemoteAccessOrigin,
   RemoteAccessSecurityConfigSchema,
 } from '@tx5dr/contracts';
@@ -35,6 +36,7 @@ import {
   BrowserLoginCodeStore,
   type CreatedBrowserLoginCode,
 } from './BrowserLoginCodeStore.js';
+import type { OAuthContext, OAuthLoginCookie } from './oauth-cookie.js';
 import { registerSensitiveLogValue } from '../utils/sensitive-log.js';
 
 const logger = createLogger('AuthManager');
@@ -123,6 +125,10 @@ export class AuthManager {
   private configStore: JsonFileStore<AuthConfig> | null = null;
   private runtimeState = RuntimeStateManager.getInstance();
   private browserLoginCodes = new BrowserLoginCodeStore();
+  // Separate stores prevent desktop codes from being redeemed by the OAuth route.
+  private readonly oauthLoginCodes = new BrowserLoginCodeStore();
+  private oauthRevision = randomBytes(16).toString('hex');
+  private oauthWrites?: Promise<void>;
   private unregisterPersistence: (() => void) | null = null;
   private readonly remoteAccessListeners = new Set<() => void>();
 
@@ -152,6 +158,7 @@ export class AuthManager {
     await this.loadConfig();
     await this.ensureJwtSecret();
     this.browserLoginCodes.clear();
+    this.invalidateOAuthFlows();
     await this.ensureInitialAdminToken();
     this.unregisterPersistence?.();
     this.unregisterPersistence = PersistenceCoordinator.getInstance().register({
@@ -218,6 +225,8 @@ export class AuthManager {
     if (!options.internal) {
       PersistenceCoordinator.getInstance().assertMutationsAllowed('auth');
     }
+    // A concurrent token edit must include any OAuth change currently being committed.
+    if (this.oauthWrites) await this.oauthWrites;
     await this.configStore.set(this.config, options);
   }
 
@@ -230,6 +239,7 @@ export class AuthManager {
   }
 
   async flush(): Promise<void> {
+    if (this.oauthWrites) await this.oauthWrites;
     await this.configStore?.flush();
   }
 
@@ -754,7 +764,10 @@ export class AuthManager {
   }
 
   getOAuthAllowedOrigins(): string[] {
-    return [...this.config.remoteAccess.allowedOrigins];
+    return this.config.remoteAccess.allowedOrigins.flatMap(value => {
+      const origin = normalizeRemoteAccessOrigin(value);
+      return origin && isSecureOAuthOrigin(origin) ? [origin] : [];
+    });
   }
 
   listPublicOAuthProviders(): Array<{ id: string; type: OAuthProviderConfig['type']; displayName: string }> {
@@ -772,7 +785,28 @@ export class AuthManager {
     };
   }
 
-  async updateOAuthConfig(request: OAuthConfigUpdateRequest): Promise<OAuthConfigResponse> {
+  getOAuthRevision(): string {
+    return this.oauthRevision;
+  }
+
+  private invalidateOAuthFlows(): void {
+    this.oauthRevision = randomBytes(16).toString('hex');
+    this.oauthLoginCodes.clear();
+  }
+
+  isOAuthContextCurrent(context: OAuthContext): boolean {
+    return this.isAuthEnabled()
+      && context.revision === this.oauthRevision
+      && context.expiresAt > Date.now()
+      && !!this.getOAuthProvider(context.providerId)?.enabled
+      && this.getOAuthAllowedOrigins().includes(context.origin);
+  }
+
+  updateOAuthConfig(request: OAuthConfigUpdateRequest): Promise<OAuthConfigResponse> {
+    return this.queueOAuthWrite(() => this.saveOAuthProviders(request));
+  }
+
+  private async saveOAuthProviders(request: OAuthConfigUpdateRequest): Promise<OAuthConfigResponse> {
     const existingById = new Map(this.config.oauth.providers.map(provider => [provider.id, provider]));
     const seen = new Set<string>();
     const providers: OAuthProviderConfig[] = request.providers.map((update) => {
@@ -784,15 +818,19 @@ export class AuthManager {
       }
       seen.add(update.id);
       const existing = existingById.get(update.id);
-      const clientSecret = update.clientSecret?.trim() ? update.clientSecret : existing?.clientSecret;
+      const sameClient = existing && existing.type === update.type
+        && existing.clientId === update.clientId && existing.issuer === update.issuer;
+      const clientSecret = update.clientSecret?.trim() ? update.clientSecret : sameClient ? existing.clientSecret : undefined;
       if (!clientSecret) {
-        throw new AuthManagerError('CLIENT_SECRET_REQUIRED', 'A client secret is required for a new OAuth provider');
+        throw new AuthManagerError('CLIENT_SECRET_REQUIRED', 'Enter a client secret for this issuer and client id');
       }
       return OAuthProviderConfigSchema.parse({ ...update, clientSecret });
     });
 
-    this.config.oauth = OAuthConfigSchema.parse({ providers });
-    await this.saveConfig();
+    const oauth = OAuthConfigSchema.parse({ providers });
+    await this.commitOAuthConfig({ ...this.config, oauth });
+    this.config.oauth = oauth;
+    this.invalidateOAuthFlows();
     logger.info('OAuth configuration updated', { providerCount: providers.length });
     return this.getOAuthConfigForAdmin();
   }
@@ -808,86 +846,72 @@ export class AuthManager {
     return (token?.oauthIdentities ?? []).map(identity => ({ ...identity }));
   }
 
-  async linkOAuthIdentity(
+  linkOAuthIdentity(
     tokenId: string,
-    input: { providerId: string; issuer: string; subject: string; displayName?: string; email?: string },
-  ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'OAUTH_ALREADY_BOUND' }> {
-    const token = this.config.tokens.find(candidate => candidate.id === tokenId);
-    if (!token) return { success: false, error: 'NOT_FOUND' };
+    input: Omit<OAuthIdentity, 'boundAt'>,
+    context?: OAuthContext,
+  ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'OAUTH_ALREADY_BOUND' | 'INVALID_CONTEXT' }> {
+    return this.queueOAuthWrite(async () => {
+      const token = this.config.tokens.find(candidate => candidate.id === tokenId);
+      if (!token) return { success: false, error: 'NOT_FOUND' };
+      if (context && (!this.isOAuthContextCurrent(context) || !this.isTokenStillValid(tokenId)
+        || !token.allowSelfLoginCredential || context.providerId !== input.providerId)) {
+        return { success: false, error: 'INVALID_CONTEXT' };
+      }
+      const owner = this.findTokenByOAuthIdentity(input.issuer, input.subject);
+      if (owner && owner.id !== tokenId) return { success: false, error: 'OAUTH_ALREADY_BOUND' };
 
-    const existingOnOther = this.config.tokens.find(candidate => (
-      candidate.id !== tokenId
-      && candidate.oauthIdentities?.some(identity => identity.issuer === input.issuer && identity.subject === input.subject)
-    ));
-    if (existingOnOther) return { success: false, error: 'OAUTH_ALREADY_BOUND' };
+      const identities = this.getOAuthLinks(tokenId);
+      const existing = identities.find(identity => identity.issuer === input.issuer && identity.subject === input.subject);
+      if (existing) {
+        if (input.displayName) existing.displayName = input.displayName;
+        if (input.email) existing.email = input.email;
+      } else {
+        identities.push({ ...input, boundAt: Date.now() });
+      }
 
-    const identities = token.oauthIdentities ?? (token.oauthIdentities = []);
-    const existing = identities.find(identity => identity.issuer === input.issuer && identity.subject === input.subject);
-    if (existing) {
-      if (input.displayName) existing.displayName = input.displayName;
-      if (input.email) existing.email = input.email;
-    } else {
-      identities.push({
-        providerId: input.providerId,
-        issuer: input.issuer,
-        subject: input.subject,
-        ...(input.displayName ? { displayName: input.displayName } : {}),
-        ...(input.email ? { email: input.email } : {}),
-        boundAt: Date.now(),
-      });
-    }
-
-    await this.saveConfig();
-    logger.info('OAuth identity linked', { tokenId, providerId: input.providerId });
-    return { success: true };
+      await this.saveOAuthLinks(token, identities);
+      logger.info('OAuth identity linked', { tokenId, providerId: input.providerId });
+      return { success: true };
+    });
   }
 
-  async unlinkOAuthIdentity(
+  unlinkOAuthIdentity(
     tokenId: string,
     providerId: string,
     subject?: string,
     issuer?: string,
   ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'OAUTH_LINK_NOT_FOUND'; oauthLinks?: OAuthIdentity[] }> {
-    const token = this.config.tokens.find(candidate => candidate.id === tokenId);
-    if (!token) return { success: false, error: 'NOT_FOUND' };
+    return this.queueOAuthWrite(async () => {
+      const token = this.config.tokens.find(candidate => candidate.id === tokenId);
+      if (!token) return { success: false, error: 'NOT_FOUND' };
 
-    const before = token.oauthIdentities?.length ?? 0;
-    if (token.oauthIdentities) {
-      token.oauthIdentities = token.oauthIdentities.filter(identity => (
-        !(
-          identity.providerId === providerId
-          && (subject === undefined || identity.subject === subject)
-          && (issuer === undefined || identity.issuer === issuer)
-        )
+      const links = token.oauthIdentities ?? [];
+      const remaining = links.filter(identity => !(
+        identity.providerId === providerId
+        && (subject === undefined || identity.subject === subject)
+        && (issuer === undefined || identity.issuer === issuer)
       ));
-      if (token.oauthIdentities.length === 0) delete token.oauthIdentities;
-    }
-    if ((token.oauthIdentities?.length ?? 0) === before) {
-      return { success: false, error: 'OAUTH_LINK_NOT_FOUND' };
-    }
+      if (remaining.length === links.length) return { success: false, error: 'OAUTH_LINK_NOT_FOUND' };
 
-    await this.saveConfig();
-    logger.info('OAuth identity unlinked', { tokenId, providerId });
-    return { success: true, oauthLinks: this.getOAuthLinks(tokenId) };
+      await this.saveOAuthLinks(token, remaining);
+      logger.info('OAuth identity unlinked', { tokenId, providerId });
+      return { success: true, oauthLinks: this.getOAuthLinks(tokenId) };
+    });
   }
 
   createOAuthLoginCode(tokenId: string): CreatedBrowserLoginCode {
-    if (!this.isAuthEnabled()) {
-      throw new AuthManagerError('AUTH_DISABLED', 'Authentication is disabled');
-    }
-    if (!this.isTokenStillValid(tokenId)) {
+    if (!this.isAuthEnabled() || !this.isTokenStillValid(tokenId)) {
       throw new AuthManagerError('INVALID_TOKEN', 'Token is invalid or expired');
     }
-    return this.browserLoginCodes.create(tokenId);
+    return this.oauthLoginCodes.create(tokenId);
   }
 
-  consumeOAuthLoginCode(code: string): BrowserLoginIdentity | null {
-    const record = this.browserLoginCodes.consume(code);
-    if (!record || !this.isAuthEnabled() || !this.isTokenStillValid(record.issuerTokenId)) {
-      return null;
-    }
-    const token = this.config.tokens.find(candidate => candidate.id === record.issuerTokenId);
-    if (!token) return null;
+  consumeOAuthLoginCode(code: string, cookie: OAuthLoginCookie, origin: string): BrowserLoginIdentity | null {
+    if (cookie.code !== code || cookie.origin !== origin || !this.isOAuthContextCurrent(cookie)) return null;
+    const record = this.oauthLoginCodes.consume(code);
+    const token = this.findTokenByOAuthIdentity(cookie.issuer, cookie.subject);
+    if (!record || !token || token.id !== record.issuerTokenId || !this.isTokenStillValid(token.id)) return null;
     return {
       tokenId: token.id,
       role: token.role,
@@ -896,6 +920,36 @@ export class AuthManager {
       maxOperators: token.maxOperators,
       permissionGrants: token.permissionGrants,
     };
+  }
+
+  private queueOAuthWrite<T>(write: () => Promise<T>): Promise<T> {
+    const result = (this.oauthWrites ?? Promise.resolve()).then(write);
+    const done = () => {
+      if (this.oauthWrites === tail) this.oauthWrites = undefined;
+    };
+    const tail = result.then(done, done);
+    this.oauthWrites = tail;
+    return result;
+  }
+
+  private async saveOAuthLinks(token: AuthToken, links: OAuthIdentity[]): Promise<void> {
+    const oauthIdentities = links.length ? links : undefined;
+    const tokens = this.config.tokens.map(current => current === token ? { ...token, oauthIdentities } : current);
+    await this.commitOAuthConfig({ ...this.config, tokens });
+    // Preserve the live token and any concurrent changes to roles, expiry or revocation.
+    token.oauthIdentities = oauthIdentities;
+  }
+
+  private async commitOAuthConfig(candidate: AuthConfig): Promise<void> {
+    if (!this.configStore) throw new Error('AuthManager not initialized');
+    PersistenceCoordinator.getInstance().assertMutationsAllowed('auth');
+    try {
+      await this.configStore.set(candidate);
+    } catch (error) {
+      // JsonFileStore retains its last candidate even when the write fails.
+      await this.configStore.set(this.config, { defer: true });
+      throw error;
+    }
   }
 
   // ===== 操作员自动分配 =====

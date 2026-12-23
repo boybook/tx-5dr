@@ -1,4 +1,8 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { afterEach, vi } from 'vitest';
+import { api } from '@tx5dr/core';
 import { UserRole } from '@tx5dr/contracts';
 import {
   buildUrlWithoutAuthCredentials,
@@ -6,6 +10,8 @@ import {
   authenticateUrlCredentials,
   getBrowserLoginCode,
   getHashParam,
+  AuthProvider,
+  useAuth,
 } from '../authStore';
 
 describe('auth URL token cleanup', () => {
@@ -56,9 +62,9 @@ describe('auth URL token cleanup', () => {
     const location = {
       pathname: '/',
       search: '',
-      hash: '#oauth_pending=1&oauth_provider=OIDC',
+      hash: '#oauth_pending=abcdefghijklmnopqrstuv0123456789&oauth_provider=OIDC',
     };
-    expect(getHashParam(location.hash, 'oauth_pending')).toBe('1');
+    expect(getHashParam(location.hash, 'oauth_pending')).toBe('abcdefghijklmnopqrstuv0123456789');
     expect(getHashParam(location.hash, 'oauth_provider')).toBe('OIDC');
     expect(buildUrlWithoutAuthCredentials(location)).toBe('/');
   });
@@ -131,5 +137,58 @@ describe('auth URL token cleanup', () => {
 
     expect(result).toBe(response);
     expect(calls).toEqual(['code:expired-code', 'token:legacy-token']);
+  });
+});
+
+describe('OAuth pending identity in a browser tab', () => {
+  const pendingId = 'a'.repeat(32);
+  const pending = { pendingId, providerName: 'OIDC', accountName: 'Alice' };
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    window.history.replaceState({}, '', '/');
+  });
+
+  async function openPendingLink(info = pending) {
+    window.history.replaceState({}, '', `/#oauth_pending=${pendingId}&oauth_provider=unverified`);
+    vi.spyOn(api, 'getAuthStatus').mockResolvedValue({ enabled: true, allowPublicViewing: false });
+    const getPending = vi.spyOn(api, 'getOAuthPending').mockResolvedValue(info);
+    const { result } = renderHook(useAuth, { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.state.sessionResolved).toBe(true));
+    expect(window.location.hash).toBe('');
+    expect(getPending).toHaveBeenCalledWith(pendingId);
+    return result;
+  }
+
+  it('discards the displayed identity if the server returns a different marker', async () => {
+    const result = await openPendingLink({ ...pending, pendingId: 'b'.repeat(32) });
+    expect(result.current.state.oauthPending).toBeNull();
+    expect(result.current.state.oauthError).toBe('state_expired');
+  });
+
+  it('submits the displayed marker and drops the identity when it expires', async () => {
+    const result = await openPendingLink();
+    expect(result.current.state.oauthPending).toEqual(pending);
+    const bind = vi.spyOn(api, 'bindOAuthLogin').mockRejectedValue({ code: 'OAUTH_PENDING_INVALID' });
+    await act(async () => { await result.current.bindPendingOAuth({ token: 'existing' }); });
+    expect(bind).toHaveBeenCalledWith({ token: 'existing', pendingId });
+    expect(result.current.state.oauthPending).toBeNull();
+    expect(result.current.state.jwt).toBeNull();
+  });
+
+  it('lets the user retry cancellation when the server cannot be reached', async () => {
+    const result = await openPendingLink();
+    const cancel = vi.spyOn(api, 'cancelOAuthPending')
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ success: true });
+    await act(async () => { await result.current.cancelOAuthPending(); });
+    expect(cancel).toHaveBeenCalledWith(pendingId);
+    expect(result.current.state.oauthPending).toEqual(pending);
+    expect(result.current.state.loginError).toBeTruthy();
+    await act(async () => { await result.current.cancelOAuthPending(); });
+    expect(result.current.state.oauthPending).toBeNull();
+    expect(result.current.state.loginLoading).toBe(false);
+    expect(result.current.state.loginError).toBeNull();
   });
 });
