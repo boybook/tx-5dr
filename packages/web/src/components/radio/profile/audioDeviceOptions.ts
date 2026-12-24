@@ -13,6 +13,7 @@ export function isVirtualAudioDevice(device: AudioDevice | null | undefined): bo
   return Boolean(
     device?.transport === 'virtual'
     || device?.kind === 'virtual'
+    || device?.id.startsWith('scu-lan10-')
     || device?.id.startsWith('icom-wlan-')
     || device?.id.startsWith('openwebrx-')
     || device?.id.startsWith('tci-'),

@@ -1,3 +1,5 @@
+import { radioAudioDeviceName as getRadioAudioDeviceName } from '@tx5dr/contracts';
+import { isDeepStrictEqual } from 'node:util';
 import { assertRadioExecution } from '../radio/RadioExecutionPolicy.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // RadioRoutes - FastifyRequest处理需要使用any
@@ -295,6 +297,7 @@ function isHardwareSameTarget(a: HamlibConfig, b: HamlibConfig): boolean {
       && a.pttMethod === b.pttMethod && Boolean(a.pttPort) && a.pttPort === b.pttPort;
     case 'serial': return a.serial?.path === b.serial?.path;
     case 'network': return a.network?.host === b.network?.host && a.network?.port === b.network?.port;
+    case 'scu-lan10': return !!a.scuLan10 && isDeepStrictEqual(a.scuLan10, b.scuLan10);
     case 'icom-wlan': return a.icomWlan?.ip === b.icomWlan?.ip && a.icomWlan?.port === b.icomWlan?.port;
     case 'tci': {
       if (!a.tci || !b.tci) return false;
@@ -315,6 +318,8 @@ function isHardwareConflict(active: HamlibConfig, test: HamlibConfig): boolean {
   if (test.type === 'serial' && active.type === 'serial'
       && active.serial?.path === test.serial?.path) return true;
   // ICOM WLAN：同一 IP 就冲突（单客户端限制）
+  if (test.type === 'scu-lan10' && active.type === 'scu-lan10'
+      && active.scuLan10?.ip === test.scuLan10?.ip) return true;
   if (test.type === 'icom-wlan' && active.type === 'icom-wlan'
       && active.icomWlan?.ip === test.icomWlan?.ip) return true;
   // TCI：同一 ExpertSDR WebSocket endpoint 视为冲突
@@ -332,6 +337,7 @@ function describeHardware(config: HamlibConfig): string {
     case 'none': return `PTT ${config.pttPort || ''} (${config.pttMethod || 'none'})`;
     case 'serial': return `Serial ${config.serial?.path || ''}`;
     case 'network': return `Network ${config.network?.host || ''}:${config.network?.port || ''}`;
+    case 'scu-lan10': return `Yaesu SCU-LAN10 ${config.scuLan10?.ip ?? ''}`;
     case 'icom-wlan': return `ICOM WLAN ${config.icomWlan?.ip || ''}`;
     case 'tci': return config.tci ? `TCI ${resolveTciEndpointCandidates(config.tci).join(', ')}` : 'TCI';
     default: return 'Unknown';
@@ -557,8 +563,8 @@ export async function radioRoutes(fastify: FastifyInstance) {
     let engineRestarted = false;
 
     // 如果切换到 radio-audio 模式，自动设置对应虚拟音频设备
-    if (config.type === 'icom-wlan' || (config.type === 'tci' && config.tci?.audioEnabled !== false)) {
-      const radioAudioDeviceName = config.type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
+    const radioAudioDeviceName = getRadioAudioDeviceName(config.type);
+    if (radioAudioDeviceName && (config.type !== 'tci' || config.tci?.audioEnabled !== false)) {
       logger.debug(`${radioAudioDeviceName} mode detected, auto-setting audio devices`);
       const audioConfig = configManager.getAudioConfig();
       const updatedAudioConfig = {

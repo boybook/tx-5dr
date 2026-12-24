@@ -120,6 +120,7 @@ describe('EngineLifecycle', () => {
     expect(resourceManager.stopAll).toHaveBeenCalledTimes(1);
     expect(resourceManager.clear).toHaveBeenCalledTimes(1);
     expect(resourceManager.register.mock.calls.map(([config]) => config.name)).toEqual([
+      'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
       'openwebrxAudioAdapter',
@@ -140,12 +141,13 @@ describe('EngineLifecycle', () => {
 
     expect(resourceManager.stopAll).toHaveBeenCalledTimes(2);
     expect(resourceManager.clear).toHaveBeenCalledTimes(2);
-    const firstPlanCount = 8;
+    const firstPlanCount = 9;
     const secondPlanNames = resourceManager.register.mock.calls
       .slice(firstPlanCount)
       .map(([config]) => config.name);
 
     expect(secondPlanNames).toEqual([
+      'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
       'openwebrxAudioAdapter',
@@ -197,6 +199,7 @@ describe('EngineLifecycle', () => {
     const names = resourceManager.register.mock.calls.map(([config]) => config.name);
     expect(names).not.toContain('decodeWorkerPool');
     expect(names).toEqual([
+      'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
       'openwebrxAudioAdapter',
@@ -212,6 +215,7 @@ describe('EngineLifecycle', () => {
 
     const names = resourceManager.register.mock.calls.map(([config]) => config.name);
     expect(names).toEqual([
+      'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
       'openwebrxAudioAdapter',
@@ -228,6 +232,7 @@ describe('EngineLifecycle', () => {
     const sstv = createLifecycle('SSTV');
     await sstv.lifecycle.rebuildResourcePlan();
     expect(sstv.resourceManager.register.mock.calls.map(([config]) => config.name)).toEqual([
+      'scuLan10Audio',
       'icomWlanAudioAdapter', 'tciAudioAdapter', 'openwebrxAudioAdapter',
       'spectrumScheduler', 'imageRadioService', 'voiceSessionManager',
     ]);
@@ -235,6 +240,7 @@ describe('EngineLifecycle', () => {
     const fax = createLifecycle('FAX');
     await fax.lifecycle.rebuildResourcePlan();
     expect(fax.resourceManager.register.mock.calls.map(([config]) => config.name)).toEqual([
+      'scuLan10Audio',
       'icomWlanAudioAdapter', 'tciAudioAdapter', 'openwebrxAudioAdapter',
       'spectrumScheduler', 'imageRadioService',
     ]);

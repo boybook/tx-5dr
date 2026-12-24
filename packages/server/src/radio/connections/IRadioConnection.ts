@@ -34,6 +34,7 @@ export enum RadioConnectionType {
    * ICOM WLAN 网络连接
    */
   ICOM_WLAN = 'icom-wlan',
+  SCU_LAN10 = 'scu-lan10',
 
   /**
    * TCI / SunSDR WebSocket 连接
@@ -95,6 +96,8 @@ export type RadioConnectMode = 'full' | 'control-only';
 
 export interface RadioConnectOptions {
   mode?: RadioConnectMode;
+  /** Internal Hamlib host option. No LAN credentials cross this boundary. */
+  scuLan10?: boolean;
 }
 
 /**

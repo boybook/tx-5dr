@@ -20,10 +20,11 @@ import {
 } from '@heroui/react';
 import { ComboBoxStateContext } from 'react-aria-components/ComboBox';
 import { api, ApiError } from '@tx5dr/core';
+import { SCU_LAN10_MODELS, ScuLan10ConfigSchema, type ScuLan10Config } from '@tx5dr/contracts';
 import type { CWKeyActiveLevel, DigitalModeRadioModePreference, HamlibConfig, HamlibConfigField, PttMethod, RigConfigSchemaResponse } from '@tx5dr/contracts';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleCheck, faCircleExclamation, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { buildRadioTypeSelectionPatch, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
+import { buildRadioTypeSelectionPatch, DEFAULT_SCU_LAN10_CONFIG, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
 import { AdvancedItem, ConnectionTypePicker, ConnectionTypeSummary, PresetChips, TxCompensationField } from './RadioSettingsParts';
 import { SettingsBlock, SettingsSection } from '../../settings/SettingsLayout';
 
@@ -696,7 +697,14 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     try {
       const response = await api.testRadio(config);
       if (response.success) {
-        setTestResult({ type: 'success', message: response.message || t('radio.testConnectionSuccess') });
+        const details = response.details;
+        const identity = details?.dialect
+          ? [details.device, details.protocolName, details.protocolVersion, details.dialect, details.endpoint]
+              .filter(value => typeof value === 'string' && value.trim())
+              .join(' / ')
+          : '';
+        const success = t('radio.testConnectionSuccess');
+        setTestResult({ type: 'success', message: identity ? `${success} ${identity}` : success });
       } else {
         setTestResult({ type: 'error', message: response.message || t('radio.testConnectionFailed') });
       }
@@ -842,6 +850,10 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         },
       });
     };
+
+    const scu = config.scuLan10 ?? DEFAULT_SCU_LAN10_CONFIG;
+    const updateScu = (patch: Partial<ScuLan10Config>) => updateConfig({ scuLan10: { ...scu, ...patch } });
+    const validScu = config.type !== 'scu-lan10' || ScuLan10ConfigSchema.safeParse(scu).success;
 
     const updateIcomWlan = (updates: Partial<NonNullable<HamlibConfig['icomWlan']>>) => {
       updateConfig({
@@ -1024,6 +1036,41 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                   <Input placeholder="4532" />
                 </TextField>
               </div>
+            </SettingsBlock>
+          );
+        case 'scu-lan10':
+          return (
+            <SettingsBlock>
+              <div className="grid items-start gap-4 sm:grid-cols-2">
+                <TextField value={scu.ip} onChange={ip => updateScu({ ip: ip.trim() })}>
+                  <Label>{t('radio.scuIp')}</Label>
+                  <Input placeholder="192.168.1.100" />
+                </TextField>
+                <Select fullWidth variant="secondary" value={scu.model} onChange={key => {
+                  const model = SCU_LAN10_MODELS.find(value => key === value);
+                  if (model) updateScu({ model });
+                }}>
+                  <Label>{t('radio.scuModel')}</Label>
+                  <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {SCU_LAN10_MODELS.map(model => (
+                        <ListBox.Item key={model} id={model} textValue={model}>{model}<ListBox.ItemIndicator /></ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+                <TextField value={scu.userName} onChange={userName => updateScu({ userName })}>
+                  <Label>{t('radio.username')}</Label>
+                  <Input maxLength={32} autoComplete="off" />
+                </TextField>
+                <TextField type="password" value={scu.password} onChange={password => updateScu({ password })}>
+                  <Label>{t('radio.password')}</Label>
+                  <Input maxLength={32} autoComplete="new-password" />
+                </TextField>
+              </div>
+              <p className="mt-2 text-xs text-muted">{t('radio.scuHint')}</p>
+              {!validScu && <p className="mt-1 text-xs text-muted">{t('radio.scuInvalid')}</p>}
             </SettingsBlock>
           );
         case 'icom-wlan':
@@ -1280,6 +1327,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       switch (config.type) {
         case 'serial': return Boolean(effectiveRigPath && config.serial?.rigModel);
         case 'network': return Boolean(config.network?.host && config.network?.port);
+        case 'scu-lan10': return validScu;
         case 'icom-wlan': return Boolean(config.icomWlan?.ip && config.icomWlan?.port && config.icomWlan?.userName && config.icomWlan?.password);
         case 'tci': return Boolean(config.tci?.host && config.tci?.port);
         default: return false;
@@ -1326,6 +1374,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             { value: 50, label: `50 ms · ${t('radio.legacy')}` },
           ];
         case 'network':
+        case 'scu-lan10':
         case 'icom-wlan':
           return [
             { value: 0, label: '0 ms' },
@@ -1352,6 +1401,28 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
       return (
         <SettingsSection title={t('radio.advancedSection')} description={t('radio.advancedSectionDesc')}>
+          {config.type === 'scu-lan10' && (
+            <AdvancedItem title={t('radio.scuOptions')} summary={`${scu.controlPort} / ${scu.catPort} / ${scu.audioPort}`}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {([['controlPort', 'scuControlPort'], ['catPort', 'scuCatPort'], ['audioPort', 'scuAudioPort']] as const).map(([field, label]) => (
+                  <TextField key={field} type="number" value={String(scu[field] || '')}
+                    onChange={value => updateScu({ [field]: Number(value) })}>
+                    <Label>{t(`radio.${label}`)}</Label>
+                    <Input min="49990" max="50009" />
+                  </TextField>
+                ))}
+              </div>
+              <TextField type="number" value={String(scu.sendBufferMs || '')}
+                onChange={value => updateScu({ sendBufferMs: Number(value) })}>
+                <Label>{t('radio.scuBuffer')}</Label>
+                <Input min="100" max="1000" step="100" />
+              </TextField>
+              {renderSwitchRow({
+                label: t('radio.scuRedundancy'), description: t('radio.scuRedundancyHint'),
+                isSelected: scu.redundantAudio, onChange: redundantAudio => updateScu({ redundantAudio }),
+              })}
+            </AdvancedItem>
+          )}
           {usesCompensation && (
             <AdvancedItem title={t('radio.txCompensation')} summary={`${compensation} ms`} modified={compensation !== 0}>
               <TxCompensationField
@@ -1590,7 +1661,9 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     };
 
     const selectRadioType = (type: HamlibConfig['type']) => {
-      updateConfig(buildRadioTypeSelectionPatch(config, type));
+      const patch = buildRadioTypeSelectionPatch(config, type);
+      if (config.type === 'scu-lan10' && type !== config.type && !validScu) patch.scuLan10 = undefined;
+      updateConfig(patch);
     };
 
     // Order follows the task: connect, then transmit, then sound, then check, then fine-tune.

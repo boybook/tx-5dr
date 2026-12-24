@@ -23,7 +23,8 @@ const Quality = {
 } as const;
 
 // 缓存重采样器实例以提高性能
-const resamplerCache = new Map<string, Resampler>();
+export type ResamplerCache = Map<string, Resampler>;
+const resamplerCache: ResamplerCache = new Map();
 
 /**
  * Resample one complete mono TX frame without joining the cached RX stream.
@@ -329,6 +330,7 @@ function mapQuality(quality: number): number {
  * @param outputSampleRate 输出采样率
  * @param channels 声道数，默认 1
  * @param quality 重采样质量，默认中等质量
+ * @param cache 可按输入流隔离有状态的重采样器，流结束后由调用方清理
  * @returns 重采样后的音频数据
  */
 export async function resampleAudioProfessional(
@@ -336,7 +338,8 @@ export async function resampleAudioProfessional(
   inputSampleRate: number,
   outputSampleRate: number,
   channels: number = 1,
-  quality: number = 2
+  quality: number = 2,
+  cache: ResamplerCache = resamplerCache,
 ): Promise<Float32Array> {
   if (inputSampleRate === outputSampleRate) {
     return samples; // 采样率相同，无需重采样
@@ -346,13 +349,13 @@ export async function resampleAudioProfessional(
   const cacheKey = `${inputSampleRate}-${outputSampleRate}-${channels}-${nativeQuality}`;
 
   try {
-    let resampler = resamplerCache.get(cacheKey);
+    let resampler = cache.get(cacheKey);
 
     if (!resampler) {
       resampler = new Resampler(inputSampleRate, outputSampleRate, channels, nativeQuality);
 
-      if (resamplerCache.size < 10) {
-        resamplerCache.set(cacheKey, resampler);
+      if (cache.size < 10) {
+        cache.set(cacheKey, resampler);
       }
 
       logger.debug(`Created new Rust resampler: ${inputSampleRate}Hz -> ${outputSampleRate}Hz, quality=${nativeQuality}`);
@@ -410,10 +413,10 @@ function resampleAudioSimple(
 /**
  * 清理重采样器缓存
  */
-export function clearResamplerCache(): void {
-  for (const resampler of resamplerCache.values()) {
+export function clearResamplerCache(cache: ResamplerCache = resamplerCache): void {
+  for (const resampler of cache.values()) {
     resampler.dispose();
   }
-  resamplerCache.clear();
+  cache.clear();
   logger.debug('Rust resampler cache cleared');
 }

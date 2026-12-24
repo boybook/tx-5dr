@@ -112,8 +112,8 @@ function staticSupportResult(
 }
 
 function shouldTrustNegativeHamlibStaticCaps(conn: Parameters<CapabilityDefinition['probeSupport']>[0]): boolean {
-  return conn.getType() === RadioConnectionType.HAMLIB
-    && getHamlibConfigType(conn) === 'serial'
+  return (conn.getType() === RadioConnectionType.SCU_LAN10
+    || (conn.getType() === RadioConnectionType.HAMLIB && getHamlibConfigType(conn) === 'serial'))
     && hasHamlibSupportProbe(conn);
 }
 

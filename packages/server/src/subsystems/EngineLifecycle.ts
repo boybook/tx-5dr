@@ -9,6 +9,7 @@ import type { RadioOperatorManager } from '../operator/RadioOperatorManager.js';
 import type { VoiceSessionManager } from '../voice/VoiceSessionManager.js';
 import { ConfigManager } from '../config/config-manager.js';
 import { ResourceManager, type SimplifiedResourceConfig } from '../utils/ResourceManager.js';
+import { ScuLan10Connection } from '../radio/connections/ScuLan10Connection.js';
 import { IcomWlanAudioAdapter } from '../audio/IcomWlanAudioAdapter.js';
 import { TciAudioAdapter } from '../audio/TciAudioAdapter.js';
 import { OpenWebRXAudioAdapter } from '../openwebrx/OpenWebRXAudioAdapter.js';
@@ -182,7 +183,36 @@ export class EngineLifecycle {
   private buildConnectionAdapterResourcePlan(configManager: ConfigManager): SimplifiedResourceConfig[] {
     const { radioManager, audioStreamManager } = this.deps;
 
+    const attachScuAudio = () => {
+      const connection = radioManager.getActiveConnection();
+      audioStreamManager.setScuLan10Connection(connection instanceof ScuLan10Connection ? connection : null);
+    };
+    const detachScuAudio = () => audioStreamManager.setScuLan10Connection(null);
+    let scuAttached = false;
+
     return [
+      {
+        name: 'scuLan10Audio',
+        start: async () => {
+          if (configManager.getRadioConfig().type !== 'scu-lan10') return;
+          radioManager.on('connected', attachScuAudio);
+          radioManager.on('disconnected', detachScuAudio);
+          radioManager.on('reconnecting', detachScuAudio);
+          scuAttached = true;
+          attachScuAudio();
+        },
+        stop: async () => {
+          if (!scuAttached) return;
+          scuAttached = false;
+          radioManager.off('connected', attachScuAudio);
+          radioManager.off('disconnected', detachScuAudio);
+          radioManager.off('reconnecting', detachScuAudio);
+          detachScuAudio();
+        },
+        priority: 2,
+        dependencies: [],
+        optional: true,
+      },
       {
         name: 'icomWlanAudioAdapter',
         start: async () => {

@@ -465,6 +465,7 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
       return t('status.rigModel', { model: config.serial.rigModel });
     }
     if (config.type === 'network') return 'Network RigCtrl';
+    if (config.type === 'scu-lan10') return `Yaesu ${config.scuLan10?.model ?? 'SCU-LAN10'}`;
     if (config.type === 'icom-wlan') return 'ICOM WLAN';
     if (config.type === 'tci') return 'TCI / SunSDR';
     return t('status.radio');

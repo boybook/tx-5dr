@@ -1,8 +1,9 @@
+import { SCU_LAN10_DEFAULTS, type ScuLan10Config } from '@tx5dr/contracts';
 import type { AudioDeviceSettings, HamlibConfig, RadioProfile } from '@tx5dr/contracts';
 
 export const NEW_PROFILE_RADIO_DEFAULTS: HamlibConfig = {
   type: 'none',
-  digitalModeRadioMode: 'usb',
+  digitalModeRadioMode: 'usb-data',
 };
 
 export const NEW_PROFILE_AUDIO_DEFAULTS: AudioDeviceSettings = {
@@ -18,6 +19,10 @@ export const DEFAULT_ICOM_WLAN_RADIO_CONFIG: NonNullable<HamlibConfig['icomWlan'
   ip: '',
   port: 50001,
   dataMode: true,
+};
+
+export const DEFAULT_SCU_LAN10_CONFIG: ScuLan10Config = {
+  ...SCU_LAN10_DEFAULTS, model: 'FTDX101', ip: '', userName: '', password: '',
 };
 
 export const DEFAULT_TCI_RADIO_CONFIG: NonNullable<HamlibConfig['tci']> = {
@@ -36,6 +41,9 @@ export function buildRadioTypeSelectionPatch(
   config: HamlibConfig,
   type: HamlibConfig['type'],
 ): Partial<HamlibConfig> {
+  if (type === 'scu-lan10') {
+    return { type, scuLan10: config.scuLan10 ?? { ...DEFAULT_SCU_LAN10_CONFIG } };
+  }
   if (type === 'network') {
     return {
       type,
@@ -63,6 +71,8 @@ export function looksLikeRedactedProfile(profile: RadioProfile): boolean {
       return !profile.radio.network;
     case 'serial':
       return !profile.radio.serial;
+    case 'scu-lan10':
+      return !profile.radio.scuLan10;
     case 'icom-wlan':
       return !profile.radio.icomWlan;
     case 'tci':

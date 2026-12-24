@@ -3,7 +3,7 @@ import { createRtAudioInstance, type RtAudioInstance } from './rtaudio-api.js';
 import { RingBufferAudioProvider } from './AudioBufferProvider.js';
 import type { AudioClock } from './ringBuffer.js';
 import { EventEmitter } from 'eventemitter3';
-import { clearResamplerCache, resampleAudioProfessional, resampleTxFrame } from '../utils/audioUtils.js';
+import { clearResamplerCache, resampleAudioProfessional, resampleTxFrame, type ResamplerCache } from '../utils/audioUtils.js';
 import { ConfigManager } from '../config/config-manager.js';
 import { AudioDeviceManager } from './audio-device-manager.js';
 import { performance } from 'node:perf_hooks';
@@ -21,7 +21,9 @@ import { getAndroidAudioStartFailure, isAndroidAudioDeviceId, isAndroidBridgeRun
 import { findOwnedUsbAudioHardwareId } from './linux-usb-audio-identity.js';
 import { IcomIfSsbDemodulator } from './IcomIfSsbDemodulator.js';
 import { DeterministicTxMonitorTap } from './DeterministicTxMonitorTap.js';
-import type { AudioInputSignalType } from '@tx5dr/contracts';
+import type { ScuLan10Connection } from '../radio/connections/ScuLan10Connection.js';
+import { AUDIO_FRAME_SAMPLES as SCU_FRAME_SAMPLES, fillScuAudioGap } from '../radio/connections/scu-lan10/protocol.js';
+import { RADIO_AUDIO_DEVICES, SCU_LAN10_SAMPLE_RATE, type AudioInputSignalType } from '@tx5dr/contracts';
 import {
   applyTxAudioEnvelope,
   createTxAudioReleaseTail,
@@ -56,7 +58,7 @@ const DIGITAL_TX_MAX_SKIPPED_FRACTION = 0.25;
 const RTAUDIO_OUTPUT_WARNING_LOG_WINDOW_MS = 5000;
 const MAX_SERIALIZED_INPUT_INGEST_DEPTH = 3;
 
-export type NativeAudioInputSourceKind = 'audio-device' | 'icom-wlan' | 'tci' | 'openwebrx';
+export type NativeAudioInputSourceKind = 'audio-device' | 'icom-wlan' | 'scu-lan10' | 'tci' | 'openwebrx';
 
 interface SerializedInputIngestQueue {
   generation: number;
@@ -354,6 +356,60 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   private currentAudioData: Float32Array | null = null; // 当前正在播放的音频数据
   private currentSampleRate: number; // 当前音频的采样率
 
+  private scuConnection: ScuLan10Connection | null = null;
+  private usingScuInput = false;
+  private usingScuOutput = false;
+  private lastScuInputSeq?: number;
+  private scuResamplers: ResamplerCache = new Map();
+  private readonly receiveScuAudio = (samples: Float32Array, meta?: AudioFrameMeta) => {
+    void this.ingestInputSamples(samples, SCU_LAN10_SAMPLE_RATE, 'scu-lan10', meta, true);
+  };
+
+  private resetScuInput(): void {
+    const pending = this.inputIngestQueues.get('scu-lan10')?.tail;
+    const retired = this.scuResamplers;
+    this.scuResamplers = new Map();
+    this.lastScuInputSeq = undefined;
+    this.inputIngestGeneration++;
+    this.audioProvider.clear();
+    // Keep native filter state alive until any in-flight process() has returned.
+    if (pending) void pending.then(() => clearResamplerCache(retired));
+    else clearResamplerCache(retired);
+  }
+
+  setScuLan10Connection(connection: ScuLan10Connection | null): void {
+    if (connection === this.scuConnection) return;
+    this.scuConnection?.off('audioFrame', this.receiveScuAudio);
+    if (this.usingScuOutput) {
+      this.outputStreamGeneration++;
+      this.clearVoicePlaybackQueue();
+      this.outputRuntimeIssueError = null;
+    }
+    this.scuConnection = connection;
+    if (this.usingScuInput) {
+      this.resetScuInput();
+      connection?.on('audioFrame', this.receiveScuAudio);
+    }
+  }
+
+  private getRadioAudioOutput() {
+    if (this.usingScuOutput) {
+      return { label: RADIO_AUDIO_DEVICES['scu-lan10'], kind: 'scu-lan10' as const, adapter: this.requireScuOutput() };
+    }
+    if (this.usingIcomWlanOutput && this.icomWlanAudioAdapter) {
+      return { label: 'ICOM WLAN', kind: 'icom-wlan' as const, adapter: this.icomWlanAudioAdapter };
+    }
+    if (this.usingTciOutput && this.tciAudioAdapter) {
+      return { label: 'TCI', kind: 'tci' as const, adapter: this.tciAudioAdapter };
+    }
+    return null;
+  }
+
+  private requireScuOutput(): ScuLan10Connection {
+    if (!this.scuConnection?.isHealthy()) throw new Error('SCU-LAN10 audio output unavailable');
+    return this.scuConnection;
+  }
+
   // ICOM WLAN 音频适配器（外部注入）
   private icomWlanAudioAdapter: IcomWlanAudioAdapter | null = null;
   private usingIcomWlanInput = false; // 是否使用 ICOM WLAN 输入
@@ -518,6 +574,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     }
 
     const previousSampleRate = this.inputProcessingSampleRate;
+    if (this.usingScuInput) this.resetScuInput();
     this.inputProcessingSampleRate = nextSampleRate;
     this.audioProvider.setSampleRate(nextSampleRate, INPUT_RING_BUFFER_DURATION_MS);
     clearResamplerCache();
@@ -550,7 +607,18 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       const configuredInputDeviceId = deviceId ?? audioConfig.inputDeviceId;
       const configuredInputHardwareId = audioConfig.inputHardwareId;
       
-      // 检测是否为 ICOM WLAN 虚拟设备
+      // Virtual radio devices must be resolved before opening a local sound card.
+      if (configuredInputDeviceId === 'scu-lan10-input' || configuredInputDeviceName === RADIO_AUDIO_DEVICES['scu-lan10']) {
+        this.deviceId = 'scu-lan10-input';
+        this.activeInputDeviceName = RADIO_AUDIO_DEVICES['scu-lan10'];
+        this.usingScuInput = true;
+        this.audioProvider.clear();
+        this.scuConnection?.on('audioFrame', this.receiveScuAudio);
+        this.isStreaming = true;
+        this.emit('started');
+        return;
+      }
+
       if (configuredInputDeviceId === 'icom-wlan-input' || audioConfig.inputDeviceName === 'ICOM WLAN') {
         logger.info('ICOM WLAN virtual input device detected');
 
@@ -779,7 +847,8 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
    * 停止音频流
    */
   async stopStream(): Promise<void> {
-    this.inputIngestGeneration += 1;
+    if (this.usingScuInput) this.resetScuInput();
+    else this.inputIngestGeneration += 1;
     if (!this.isStreaming) {
       logger.warn('audio stream is not running');
       return;
@@ -787,6 +856,11 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
 
     try {
       logger.info('stopping audio stream');
+
+      if (this.usingScuInput) {
+        this.scuConnection?.off('audioFrame', this.receiveScuAudio);
+        this.usingScuInput = false;
+      }
 
       // 停止 ICOM WLAN 音频输入
       if (this.usingIcomWlanInput && this.icomWlanAudioAdapter) {
@@ -1057,7 +1131,18 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       let resolvedOutputDeviceId = outputDeviceId ?? audioConfig.outputDeviceId;
       let resolvedOutputHardwareId = audioConfig.outputHardwareId;
       
-      // 检测是否为 ICOM WLAN 虚拟设备
+      // Virtual radio devices must be resolved before opening a local sound card.
+      if (resolvedOutputDeviceId === 'scu-lan10-output' || configuredOutputDeviceName === RADIO_AUDIO_DEVICES['scu-lan10']) {
+        this.requireScuOutput();
+        this.usingScuOutput = true;
+        this.outputStreamGeneration++;
+        this.outputRuntimeIssueError = null;
+        this.outputDeviceId = 'scu-lan10-output';
+        this.activeOutputDeviceName = RADIO_AUDIO_DEVICES['scu-lan10'];
+        this.isOutputting = true;
+        return;
+      }
+
       if (resolvedOutputDeviceId === 'icom-wlan-output' || audioConfig.outputDeviceName === 'ICOM WLAN') {
         logger.info('ICOM WLAN virtual output device detected');
 
@@ -1335,7 +1420,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
    */
   async stopOutput(): Promise<void> {
     this.deterministicMonitorTap?.abort();
-    if (!this.isOutputting && !this.rtAudioOutput && !this.usingIcomWlanOutput && !this.usingTciOutput && !this.usingAndroidOutput) {
+    if (!this.isOutputting && !this.rtAudioOutput && !this.usingScuOutput && !this.usingIcomWlanOutput && !this.usingTciOutput && !this.usingAndroidOutput) {
       logger.warn('audio output is not running');
       return;
     }
@@ -1346,6 +1431,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       this.outputStreamGeneration++;
       this.clearVoicePlaybackQueue();
 
+      this.usingScuOutput = false;
       // ICOM WLAN 输出只需要清除标志，不需要额外操作
       if (this.usingIcomWlanOutput) {
         this.usingIcomWlanOutput = false;
@@ -1464,7 +1550,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       this.inputIngestQueues.set(sourceKind, queue);
     }
     if (queue.depth >= MAX_SERIALIZED_INPUT_INGEST_DEPTH) {
-      logger.debug('dropping Android input chunk because serialized ingest is behind', {
+      logger.debug('dropping input chunk because serialized ingest is behind', {
         sourceKind,
         queueDepth: queue.depth,
         samples: samples.length,
@@ -1503,7 +1589,11 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     // 以避免重采样耗时被错误计入采集时钟模型。
     // 注意：锚点统一使用校准时钟 this.now()，不用 meta.timestampMs（库侧未经 NTP 校准，
     // 直接当锚点会引入 = 校准偏移量的恒定窗口偏移）。meta.seq 用于精确丢包检测。
-    const seq = meta?.seq;
+    const scu = sourceKind === 'scu-lan10';
+    if (scu) {
+      samples = fillScuAudioGap(samples, this.lastScuInputSeq, meta?.seq);
+      this.lastScuInputSeq = meta?.seq;
+    }
 
     const sourceSampleRate = Number.isFinite(sampleRate) && sampleRate > 0
       ? Math.floor(sampleRate)
@@ -1523,12 +1613,14 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     const targetSampleRate = this.inputProcessingSampleRate;
     if (sourceSampleRate === targetSampleRate) {
       if (generation !== this.inputIngestGeneration) return;
-      this.writeProcessedInputAudio(basebandSamples, targetSampleRate, arrivalTimeMs, seq);
+      this.writeProcessedInputAudio(basebandSamples, targetSampleRate, arrivalTimeMs, scu ? undefined : meta?.seq);
       return;
     }
 
     try {
-      const resampled = await resampleAudioProfessional(basebandSamples, sourceSampleRate, targetSampleRate, 1);
+      const resampled = scu
+        ? await resampleAudioProfessional(basebandSamples, sourceSampleRate, targetSampleRate, 1, 2, this.scuResamplers)
+        : await resampleAudioProfessional(basebandSamples, sourceSampleRate, targetSampleRate, 1);
       if (generation !== this.inputIngestGeneration || this.inputProcessingSampleRate !== targetSampleRate) {
         logger.debug('dropping stale input resample result after processing rate change', {
           sourceSampleRate,
@@ -1538,7 +1630,9 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
         });
         return;
       }
-      this.writeProcessedInputAudio(resampled, targetSampleRate, arrivalTimeMs, seq);
+      // A streaming resampler can buffer several packets before emitting one
+      // block. Its output boundaries have no wire sequence number.
+      if (resampled.length) this.writeProcessedInputAudio(resampled, targetSampleRate, arrivalTimeMs);
     } catch (error) {
       logger.error('audio input resample error', {
         sourceSampleRate,
@@ -2330,7 +2424,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
 
   /** Wait until the local RtAudio FIFO no longer contains an older playback. */
   public async waitForOutputDrain(options: WaitForOutputDrainOptions = {}): Promise<boolean> {
-    if (this.usingIcomWlanOutput || this.usingTciOutput || this.usingAndroidOutput) {
+    if (this.usingScuOutput || this.usingIcomWlanOutput || this.usingTciOutput || this.usingAndroidOutput) {
       return false;
     }
     if (!this.hasPendingRtAudioPlayback()) {
@@ -2399,7 +2493,10 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       };
     }
 
-    if (this.usingIcomWlanOutput || this.usingTciOutput || this.usingAndroidOutput) {
+    if (this.usingScuOutput && !this.scuConnection?.isHealthy()) {
+      return { ready: false, streamGeneration, waitedForDrain: false, reason: 'SCU-LAN10 audio output unavailable' };
+    }
+    if (this.usingScuOutput || this.usingIcomWlanOutput || this.usingTciOutput || this.usingAndroidOutput) {
       return { ready: true, streamGeneration, waitedForDrain: false };
     }
 
@@ -2482,7 +2579,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   private createDeterministicMonitorTap(
     playbackId: number,
     sampleRate: number,
-    backend: 'rtaudio' | 'tci' | 'icom-wlan' | 'android',
+    backend: 'rtaudio' | 'tci' | 'icom-wlan' | 'scu-lan10' | 'android',
     enabled: boolean,
     reservedLeadMs = 0,
   ): DeterministicTxMonitorTap | null {
@@ -2896,24 +2993,21 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   ): DeterministicPlaybackSession {
     if (this.playing || this.hasPendingRtAudioPlayback()) throw new Error('audio output is busy');
     this.deterministicMonitorTap?.abort();
-    const radioAdapter = this.usingIcomWlanOutput && this.icomWlanAudioAdapter
-      ? { kind: 'icom' as const, adapter: this.icomWlanAudioAdapter }
-      : this.usingTciOutput && this.tciAudioAdapter
-        ? { kind: 'tci' as const, adapter: this.tciAudioAdapter }
-        : null;
+    const radioAdapter = this.getRadioAudioOutput();
     if (!radioAdapter && !this.usingAndroidOutput && (!this.isOutputting || !this.rtAudioOutput)) {
       throw new Error('audio output stream not started');
     }
     if (!radioAdapter && !this.usingAndroidOutput) return this.openRtAudioDeterministicPlayback(options);
     if (radioAdapter?.kind === 'tci') return this.openPreparedTciPlayback(radioAdapter.adapter, options);
 
-    const sampleRate = radioAdapter ? this.getInternalSampleRate() : this.outputSampleRate;
-    const frameSamples = radioAdapter ? ICOM_WLAN_TX_CHUNK_SIZE : Math.max(64, this.outputBufferSize || 1024);
+    const scu = radioAdapter?.kind === 'scu-lan10';
+    const sampleRate = scu ? SCU_LAN10_SAMPLE_RATE : radioAdapter ? this.getInternalSampleRate() : this.outputSampleRate;
+    const frameSamples = scu ? SCU_FRAME_SAMPLES : radioAdapter ? ICOM_WLAN_TX_CHUNK_SIZE : Math.max(64, this.outputBufferSize || 1024);
     const highWaterSamples = sampleRate;
     const lowWaterSamples = Math.round(sampleRate * 0.3);
     const playbackId = ++this.playbackSequence;
     const monitorTap = this.createDeterministicMonitorTap(
-      playbackId, sampleRate, radioAdapter ? 'icom-wlan' : 'android',
+      playbackId, sampleRate, radioAdapter?.kind ?? 'android',
       Boolean(options.injectIntoMonitor), DETERMINISTIC_TX_SUBMISSION_LEAD_MS,
     );
     const queue: Float32Array[] = [];
@@ -3123,32 +3217,34 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     this.currentPlaybackEnvelopeProfile = options.txEnvelopeProfile ?? null;
     const diagnosticContext = options.diagnosticContext ?? {};
 
-    const radioAudioOutput = this.usingIcomWlanOutput && this.icomWlanAudioAdapter
-      ? { label: 'ICOM WLAN', kind: 'icom-wlan' as const, adapter: this.icomWlanAudioAdapter }
-      : this.usingTciOutput && this.tciAudioAdapter
-        ? { label: 'TCI', kind: 'tci' as const, adapter: this.tciAudioAdapter }
-        : null;
+    const radioAudioOutput = this.getRadioAudioOutput();
 
     if (radioAudioOutput) {
       const radioAudioAdapter = radioAudioOutput.adapter;
       const tciRadioAudioAdapter = radioAudioOutput.kind === 'tci' ? radioAudioOutput.adapter : null;
       const playbackStreamGeneration = this.outputStreamGeneration;
-      const playbackData = this.prepareTxPlaybackData(audioData, targetSampleRate, options.txEnvelopeProfile);
-      logger.info(
-        `playing audio via ${radioAudioOutput.label} output (zero-resample) playbackId=${playbackId} frameId=${diagnosticContext.frameId ?? 'none'} operators=${Array.isArray(diagnosticContext.operatorIds) ? diagnosticContext.operatorIds.join(',') || 'none' : 'unknown'} samples=${playbackData.length} sampleRate=${targetSampleRate} duration=${(playbackData.length / targetSampleRate).toFixed(2)}s volumeGain=${this.volumeGain.toFixed(2)}`,
-      );
-
+      const scu = radioAudioOutput.kind === 'scu-lan10';
       this.playing = true;
       this.playbackStartTime = playStartTime;
       this.currentPlaybackKind = playbackKind;
 
       const playbackPromise = (async () => {
+        if (scu && targetSampleRate !== SCU_LAN10_SAMPLE_RATE) {
+          audioData = await resampleTxFrame(audioData, targetSampleRate, SCU_LAN10_SAMPLE_RATE);
+          targetSampleRate = SCU_LAN10_SAMPLE_RATE;
+          if (this.playbackSequence !== playbackId || this.isPlaybackStopRequested(playbackId)
+              || playbackStreamGeneration !== this.outputStreamGeneration) throw new Error('playback interrupted');
+        }
+        const playbackData = this.prepareTxPlaybackData(audioData, targetSampleRate, options.txEnvelopeProfile);
+        logger.info(
+          `playing audio via ${radioAudioOutput.label} output playbackId=${playbackId} frameId=${diagnosticContext.frameId ?? 'none'} operators=${Array.isArray(diagnosticContext.operatorIds) ? diagnosticContext.operatorIds.join(',') || 'none' : 'unknown'} samples=${playbackData.length} sampleRate=${targetSampleRate} duration=${(playbackData.length / targetSampleRate).toFixed(2)}s volumeGain=${this.volumeGain.toFixed(2)}`,
+        );
         const chunkStartTime = Date.now();
         const hrStart = performance.now();
         let samplesWritten = 0;
         let tciTransmissionStarted = false;
-        let chunkSize = ICOM_WLAN_TX_CHUNK_SIZE;
-        let targetLeadMs = ICOM_WLAN_TX_TARGET_BUFFER_LEAD_MS;
+        let chunkSize = scu ? SCU_FRAME_SAMPLES : ICOM_WLAN_TX_CHUNK_SIZE;
+        let targetLeadMs = scu ? 30 : ICOM_WLAN_TX_TARGET_BUFFER_LEAD_MS;
         let waitSliceMs = ICOM_WLAN_TX_MAX_WAIT_SLICE_MS;
         let playbackStarted = false;
         let lastOutputSample = 0;
@@ -3164,7 +3260,7 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
         };
 
         const assertNotStopped = () => {
-          if (this.isPlaybackStopRequested(playbackId)) {
+          if (this.isPlaybackStopRequested(playbackId) || (scu && playbackStreamGeneration !== this.outputStreamGeneration)) {
             throw new Error('playback interrupted');
           }
         };
@@ -3984,6 +4080,12 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   }
 
   private getVoiceTxOutputSinkState(): VoiceTxOutputSinkState {
+    if (this.usingScuOutput) {
+      return {
+        available: this.isOutputting && Boolean(this.scuConnection?.isHealthy()),
+        kind: 'scu-lan10', outputSampleRate: SCU_LAN10_SAMPLE_RATE, outputBufferSize: SCU_FRAME_SAMPLES,
+      };
+    }
     if (this.usingIcomWlanOutput && this.icomWlanAudioAdapter) {
       const outputSampleRate = this.icomWlanAudioAdapter.getSampleRate();
       return {
@@ -4022,8 +4124,8 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   }
 
   private async writeVoiceTxOutputChunk(samples: Float32Array, sink: VoiceTxOutputSinkState): Promise<boolean> {
-    if (sink.kind === 'icom-wlan' || sink.kind === 'tci') {
-      const adapter = sink.kind === 'tci' ? this.tciAudioAdapter : this.icomWlanAudioAdapter;
+    if (sink.kind === 'icom-wlan' || sink.kind === 'tci' || sink.kind === 'scu-lan10') {
+      const adapter = sink.kind === 'scu-lan10' ? this.scuConnection : sink.kind === 'tci' ? this.tciAudioAdapter : this.icomWlanAudioAdapter;
       if (!adapter) {
         return false;
       }

@@ -54,7 +54,7 @@ export function getAudioDeviceCategory(device: AudioDevice): AudioDeviceCategory
   if (device.connector === 'network' || device.connector === 'virtual'
     || device.transport === 'network' || device.transport === 'virtual'
     || device.kind === 'network' || device.kind === 'virtual'
-    || device.backend === 'icom-wlan' || device.backend === 'openwebrx'
+    || device.backend === 'scu-lan10' || device.backend === 'icom-wlan' || device.backend === 'openwebrx'
     || device.backend === 'tci' || device.backend === 'network') {
     return 'network';
   }
