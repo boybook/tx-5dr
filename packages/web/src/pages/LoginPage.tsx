@@ -110,7 +110,7 @@ export function LoginPage() {
               {stationInfo && <StationProfileLine stationInfo={stationInfo} />}
             </header>
 
-            <AuthLoginForm autoFocus inputVariant="flat" />
+            <AuthLoginForm autoFocus inputVariant="flat" showOAuth />
 
             <div className="flex flex-col">
               <button

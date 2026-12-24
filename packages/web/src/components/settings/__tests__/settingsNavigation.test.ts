@@ -22,6 +22,8 @@ describe('settings navigation', () => {
     expect(resolveSettingsTab('system', admin)).toBe('remote_access');
     expect(resolveSettingsTab('help_improve', admin)).toBe('diagnostics');
     expect(resolveSettingsTab('plugins', admin)).toBe('plugins_automation');
+    expect(resolveSettingsTab('oauth', admin)).toBe('tokens');
+    expect(resolveSettingsTab('oauth', viewer)).toBe('display');
     expect(resolveSettingsTab('radio', admin)).toBe('operator');
     expect(resolveSettingsTab(undefined, viewer)).toBe('display');
   });

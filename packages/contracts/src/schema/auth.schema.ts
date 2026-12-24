@@ -17,6 +17,163 @@ export const USER_ROLE_LEVEL: Record<UserRole, number> = {
   [UserRole.ADMIN]: 2,
 };
 
+// ===== OAuth =====
+
+export const OAuthProviderTypeSchema = z.literal('oidc');
+export type OAuthProviderType = z.infer<typeof OAuthProviderTypeSchema>;
+
+export function getOAuthCallbackPath(providerId: string): string {
+  return `/api/auth/oauth/${providerId}/callback`;
+}
+
+export function buildOAuthCallbackUrl(origin: string, providerId: string): string {
+  return `${origin}${getOAuthCallbackPath(providerId)}`;
+}
+
+/** OAuth redirects require HTTPS except for loopback development origins. */
+export function isSecureOAuthOrigin(value: string): boolean {
+  const normalized = normalizeRemoteAccessOrigin(value);
+  if (!normalized) return false;
+  const parsed = new URL(normalized);
+  if (parsed.protocol === 'https:') return true;
+  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname.toLowerCase());
+}
+
+/** Require the exact tenant issuer identifier, never a discovery document URL. */
+export function isValidOidcIssuer(issuer: string): boolean {
+  try {
+    const url = new URL(issuer);
+    return url.protocol === 'https:' && !url.username && !url.password
+      && !issuer.includes('?') && !issuer.includes('#') && !url.href.includes('/.well-known/');
+  } catch {
+    return false;
+  }
+}
+
+const OAuthProviderConfigBaseSchema = z.object({
+  id: z.string().trim().min(2).max(32).regex(/^[a-z0-9][a-z0-9-]*$/, 'Use lowercase letters, digits, and hyphens'),
+  type: OAuthProviderTypeSchema,
+  enabled: z.boolean().default(true),
+  displayName: z.string().trim().min(1).max(60),
+  clientId: z.string().trim().min(1).max(256),
+  clientSecret: z.string().min(1).max(512),
+  issuer: z.string().url().optional(),
+  scopes: z.string().trim().min(1).max(256).optional(),
+});
+
+function validateOAuthProvider(value: { type: OAuthProviderType; issuer?: string }, ctx: z.RefinementCtx): void {
+  if (value.type === 'oidc' && !value.issuer) {
+    ctx.addIssue({ code: 'custom', path: ['issuer'], message: 'OIDC providers require an issuer URL' });
+  }
+}
+
+export const OAuthProviderConfigSchema = OAuthProviderConfigBaseSchema.superRefine(validateOAuthProvider);
+export type OAuthProviderConfig = z.infer<typeof OAuthProviderConfigSchema>;
+
+export const OAuthConfigSchema = z.object({
+  providers: z.array(OAuthProviderConfigSchema).max(8).default([]),
+}).superRefine((config, ctx) => {
+  const seen = new Set<string>();
+  config.providers.forEach((provider, index) => {
+    if (seen.has(provider.id)) {
+      ctx.addIssue({ code: 'custom', path: ['providers', index, 'id'], message: 'Provider ids must be unique' });
+    }
+    seen.add(provider.id);
+  });
+});
+export type OAuthConfig = z.infer<typeof OAuthConfigSchema>;
+
+export const OAuthIdentitySchema = z.object({
+  providerId: z.string(),
+  issuer: z.string().url(),
+  subject: z.string(),
+  displayName: z.string().optional(),
+  email: z.string().optional(),
+  boundAt: z.number(),
+});
+export type OAuthIdentity = z.infer<typeof OAuthIdentitySchema>;
+
+export const OAuthProviderPublicSchema = z.object({
+  id: z.string(),
+  type: OAuthProviderTypeSchema,
+  displayName: z.string(),
+});
+export type OAuthProviderPublic = z.infer<typeof OAuthProviderPublicSchema>;
+
+export const OAuthProviderListResponseSchema = z.object({
+  providers: z.array(OAuthProviderPublicSchema),
+});
+export type OAuthProviderListResponse = z.infer<typeof OAuthProviderListResponseSchema>;
+
+export const OAuthProviderAdminSchema = OAuthProviderConfigBaseSchema.omit({ clientSecret: true }).extend({
+  hasClientSecret: z.boolean(),
+});
+export type OAuthProviderAdmin = z.infer<typeof OAuthProviderAdminSchema>;
+
+export const OAuthConfigResponseSchema = z.object({
+  providers: z.array(OAuthProviderAdminSchema),
+});
+export type OAuthConfigResponse = z.infer<typeof OAuthConfigResponseSchema>;
+
+export const OAuthProviderUpdateSchema = OAuthProviderConfigBaseSchema.extend({
+  clientSecret: z.string().max(512).optional(),
+}).superRefine(validateOAuthProvider).refine(
+  provider => !!provider.issuer && isValidOidcIssuer(provider.issuer),
+  { path: ['issuer'], message: 'Enter an HTTPS OIDC issuer identifier' },
+);
+export type OAuthProviderUpdate = z.infer<typeof OAuthProviderUpdateSchema>;
+
+export const OAuthConfigUpdateRequestSchema = z.object({
+  providers: z.array(OAuthProviderUpdateSchema).max(8),
+});
+export type OAuthConfigUpdateRequest = z.infer<typeof OAuthConfigUpdateRequestSchema>;
+
+export const OAuthBindStartRequestSchema = z.object({
+  origin: z.string().trim().url().optional(),
+});
+export type OAuthBindStartRequest = z.infer<typeof OAuthBindStartRequestSchema>;
+
+export const OAuthStartResponseSchema = z.object({
+  url: z.string().url(),
+});
+export type OAuthStartResponse = z.infer<typeof OAuthStartResponseSchema>;
+
+export const OAuthExchangeRequestSchema = z.object({
+  code: z.string().min(1),
+});
+export type OAuthExchangeRequest = z.infer<typeof OAuthExchangeRequestSchema>;
+
+export const OAuthPendingRequestSchema = z.object({
+  pendingId: z.string().regex(/^[A-Za-z0-9_-]{32}$/),
+});
+
+export const OAuthBindLoginRequestSchema = z.union([
+  OAuthPendingRequestSchema.extend({ token: z.string().min(1) }),
+  OAuthPendingRequestSchema.extend({
+    username: z.string().trim().min(3).max(32),
+    password: z.string().min(1),
+  }),
+]);
+export type OAuthBindLoginRequest = z.infer<typeof OAuthBindLoginRequestSchema>;
+
+export const OAuthPendingInfoResponseSchema = OAuthPendingRequestSchema.extend({
+  providerName: z.string(),
+  accountName: z.string().optional(),
+});
+export type OAuthPendingInfoResponse = z.infer<typeof OAuthPendingInfoResponseSchema>;
+
+export const OAuthUnlinkResponseSchema = z.object({
+  success: z.boolean(),
+  oauthLinks: z.array(OAuthIdentitySchema),
+});
+export type OAuthUnlinkResponse = z.infer<typeof OAuthUnlinkResponseSchema>;
+
+export const OAuthAdminUnlinkRequestSchema = z.object({
+  issuer: z.string().url(),
+  subject: z.string().min(1),
+});
+export type OAuthAdminUnlinkRequest = z.infer<typeof OAuthAdminUnlinkRequestSchema>;
+
 // ===== Token 数据结构（持久化） =====
 
 export const AuthTokenSchema = z.object({
@@ -41,6 +198,7 @@ export const AuthTokenSchema = z.object({
     passwordHash: z.string(),
     updatedAt: z.number(),
   }).optional(),
+  oauthIdentities: z.array(OAuthIdentitySchema).optional(),
 });
 
 export type AuthToken = z.infer<typeof AuthTokenSchema>;
@@ -170,6 +328,7 @@ export const TokenInfoSchema = z.object({
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   allowSelfLoginCredential: z.boolean().optional(),
   loginCredential: LoginCredentialSummarySchema.optional(),
+  oauthIdentities: z.array(OAuthIdentitySchema).optional(),
 });
 
 export type TokenInfo = z.infer<typeof TokenInfoSchema>;
@@ -206,6 +365,7 @@ export const AuthMeResponseSchema = z.object({
   maxOperators: z.number().optional(),
   permissionGrants: z.array(PermissionGrantSchema).optional(),
   loginCredential: AuthMeLoginCredentialSchema,
+  oauthLinks: z.array(OAuthIdentitySchema).optional(),
 });
 
 export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
@@ -298,6 +458,7 @@ export const AuthConfigSchema = z.object({
   jwtSecret: z.string().optional(),
   jwtExpiresInSeconds: z.number().default(7 * 24 * 3600), // 7 days
   tokens: z.array(AuthTokenSchema).default([]),
+  oauth: OAuthConfigSchema.prefault({}),
 });
 
 export type AuthConfig = z.infer<typeof AuthConfigSchema>;

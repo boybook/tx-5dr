@@ -46,6 +46,8 @@ function createAuthState(overrides: Partial<AuthState> = {}): AuthState {
     isPublicViewer: false,
     loginError: null,
     loginLoading: false,
+    oauthPending: null,
+    oauthError: null,
     ...overrides,
   };
 }

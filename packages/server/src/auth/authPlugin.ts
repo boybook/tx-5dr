@@ -18,6 +18,20 @@ declare module 'fastify' {
 
 // 使用 fastify-plugin 包装，避免 Fastify 作用域封装
 // 这样 @fastify/jwt 的 jwtSign/jwtVerify 在所有路由中可用
+const PUBLIC_AUTH_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/login-password',
+  '/api/auth/status',
+  '/api/auth/browser-login-codes/exchange',
+]);
+
+const PUBLIC_OAUTH_PATH = /^\/api\/auth\/oauth\/(?:providers|exchange|[a-z0-9][a-z0-9-]*\/(?:start|callback)|pending(?:\/bind-login)?)$/;
+
+/** Whether an unauthenticated request may reach this path. */
+export function isPublicAuthPath(requestPath: string): boolean {
+  return PUBLIC_AUTH_PATHS.has(requestPath) || PUBLIC_OAUTH_PATH.test(requestPath);
+}
+
 export const authPlugin = fp(async function authPluginInner(fastify: FastifyInstance): Promise<void> {
   const authManager = AuthManager.getInstance();
 
@@ -54,13 +68,7 @@ export const authPlugin = fp(async function authPluginInner(fastify: FastifyInst
 
     // 跳过不需认证的路由
     const requestPath = request.url.split('?', 1)[0];
-    const skipPaths = [
-      '/api/auth/login',
-      '/api/auth/login-password',
-      '/api/auth/status',
-      '/api/auth/browser-login-codes/exchange',
-    ];
-    if (skipPaths.includes(requestPath) || requestPath === '/' || requestPath === '/api/hello') {
+    if (isPublicAuthPath(requestPath) || requestPath === '/' || requestPath === '/api/hello') {
       return;
     }
 

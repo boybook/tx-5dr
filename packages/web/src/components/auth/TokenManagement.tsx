@@ -38,6 +38,7 @@ import {
 import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest } from '@tx5dr/contracts';
 import { useOperators } from '../../store/radioStore';
 import { SettingsPage } from '../settings/SettingsLayout';
+import { OAuthSettings } from '../settings/OAuthSettings';
 import { SETTINGS_CARD_CLASS_NAME, SETTINGS_CARD_PROPS } from '../settings/settingsCardStyles';
 import { formatFrequencyMHz } from '@tx5dr/core';
 
@@ -167,9 +168,11 @@ interface TokenCardProps {
   onRegenerate: (id: string) => void;
   onShare: (token: TokenInfo) => void;
   onEdit: (token: TokenInfo) => void;
+  onUnlinkOAuth: (tokenId: string, providerId: string, issuer: string, subject: string) => void;
+  oauthUnlinkingKey: string | null;
 }
 
-function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }: TokenCardProps) {
+function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, onUnlinkOAuth, oauthUnlinkingKey }: TokenCardProps) {
   const { t } = useTranslation();
   const [tokenCopied, setTokenCopied] = useState(false);
   const [tokenVisible, setTokenVisible] = useState(false);
@@ -315,6 +318,35 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }
             </Chip>
           )}
         </div>
+        {token.oauthIdentities && token.oauthIdentities.length > 0 && (
+          <div className="flex flex-col gap-1.5 border-t border-separator pt-2">
+            <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
+            {token.oauthIdentities.map((identity) => {
+              const bindingKey = `${token.id}:${identity.providerId}:${identity.issuer}:${identity.subject}`;
+              const accountName = identity.displayName || identity.email || identity.subject;
+              return (
+                <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs text-foreground">{accountName}</p>
+                    <p className="truncate text-xs text-muted">
+                      {identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
+                    </p>
+                    <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="danger-soft"
+                    isPending={oauthUnlinkingKey === bindingKey}
+                    isDisabled={oauthUnlinkingKey !== null}
+                    onPress={() => onUnlinkOAuth(token.id, identity.providerId, identity.issuer, identity.subject)}
+                  >
+                    {t('auth:oauth.adminUnlink')}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {token.token && !token.revoked && (
           <div className="flex items-center gap-1 rounded-(--field-radius) bg-default px-3 py-1.5">
             <code className="flex-1 text-xs break-all text-muted select-all">
@@ -389,6 +421,7 @@ export function TokenManagement() {
   const [justCreatedTokenValue, setJustCreatedTokenValue] = useState<string | null>(null);
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
+  const [oauthUnlinkingKey, setOauthUnlinkingKey] = useState<string | null>(null);
 
   // 创建表单状态
   const [newLabel, setNewLabel] = useState('');
@@ -414,7 +447,6 @@ export function TokenManagement() {
   // 加载 Token 列表
   const loadTokens = useCallback(async () => {
     try {
-      setLoading(true);
       const list = await api.getTokens();
       setTokens(list);
     } catch (err) {
@@ -721,6 +753,30 @@ export function TokenManagement() {
     }
   }, [loadTokens, t]);
 
+  const handleUnlinkOAuth = useCallback(async (
+    tokenId: string,
+    providerId: string,
+    issuer: string,
+    subject: string,
+  ) => {
+    const bindingKey = `${tokenId}:${providerId}:${issuer}:${subject}`;
+    try {
+      setOauthUnlinkingKey(bindingKey);
+      await api.unlinkOAuthLink(tokenId, providerId, { issuer, subject });
+      addToast({ title: t('auth:oauth.adminUnlinkSuccess'), color: 'success', timeout: 3000 });
+      await loadTokens();
+    } catch (err) {
+      addToast({
+        title: t('auth:oauth.adminUnlinkFailed'),
+        description: err instanceof Error ? err.message : t('errors:code.UNKNOWN_ERROR.userMessage'),
+        color: 'danger',
+        timeout: 5000,
+      });
+    } finally {
+      setOauthUnlinkingKey(null);
+    }
+  }, [loadTokens, t]);
+
   // 重新生成系统令牌
   const handleRegenerate = useCallback(async (tokenId: string) => {
     try {
@@ -838,6 +894,8 @@ export function TokenManagement() {
                 onRegenerate={handleRegenerate}
                 onShare={handleShare}
                 onEdit={handleEdit}
+                onUnlinkOAuth={handleUnlinkOAuth}
+                oauthUnlinkingKey={oauthUnlinkingKey}
               />
             ))}
             {revokedTokens.length > 0 && (
@@ -862,6 +920,8 @@ export function TokenManagement() {
                     onRegenerate={handleRegenerate}
                     onShare={handleShare}
                     onEdit={handleEdit}
+                    onUnlinkOAuth={handleUnlinkOAuth}
+                    oauthUnlinkingKey={oauthUnlinkingKey}
                   />
                 ))}
               </>
@@ -869,6 +929,8 @@ export function TokenManagement() {
           </div>
         );
       })()}
+
+      <OAuthSettings />
 
       {/* 创建 Token 弹窗 */}
       <Modal.Backdrop isOpen={createModalOpen} onOpenChange={(open) => !open && closeFormModal()}>
