@@ -95,22 +95,22 @@ function setCookies(reply: FastifyReply, cookies: string[]): void {
   reply.header('Set-Cookie', cookies);
 }
 
-/** Global trustProxy is permissive. Only the local gateway can assert a public origin here. */
-function requestOrigin(request: FastifyRequest): string | null {
+/**
+ * The allowed origin this request arrived on. Host decides, and only the local
+ * gateway may forward one. The reported scheme only breaks a tie: the bundled
+ * nginx and desktop gateway report their own HTTP hop when TLS ends at an outer
+ * proxy, while the allowlist holds the scheme the browser really uses.
+ */
+function requestOrigin(request: FastifyRequest, allowedOrigins: string[]): string | null {
   const local = isLoopbackAddress(request.raw.socket.remoteAddress ?? '');
   const host = (local ? request.headers['x-forwarded-host'] : undefined) ?? request.headers.host;
   const scheme = (local ? request.headers['x-forwarded-proto'] : undefined)
     ?? ((request.raw.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http');
-  if (typeof host !== 'string' || /[\s,\\/@?#]/.test(host) || (scheme !== 'http' && scheme !== 'https')) return null;
-  return normalizeRemoteAccessOrigin(`${scheme}://${host}`);
-}
-
-function checkedOrigin(request: FastifyRequest, requested: unknown): string {
-  const origin = requestOrigin(request);
-  if (!origin || typeof requested !== 'string' || normalizeRemoteAccessOrigin(requested) !== origin) {
-    throw new OAuthManagerError('ORIGIN_NOT_ALLOWED');
-  }
-  return origin;
+  if (typeof host !== 'string' || /[\s,\\/@?#]/.test(host)) return null;
+  const matches = allowedOrigins.filter(origin => (
+    normalizeRemoteAccessOrigin(`${new URL(origin).protocol}//${host}`) === origin
+  ));
+  return matches.find(origin => origin.startsWith(`${scheme}:`)) ?? matches[0] ?? null;
 }
 
 function invalidPending(reply: FastifyReply) {
@@ -208,6 +208,19 @@ function sendBindStartError(reply: FastifyReply, error: unknown) {
 export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttemptLimiter, deps: OAuthRoutesDeps = {}): void {
   const authManager = deps.authManager ?? AuthManager.getInstance();
   const oauthManager = deps.oauthManager ?? OAuthManager.getInstance();
+  // A start waits for the provider. It must not hold the slots token and password
+  // login need, least of all while the provider is down.
+  const startLimiter = new LoginAttemptLimiter();
+
+  const originOf = (request: FastifyRequest) => requestOrigin(request, authManager.getOAuthAllowedOrigins());
+
+  function checkedOrigin(request: FastifyRequest, requested: unknown): string {
+    const origin = originOf(request);
+    if (!origin || typeof requested !== 'string' || normalizeRemoteAccessOrigin(requested) !== origin) {
+      throw new OAuthManagerError('ORIGIN_NOT_ALLOWED');
+    }
+    return origin;
+  }
 
   // GET /api/auth/oauth/providers — public list for the login page
   fastify.get('/providers', async (_request, reply) => {
@@ -218,7 +231,7 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
   });
 
   function readPending(request: FastifyRequest) {
-    const origin = requestOrigin(request);
+    const origin = originOf(request);
     return origin ? oauthManager.decodePendingLink(readCookie(request, OAUTH_PENDING_COOKIE), origin) : null;
   }
 
@@ -279,7 +292,7 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     if (!authManager.isAuthEnabled()) {
       return redirectCallbackError(reply, 'provider_unavailable');
     }
-    const admission = loginLimiter.acquire(getTrustedClientIp(request));
+    const admission = startLimiter.acquire(getTrustedClientIp(request));
     if (!admission.allowed) return sendThrottled(reply, admission.retryAfterMs);
     try {
       const origin = checkedOrigin(request, request.query.origin);
@@ -305,7 +318,7 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
   fastify.get<{ Params: { provider: string } }>('/:provider/callback', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     reply.header('Referrer-Policy', 'no-referrer');
-    const origin = requestOrigin(request);
+    const origin = originOf(request);
     if (!origin) return redirectCallbackError(reply, 'state_invalid');
     const secure = origin.startsWith('https:');
     try {
@@ -331,7 +344,7 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
       return sendError(reply, 409, 'AUTH_DISABLED', 'Authentication is disabled', 'Authentication is disabled');
     }
     const body = OAuthExchangeRequestSchema.safeParse(request.body);
-    const origin = requestOrigin(request);
+    const origin = originOf(request);
     const loginCookie = openOAuthCookie<OAuthLoginCookie>(
       readCookie(request, OAUTH_LOGIN_COOKIE),
       authManager.getJwtSecret(),

@@ -22,6 +22,8 @@ import {
 const logger = createLogger('OAuthManager');
 
 export const DEFAULT_OIDC_SCOPES = 'openid profile email';
+/** Applies to discovery and the code exchange; the library default is 30 s. */
+const OIDC_REQUEST_TIMEOUT_SECONDS = 10;
 
 export type OAuthErrorCode =
   | 'PROVIDER_NOT_FOUND'
@@ -227,6 +229,7 @@ export class OAuthManager {
       provider.clientId,
       { client_secret: provider.clientSecret },
       this.oidc.ClientSecretPost(provider.clientSecret),
+      { timeout: OIDC_REQUEST_TIMEOUT_SECONDS },
     );
     if (configuration.serverMetadata().issuer !== provider.issuer) throw new Error('Unexpected OIDC issuer');
     this.oidcConfigs.set(provider, configuration);

@@ -73,14 +73,8 @@ export function redactSensitiveLogValue(value: unknown, seen = new WeakSet<objec
     return value.map(item => redactSensitiveLogValue(item, seen));
   }
 
-  // OAuth callback fields also occur in ordinary diagnostics and radio status.
-  const callback = 'state' in value && ('code' in value || 'error' in value);
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (callback && (key === 'code' || key === 'state')) {
-      result[key] = '<redacted>';
-      continue;
-    }
     result[key] = SENSITIVE_KEYS.has(key.toLowerCase())
       ? '<redacted>'
       : redactSensitiveLogValue(item, seen);

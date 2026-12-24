@@ -50,13 +50,15 @@ describe('server sensitive log redaction', () => {
     );
   });
 
-  it('keeps diagnostic codes and status while redacting OAuth callback fields', () => {
-    const diagnostic = { code: 'ECONNRESET', connection: { state: 'closed' } };
-    expect(redactSensitiveLogValue(diagnostic)).toEqual(diagnostic);
-    expect(redactSensitiveText(JSON.stringify(diagnostic))).toBe(JSON.stringify(diagnostic));
-    expect(redactSensitiveLogValue({ code: 'auth-code', state: 'auth-state' })).toEqual({
-      code: '<redacted>', state: '<redacted>',
-    });
+  it('keeps the state and error code of ordinary diagnostics', () => {
+    for (const diagnostic of [
+      { code: 'ECONNRESET', connection: { state: 'closed' } },
+      { state: 'disconnected', code: 'ECONNRESET' },
+      { state: 'error', error: 'Radio did not apply USB' },
+    ]) {
+      expect(redactSensitiveLogValue(diagnostic)).toEqual(diagnostic);
+      expect(redactSensitiveText(JSON.stringify(diagnostic))).toBe(JSON.stringify(diagnostic));
+    }
     expect(redactSensitiveLogValue({ code: 'txdr_blc_loginCode' })).toEqual({ code: '<redacted>' });
   });
 

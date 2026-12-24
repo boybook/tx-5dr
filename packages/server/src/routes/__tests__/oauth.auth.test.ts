@@ -185,6 +185,52 @@ describe('OAuth auth routes', () => {
     expect(callbackHash(response).get('oauth_pending')).toBe('1');
   });
 
+  it('works when an outer proxy terminates TLS and the bundled gateway reports HTTP', async () => {
+    const origin = 'https://radio.example.test:8443';
+    await authManager.updateRemoteAccessConfig({ allowedOrigins: ['http://127.0.0.1:8076', origin] });
+    const gateway = { host: 'radio.example.test:8443', 'x-forwarded-host': 'radio.example.test:8443', 'x-forwarded-proto': 'http' };
+    const started = await fastify.inject({
+      method: 'GET', url: `/api/auth/oauth/oidc/start?origin=${encodeURIComponent(origin)}`, headers: gateway,
+    });
+    const url = new URL(started.headers.location as string);
+    expect(url.searchParams.get('redirect_uri')).toBe(`${origin}/api/auth/oauth/oidc/callback`);
+    expect(String(started.headers['set-cookie'])).toContain('Secure');
+
+    const returned = await fastify.inject({
+      method: 'GET',
+      url: `/api/auth/oauth/oidc/callback?code=oidc-code&state=${encodeURIComponent(url.searchParams.get('state')!)}`,
+      headers: { ...gateway, cookie: cookieValue(started, 'tx5dr_oauth_state') },
+    });
+    expect(callbackHash(returned).get('oauth_pending')).toBe('1');
+
+    const otherPort = await fastify.inject({
+      method: 'GET', url: `/api/auth/oauth/oidc/start?origin=${encodeURIComponent(origin)}`,
+      headers: { ...gateway, 'x-forwarded-host': 'radio.example.test' },
+    });
+    expect(callbackHash(otherPort).get('oauth_error')).toBe('origin_not_allowed');
+  });
+
+  it('keeps token login available while OAuth starts wait for an unresponsive provider', async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const discovery = vi.spyOn(oidcFake.oidc, 'discovery')
+      .mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+    const origin = 'http://127.0.0.1:8076';
+    // Light-my-request sends only once awaited.
+    const starts = ['10.0.0.1', '10.0.0.1', '10.0.0.2', '10.0.0.2'].map(async ip => await fastify.inject({
+      method: 'GET', url: `/api/auth/oauth/oidc/start?origin=${encodeURIComponent(origin)}`,
+      headers: { host: '127.0.0.1:8076', 'x-real-ip': ip },
+    }));
+    await vi.waitFor(() => expect(discovery).toHaveBeenCalledTimes(4));
+
+    const token = (await readFile(join(configDir, '.admin-token'), 'utf8')).trim();
+    await expect(loginWithToken(token)).resolves.toEqual(expect.any(String));
+
+    fail(new Error('timeout'));
+    for (const response of await Promise.all(starts)) {
+      expect(callbackHash(response).get('oauth_error')).toBe('provider_unavailable');
+    }
+  });
+
   it('rejects missing, mismatched and expired cookies before exchanging a code', async () => {
     const started = await startLogin();
     const other = await startLogin();
@@ -429,7 +475,7 @@ describe('OAuth auth routes', () => {
       method: 'GET' as const,
       url: `/api/auth/oauth/oidc/callback?code=oidc-code&state=${started.state}`,
       headers: {
-        host: 'radio.example.test', 'x-forwarded-host': 'radio.example.test',
+        host: '192.0.2.10:4000', 'x-forwarded-host': 'radio.example.test',
         'x-forwarded-proto': 'https', cookie: started.cookie,
       },
     };
@@ -501,7 +547,7 @@ describe('OAuth auth routes', () => {
   });
 
   it('limits anonymous OAuth start requests', async () => {
-    for (let index = 0; index < 9; index += 1) await startLogin();
+    for (let index = 0; index < 10; index += 1) await startLogin();
     const response = await fastify.inject({
       method: 'GET',
       url: `/api/auth/oauth/oidc/start?origin=${encodeURIComponent('http://127.0.0.1:8076')}`,
