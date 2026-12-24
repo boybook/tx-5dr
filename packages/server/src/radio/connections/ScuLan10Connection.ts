@@ -1,5 +1,6 @@
 import { SCU_LAN10_SAMPLE_RATE, ScuLan10ConfigSchema } from '@tx5dr/contracts';
 import { HamlibConnection } from './HamlibConnection.js';
+import { SCU_SPANS } from './scu-lan10/scope.js';
 import {
   RadioConnectionState, RadioConnectionType, type RadioConnectionConfig, type RadioConnectOptions,
 } from './IRadioConnection.js';
@@ -17,6 +18,17 @@ export class ScuLan10Connection extends HamlibConnection {
   private timer?: ReturnType<typeof setInterval>;
   private retiring?: Promise<void>;
   private dualReceiver = false;
+
+  override async getSpectrumSpans(): Promise<number[]> { return [...SCU_SPANS]; }
+
+  subscribeScope(onData: (payload: Buffer) => void): void {
+    if (!this.session) throw new Error('SCU-LAN10 disconnected');
+    this.session.subscribeScope(onData);
+  }
+
+  unsubscribeScope(): void {
+    this.session?.unsubscribeScope();
+  }
 
   override getType() { return RadioConnectionType.SCU_LAN10; }
   override getConnectionInfo() {

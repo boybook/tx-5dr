@@ -1668,6 +1668,7 @@ export class HamlibRuntime
     return this.runSerializedTask('getCurrentSpectrumSpan', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.scopeSpan();
         const currentSpan = await this.getSpectrumRig().getLevel('SPECTRUM_SPAN');
         return typeof currentSpan === 'number' && Number.isFinite(currentSpan) && currentSpan > 0 ? currentSpan : null;
       } catch (error) {
@@ -1680,17 +1681,19 @@ export class HamlibRuntime
     await this.runSerializedTask('setSpectrumSpan', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.configureScope({ spanHz });
         await this.getSpectrumRig().setLevel('SPECTRUM_SPAN', spanHz);
       } catch (error) {
         throw this.convertError(error, 'setSpectrumSpan');
       }
-    });
+    }, this.scuControl ? { id: 'setSpectrumSpan', replacePending: true } : undefined);
   }
 
   async getSpectrumDisplayState(): Promise<RadioSpectrumDisplayState | null> {
     return this.runSerializedTask('getSpectrumDisplayState', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.scopeState();
         const state = await this.getSpectrumController().getSpectrumDisplayState();
         return {
           mode: state?.mode ?? null,
@@ -1720,6 +1723,7 @@ export class HamlibRuntime
     await this.runSerializedTask('configureSpectrumDisplay', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.configureScope(config);
         await this.getSpectrumController().configureSpectrumDisplay(config);
       } catch (error) {
         throw this.convertError(error, 'configureSpectrumDisplay');
@@ -3248,7 +3252,7 @@ export class HamlibRuntime
 
   private createRadioIoTaskOptions(
     taskName: string,
-    options?: { critical?: boolean; id?: string },
+    options?: Pick<RadioIoTaskOptions, 'critical' | 'id' | 'replacePending'>,
   ): RadioIoTaskOptions {
     const context = this.createRadioIoLogContext();
 
@@ -3256,6 +3260,7 @@ export class HamlibRuntime
       sessionId: this.ioSessionId,
       critical: options?.critical,
       id: options?.id,
+      replacePending: options?.replacePending,
       name: taskName,
       context,
     };
@@ -3283,7 +3288,7 @@ export class HamlibRuntime
   private async runSerializedTask<T>(
     taskName: string,
     task: () => Promise<T>,
-    options?: { critical?: boolean; id?: string },
+    options?: Pick<RadioIoTaskOptions, 'critical' | 'id' | 'replacePending'>,
   ): Promise<T> {
     return this.ioQueue.run(this.createRadioIoTaskOptions(taskName, options), async (activeSessionId) => {
       this.ensureSession(activeSessionId);

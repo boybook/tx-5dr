@@ -1,4 +1,6 @@
 import type { HamLib, VFO } from 'hamlib';
+import type { RadioSpectrumDisplayConfig, RadioSpectrumDisplayState } from '../IRadioConnection.js';
+import { SCU_SPANS } from './scope.js';
 
 // Called only inside a HamlibRuntime queue item. Do not start another
 // transaction between checking the TX path and asserting/releasing PTT.
@@ -21,6 +23,47 @@ export class ScuYaesuControl {
       throw new Error('SCU-LAN10 invalid ' + command + ' readback');
     }
     return value[2];
+  }
+
+  private async scopeCode(command: 'SS05' | 'SS06'): Promise<number> {
+    const reply = await this.rig.sendRaw(Buffer.from(command + ';'), 20, Buffer.from(';'));
+    const text = reply.toString('ascii');
+    const pattern = command === 'SS05' ? /^SS05\d{5};$/ : /^SS06[0-9AB]\d{4};$/;
+    if (!pattern.test(text)) throw new Error('SCU-LAN10 invalid ' + command + ' readback');
+    return parseInt(text[4], 16);
+  }
+
+  async scopeSpan(): Promise<number> {
+    return SCU_SPANS[await this.scopeCode('SS05')];
+  }
+
+  async scopeState(): Promise<RadioSpectrumDisplayState> {
+    const code = await this.scopeCode('SS06');
+    return {
+      mode: code === 0 || (code >= 3 && code <= 5) ? 'center' : null,
+      spanHz: await this.scopeSpan(), edgeLowHz: null, edgeSlot: null, edgeHighHz: null,
+      supportedSpans: SCU_SPANS, supportsFixedEdges: false, supportsEdgeSlotSelection: false,
+    };
+  }
+
+  private async writeScopeCode(command: 'SS05' | 'SS06', code: number): Promise<void> {
+    await this.rig.sendRawWrite(Buffer.from(command + code.toString(16).toUpperCase() + '0000;'));
+    if (await this.scopeCode(command) !== code) throw new Error('SCU-LAN10 ' + command + ' readback mismatch');
+  }
+
+  async configureScope(config: RadioSpectrumDisplayConfig): Promise<void> {
+    const { spanHz, mode } = config;
+    if (config.edgeSlot !== undefined || config.edgeLowHz !== undefined || config.edgeHighHz !== undefined
+        || (spanHz !== undefined && !SCU_SPANS.includes(spanHz)) || (mode && mode !== 'center')) {
+      throw new Error('Unsupported SCU-LAN10 display setting');
+    }
+    if (mode) {
+      const current = await this.scopeCode('SS06');
+      // Preserve the extended submode while returning to Center.
+      const code = current < 3 ? 0 : 3 + current % 3;
+      if (code !== current) await this.writeScopeCode('SS06', code);
+    }
+    if (spanHz !== undefined) await this.writeScopeCode('SS05', SCU_SPANS.indexOf(spanHz));
   }
 
   async getPtt(): Promise<boolean> {

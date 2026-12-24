@@ -125,6 +125,7 @@ export const SpectrumFrameSchema = z.object({
 
 export const SpectrumSourceAvailabilitySchema = z.object({
   kind: SpectrumKindSchema,
+  manualSelection: z.boolean().optional(),
   supported: z.boolean(),
   available: z.boolean(),
   defaultSelected: z.boolean(),
@@ -144,6 +145,7 @@ export const SpectrumCapabilitiesSchema = z.object({
 });
 
 export const SpectrumSessionControlIdSchema = z.enum([
+  'scope-span',
   'zoom-step',
   'digital-window-toggle',
   'openwebrx-detail-toggle',
@@ -151,7 +153,7 @@ export const SpectrumSessionControlIdSchema = z.enum([
 ]);
 export type SpectrumSessionControlId = z.infer<typeof SpectrumSessionControlIdSchema>;
 
-export const SpectrumSessionControlActionSchema = z.enum(['in', 'out', 'toggle']);
+export const SpectrumSessionControlActionSchema = z.enum(['in', 'out', 'toggle', 'select']);
 export type SpectrumSessionControlAction = z.infer<typeof SpectrumSessionControlActionSchema>;
 
 export const SpectrumSessionControlKindSchema = z.enum(['server', 'local']);
@@ -230,6 +232,9 @@ export const SpectrumSessionInteractionStateSchema = z.object({
 export type SpectrumSessionInteractionState = z.infer<typeof SpectrumSessionInteractionStateSchema>;
 
 export const SpectrumSessionStateSchema = z.object({
+  scope: z.object({
+    spans: z.array(z.number().int().positive()),
+  }).optional(),
   kind: SpectrumKindSchema.nullable(),
   sourceMode: SpectrumSessionSourceModeSchema,
   frequencyRangeMode: SpectrumSessionFrequencyRangeModeSchema,

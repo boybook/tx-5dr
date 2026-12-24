@@ -1402,9 +1402,9 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       return (
         <SettingsSection title={t('radio.advancedSection')} description={t('radio.advancedSectionDesc')}>
           {config.type === 'scu-lan10' && (
-            <AdvancedItem title={t('radio.scuOptions')} summary={`${scu.controlPort} / ${scu.catPort} / ${scu.audioPort}`}>
+            <AdvancedItem title={t('radio.scuOptions')} summary={`${scu.controlPort} / ${scu.catPort} / ${scu.audioPort} / ${scu.scopePort}`}>
               <div className="grid gap-3 sm:grid-cols-3">
-                {([['controlPort', 'scuControlPort'], ['catPort', 'scuCatPort'], ['audioPort', 'scuAudioPort']] as const).map(([field, label]) => (
+                {([['controlPort', 'scuControlPort'], ['catPort', 'scuCatPort'], ['audioPort', 'scuAudioPort'], ['scopePort', 'scuScopePort']] as const).map(([field, label]) => (
                   <TextField key={field} type="number" value={String(scu[field] || '')}
                     onChange={value => updateScu({ [field]: Number(value) })}>
                     <Label>{t(`radio.${label}`)}</Label>

@@ -1189,6 +1189,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const renderHistoryRows = resolveSpectrumHistoryRows(effectiveSelectedKind, height);
   const isAudioSpectrumSelected = effectiveSelectedKind === AUDIO_SOURCE;
   const isRadioSdrSelected = effectiveSelectedKind === RADIO_SDR_SOURCE;
+  const scope = isRadioSdrSelected ? sessionState?.scope : undefined;
   const isTciRadioSdr = isRadioSdrSelected && radioConnection.radioConfig?.type === 'tci';
   const isOpenWebRXSdrSelected = effectiveSelectedKind === OPENWEBRX_SDR_SOURCE;
   const canConfigureTciSpectrum = isTciRadioSdr && canControlRadio;
@@ -1216,7 +1217,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     isEngineRunning,
     engineState,
   });
-  const radioSdrTransmitPaused = isRadioSdrSelected && isTransmitting;
+  const radioSdrTransmitPaused = isRadioSdrSelected && !scope && isTransmitting;
   const pauseNoFrameRecovery = shouldPauseSpectrumNoFrameRecovery({
     connectionReady: connection.state.isReady,
     selectedKind: effectiveSelectedKind,
@@ -2661,6 +2662,27 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     setRadioSdrViewport(nextRange);
   }, [effectiveRadioSdrFrequency, isWideRadioSdr, radioSdrViewport, radioSdrViewportBounds, viewportInteraction.canZoom]);
 
+  const [requestedSpan, setRequestedSpan] = useState<number | null>(null);
+  const hasScope = Boolean(scope);
+  const confirmedSpan = scope ? sessionState?.spanHz : null;
+  const selectedSpan = requestedSpan ?? confirmedSpan;
+  const scopeDisabled = !canControlRadio || isTransmitting;
+  const spanIndex = scope?.spans.indexOf(selectedSpan ?? 0) ?? -1;
+  useEffect(() => {
+    if (requestedSpan === null) return;
+    if (!hasScope || requestedSpan === confirmedSpan) {
+      setRequestedSpan(null);
+      return;
+    }
+    const timer = setTimeout(() => setRequestedSpan(null), 2000);
+    return () => clearTimeout(timer);
+  }, [requestedSpan, confirmedSpan, hasScope]);
+  useEffect(() => setRequestedSpan(null), [activeProfileId, connection.state.radioService]);
+  const selectSpan = (hz: number) => {
+    if (scopeDisabled || !scope?.spans.includes(hz)) return;
+    setRequestedSpan(hz);
+    connection.state.radioService?.invokeSpectrumControl('scope-span', 'select', hz);
+  };
   const controls = sessionState?.controls ?? [];
   const spectrumZoomOutControl = controls.find(control => control.id === 'zoom-step' && control.action === 'out' && control.visible);
   const spectrumZoomInControl = controls.find(control => control.id === 'zoom-step' && control.action === 'in' && control.visible);
@@ -2683,6 +2705,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const renderBottomRightControls = () => {
     if (
       !shouldShowZoomControls
+      && !scope
       && !shouldShowDigitalSpectrumWindowControl
       && !shouldShowOpenWebRXDetailControl
       && !effectiveShowOpenWebRXZoomControls
@@ -2692,6 +2715,19 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
 
     return (
       <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-xl bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
+        {scope && (
+          <select
+            aria-label={t('spectrum.scopeSpan')} title={t('spectrum.scopeSpan')}
+            className="h-6 rounded-md bg-zinc-900/90 px-1 text-[11px] text-white disabled:opacity-60"
+            disabled={scopeDisabled}
+            value={selectedSpan ?? ''}
+            aria-busy={requestedSpan !== null}
+            onChange={event => selectSpan(Number(event.target.value))}
+          >
+            <option disabled value="">—</option>
+            {scope.spans.map(hz => <option key={hz} value={hz}>{hz / 1000} kHz</option>)}
+          </select>
+        )}
         {shouldShowDigitalSpectrumWindowControl && (
           <Tooltip delay={0}>
             <Button
@@ -2751,8 +2787,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               size="sm"
               variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
-              onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('out') : handleInvokeSpectrumControl('zoom-step', 'out')}
-              isDisabled={isWideRadioSdr ? !canTciViewportZoomOut : !spectrumZoomOutControl?.enabled}
+              onPress={() => scope ? selectSpan(scope.spans[spanIndex + 1]) : isWideRadioSdr ? handleStepTciViewportZoom('out') : handleInvokeSpectrumControl('zoom-step', 'out')}
+              isDisabled={scope ? scopeDisabled || spanIndex < 0 || spanIndex >= scope.spans.length - 1 : isWideRadioSdr ? !canTciViewportZoomOut : !spectrumZoomOutControl?.enabled}
               render={(props) => <button {...props} title={t('spectrum.zoomOut')} />}
               aria-label={t('spectrum.zoomOut')}
             >
@@ -2763,8 +2799,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               size="sm"
               variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
-              onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('in') : handleInvokeSpectrumControl('zoom-step', 'in')}
-              isDisabled={isWideRadioSdr ? !canTciViewportZoomIn : !spectrumZoomInControl?.enabled}
+              onPress={() => scope ? selectSpan(scope.spans[spanIndex - 1]) : isWideRadioSdr ? handleStepTciViewportZoom('in') : handleInvokeSpectrumControl('zoom-step', 'in')}
+              isDisabled={scope ? scopeDisabled || spanIndex <= 0 : isWideRadioSdr ? !canTciViewportZoomIn : !spectrumZoomInControl?.enabled}
               render={(props) => <button {...props} title={t('spectrum.zoomIn')} />}
               aria-label={t('spectrum.zoomIn')}
             >

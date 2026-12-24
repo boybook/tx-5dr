@@ -185,7 +185,7 @@ export const NetworkConfigSchema = z.object({
 
 export const SCU_LAN10_MODELS = ['FTDX101', 'FTDX10', 'FT-710'] as const;
 export const SCU_LAN10_DEFAULTS = {
-  controlPort: 50000, catPort: 50001, audioPort: 50002,
+  controlPort: 50000, catPort: 50001, audioPort: 50002, scopePort: 50003,
   sendBufferMs: 200, redundantAudio: true,
 } as const;
 export const SCU_LAN10_SAMPLE_RATE = 16000;
@@ -211,9 +211,10 @@ export const ScuLan10ConfigSchema = z.object({
   controlPort: scuPort.default(SCU_LAN10_DEFAULTS.controlPort),
   catPort: scuPort.default(SCU_LAN10_DEFAULTS.catPort),
   audioPort: scuPort.default(SCU_LAN10_DEFAULTS.audioPort),
+  scopePort: scuPort.default(SCU_LAN10_DEFAULTS.scopePort),
   sendBufferMs: z.number().int().min(100).max(1000).multipleOf(100).default(SCU_LAN10_DEFAULTS.sendBufferMs),
   redundantAudio: z.boolean().default(SCU_LAN10_DEFAULTS.redundantAudio),
-}).refine(({ controlPort, catPort, audioPort }) => new Set([controlPort, catPort, audioPort]).size === 3,
+}).refine(({ controlPort, catPort, audioPort, scopePort }) => new Set([controlPort, catPort, audioPort, scopePort]).size === 4,
   'SCU-LAN10 ports must be distinct');
 
 export type ScuLan10Config = z.infer<typeof ScuLan10ConfigSchema>;

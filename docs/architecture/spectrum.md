@@ -17,6 +17,19 @@ The Web UI uses one shared spectrum component and interaction model, but range
 defaults and persisted manual ranges are selected by the level domain. Missing
 level metadata on legacy `radio-sdr` frames is interpreted as `raw` / `Level`.
 
+## Yaesu SCU-LAN10
+
+Audio remains the initial view when no preference is saved. A radio SDR
+subscription shares a device 6 stream across viewers. The main RF line uses
+850 inverted, uncalibrated pixels. Center mode uses the packed BCD dial and
+full span in the frame. Opening the stream sets Center via SS06 while
+preserving the extended submode. Manual SS05 writes queue behind meter
+reads and replace older pending selections. The CAT owner verifies writes.
+RF frames confirm span changes immediately, independently of CAT polling.
+
+During TX the same RF display continues rendering incoming device frames.
+The spectrum subscription has no dependency on the audio output path.
+
 ## Digital idle-frequency selection
 
 The Host backs `ctx.band.findIdleTransmitFrequency` with one station-wide

@@ -455,6 +455,7 @@ export const FrequencyStateSchema = z.object({
 export const SpectrumControlInvocationSchema = z.object({
   id: SpectrumSessionControlIdSchema,
   action: SpectrumSessionControlActionSchema,
+  value: z.number().int().positive().optional(),
 });
 export type SpectrumControlInvocation = z.infer<typeof SpectrumControlInvocationSchema>;
 

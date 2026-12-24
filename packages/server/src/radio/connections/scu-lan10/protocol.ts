@@ -1,6 +1,6 @@
 import { SCU_LAN10_SAMPLE_RATE, type ScuLan10Config } from '@tx5dr/contracts';
 
-export enum Device { Control = 0, Cat = 1, Audio = 2 }
+export enum Device { Control = 0, Cat = 1, Audio = 2, Scope = 6 }
 export enum Message {
   Login = 0x101, Logout, Open, Connect, Data, Close, Health, CatRate,
   LoginReply = 0x181, LogoutReply, OpenReply, ConnectReply, DataReply, CloseReply, HealthReply,

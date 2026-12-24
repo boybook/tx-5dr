@@ -2,6 +2,8 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ScuLan10ConfigSchema } from '@tx5dr/contracts';
 import { ScuLan10Connection } from '../connections/ScuLan10Connection.js';
+import { ScuLan10SpectrumSource } from '../../spectrum/ScuLan10SpectrumSource.js';
+import { SpectrumFrameSchema, type SpectrumFrame } from '@tx5dr/contracts';
 import type { MeterData } from '../connections/IRadioConnection.js';
 import { Device, Message, decode, encode, readAudio } from '../connections/scu-lan10/protocol.js';
 
@@ -33,6 +35,7 @@ function peer() {
   let counter = 0;
   const replies = new Map(Object.entries({
     'AI;':'AI0;', 'PS;':'PS1;', 'VS;':'VS0;', 'FT;':'FT0;', 'ST;':'ST0;', 'TX;':'TX0;',
+    'SS05;':'SS0550000;', 'SS06;':'SS06A0000;',
     'KS;':'KS020;', 'IF;':'IF001014074000+000000200000;', 'EX030109;':'EX0301091;',
     'FA;':'FA014074000;', 'FB;':'FB007074000;', 'MD0;':'MD0C;', 'MD1;':'MD1C;',
     'SH0;':'SH000;', 'SH1;':'SH100;', 'PC;':'PC050;', 'RF0;':'RF00;', 'RF1;':'RF10;',
@@ -71,7 +74,7 @@ function peer() {
           lastId = id;
           const command = payload.toString('ascii', 8);
           commands.push(command);
-          const write = /^(VS|FT|ST|TX|PC|FA|FB|MD[01]|AI)([0-9A-F]+);$/.exec(command);
+          const write = /^(VS|FT|ST|TX|PC|FA|FB|MD[01]|AI|SS0[56])([0-9A-F]+);$/.exec(command);
           if (write && !replies.has(command)) {
             replies.set(write[1] + ';', command);
             return;
@@ -113,6 +116,28 @@ describe('SCU-LAN10 serial CAT through the native Hamlib host', () => {
     replies.set('ID;', 'ID' + id + ';');
     await radio.connect({ type: 'scu-lan10', scuLan10: { ...config, model } });
     expect([...sockets.keys()]).toEqual([50000, 50001, 50002]);
+    const initialMode = ({ '0761': '1', '0760': '2', '0674': '7', '0682': 'A' } as const)[id];
+    replies.set('SS06;', 'SS06' + initialMode + '0000;');
+    const source = new ScuLan10SpectrumSource(radio);
+    const lines: SpectrumFrame[] = [];
+    await source.start(frame => lines.push(SpectrumFrameSchema.parse(frame)));
+    expect(await radio.getSpectrumDisplayState()).toMatchObject({ mode: 'center', spanHz: 50000 });
+    await radio.setSpectrumSpan(10000);
+    expect(commands).toContain(model === 'FTDX101' ? 'SS0640000;' : 'SS0600000;');
+    expect(commands).toContain('SS0530000;');
+    expect(await radio.getCurrentSpectrumSpan()).toBe(10000);
+    await expect(radio.configureSpectrumDisplay({ mode: 'fixed' })).rejects.toThrow();
+    const raw = Buffer.alloc(4096);
+    raw.write('0014074000', 2964, 'hex');
+    raw[0] = 32;
+    raw[2932] = 3;
+    raw.fill(Buffer.from([255, 1, 238, 1]), 4080);
+    sockets.get(50003)!.emit('message', encode(Device.Scope, Message.DataReply, raw, 1));
+    expect(lines[0].frequencyRange).toEqual({ min: 14069000, max: 14079000 });
+    expect(Buffer.from(lines[0].binaryData.data, 'base64').readInt16LE()).toBe(223);
+    await radio.sendAudio(new Float32Array(1024));
+    expect(lines).toHaveLength(1);
+    await source.stop();
     expect(JSON.stringify(radio.getConnectionInfo())).not.toContain(config.password);
     expect(radio.getMeterCapabilities()).toMatchObject({ strength: true, power: true, alc: true, swr: true });
     expect(await radio.getSupportedVfos()).toEqual([first, second]);

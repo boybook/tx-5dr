@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ScuLan10ConfigSchema } from '@tx5dr/contracts';
 import { ScuLan10Session } from '../connections/scu-lan10/session.js';
+import { readScopeRange, SCU_SPANS } from '../connections/scu-lan10/scope.js';
 import { Device, Message, decode, encode, readAudio } from '../connections/scu-lan10/protocol.js';
 
 const { createSocket } = vi.hoisted(() => ({ createSocket: vi.fn() }));
@@ -93,7 +94,7 @@ describe('SCU-LAN10', () => {
   });
 
   it('rejects invalid endpoints and colliding ports', () => {
-    for (const invalid of [{ ip: 'radio' }, { catPort: 50002 }, { password: 'short' }, { model: 'unknown' }]) {
+    for (const invalid of [{ ip: 'radio' }, { catPort: 50002 }, { scopePort: 50001 }, { password: 'short' }, { model: 'unknown' }]) {
       expect(ScuLan10ConfigSchema.safeParse({ ...config, ...invalid }).success).toBe(false);
     }
   });
@@ -115,6 +116,48 @@ describe('SCU-LAN10', () => {
     await session.open();
     expect([...sockets.keys()]).toEqual([50000, 50001, 50002]);
     expect(await session.resolveRigModel()).toBe(expected);
+  });
+
+  it('decodes BCD main frequency and full spans, rejecting invalid and placeholder frames', () => {
+    const raw = Buffer.alloc(4096);
+    raw.fill(Buffer.from([255, 1, 238, 1]), 4080);
+    expect(readScopeRange(raw)).toBeNull();
+    raw.write('0014074000', 2964, 'hex');
+    for (const [code, width] of SCU_SPANS.entries()) {
+      raw[2932] = code;
+      expect(readScopeRange(raw)).toEqual({ min: 14074000 - width / 2, max: 14074000 + width / 2 });
+    }
+    raw[2966] = 0xfa;
+    expect(readScopeRange(raw)).toBeNull();
+    expect(readScopeRange(Buffer.alloc(4096, 255))).toBeNull();
+    expect(readScopeRange(raw.subarray(1))).toBeNull();
+  });
+
+  it('isolates optional scope failure and ignores retired sockets', async () => {
+    const { sockets } = peer();
+    const fail = vi.fn();
+    const receive = vi.fn();
+    const audio = vi.fn();
+    session = new ScuLan10Session({ ...config, scopePort: 50008 }, audio, fail);
+    await session.open();
+    session.attachCat(vi.fn());
+    session.subscribeScope(receive);
+    const first = sockets.get(50008)!;
+    await new Promise(resolve => setImmediate(resolve));
+    const send = (peer: EventEmitter) => peer.emit('message', encode(Device.Scope, Message.DataReply, Buffer.alloc(4096), 100));
+    send(first);
+    first.emit('error', new Error('scope unavailable'));
+    session.heartbeat();
+    session.subscribeScope(receive);
+    await new Promise(resolve => setImmediate(resolve));
+    send(first);
+    send(sockets.get(50008)!);
+    session.unsubscribeScope();
+    send(sockets.get(50008)!);
+    sockets.get(50002)!.emit('message', encode(Device.Audio, Message.DataReply, pcm(0), 1));
+    expect(receive).toHaveBeenCalledTimes(2);
+    expect(audio).toHaveBeenCalledTimes(2);
+    expect(fail).not.toHaveBeenCalled();
   });
 
   it('cancels an outstanding read when retired', async () => {

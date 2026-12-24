@@ -12,7 +12,7 @@ class ReplyTimeout extends Error {}
 
 type ReplyFilter = (frame: Frame, cat?: string) => boolean;
 
-// A session owns all three connected UDP sockets. The connection's RadioIoQueue
+// A session owns all connected UDP sockets. The connection's RadioIoQueue
 // permits one outstanding transaction. Audio and health replies never wait on CAT.
 export class ScuLan10Session {
   private readonly sockets = new Map<Device, Socket>();
@@ -28,6 +28,9 @@ export class ScuLan10Session {
   private mayBeKeyed = false;
   private catSink?: (data: Buffer) => void;
   private catRemainder = '';
+  private scopeSink?: (payload: Buffer) => void;
+  private scopeRetryAt = 0;
+  private scopeLastData = 0;
 
   constructor(
     private readonly config: ScuLan10Config,
@@ -39,9 +42,13 @@ export class ScuLan10Session {
     if (this.closed) throw new Error('SCU-LAN10 session closed');
     const socket = createSocket('udp4');
     this.sockets.set(device, socket);
-    socket.on('message', packet => this.receive(device, packet));
+    socket.on('message', packet => {
+      if (this.sockets.get(device) === socket) this.receive(device, packet);
+    });
     socket.on('error', error => {
-      if (!this.closed) this.onFailure(error);
+      if (this.closed || this.sockets.get(device) !== socket) return;
+      if (device === Device.Scope) this.resetScope();
+      else this.onFailure(error);
     });
     await new Promise<void>((resolve, reject) => {
       const cancelled = () => reject(new Error('SCU-LAN10 socket closed'));
@@ -66,8 +73,17 @@ export class ScuLan10Session {
     if (!frame) return;
     const { device, message, payload } = frame;
     if (path !== device && !(path === Device.Control && message === Message.OpenReply)) return;
+    if (device === Device.Scope && !this.sockets.has(Device.Scope)) return;
     if (message === Message.HealthReply) {
       if (payload.length && payload[0] === 0) this.lastSeen.set(path, performance.now());
+      return;
+    }
+    if (message === Message.DataReply && path === Device.Scope) {
+      if (payload.length !== 4096) return;
+      this.scopeLastData = performance.now();
+      this.lastSeen.set(path, this.scopeLastData);
+      if (this.pending?.accept(frame)) this.pending.finish(undefined, frame);
+      this.scopeSink?.(payload);
       return;
     }
     if (message === Message.DataReply && path === Device.Audio) {
@@ -181,9 +197,66 @@ export class ScuLan10Session {
     if (reply.payload.readUInt32LE() !== 0) throw new Error('SCU-LAN10 rejected ' + Device[device] + ' ' + Message[message]);
   }
 
+  // Only after attachCat: the handshake slot is now free and all serial
+  // traffic goes to the bridge. Scope retries never block a CAT transaction.
+  subscribeScope(sink: (payload: Buffer) => void): void {
+    if (!this.catSink || this.closed) throw new Error('SCU-LAN10 session unavailable');
+    this.scopeSink = sink;
+    if (!this.sockets.has(Device.Scope)) void this.openScope();
+  }
+
+  unsubscribeScope(): void {
+    this.scopeSink = undefined;
+    this.resetScope();
+  }
+
+  private async openScope(): Promise<void> {
+    const port = this.config.scopePort;
+    const opening = this.openSocket(Device.Scope, port);
+    const socket = this.sockets.get(Device.Scope);
+    try {
+      await opening;
+      if (this.sockets.get(Device.Scope) !== socket) return;
+      const body = sessionPayload(this.sid!, 6);
+      body.writeUInt16LE(port, 4);
+      await this.deviceRequest(Device.Scope, Message.Open, body);
+      if (this.sockets.get(Device.Scope) !== socket) return;
+      this.scopeLastData = performance.now();
+      await this.deviceRequest(Device.Scope, Message.Connect, sessionPayload(this.sid!));
+      if (this.sockets.get(Device.Scope) === socket) this.lastSeen.set(Device.Scope, performance.now());
+    } catch (error) {
+      if (this.sockets.get(Device.Scope) !== socket) return;
+      logger.debug('SCU-LAN10 scope unavailable', error);
+      this.resetScope();
+    }
+  }
+
+  private resetScope(): void {
+    const socket = this.sockets.get(Device.Scope);
+    if (!socket) return;
+    this.scopeRetryAt = performance.now() + 5000;
+    this.pending?.finish(new Error('SCU-LAN10 scope cancelled'));
+    this.lastSeen.delete(Device.Scope);
+    try { this.send(Device.Scope, Device.Scope, Message.Close, sessionPayload(this.sid!)); }
+    catch (error) { logger.debug('SCU-LAN10 scope close failed', error); }
+    this.sockets.delete(Device.Scope);
+    socket.close();
+  }
+
   heartbeat(): void {
     const body = sessionPayload(this.sid!);
+    if (this.scopeSink && !this.sockets.has(Device.Scope) && performance.now() >= this.scopeRetryAt) {
+      void this.openScope();
+    }
     for (const [path, seen] of this.lastSeen) {
+      if (path === Device.Scope) {
+        if (performance.now() - this.scopeLastData > 10000) this.resetScope();
+        else {
+          try { this.send(path, path, Message.Health, body); }
+          catch { this.resetScope(); }
+        }
+        continue;
+      }
       if (performance.now() - seen > 10000) throw new Error('SCU-LAN10 heartbeat lost: ' + Device[path]);
       this.send(path, path, Message.Health, body);
     }
@@ -239,6 +312,7 @@ export class ScuLan10Session {
 
   close(): void {
     if (this.closed) return;
+    this.unsubscribeScope();
     this.pending?.finish(new Error('SCU-LAN10 session cancelled'));
     if (this.mayBeKeyed) {
       try { this.writeCat('TX0;'); }

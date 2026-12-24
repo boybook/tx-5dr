@@ -38,7 +38,9 @@ The digital chain is centered on the existing 12 kHz ring buffer. It serves FT8/
 ### Yaesu SCU-LAN10
 
 `ScuLan10Connection` owns one connected UDP socket each for control, USB CAT and
-USB audio. It leaves the scope channel closed. The session negotiates a model-specific
+USB audio. A radio spectrum subscription opens a separate optional UDP scope
+channel. Its failure and retry do not retire the audio or CAT session.
+The session negotiates a model-specific
 CAT command table and baud rate, then requires a valid 16 kHz PCM frame before
 reporting readiness. Connecting never changes physical power. The LAN protocol
 has no transport confidentiality and belongs on a trusted network or VPN.
