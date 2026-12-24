@@ -35,7 +35,7 @@ import {
   Permission,
   PERMISSION_GROUPS,
 } from '@tx5dr/contracts';
-import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest } from '@tx5dr/contracts';
+import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest, OAuthProviderAdmin } from '@tx5dr/contracts';
 import { useOperators } from '../../store/radioStore';
 import { SettingsPage } from '../settings/SettingsLayout';
 import { OAuthSettings } from '../settings/OAuthSettings';
@@ -170,9 +170,10 @@ interface TokenCardProps {
   onEdit: (token: TokenInfo) => void;
   onUnlinkOAuth: (tokenId: string, providerId: string, issuer: string, subject: string) => void;
   oauthUnlinkingKey: string | null;
+  oauthProviderNames: Record<string, string>;
 }
 
-function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, onUnlinkOAuth, oauthUnlinkingKey }: TokenCardProps) {
+function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, onUnlinkOAuth, oauthUnlinkingKey, oauthProviderNames }: TokenCardProps) {
   const { t } = useTranslation();
   const [tokenCopied, setTokenCopied] = useState(false);
   const [tokenVisible, setTokenVisible] = useState(false);
@@ -320,35 +321,35 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, 
             </Chip>
           )}
         </div>
-        {token.oauthIdentities && token.oauthIdentities.length > 0 && (
-          <div className="flex flex-col gap-1.5 border-t border-separator pt-2">
-            <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
-            {token.oauthIdentities.map((identity) => {
-              const bindingKey = `${token.id}:${identity.providerId}:${identity.issuer}:${identity.subject}`;
-              const accountName = identity.displayName || identity.email || identity.subject;
-              return (
-                <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs text-foreground">{accountName}</p>
-                    <p className="truncate text-xs text-muted">
-                      {identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
-                    </p>
-                    <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="danger-soft"
-                    isPending={oauthUnlinkingKey === bindingKey}
-                    isDisabled={oauthUnlinkingKey !== null}
-                    onPress={() => onUnlinkOAuth(token.id, identity.providerId, identity.issuer, identity.subject)}
-                  >
-                    {t('auth:oauth.adminUnlink')}
-                  </Button>
+        <div className="flex flex-col gap-1.5 border-t border-separator pt-2">
+          <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
+          {token.oauthIdentities && token.oauthIdentities.length > 0 ? token.oauthIdentities.map((identity) => {
+            const bindingKey = `${token.id}:${identity.providerId}:${identity.issuer}:${identity.subject}`;
+            const accountName = identity.displayName || identity.email || identity.subject;
+            return (
+              <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-xs text-foreground">{accountName}</p>
+                  <p className="truncate text-xs text-muted">
+                    {oauthProviderNames[identity.providerId] ?? identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
+                  </p>
+                  <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <Button
+                  size="sm"
+                  variant="danger-soft"
+                  isPending={oauthUnlinkingKey === bindingKey}
+                  isDisabled={oauthUnlinkingKey !== null}
+                  onPress={() => onUnlinkOAuth(token.id, identity.providerId, identity.issuer, identity.subject)}
+                >
+                  {t('auth:oauth.adminUnlink')}
+                </Button>
+              </div>
+            );
+          }) : (
+            <p className="text-xs text-muted">{t('auth:oauth.adminBindingsEmpty')}</p>
+          )}
+        </div>
         {token.token && !token.revoked && (
           <div className="flex items-center gap-1 rounded-(--field-radius) bg-default px-3 py-1.5">
             <code className="flex-1 text-xs break-all text-muted select-all">
@@ -424,6 +425,10 @@ export function TokenManagement() {
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const [oauthUnlinkingKey, setOauthUnlinkingKey] = useState<string | null>(null);
+  const [oauthProviderNames, setOAuthProviderNames] = useState<Record<string, string>>({});
+  const handleOAuthProvidersChange = useCallback((providers: OAuthProviderAdmin[]) => {
+    setOAuthProviderNames(Object.fromEntries(providers.map(provider => [provider.id, provider.displayName])));
+  }, []);
 
   // 创建表单状态
   const [newLabel, setNewLabel] = useState('');
@@ -898,6 +903,7 @@ export function TokenManagement() {
                 onEdit={handleEdit}
                 onUnlinkOAuth={handleUnlinkOAuth}
                 oauthUnlinkingKey={oauthUnlinkingKey}
+                oauthProviderNames={oauthProviderNames}
               />
             ))}
             {revokedTokens.length > 0 && (
@@ -924,6 +930,7 @@ export function TokenManagement() {
                     onEdit={handleEdit}
                     onUnlinkOAuth={handleUnlinkOAuth}
                     oauthUnlinkingKey={oauthUnlinkingKey}
+                    oauthProviderNames={oauthProviderNames}
                   />
                 ))}
               </>
@@ -932,7 +939,7 @@ export function TokenManagement() {
         );
       })()}
 
-      <OAuthSettings />
+      <OAuthSettings onProvidersChange={handleOAuthProvidersChange} />
 
       {/* 创建 Token 弹窗 */}
       <Modal.Backdrop isOpen={createModalOpen} onOpenChange={(open) => !open && closeFormModal()}>

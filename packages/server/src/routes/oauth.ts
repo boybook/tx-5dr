@@ -240,7 +240,8 @@ export function oauthRoutes(fastify: FastifyInstance, loginLimiter: LoginAttempt
     const pending = readPending(request);
     if (!pending) return invalidPending(reply);
     const accountName = pending.identity.displayName || pending.identity.email || pending.identity.subject;
-    return { pendingId: pending.pendingId, providerName: pending.providerName, accountName };
+    const providerName = authManager.getOAuthProvider(pending.providerId)?.displayName ?? pending.providerName;
+    return { pendingId: pending.pendingId, providerName, accountName };
   });
 
   fastify.delete('/pending', async (request, reply) => {
