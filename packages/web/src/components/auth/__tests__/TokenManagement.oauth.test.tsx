@@ -43,6 +43,7 @@ it('shows OIDC settings and unlinks only the selected account without losing an 
   const draft = screen.getByPlaceholderText('oidc');
   fireEvent.change(draft, { target: { value: 'new-provider' } });
   expect(screen.getByText('https://radio.example.test/api/auth/oauth/new-provider/callback')).toBeTruthy();
+  fireEvent.click(await screen.findByLabelText('auth:token.edit'));
   expect(screen.getByText('Alice')).toBeTruthy();
   fireEvent.click(screen.getAllByText('auth:oauth.adminUnlink')[0]);
   await waitFor(() => expect(screen.queryByText('Alice')).toBeNull());

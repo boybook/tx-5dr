@@ -161,6 +161,10 @@ function hasUnconditionalFrequencyGrant(grants: PermissionGrant[] | undefined): 
   ));
 }
 
+function oauthIdentityName(identity: { displayName?: string; email?: string; subject: string }): string {
+  return identity.displayName || identity.email || identity.subject;
+}
+
 interface TokenCardProps {
   token: TokenInfo;
   operators: { id: string; context: { myCall: string; frequency?: number } }[];
@@ -168,12 +172,9 @@ interface TokenCardProps {
   onRegenerate: (id: string) => void;
   onShare: (token: TokenInfo) => void;
   onEdit: (token: TokenInfo) => void;
-  onUnlinkOAuth: (tokenId: string, providerId: string, issuer: string, subject: string) => void;
-  oauthUnlinkingKey: string | null;
-  oauthProviderNames: Record<string, string>;
 }
 
-function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, onUnlinkOAuth, oauthUnlinkingKey, oauthProviderNames }: TokenCardProps) {
+function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit }: TokenCardProps) {
   const { t } = useTranslation();
   const [tokenCopied, setTokenCopied] = useState(false);
   const [tokenVisible, setTokenVisible] = useState(false);
@@ -320,34 +321,17 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, 
               <Chip.Label>{t('auth:token.loginCredential.cardSelfService')}</Chip.Label>
             </Chip>
           )}
-        </div>
-        <div className="flex flex-col gap-1.5 border-t border-separator pt-2">
-          <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
-          {token.oauthIdentities && token.oauthIdentities.length > 0 ? token.oauthIdentities.map((identity) => {
-            const bindingKey = `${token.id}:${identity.providerId}:${identity.issuer}:${identity.subject}`;
-            const accountName = identity.displayName || identity.email || identity.subject;
-            return (
-              <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
-                <div className="min-w-0">
-                  <p className="truncate text-xs text-foreground">{accountName}</p>
-                  <p className="truncate text-xs text-muted">
-                    {oauthProviderNames[identity.providerId] ?? identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
-                  </p>
-                  <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="danger-soft"
-                  isPending={oauthUnlinkingKey === bindingKey}
-                  isDisabled={oauthUnlinkingKey !== null}
-                  onPress={() => onUnlinkOAuth(token.id, identity.providerId, identity.issuer, identity.subject)}
-                >
-                  {t('auth:oauth.adminUnlink')}
-                </Button>
-              </div>
-            );
-          }) : (
-            <p className="text-xs text-muted">{t('auth:oauth.adminBindingsEmpty')}</p>
+          {token.oauthIdentities && token.oauthIdentities.length > 0 && (
+            <Chip size="sm" variant="soft" color="success" className="h-5 text-xs">
+              <Chip.Label>
+                {token.oauthIdentities.length > 1
+                  ? t('auth:oauth.cardBoundMore', {
+                    name: oauthIdentityName(token.oauthIdentities[0]),
+                    count: token.oauthIdentities.length,
+                  })
+                  : t('auth:oauth.cardBound', { name: oauthIdentityName(token.oauthIdentities[0]) })}
+              </Chip.Label>
+            </Chip>
           )}
         </div>
         {token.token && !token.revoked && (
@@ -416,6 +400,7 @@ export function TokenManagement() {
   const [loading, setLoading] = useState(true);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingToken, setEditingToken] = useState<TokenInfo | null>(null);
+  const editingTokenLive = editingToken ? (tokens.find(token => token.id === editingToken.id) ?? editingToken) : null;
   const [copied, setCopied] = useState(false);
   const [networkInfo, setNetworkInfo] = useState<NetworkInfo | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
@@ -901,9 +886,6 @@ export function TokenManagement() {
                 onRegenerate={handleRegenerate}
                 onShare={handleShare}
                 onEdit={handleEdit}
-                onUnlinkOAuth={handleUnlinkOAuth}
-                oauthUnlinkingKey={oauthUnlinkingKey}
-                oauthProviderNames={oauthProviderNames}
               />
             ))}
             {revokedTokens.length > 0 && (
@@ -928,9 +910,6 @@ export function TokenManagement() {
                     onRegenerate={handleRegenerate}
                     onShare={handleShare}
                     onEdit={handleEdit}
-                    onUnlinkOAuth={handleUnlinkOAuth}
-                    oauthUnlinkingKey={oauthUnlinkingKey}
-                    oauthProviderNames={oauthProviderNames}
                   />
                 ))}
               </>
@@ -1163,6 +1142,37 @@ export function TokenManagement() {
                       </p>
                     )}
                   </>
+                )}
+                {editingToken && editingTokenLive && (
+                  <div className="flex flex-col gap-1.5 border-t border-separator pt-3">
+                    <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
+                    {editingTokenLive.oauthIdentities && editingTokenLive.oauthIdentities.length > 0 ? editingTokenLive.oauthIdentities.map((identity) => {
+                      const bindingKey = `${editingTokenLive.id}:${identity.providerId}:${identity.issuer}:${identity.subject}`;
+                      const accountName = oauthIdentityName(identity);
+                      return (
+                        <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs text-foreground">{accountName}</p>
+                            <p className="truncate text-xs text-muted">
+                              {oauthProviderNames[identity.providerId] ?? identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
+                            </p>
+                            <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="danger-soft"
+                            isPending={oauthUnlinkingKey === bindingKey}
+                            isDisabled={oauthUnlinkingKey !== null}
+                            onPress={() => handleUnlinkOAuth(editingTokenLive.id, identity.providerId, identity.issuer, identity.subject)}
+                          >
+                            {t('auth:oauth.adminUnlink')}
+                          </Button>
+                        </div>
+                      );
+                    }) : (
+                      <p className="text-xs text-muted">{t('auth:oauth.adminBindingsEmpty')}</p>
+                    )}
+                  </div>
                 )}
                 </Card.Content>
               </Card>
