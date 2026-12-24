@@ -36,7 +36,8 @@ describe('settings navigation', () => {
     const viewerGroups = getVisibleSettingsGroups(viewer).map((group) => group.id);
     expect(viewerGroups).toEqual(['interface', 'advanced']);
     expect(getVisibleSettingsGroups(viewer).find((group) => group.id === 'advanced')?.pages).toEqual(['about']);
-    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(21);
+    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(22);
+    expect(getVisibleSettingsGroups(operator).flatMap((group) => group.pages)).not.toContain('callsign_ai');
   });
 
   it('separates decoding and time sync while preserving old links and permissions', () => {
@@ -51,7 +52,7 @@ describe('settings navigation', () => {
   });
 
   it('keeps the footer save bar off the pages that act at once', () => {
-    for (const tab of ['radio_profile', 'announcements', 'tokens', 'openwebrx', 'about', 'plugins_automation', 'plugins_other', 'plugins_market', 'plugins_manage'] as const) {
+    for (const tab of ['radio_profile', 'announcements', 'tokens', 'openwebrx', 'callsign_ai', 'about', 'plugins_automation', 'plugins_other', 'plugins_market', 'plugins_manage'] as const) {
       expect(settingsPageUsesFooterSave(tab)).toBe(false);
     }
     expect(settingsPageUsesFooterSave('remote_access')).toBe(true);

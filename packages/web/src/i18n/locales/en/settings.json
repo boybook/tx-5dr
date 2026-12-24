@@ -1136,6 +1136,27 @@
       }
     }
   },
+  "callsignAi": {
+    "title": "Callsign plausibility check",
+    "description": "Configure the model used to assess callsign structure. It cannot verify licensing or operator identity.",
+    "enabled": "Enable callsign check",
+    "enabledDescription": "Disabled by default. When enabled, callsigns may be sent to the configured provider.",
+    "provider": "Model source",
+    "local": "Local model",
+    "api": "API provider",
+    "model": "Model name",
+    "endpoint": "Chat completions URL",
+    "apiKey": "API key",
+    "apiKeyPlaceholder": "Enter API key",
+    "keyConfigured": "API key is saved",
+    "clearKey": "Remove key",
+    "keepKey": "Keep key",
+    "localHelp": "Use an OpenAI-compatible local endpoint, such as Ollama at http://127.0.0.1:11434/v1/chat/completions. Local endpoints must run on the TX-5DR server machine.",
+    "apiHelp": "API endpoints must use HTTPS and have an API key configured.",
+    "save": "Save",
+    "loadFailed": "Could not load callsign AI settings.",
+    "saveFailed": "Could not save callsign AI settings."
+  },
   "openwebrx": {
     "tabTitle": "WebSDR",
     "introTitle": "OpenWebRX Remote Receiver",
@@ -1337,6 +1358,7 @@
       "realtime_audio": "Realtime audio",
       "rigctld": "Rigctld bridge",
       "openwebrx": "WebSDR receivers",
+      "callsign_ai": "Callsign plausibility",
       "decode": "Encoding & decoding",
       "time_sync": "Time synchronization",
       "diagnostics": "Diagnostics & feedback",
@@ -1360,6 +1382,7 @@
       "realtime_audio": "realtime audio monitor voice WebRTC UDP transport",
       "rigctld": "rigctld hamlib bridge external software CAT",
       "openwebrx": "OpenWebRX WebSDR SDR receiver",
+      "callsign_ai": "callsign AI model OpenAI-compatible Ollama endpoint API key plausibility",
       "decode": "FT8 FT4 ft8rs WSJT-X wsjtx-lib JTDX Hybrid DX decoder depth window transmit repeat encoder receive transmit",
       "time_sync": "NTP time sync clock server calibration",
       "diagnostics": "diagnostics feedback log level performance CPU help improve",

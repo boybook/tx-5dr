@@ -69,6 +69,8 @@ import type {
   PSKReporterConfig,
   PSKReporterReceptionConfig,
   PSKReporterStatus,
+  CallsignAiSettings,
+  UpdateCallsignAiSettingsRequest,
   ProfileListResponse,
   ProfileActionResponse,
   ActivateProfileResponse,
@@ -2339,6 +2341,14 @@ export const api = {
     result: 'plausible' | 'unusual' | 'typo' | 'uncertain' | 'failed' | 'busy' | 'disabled';
   }> {
     return apiRequest('/callsigns/ai', { method: 'POST', body: JSON.stringify({ callsign }) });
+  },
+
+  getCallsignAiSettings(): Promise<CallsignAiSettings> {
+    return apiRequest('/callsigns/ai/settings');
+  },
+
+  updateCallsignAiSettings(settings: UpdateCallsignAiSettingsRequest): Promise<CallsignAiSettings> {
+    return apiRequest('/callsigns/ai/settings', { method: 'PUT', body: JSON.stringify(settings) });
   },
 
   async getCallsignTracking(callsign: string, apiBase?: string): Promise<{

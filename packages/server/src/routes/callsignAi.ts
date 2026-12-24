@@ -1,28 +1,37 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { UserRole } from '@tx5dr/contracts';
+import { CallsignAiSettingsSchema, UpdateCallsignAiSettingsSchema, UserRole } from '@tx5dr/contracts';
 import { AuthManager } from '../auth/AuthManager.js';
 import { requireRole } from '../auth/authPlugin.js';
+import { ConfigManager } from '../config/config-manager.js';
 
 // Only these labels can reach the client. Never render provider-generated text.
 const outcomes = ['plausible', 'unusual', 'typo', 'uncertain'] as const;
 const instruction = `Assess the structural plausibility of one amateur radio callsign. Consider international prefixes, portable operation, special events and possible decoding errors. You have no licence registry or operator identity evidence. Never claim authenticity. Respond with exactly one word: plausible (ordinary structure), unusual (unlikely prefix or structure), typo (likely character confusion), uncertain (insufficient evidence).`;
 
-function provider() {
-  const model = process.env.TX5DR_CALLSIGN_AI_MODEL?.trim();
-  const key = process.env.TX5DR_CALLSIGN_AI_KEY?.trim();
-  const endpoint = process.env.TX5DR_CALLSIGN_AI_URL?.trim();
-  if (!model || !endpoint || !URL.canParse(endpoint)) return null;
-  const url = new URL(endpoint);
+function provider(config: ReturnType<ConfigManager['getCallsignAiConfig']>) {
+  if (!config.enabled || !URL.canParse(config.endpoint)) return null;
+  const url = new URL(config.endpoint);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.username || url.password || url.search || url.hash) return null;
-  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return null;
-  if (!local && !key) return null;
-  return { url, model, key };
+  if (config.provider === 'local' && (!local || !['http:', 'https:'].includes(url.protocol))) return null;
+  if (config.provider === 'api' && (url.protocol !== 'https:' || !config.apiKey)) return null;
+  return { url, model: config.model, key: config.apiKey };
+}
+
+function settingsView(config: ReturnType<ConfigManager['getCallsignAiConfig']>) {
+  return CallsignAiSettingsSchema.parse({
+    enabled: config.enabled,
+    provider: config.provider,
+    model: config.model,
+    endpoint: config.endpoint,
+    apiKeyConfigured: config.apiKey.length > 0,
+  });
 }
 
 export async function callsignAiRoutes(app: FastifyInstance) {
-  const config = provider();
   const authManager = AuthManager.getInstance();
+  const configManager = ConfigManager.getInstance();
+  const settingsAdmin = { preHandler: requireRole(UserRole.ADMIN) };
   // AI calls can incur provider charges; never expose them while auth is off,
   // even though the general auth plugin treats unauthenticated requests as admin.
   const admin = { preHandler: async (request: FastifyRequest, reply: FastifyReply) => {
@@ -33,14 +42,29 @@ export async function callsignAiRoutes(app: FastifyInstance) {
   } };
   let nextRequest = 0;
   let busy = false;
-  app.get('/ai', admin, async () => ({
-    provider: config ? config.url.host : null,
-  }));
+  app.get('/ai/settings', settingsAdmin, async () => settingsView(configManager.getCallsignAiConfig()));
+  app.put('/ai/settings', { ...settingsAdmin, bodyLimit: 8192 }, async (request, reply) => {
+    const parsed = UpdateCallsignAiSettingsSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ message: 'Invalid callsign AI settings' });
+    try {
+      const config = await configManager.updateCallsignAiConfig(parsed.data);
+      return settingsView(config);
+    } catch (error) {
+      return reply.code(400).send({
+        message: error instanceof Error ? error.message : 'Invalid callsign AI settings',
+      });
+    }
+  });
+  app.get('/ai', admin, async () => {
+    const configured = provider(configManager.getCallsignAiConfig());
+    return { provider: configured ? configured.url.host : null };
+  });
   app.post<{ Body: { callsign?: unknown } }>('/ai', { ...admin, bodyLimit: 256 }, async (request, reply) => {
     const input = request.body?.callsign;
     if (typeof input !== 'string' || !/^[a-zA-Z0-9/]{1,24}$/.test(input)) {
       return reply.code(400).send({ message: 'Invalid callsign input' });
     }
+    const config = provider(configManager.getCallsignAiConfig());
     if (!config) return { result: 'disabled' };
     if (busy || Date.now() < nextRequest) return { result: 'busy' };
     busy = true;

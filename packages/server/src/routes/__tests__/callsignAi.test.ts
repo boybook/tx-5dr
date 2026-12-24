@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { callsignAiRoutes } from '../callsignAi.js';
 import { UserRole } from '@tx5dr/contracts';
 import { AuthManager } from '../../auth/AuthManager.js';
+import { ConfigManager } from '../../config/config-manager.js';
 
 let app: FastifyInstance;
 const post = (callsign: string) => app.inject({ method: 'POST', url: '/ai', payload: { callsign } });
@@ -55,6 +56,52 @@ it.each(['', 'http://example.invalid/chat'])('disables missing or insecure endpo
 it('accepts only a trimmed allowlisted provider label', async () => {
   upstream.mockResolvedValue(Response.json({ choices: [{ message: { content: ' unusual\n' } }] }));
   expect((await post('K1ABC')).json()).toEqual({ result: 'unusual' });
+});
+it('returns callsign AI settings without exposing the saved API key', async () => {
+  expect((await app.inject('/ai/settings')).json()).toEqual({
+    enabled: true,
+    provider: 'api',
+    model: 'test-model',
+    endpoint: 'https://example.invalid/v1/chat/completions',
+    apiKeyConfigured: true,
+  });
+  expect((await app.inject('/ai/settings')).body).not.toContain('test-key');
+});
+it('saves callsign AI settings and only returns the API key configured state', async () => {
+  const configManager = ConfigManager.getInstance();
+  const update = vi.spyOn(configManager, 'updateCallsignAiConfig').mockResolvedValue({
+    enabled: true,
+    provider: 'api',
+    model: 'test-model',
+    endpoint: 'https://example.invalid/v1/chat/completions',
+    apiKey: 'saved-key',
+  });
+  const response = await app.inject({
+    method: 'PUT',
+    url: '/ai/settings',
+    payload: {
+      enabled: true,
+      provider: 'api',
+      model: 'test-model',
+      endpoint: 'https://example.invalid/v1/chat/completions',
+      apiKey: 'new-key',
+    },
+  });
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual({
+    enabled: true,
+    provider: 'api',
+    model: 'test-model',
+    endpoint: 'https://example.invalid/v1/chat/completions',
+    apiKeyConfigured: true,
+  });
+  expect(response.body).not.toContain('saved-key');
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'new-key' }));
+});
+it('allows settings access without auth while still blocking paid calls', async () => {
+  vi.spyOn(AuthManager.getInstance(), 'isAuthEnabled').mockReturnValue(false);
+  expect((await app.inject('/ai/settings')).statusCode).toBe(200);
+  expect((await post('K1ABC')).statusCode).toBe(403);
 });
 it('does not pass through arbitrary claims', async () => {
   upstream.mockResolvedValue(Response.json({ choices: [{ message: { content: 'License verified' } }] }));
