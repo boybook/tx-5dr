@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import os from 'node:os';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { getNetworkAccessInfo } from '../network-access.js';
+import { getNetworkAccessInfo, readGatewayDiscoveryPorts } from '../network-access.js';
 
 describe('getNetworkAccessInfo', () => {
   it('returns LAN frontend URLs and skips loopback/link-local addresses', () => {
@@ -136,6 +136,36 @@ describe('getNetworkAccessInfo', () => {
         webPort: 8077,
         exposure: 'local',
         listenHost: '127.0.0.1',
+        runtimeManagement: 'app',
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('uses HTTPS URLs and reports HTTPS discovery port when the desktop gateway ready file has HTTPS active', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'tx5dr-https-network-access-'));
+    const file = path.join(dir, 'client-tools-ready.json');
+    writeFileSync(file, JSON.stringify({
+      httpPort: 8076,
+      httpOk: true,
+      httpsPort: 8443,
+      httpsOk: true,
+      listenHost: '0.0.0.0',
+      publicUrls: ['http://192.168.1.23:8076'],
+    }), 'utf-8');
+
+    try {
+      const env = {
+        TX5DR_NETWORK_ACCESS_FILE: file,
+        TX5DR_RUNTIME_MANAGEMENT: 'app',
+      } as NodeJS.ProcessEnv;
+      expect(readGatewayDiscoveryPorts(env)).toEqual({ httpPort: 8076, httpsPort: 8443 });
+      expect(getNetworkAccessInfo({ env })).toMatchObject({
+        addresses: [{ ip: '192.168.1.23', url: 'https://192.168.1.23:8443' }],
+        webPort: 8443,
+        exposure: 'lan',
+        listenHost: '0.0.0.0',
         runtimeManagement: 'app',
       });
     } finally {

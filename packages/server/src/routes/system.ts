@@ -63,6 +63,7 @@ export async function systemRoutes(fastify: FastifyInstance) {
   fastify.get('/network-info', async (request, reply) => {
     const info = getNetworkAccessInfo({
       forwardedPort: request.headers['x-forwarded-port'],
+      forwardedProto: request.headers['x-forwarded-proto'],
     });
     const remoteAccess = (await import('../auth/AuthManager.js')).AuthManager.getInstance().getRemoteAccessConfig();
     const capacity = (await import('../websocket/WSServer.js')).WSServer.getInstance()?.getCapacityStats() ?? { active: 0 };

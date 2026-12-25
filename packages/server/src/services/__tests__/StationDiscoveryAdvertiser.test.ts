@@ -58,6 +58,30 @@ describe('resolveStationAdvertisement', () => {
     });
   });
 
+  it('prefers supervised gateway HTTPS port over static HTTP env and works without WEB_PORT', () => {
+    expect(resolveStationAdvertisement({
+      distribution: 'app',
+      preset: 'lan',
+      env: { WEB_PORT: '8076' },
+      instanceId: ID,
+      gatewayPorts: { httpPort: 8076, httpsPort: 8443 },
+    })).toMatchObject({
+      port: 8443,
+      txt: { proto: 'https' },
+    });
+
+    expect(resolveStationAdvertisement({
+      distribution: 'app',
+      preset: 'lan',
+      env: {},
+      instanceId: ID,
+      gatewayPorts: { httpPort: 8076, httpsPort: null },
+    })).toMatchObject({
+      port: 8076,
+      txt: { proto: 'http' },
+    });
+  });
+
   it('announces no callsign, host name or path', () => {
     const advertisement = decide('linux-service', 'lan', { TX5DR_HTTP_PORT: '8076' });
     expect(Object.keys(advertisement!.txt).sort()).toEqual(['id', 'proto', 'v']);
@@ -211,6 +235,34 @@ describe('StationDiscoveryAdvertiser', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('republishes when the supervised desktop gateway toggles HTTPS port', async () => {
+    const fake = fakePublisher();
+    let gatewayPorts: { httpPort: number | null; httpsPort: number | null } = { httpPort: 8076, httpsPort: null };
+    const advertiser = new StationDiscoveryAdvertiser({
+      env: {},
+      getDistribution: async () => 'app',
+      getPreset: () => 'lan',
+      getInstanceId: async () => ID,
+      getGatewayPorts: () => gatewayPorts,
+      createPublisher: () => fake.publisher,
+    });
+
+    await advertiser.refresh();
+    expect(advertiser.advertisement).toMatchObject({ port: 8076, txt: { proto: 'http' } });
+
+    gatewayPorts = { httpPort: 8076, httpsPort: 8443 };
+    await advertiser.refresh();
+    expect(fake.stopped).toHaveLength(1);
+    expect(advertiser.advertisement).toMatchObject({ port: 8443, txt: { proto: 'https' } });
+
+    gatewayPorts = { httpPort: 8076, httpsPort: null };
+    await advertiser.refresh();
+    expect(fake.stopped).toHaveLength(2);
+    expect(advertiser.advertisement).toMatchObject({ port: 8076, txt: { proto: 'http' } });
+
+    await advertiser.stop();
   });
 });
 
