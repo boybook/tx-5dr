@@ -572,7 +572,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             <ListBox>
               {(item: PortInfo) => (
                 <ListBox.Item id={item.path} textValue={item.path} className="min-w-0">
-                  <span className="min-w-0 truncate">{item.path}</span>
+                  <span className="min-w-0 break-words">{item.path}</span>
                 </ListBox.Item>
               )}
             </ListBox>
@@ -783,6 +783,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     }) => (
       <ComboBox
         fullWidth
+        className="min-w-0"
         variant="secondary"
         menuTrigger="input"
         allowsCustomValue
@@ -804,7 +805,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           <ListBox>
             {(item: PortInfo) => (
               <ListBox.Item id={item.path} textValue={item.path} className="min-w-0">
-                <span className="min-w-0 truncate">{item.path}</span>
+                <span className="min-w-0 break-words">{item.path}</span>
               </ListBox.Item>
             )}
           </ListBox>
@@ -861,6 +862,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     const renderRigModelField = () => (
       <ComboBox
         fullWidth
+        className="min-w-0"
         variant="secondary"
         menuTrigger="input"
         selectedKey={config.serial?.rigModel ? String(config.serial.rigModel) : null}
@@ -916,7 +918,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
     const renderSerialEndpointField = () => {
       if (!config.serial?.rigModel || (isLoadingRigConfigSchema && !rigConfigSchema)) {
         return (
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <span className="text-sm font-medium text-muted">{t('radio.serialPort')}</span>
             <p className="flex min-h-9 items-center rounded-xl bg-default-soft px-3 text-xs text-muted">
               {config.serial?.rigModel ? t('radio.loadingRigConfigSchema') : t('radio.selectRigModelBeforeEndpoint')}
@@ -927,7 +929,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
       if (usesNetworkEndpoint || usesDevicePathEndpoint) {
         return (
-          <TextField value={effectiveRigPath} onChange={updateSerialPath}>
+          <TextField className="min-w-0" value={effectiveRigPath} onChange={updateSerialPath}>
             <Label>{usesNetworkEndpoint ? t('radio.backendEndpoint') : t('radio.deviceEndpoint')}</Label>
             <Input placeholder={usesNetworkEndpoint ? t('radio.backendEndpointPlaceholder') : t('radio.deviceEndpointPlaceholder')} />
             <Description>
@@ -942,6 +944,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
       return (
         <ComboBox
           fullWidth
+          className="min-w-0"
           variant="secondary"
           menuTrigger="input"
           allowsCustomValue
@@ -973,7 +976,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
             <PickerInput placeholder={t('radio.serialPortPlaceholder')} />
             <ComboBox.Trigger />
           </ComboBox.InputGroup>
-          {selectedSerialPortDisplay?.details && <Description className="truncate">{selectedSerialPortDisplay.details}</Description>}
+          {selectedSerialPortDisplay?.details && <Description>{selectedSerialPortDisplay.details}</Description>}
           <ComboBox.Popover className={PICKER_POPOVER_CLASS}>
             <ListBox>
               {(item: PortInfo) => {
@@ -981,8 +984,8 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                 return (
                   <ListBox.Item id={item.path} textValue={item.path} className="min-w-0">
                     <div className="flex min-w-0 flex-col gap-0.5 py-0.5">
-                      <span className="truncate text-sm">{display.title}</span>
-                      {display.details && <span className="truncate text-xs text-muted/75">{display.details}</span>}
+                      <span className="break-words text-sm">{display.title}</span>
+                      {display.details && <span className="break-words text-xs text-muted/75">{display.details}</span>}
                     </div>
                   </ListBox.Item>
                 );
@@ -998,7 +1001,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         case 'serial':
           return (
             <SettingsBlock>
-              <div className="grid items-start gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 md:grid-cols-2">
                 {renderRigModelField()}
                 {renderSerialEndpointField()}
               </div>
@@ -1007,7 +1010,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         case 'network':
           return (
             <SettingsBlock>
-              <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
+              <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 sm:grid-cols-[1fr_10rem]">
                 <TextField
                   value={config.network?.host || ''}
                   onChange={value => updateConfig({ network: { host: value, port: config.network?.port ?? 4532 } })}
@@ -1029,7 +1032,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         case 'icom-wlan':
           return (
             <SettingsBlock>
-              <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
+              <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 sm:grid-cols-[1fr_10rem]">
                 <TextField value={config.icomWlan?.ip || ''} onChange={value => updateIcomWlan({ ip: value })}>
                   <Label>{t('radio.ipAddress')}</Label>
                   <Input placeholder="192.168.1.100" />
@@ -1052,7 +1055,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
         case 'tci':
           return (
             <SettingsBlock>
-              <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
+              <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 sm:grid-cols-[1fr_10rem]">
                 <TextField value={config.tci?.host || ''} onChange={value => updateTciConfig({ host: value })}>
                   <Label>{t('radio.host')}</Label>
                   <Input placeholder="127.0.0.1" />
@@ -1089,7 +1092,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           modified={connectionRigConfigFields.some((field) => getBackendValue(field.name))}
         >
           <p className="text-xs leading-5 text-muted">{t('radio.connectionParamsDesc')}</p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 [&>*]:min-w-0 md:grid-cols-2">
             {connectionRigConfigFields.map((field) => renderHamlibConfigField(field))}
           </div>
         </AdvancedItem>
@@ -1123,7 +1126,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           summary={`${dialectLabel} · ${audioEnabled ? t('radio.tciAudioOn') : t('radio.tciAudioOff')}`}
           modified={modified}
         >
-          <div className="grid items-start gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 sm:grid-cols-2">
             <Select
               fullWidth
               variant="secondary"
@@ -1226,7 +1229,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
 
       return (
         <SettingsBlock>
-          <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 md:grid-cols-2">
             <Select
               fullWidth
               variant="secondary"
@@ -1427,7 +1430,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
                 description: t('radio.cwKeyPortDesc'),
                 onChange: value => updateConfig({ cwKeyPort: value }),
               })}
-              <div className="grid items-start gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 sm:grid-cols-2">
                 <Select
                   fullWidth
                   variant="secondary"

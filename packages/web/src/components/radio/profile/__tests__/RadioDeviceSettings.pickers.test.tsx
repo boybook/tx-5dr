@@ -84,4 +84,35 @@ describe('RadioDeviceSettings pickers', () => {
     expect(popover?.className).toContain('w-(--trigger-width)');
     expect(popover?.className).toContain('max-w-[calc(100vw-1rem)]');
   });
+
+  it('constrains the radio fields so long serial port details cannot widen them', async () => {
+    mocks.getSupportedRigs.mockResolvedValue({
+      rigs: [{ rigModel: 3085, mfgName: 'Icom', modelName: 'IC-705' }],
+    });
+    mocks.getSerialPorts.mockResolvedValue({
+      ports: [{
+        path: '/dev/ttyUSB0',
+        friendlyName: '1a86 USB Dual Serial 56D5009495-if00',
+        manufacturer: '1a86',
+        vendorId: '1a86',
+        productId: '55d2',
+        serialNumber: '56D5009495',
+        pnpId: 'usb-1a86 USB Dual Serial 56D5009495-if00',
+      }],
+    });
+    mocks.getRigConfigSchema.mockResolvedValue({ endpointKind: 'serial-port', fields: [] });
+
+    renderSerialSettings();
+
+    const portInput = await screen.findByPlaceholderText<HTMLInputElement>('radio.serialPortPlaceholder');
+    const field = portInput.closest('.combo-box');
+    expect(field?.className).toContain('min-w-0');
+    const grid = field?.parentElement;
+    expect(grid?.className).toContain('grid-cols-1');
+    expect(grid?.className).toContain('[&>*]:min-w-0');
+
+    // Device details wrap to the available width instead of being ellipsized.
+    const details = await screen.findByText(/1a86 USB Dual Serial 56D5009495-if00/);
+    expect(details.className).not.toContain('truncate');
+  });
 });
