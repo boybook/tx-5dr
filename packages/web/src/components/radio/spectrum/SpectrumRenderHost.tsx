@@ -13,6 +13,8 @@ export interface SpectrumRenderHostProps {
   height: number;
   waterfallProps: WaterfallProps;
   traceHeight?: number;
+  /** Top part of the surface that the status bar covers; the trace starts below it. */
+  insetTop?: number;
 }
 
 const TRACE_DIVIDER_HEIGHT_PX = 1;
@@ -49,16 +51,18 @@ export const SpectrumRenderHost: React.FC<SpectrumRenderHostProps> = ({
   height,
   waterfallProps,
   traceHeight: requestedTraceHeight,
+  insetTop = 0,
 }) => {
   const standalone = presentation === 'trace-waterfall';
-  const traceHeight = resolveTraceHeight(height, requestedTraceHeight);
-  const headerHeight = standalone ? traceHeight + TRACE_DIVIDER_HEIGHT_PX : 0;
+  const traceHeight = resolveTraceHeight(height - insetTop, requestedTraceHeight);
+  const headerHeight = standalone ? insetTop + traceHeight + TRACE_DIVIDER_HEIGHT_PX : 0;
   const viewportRuntimeRef = useRef(createSpectrumViewportRuntime());
 
   const header = useMemo(() => {
     if (!standalone) return undefined;
     return (
       <div className="flex h-full flex-col">
+        <div className="shrink-0" style={{ height: insetTop }} />
         <WebGLSpectrumTrace
           controller={waterfallProps.controller}
           height={traceHeight}
@@ -74,6 +78,7 @@ export const SpectrumRenderHost: React.FC<SpectrumRenderHostProps> = ({
       </div>
     );
   }, [
+    insetTop,
     standalone,
     traceHeight,
     waterfallProps.controller,

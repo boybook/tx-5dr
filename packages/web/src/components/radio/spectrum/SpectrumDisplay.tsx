@@ -128,8 +128,13 @@ interface SpectrumDisplayProps {
   showMarkers?: boolean;
   topLeftOverlayInset?: {
     top?: number;
-    left?: number;
+    left?: number | string;
   };
+  /**
+   * Height the status bar covers when the spectrum fills the screen. The bottom
+   * counterpart is `--spectrum-inset-bottom`, which only labels need.
+   */
+  insetTop?: number;
 }
 
 export interface ManualRangeSettings {
@@ -1045,6 +1050,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   onCollapsedChange,
   showMarkers = true,
   topLeftOverlayInset,
+  insetTop = 0,
 }) => {
   const { t } = useTranslation('common');
   const connection = useConnection();
@@ -1444,10 +1450,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const spectrumLevelUnit = isRadioSdrSelected ? radioSdrLevelUnit : 'dB';
   const topLeftOverlayStyle = topLeftOverlayInset
     ? {
-        top: topLeftOverlayInset.top ?? 4,
+        top: topLeftOverlayInset.top ?? insetTop + 4,
         left: topLeftOverlayInset.left ?? 4,
       }
     : undefined;
+  const topOverlayStyle = insetTop > 0 ? { top: insetTop + 4 } : undefined;
   radioSdrOptimisticContextRef.current = {
     isActive: isRadioSdrSelected && !isFixedSpectrumMode && connection.state.isConnected && !isCollapsed,
     baselineFrequencyHz: sessionState?.currentRadioFrequency ?? currentRadioFrequency ?? null,
@@ -2714,7 +2721,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     }
 
     return (
-      <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-xl bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
+      <div className="absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] right-1 z-20 flex items-center gap-0.5 rounded-xl bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
         {scope && (
           <select
             aria-label={t('spectrum.scopeSpan')} title={t('spectrum.scopeSpan')}
@@ -2873,6 +2880,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
       variant="ghost"
       onPress={handleCollapseSpectrum}
       className={`absolute top-1 ${rightClassName} z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background`}
+      style={topOverlayStyle}
       aria-label="Collapse spectrum"
     >
       <ChevronDownIcon className="h-3.5 w-3.5" />
@@ -2921,6 +2929,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               ? 'bg-accent/25 text-accent-soft-foreground hover:bg-accent/35 dark:text-accent'
               : 'text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background'
           }`}
+          style={topOverlayStyle}
           aria-label={isIfInputSignal ? t('spectrum.inputSignalIfTooltip') : t('spectrum.inputSignalAfTooltip')}
         >
           {isIfInputSignal ? t('spectrum.inputSignalIfLabel') : t('spectrum.inputSignalAfLabel')}
@@ -3015,6 +3024,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             variant="ghost"
             onPress={handlePopOut}
             className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
+            style={topOverlayStyle}
             aria-label={t('spectrum.popOut')}
           >
             <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
@@ -3038,6 +3048,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         key={waterfallViewKey}
         presentation={presentation}
         height={height}
+        insetTop={insetTop}
         className="bg-transparent"
         waterfallProps={{
           controller: streamController,
@@ -3098,7 +3109,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         }}
       />
       {spectrumRecoveryState.isStale && !pauseNoFrameRecovery && (
-        <div className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[11px] text-white/85 backdrop-blur-xs">
+        <div className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[11px] text-white/85 backdrop-blur-xs" style={topOverlayStyle}>
           {spectrumRecoveryState.exhausted
             ? t('spectrum.noData')
             : t('spectrum.retrying', {
@@ -3146,6 +3157,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
           variant="ghost"
           onPress={handlePopOut}
           className="absolute top-1 right-[3.75rem] z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
+          style={topOverlayStyle}
           aria-label={t('spectrum.popOut')}
         >
           <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
@@ -3158,6 +3170,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             size="sm"
             variant="ghost"
             className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
+            style={topOverlayStyle}
             aria-label={t('spectrum.rangeSettings')}
           >
             <Cog6ToothIcon className="h-3.5 w-3.5" />

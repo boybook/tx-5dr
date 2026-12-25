@@ -22,7 +22,7 @@ const LiveMapBandNotice: React.FC = () => {
 
   const visible = bandChange !== null && visibleSeq === bandChange.seq;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-4 sm:top-[4.5rem]">
+    <div className="pointer-events-none absolute inset-x-0 top-[max(4rem,calc(var(--page-inset-top)+3.25rem))] z-40 flex justify-center px-4 sm:top-[max(4.5rem,calc(var(--page-inset-top)+3.25rem))]">
       <div
         role="status"
         aria-live="polite"

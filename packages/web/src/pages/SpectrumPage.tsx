@@ -8,7 +8,11 @@ import { useViewportHeightValue } from '../hooks/useViewportHeight';
 import { SpectrumDisplay } from '../components/radio/spectrum/SpectrumDisplay';
 import { isElectron } from '../utils/config';
 import { useMacTitlebarLeftInset } from '../hooks/useMacTitlebarInset';
+import { usePageInset } from '../hooks/usePageInset';
 import { useLanguage } from '../hooks/useLanguage';
+
+/** The waterfall runs to the screen's bottom edge, only its labels stay above the home indicator. */
+const SPECTRUM_PAGE_STYLE = { '--spectrum-inset-bottom': 'var(--page-inset-bottom)' } as React.CSSProperties;
 
 /**
  * 独立频谱图窗口内容，已在 RadioProvider 内部
@@ -21,9 +25,10 @@ const SpectrumContent: React.FC = () => {
   // 仅 macOS Electron 环境需要手动绘制拖拽条
   const showTitlebar = isElectron() && navigator.userAgent.includes('Macintosh');
   const titlebarLeftInset = useMacTitlebarLeftInset();
+  const insetTop = usePageInset('top');
   const topLeftOverlayInset = showTitlebar
     ? { left: titlebarLeftInset ?? 80 }
-    : undefined;
+    : { left: 'max(4px, calc(var(--window-corner-width) - var(--page-inset-left)))' };
 
   if (!connectionState.isReady) {
     return (
@@ -34,7 +39,7 @@ const SpectrumContent: React.FC = () => {
   }
 
   return (
-    <div className="app-viewport-height w-full overflow-hidden bg-background">
+    <div className="app-viewport-height w-full overflow-hidden bg-background pl-[var(--page-inset-left)] pr-[var(--page-inset-right)]" style={SPECTRUM_PAGE_STYLE}>
       {showTitlebar && (
         /* Transparent drag bar: fixed at the top, no layout space.
            outer layer pointer-events:none so mouse events pass through to buttons;
@@ -57,6 +62,7 @@ const SpectrumContent: React.FC = () => {
         presentation="trace-waterfall"
         showPopOut={false}
         topLeftOverlayInset={topLeftOverlayInset}
+        insetTop={insetTop}
       />
     </div>
   );

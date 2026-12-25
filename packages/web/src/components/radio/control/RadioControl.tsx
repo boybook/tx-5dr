@@ -2707,8 +2707,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         onClose={() => setIsControlPanelOpen(false)}
       />
 
-      {/* 主控制区域 */}
-      <div className="flex items-center">
+      {/* 主控制区域：放不下时先收起开关的文字，保住频率 */}
+      <div className="@container flex items-center">
         {/* 左侧选择器 */}
         <div className="flex gap-1 flex-1 min-w-0 -ml-3">
           {canSetFrequency ? (
@@ -2814,7 +2814,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         {/* 右侧开关 */}
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted hidden sm:inline">
+            <span className="text-sm text-muted hidden sm:@min-[20.5rem]:inline">
               {t('monitor.listen')}
             </span>
             <Switch

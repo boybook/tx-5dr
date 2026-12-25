@@ -173,13 +173,13 @@ export const StationProfileModal: React.FC<StationProfileModalProps> = ({ isOpen
     </div>
   );
 
-  // Text at the window's top left clears the macOS traffic lights (0 elsewhere).
-  const insetStyle = { '--titlebar-inset': `${topInset ?? 0}px` } as React.CSSProperties;
-  const controlsTop = topInset !== null ? Math.max(16, (topInset - 32) / 2) : 16;
+  // Text at the window's top left clears the macOS traffic lights, or the status bar and window controls.
+  const insetStyle = { '--titlebar-inset': topInset !== null ? `${topInset}px` : 'max(var(--page-inset-top), var(--window-corner-height))' } as React.CSSProperties;
+  const controlsTop = topInset !== null ? Math.max(16, (topInset - 32) / 2) : 'max(1rem, calc(var(--page-inset-top) + 0.25rem))';
   // Without the globe the text holds the top right corner, where the controls sit;
   // stacked with the globe, the globe band holds the window's top instead.
   const textTopPadding = !showGlobe
-    ? 'pt-[max(4rem,var(--titlebar-inset))]'
+    ? 'pt-[max(4rem,var(--titlebar-inset),calc(var(--page-inset-top)+3rem))]'
     : isWide ? 'pt-[max(2rem,var(--titlebar-inset))]' : 'pt-6';
 
   const textPanel = showInfo ? (
@@ -215,8 +215,8 @@ export const StationProfileModal: React.FC<StationProfileModalProps> = ({ isOpen
         <div
           className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-[rgba(2,6,23,0.85)] to-transparent px-6 pb-10 pt-5"
           style={{
-            paddingLeft: leftInset !== null ? Math.max(24, leftInset) : undefined,
-            paddingTop: topInset !== null ? Math.max(20, topInset) : undefined,
+            paddingLeft: leftInset !== null ? Math.max(24, leftInset) : 'max(1.5rem, var(--window-corner-width), var(--page-inset-left))',
+            paddingTop: topInset !== null ? Math.max(20, topInset) : 'max(1.25rem, var(--page-inset-top))',
           }}
         >
           <div className="flex items-baseline gap-2 text-white">
@@ -301,7 +301,7 @@ export const StationProfileModal: React.FC<StationProfileModalProps> = ({ isOpen
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Container size="full">
-        <Modal.Dialog aria-label={title} className="relative overflow-hidden bg-background p-0">
+        <Modal.Dialog aria-label={title} className="modal-edge-to-edge relative overflow-hidden bg-background p-0">
           <div
             ref={splitRef}
             // While dragging, the globe and a description frame must not take the pointer.

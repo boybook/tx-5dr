@@ -84,7 +84,7 @@ export function ImageLeftLayout() {
         <div className="fixed inset-0 z-[9999] cursor-row-resize bg-transparent" />
       )}
       <div
-        className="flex shrink-0 items-center justify-between gap-2 p-1 px-2 cursor-default select-none md:p-2 md:px-3 @container"
+        className="flex shrink-0 items-center justify-between gap-2 p-1 px-2 cursor-default select-none md:p-2 md:px-3 pl-[max(0.5rem,calc(var(--window-corner-width)-var(--page-inset-left)))] md:pl-[max(0.75rem,calc(var(--window-corner-width)-var(--page-inset-left)))] @container"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',
