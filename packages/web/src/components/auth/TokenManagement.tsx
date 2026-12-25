@@ -194,7 +194,9 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, 
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${token.revoked ? 'bg-danger' : 'bg-success'}`} />
-            <span className="text-sm font-medium text-foreground">{token.label}</span>
+            <span className="text-sm font-medium text-foreground">
+              {token.label === 'Initial admin token' ? t('auth:token.initialAdminToken') : token.label}
+            </span>
             <Chip size="sm" variant="soft" color={ROLE_COLORS[token.role]}>
               <Chip.Label>{roleLabels[token.role]}</Chip.Label>
             </Chip>

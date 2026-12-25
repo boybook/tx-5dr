@@ -6,6 +6,7 @@ import {
   CreateTokenRequestSchema,
   UpdateTokenRequestSchema,
   UpdateSelfLoginCredentialRequestSchema,
+  SelfShareTokenResponseSchema,
   UpdateAuthConfigRequestSchema,
   UpdateRemoteAccessSecurityRequestSchema,
   OAuthAdminUnlinkRequestSchema,
@@ -213,6 +214,43 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
       oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
+  });
+
+  // GET /api/auth/me/share-token — 已认证用户按需获取自己的访问令牌用于扫码登录
+  fastify.get('/me/share-token', {
+    onRequest: [async (_request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+    }],
+  }, async (request, reply) => {
+    if (!request.authUser || !authManager.isAuthEnabled()) {
+      return reply.code(401).send({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Not authenticated', userMessage: 'Please login first' },
+      });
+    }
+
+    const { tokenId } = request.authUser;
+    if (!authManager.isTokenStillValid(tokenId)) {
+      return reply.code(401).send({
+        success: false,
+        error: { code: 'INVALID_TOKEN', message: 'Token is invalid or expired', userMessage: 'Token is invalid or expired' },
+      });
+    }
+
+    const tokenInfo = authManager.getTokenById(tokenId);
+    if (!tokenInfo?.token) {
+      return reply.code(404).send({
+        success: false,
+        error: { code: 'SHARE_TOKEN_UNAVAILABLE', message: 'No shareable access token is available for this account', userMessage: 'No shareable access token is available for this account' },
+      });
+    }
+
+    return SelfShareTokenResponseSchema.parse({
+      id: tokenInfo.id,
+      token: tokenInfo.token,
+      label: tokenInfo.label,
+      role: tokenInfo.role,
+    });
   });
 
   // PUT /api/auth/me/login-credential — 当前用户设置/修改用户名密码登录

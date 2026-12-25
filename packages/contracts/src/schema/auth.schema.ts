@@ -333,6 +333,15 @@ export const TokenInfoSchema = z.object({
 
 export type TokenInfo = z.infer<typeof TokenInfoSchema>;
 
+export const SelfShareTokenResponseSchema = z.object({
+  id: z.string(),
+  token: z.string(),
+  label: z.string(),
+  role: z.nativeEnum(UserRole),
+});
+
+export type SelfShareTokenResponse = z.infer<typeof SelfShareTokenResponseSchema>;
+
 export const UpdateTokenRequestSchema = z.object({
   label: z.string().min(1).max(100).optional(),
   role: z.nativeEnum(UserRole).optional(),
