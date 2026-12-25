@@ -325,7 +325,7 @@ html.about-page #root {
 code {
   font-family: 
     /* 优先使用现代等宽字体 */
-    'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New',
+    Menlo, Monaco, ui-monospace, SFMono-Regular, 'Cascadia Code', 'Roboto Mono', Consolas, 'Liberation Mono', 'DejaVu Sans Mono', 'Droid Sans Mono', 'Courier New',
     /* 中文字体回退 - macOS */
     '-apple-system', 'PingFang SC', 'Hiragino Sans GB',
     /* 中文字体回退 - Windows */
@@ -345,7 +345,7 @@ code {
 .font-mono {
   font-family: 
     /* 西文等宽字体 */
-    'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New',
+    Menlo, Monaco, ui-monospace, SFMono-Regular, 'Cascadia Code', 'Roboto Mono', Consolas, 'Liberation Mono', 'DejaVu Sans Mono', 'Droid Sans Mono', 'Courier New',
     /* 中文字体回退 - macOS */
     '-apple-system', 'PingFang SC', 'Hiragino Sans GB',
     /* 中文字体回退 - Windows */
