@@ -3107,8 +3107,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               selectedKey={selectedKind}
               onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
             >
-              <Tabs.ListContainer>
-                <Tabs.List className="min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs">
+              <Tabs.ListContainer className="rounded-full bg-black/30 backdrop-blur-xs">
+                <Tabs.List className="min-h-0 gap-0.5 p-0.5">
                   {visibleSourceTabs.map(kind => (
                     <Tabs.Tab key={kind} id={kind} className="min-h-0 h-6 px-2 text-[11px] leading-none">
                       <span className="inline-flex items-center gap-1">
@@ -3274,8 +3274,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             selectedKey={selectedKind}
             onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
           >
-            <Tabs.ListContainer>
-              <Tabs.List className="min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs">
+            <Tabs.ListContainer className="rounded-full bg-black/30 backdrop-blur-xs">
+              <Tabs.List className="min-h-0 gap-0.5 p-0.5">
                 {visibleSourceTabs.map(kind => (
                   <Tabs.Tab key={kind} id={kind} className="min-h-0 h-6 px-2 text-[11px] leading-none">
                     <span className="inline-flex items-center gap-1">
