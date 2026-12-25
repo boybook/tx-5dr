@@ -123,7 +123,6 @@ describe('EngineLifecycle', () => {
       'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
-      'openwebrxAudioAdapter',
       'decodeWorkerPool',
       'clock',
       'slotScheduler',
@@ -141,7 +140,7 @@ describe('EngineLifecycle', () => {
 
     expect(resourceManager.stopAll).toHaveBeenCalledTimes(2);
     expect(resourceManager.clear).toHaveBeenCalledTimes(2);
-    const firstPlanCount = 9;
+    const firstPlanCount = 8;
     const secondPlanNames = resourceManager.register.mock.calls
       .slice(firstPlanCount)
       .map(([config]) => config.name);
@@ -150,7 +149,6 @@ describe('EngineLifecycle', () => {
       'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
-      'openwebrxAudioAdapter',
       'spectrumScheduler',
       'voiceSessionManager',
     ]);
@@ -202,7 +200,6 @@ describe('EngineLifecycle', () => {
       'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
-      'openwebrxAudioAdapter',
       'spectrumScheduler',
       'voiceSessionManager',
     ]);
@@ -218,7 +215,6 @@ describe('EngineLifecycle', () => {
       'scuLan10Audio',
       'icomWlanAudioAdapter',
       'tciAudioAdapter',
-      'openwebrxAudioAdapter',
       'spectrumScheduler',
     ]);
     expect(names).not.toContain('decodeWorkerPool');
@@ -233,7 +229,7 @@ describe('EngineLifecycle', () => {
     await sstv.lifecycle.rebuildResourcePlan();
     expect(sstv.resourceManager.register.mock.calls.map(([config]) => config.name)).toEqual([
       'scuLan10Audio',
-      'icomWlanAudioAdapter', 'tciAudioAdapter', 'openwebrxAudioAdapter',
+      'icomWlanAudioAdapter', 'tciAudioAdapter',
       'spectrumScheduler', 'imageRadioService', 'voiceSessionManager',
     ]);
 
@@ -241,7 +237,7 @@ describe('EngineLifecycle', () => {
     await fax.lifecycle.rebuildResourcePlan();
     expect(fax.resourceManager.register.mock.calls.map(([config]) => config.name)).toEqual([
       'scuLan10Audio',
-      'icomWlanAudioAdapter', 'tciAudioAdapter', 'openwebrxAudioAdapter',
+      'icomWlanAudioAdapter', 'tciAudioAdapter',
       'spectrumScheduler', 'imageRadioService',
     ]);
   });

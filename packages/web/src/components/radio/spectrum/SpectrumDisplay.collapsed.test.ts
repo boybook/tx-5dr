@@ -13,6 +13,7 @@ import {
   normalizeRadioSdrRangeSettings,
   RADIO_SDR_RANGE_LIMITS,
   resolveAudioRangeSettingsForModeChange,
+  resolveOpenWebRXSpectrumNotice,
   resolveRadioSdrCenterViewContext,
   resolveSpectrumEmptyStatusKey,
   resolveSpectrumRecoveryStateAfterFrame,
@@ -24,6 +25,7 @@ import {
   SPECTRUM_RECOVERY_IDLE_STATE,
   shouldPauseSpectrumNoFrameRecovery,
 } from './SpectrumDisplay';
+import { AudioSidecarStatus } from '@tx5dr/contracts';
 
 describe('waterfall history capacity', () => {
   it('covers the tallest inline view even when initially mounted on mobile', () => {
@@ -553,5 +555,143 @@ describe('collapsed spectrum positioning', () => {
       frequency: 14_500_000,
     }, canWrite20mOnly)).toBe(false);
     expect(canUseRadioSdrFrequencyRequest(null, canWrite20mOnly)).toBe(false);
+  });
+});
+
+describe('OpenWebRX spectrum degraded state helpers', () => {
+  it('pauses the generic no-frame subscription retry loop when OpenWebRX is unavailable', () => {
+    expect(shouldPauseSpectrumNoFrameRecovery({
+      connectionReady: true,
+      selectedKind: 'openwebrx-sdr',
+      isTransmitting: false,
+      isEngineRunning: true,
+      engineState: 'running',
+      openWebRXUnavailable: true,
+    })).toBe(true);
+
+    expect(shouldPauseSpectrumNoFrameRecovery({
+      connectionReady: true,
+      selectedKind: 'openwebrx-sdr',
+      isTransmitting: false,
+      isEngineRunning: true,
+      engineState: 'running',
+      openWebRXUnavailable: false,
+    })).toBe(false);
+  });
+
+  it('resolves explicit notices for banned, missing, stalled, reconnecting, waiting-profile, and cooldown states', () => {
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: false,
+      openWebRXSource: { available: false, reason: 'openwebrx_banned' },
+      audioSidecar: null,
+    })).toBeNull();
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_banned' },
+      audioSidecar: null,
+    })).toEqual({ severity: 'danger', key: 'spectrum.openwebrxBanned', canRetry: true });
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_station_missing' },
+      audioSidecar: null,
+    })).toEqual({ severity: 'danger', key: 'spectrum.openwebrxStationMissing', canRetry: true });
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_stalled' },
+      audioSidecar: null,
+    })).toEqual({ severity: 'warning', key: 'spectrum.openwebrxStalled', canRetry: true });
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_reconnecting' },
+      audioSidecar: null,
+    })).toEqual({ severity: 'warning', key: 'spectrum.openwebrxReconnecting', canRetry: true });
+
+    const baseSidecar = {
+      status: AudioSidecarStatus.CONNECTED,
+      isConnected: true,
+      retryAttempt: 0,
+      nextRetryMs: null,
+      longRunning: false,
+      lastError: null,
+      deviceName: '[SDR] Remote',
+      sourceKind: 'openwebrx' as const,
+      openwebrx: {
+        stationId: 'st-1',
+        stationName: 'Remote',
+        phase: 'waiting-profile' as const,
+        connected: true,
+        currentProfileId: 'sdr|20m',
+        currentProfileName: '20m',
+        centerFreq: 14_100_000,
+        sampleRate: 200_000,
+        targetFrequency: 7_074_000,
+        frequencyCovered: false,
+        clientCount: 1,
+        cooldownUntilMs: null,
+        detailSpectrumActive: false,
+        pendingProfileSelect: true,
+      },
+    };
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: true },
+      audioSidecar: baseSidecar,
+    })).toEqual({ severity: 'warning', key: 'spectrum.openwebrxWaitingProfile', canRetry: false });
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: true },
+      audioSidecar: {
+        ...baseSidecar,
+        openwebrx: { ...baseSidecar.openwebrx, phase: 'cooldown', pendingProfileSelect: false },
+      },
+    })).toEqual({ severity: 'warning', key: 'spectrum.openwebrxCooldown', canRetry: false });
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: true },
+      audioSidecar: {
+        ...baseSidecar,
+        openwebrx: { ...baseSidecar.openwebrx, phase: 'connected', pendingProfileSelect: false, frequencyCovered: true },
+      },
+    })).toBeNull();
+
+    // Suppress notice when the engine is stopped or sidecar is IDLE.
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_disconnected' },
+      audioSidecar: { ...baseSidecar, status: AudioSidecarStatus.RETRYING },
+      engineNotStarted: true,
+    })).toBeNull();
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_disconnected' },
+      audioSidecar: { ...baseSidecar, status: AudioSidecarStatus.IDLE, isConnected: false },
+    })).toBeNull();
+
+    // Cover connecting, backoff, and disconnected notices while running.
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_connecting' },
+      audioSidecar: { ...baseSidecar, status: AudioSidecarStatus.CONNECTING, isConnected: false },
+    })).toEqual({ severity: 'warning', key: 'spectrum.openwebrxConnecting', canRetry: false });
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_backoff' },
+      audioSidecar: { ...baseSidecar, status: AudioSidecarStatus.RETRYING, isConnected: false },
+    })).toEqual({ severity: 'warning', key: 'spectrum.openwebrxBackoff', canRetry: true });
+
+    expect(resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: true,
+      openWebRXSource: { available: false, reason: 'openwebrx_disconnected' },
+      audioSidecar: { ...baseSidecar, status: AudioSidecarStatus.RETRYING, isConnected: false },
+    })).toEqual({ severity: 'warning', key: 'spectrum.openwebrxReconnecting', canRetry: true });
   });
 });

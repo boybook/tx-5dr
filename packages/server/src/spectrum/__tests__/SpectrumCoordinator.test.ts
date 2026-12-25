@@ -1,7 +1,9 @@
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AudioSidecarStatus } from '@tx5dr/contracts';
 import { SpectrumCoordinator } from '../SpectrumCoordinator.js';
 import type { IcomScopeFrame } from 'icom-wlan-node';
+import { ConfigManager } from '../../config/config-manager.js';
 import { PhysicalRadioManager } from '../../radio/PhysicalRadioManager.js';
 import { HamlibConnection } from '../../radio/connections/HamlibConnection.js';
 import { IcomWlanConnection } from '../../radio/connections/IcomWlanConnection.js';
@@ -50,6 +52,7 @@ function createScopeFrame(): IcomScopeFrame {
 describe('SpectrumCoordinator', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('throttles provider-emitted ICOM WLAN scope frames before they reach websocket clients', async () => {
@@ -226,5 +229,94 @@ describe('SpectrumCoordinator', () => {
     expect(frames).toHaveLength(1);
     expect(frames[0].binaryData.format.length).toBe(4097);
     expect(frames[0].meta.displayBinCount).toBe(4097);
+  });
+
+  it('keeps openwebrx-sdr supported with precise reason when disconnected and rebinds on reconnect', async () => {
+    vi.spyOn(ConfigManager, 'getInstance').mockReturnValue({
+      getActiveProfileId: () => 'profile-owrx',
+      getAudioConfig: () => ({
+        inputDeviceId: 'openwebrx-st-1',
+        inputDeviceName: '[SDR] Remote SDR',
+      }),
+    } as unknown as ConfigManager);
+
+    const engine = new MockEngine();
+    let activeAdapter: (EventEmitter & { isConnected: () => boolean; getLatestSpectrumFrame: () => unknown }) | null = null;
+    let sidecarPayload: { status: AudioSidecarStatus; classification?: string } = {
+      status: AudioSidecarStatus.RETRYING,
+      classification: 'stream-stalled',
+    };
+    vi.spyOn(engine, 'getOpenWebRXAudioAdapter').mockImplementation(() => activeAdapter as any);
+    (engine as any).getAudioSidecar = () => ({
+      buildStatusPayload: () => sidecarPayload,
+    });
+
+    const coordinator = new SpectrumCoordinator(engine as any);
+    const capEvents: unknown[] = [];
+    const frames: any[] = [];
+    coordinator.on('capabilitiesChanged', (caps) => capEvents.push(caps));
+    coordinator.on('frame', (frame) => frames.push(frame));
+
+    // Pre-subscribe while temporarily disconnected.
+    await coordinator.setConnectionSubscription('viewer-1', 'openwebrx-sdr');
+
+    const getOwrx = async () => (await coordinator.getCapabilities()).sources.find(s => s.kind === 'openwebrx-sdr');
+
+    expect(await getOwrx()).toMatchObject({
+      supported: true,
+      available: false,
+      reason: 'openwebrx_stalled',
+    });
+
+    // Unchanged signature should not emit redundant capabilitiesChanged.
+    engine.emit('audioSidecarStatusChanged', sidecarPayload);
+    await Promise.resolve();
+    expect(capEvents).toHaveLength(0);
+
+    // Changing classification triggers capabilitiesChanged with new reason.
+    sidecarPayload = { status: AudioSidecarStatus.DISABLED, classification: 'ip-banned' };
+    engine.emit('audioSidecarStatusChanged', sidecarPayload);
+    await vi.waitFor(() => expect(capEvents).toHaveLength(1));
+    expect(await getOwrx()).toMatchObject({
+      supported: true,
+      available: false,
+      reason: 'openwebrx_banned',
+    });
+
+    // Missing station reason.
+    sidecarPayload = { status: AudioSidecarStatus.DISABLED, classification: 'station-missing' };
+    expect(await getOwrx()).toMatchObject({
+      supported: true,
+      available: false,
+      reason: 'openwebrx_station_missing',
+    });
+
+    // Reconnecting binds the new adapter and resumes frame delivery to the retained subscriber.
+    activeAdapter = Object.assign(new EventEmitter(), {
+      isConnected: () => true,
+      getLatestSpectrumFrame: () => null,
+    });
+    engine.emit('openwebrxConnectionChanged', { connected: true });
+    await Promise.resolve();
+
+    activeAdapter.emit('spectrumFrame', {
+      bins: new Float32Array([-100, -80, -60]),
+      centerFreq: 14_100_000,
+      sampleRate: 200_000,
+      timestamp: 12345,
+      isSecondary: false,
+    });
+    expect(frames).toHaveLength(1);
+    expect(frames[0]).toMatchObject({
+      kind: 'openwebrx-sdr',
+      meta: {
+        level: {
+          domain: 'dbfs',
+          unit: 'dBFS',
+          min: -140,
+          max: 20,
+        },
+      },
+    });
   });
 });

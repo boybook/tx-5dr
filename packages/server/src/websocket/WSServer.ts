@@ -1359,8 +1359,12 @@ export class WSServer extends WSMessageHandler {
     const requestedSource = requestedKind
       ? capabilities.sources.find(source => source.kind === requestedKind)
       : null;
-    const effectiveKind = requestedKind && requestedSource?.available ? requestedKind : null;
-    const reason = requestedKind && effectiveKind === null
+    const canSubscribe = Boolean(
+      requestedKind
+      && (requestedSource?.available || (requestedKind === 'openwebrx-sdr' && requestedSource?.supported)),
+    );
+    const effectiveKind = canSubscribe ? requestedKind : null;
+    const reason = requestedKind && !requestedSource?.available
       ? (requestedSource?.reason ?? (requestedSource ? 'spectrum_source_unavailable' : 'spectrum_source_unknown'))
       : undefined;
 

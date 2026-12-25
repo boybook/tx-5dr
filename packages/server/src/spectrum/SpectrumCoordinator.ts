@@ -1,5 +1,6 @@
 import { EventEmitter } from 'eventemitter3';
 import {
+  AudioSidecarStatus,
   getSpectrumPresetDefinition,
   type SpectrumCapabilities,
   type SpectrumFrame,
@@ -14,6 +15,7 @@ import { createLogger } from '../utils/logger.js';
 import { SPECTRUM_DISPLAY_BIN_COUNT, createOpenWebRXSpectrumFrame, normalizeSpectrumFrame } from './spectrumUtils.js';
 import type { OpenWebRXSpectrumFrame } from '@openwebrx-js/api';
 import type { OpenWebRXAudioAdapter } from '../openwebrx/OpenWebRXAudioAdapter.js';
+import { isOpenWebRXAudioInputConfig } from '../openwebrx/OpenWebRXRuntimeController.js';
 import { RadioSpectrumSourceRegistry, type RadioSpectrumSource } from './RadioSpectrumSource.js';
 import { ScuLan10SpectrumSourceProvider } from './ScuLan10SpectrumSource.js';
 import {
@@ -39,6 +41,7 @@ export class SpectrumCoordinator extends EventEmitter<SpectrumCoordinatorEvents>
   private readonly subscriptions = new Map<string, SpectrumKind | null>();
   private radioStopTimer: NodeJS.Timeout | null = null;
   private currentOpenWebRXAdapter: OpenWebRXSpectrumCapableAdapter | null = null;
+  private lastOpenWebRXAvailabilitySignature: string | null = null;
   private currentRegisteredRadioSource: RadioSpectrumSource | null = null;
   private readonly registeredSourceRegistry: RadioSpectrumSourceRegistry;
   private readonly onOpenWebRXSpectrumFrame = (frame: OpenWebRXSpectrumFrame) => {
@@ -81,6 +84,15 @@ export class SpectrumCoordinator extends EventEmitter<SpectrumCoordinatorEvents>
     this.engine.on('profileListUpdated', handleSourceTopologyChanged as never);
     this.engine.on('openwebrxConnectionChanged' as never, handleSourceTopologyChanged as never);
     this.engine.on('openwebrxProfileChanged' as never, handleSourceTopologyChanged as never);
+    this.engine.on('audioSidecarStatusChanged', () => {
+      const previousSignature = this.lastOpenWebRXAvailabilitySignature;
+      const openWebRXSource = this.getOpenWebRXSourceAvailability();
+      const nextSignature = `${openWebRXSource.supported}:${openWebRXSource.available}:${openWebRXSource.reason ?? ''}`;
+      if (nextSignature !== previousSignature) {
+        void this.emitCapabilitiesChanged();
+        this.updateOpenWebRXSpectrumState();
+      }
+    });
     this.engine.getSpectrumScheduler().on('spectrumReady', (frame) => {
       if (this.getSubscriberCount('audio') === 0) {
         return;
@@ -316,20 +328,47 @@ export class SpectrumCoordinator extends EventEmitter<SpectrumCoordinatorEvents>
 
   private getOpenWebRXSourceAvailability(): SpectrumSourceAvailability {
     const adapter = this.engine.getOpenWebRXAudioAdapter();
+    const audioConfig = ConfigManager.getInstance().getAudioConfig?.();
+    const configured = adapter !== null || isOpenWebRXAudioInputConfig(audioConfig);
     const connected = adapter?.isConnected() ?? false;
-    const configured = adapter !== null;
 
-    return {
+    let reason: string | undefined;
+    if (!configured) {
+      reason = 'openwebrx_input_not_active';
+    } else if (!connected) {
+      const sidecar = (this.engine as {
+        getAudioSidecar?: () => { buildStatusPayload?: () => { status?: AudioSidecarStatus; classification?: string } };
+      }).getAudioSidecar?.()?.buildStatusPayload?.();
+      if (sidecar?.classification === 'ip-banned') {
+        reason = 'openwebrx_banned';
+      } else if (sidecar?.classification === 'station-missing') {
+        reason = 'openwebrx_station_missing';
+      } else if (sidecar?.classification === 'server-backoff') {
+        reason = 'openwebrx_backoff';
+      } else if (sidecar?.classification === 'stream-stalled') {
+        reason = 'openwebrx_stalled';
+      } else if (sidecar?.status === AudioSidecarStatus.CONNECTING) {
+        reason = 'openwebrx_connecting';
+      } else if (sidecar?.status === AudioSidecarStatus.RETRYING) {
+        reason = 'openwebrx_reconnecting';
+      } else {
+        reason = 'openwebrx_disconnected';
+      }
+    }
+
+    const availability: SpectrumSourceAvailability = {
       kind: 'openwebrx-sdr',
       supported: configured,
       available: connected,
       defaultSelected: false,
-      reason: configured ? (connected ? undefined : 'openwebrx_disconnected') : 'openwebrx_input_not_active',
+      reason,
       sourceBinCount: null,
       displayBinCount: SPECTRUM_DISPLAY_BIN_COUNT,
       supportsWaterfall: true,
       frequencyRangeMode: 'absolute',
     };
+    this.lastOpenWebRXAvailabilitySignature = `${availability.supported}:${availability.available}:${availability.reason ?? ''}`;
+    return availability;
   }
 
   private getDefaultSpectrumKind(

@@ -822,7 +822,9 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   ): Promise<SpectrumSessionState> {
     const adapter = this.engine.getOpenWebRXAudioAdapter();
     const currentFrame = adapter?.getLatestSpectrumFrame() ?? null;
-    const detailEnabled = Boolean(adapter?.isDigitalDetailSpectrumEnabled());
+    const detailEnabled = adapter
+      ? Boolean(adapter.isDigitalDetailSpectrumEnabled())
+      : Boolean((this.engine as { isOpenWebRXDetailSpectrumIntended?: () => boolean }).isOpenWebRXDetailSpectrumIntended?.());
     const sourceMode: SpectrumSessionSourceMode = detailEnabled ? 'detail' : 'full';
     const isVoiceMode = this.engine.getEngineMode() === 'voice';
     const isDigitalMode = this.engine.getEngineMode() === 'digital'
@@ -1850,6 +1852,12 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   }
 
   private async toggleOpenWebRXDetail(): Promise<void> {
+    const delegated = (this.engine as { toggleOpenWebRXDetailSpectrum?: () => boolean }).toggleOpenWebRXDetailSpectrum;
+    if (typeof delegated === 'function') {
+      delegated.call(this.engine);
+      return;
+    }
+
     const adapter = this.engine.getOpenWebRXAudioAdapter();
     if (!adapter?.isConnected()) {
       return;

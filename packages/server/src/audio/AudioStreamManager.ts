@@ -13,6 +13,11 @@ import type { TciAudioAdapter } from './TciAudioAdapter.js';
 import type { PreparedTciAudioTransmission } from '../radio/connections/TciConnection.js';
 import type { AudioFrameMeta } from '../radio/connections/IRadioConnection.js';
 import type { OpenWebRXAudioAdapter } from '../openwebrx/OpenWebRXAudioAdapter.js';
+import {
+  isOpenWebRXAudioInputConfig,
+  type OpenWebRXRuntimeController,
+} from '../openwebrx/OpenWebRXRuntimeController.js';
+import { RadioError, RadioErrorCode } from '../utils/errors/RadioError.js';
 import { createLogger } from '../utils/logger.js';
 import type { VoiceTxFrameMeta, VoiceTxProcessedFrameStats } from '../voice/VoiceTxDiagnostics.js';
 import { VoiceTxOutputPipeline, type VoiceTxOutputSinkState } from './VoiceTxOutputPipeline.js';
@@ -420,11 +425,16 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   private usingTciInput = false;
   private usingTciOutput = false;
 
-  // OpenWebRX 音频适配器（外部注入）
+  // OpenWebRX 音频适配器（支持由 OpenWebRXRuntimeController 托管，或测试中直接注入）
+  private openwebrxRuntime: OpenWebRXRuntimeController | null = null;
   private openwebrxAudioAdapter: OpenWebRXAudioAdapter | null = null;
+  private openwebrxOwnedByRuntime = false;
   private usingOpenWebRXInput = false;
   private openwebrxAudioDataHandler: ((samples: Float32Array) => void) | null = null;
   private openwebrxErrorHandler: ((error: Error) => void) | null = null;
+  private openwebrxDisconnectedHandler: ((code: number, reason: string) => void) | null = null;
+  private openwebrxInputRuntimeLossError: Error | null = null;
+  private openwebrxRuntimeLossEmitted = false;
   private usingAndroidInput = false;
   private usingAndroidOutput = false;
 
@@ -536,13 +546,22 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
   }
 
   /**
-   * Set OpenWebRX audio adapter (injected by EngineLifecycle)
+   * Set OpenWebRX runtime controller (single owner for engine-managed OpenWebRX input sessions)
+   */
+  setOpenWebRXRuntime(runtime: OpenWebRXRuntimeController | null): void {
+    this.openwebrxRuntime = runtime;
+    logger.info(`OpenWebRX runtime controller ${runtime ? 'set' : 'cleared'}`);
+  }
+
+  /**
+   * Set OpenWebRX audio adapter (direct injection path for tests/standalone callers)
    */
   setOpenWebRXAudioAdapter(adapter: OpenWebRXAudioAdapter | null): void {
     if (this.openwebrxAudioAdapter && this.openwebrxAudioAdapter !== adapter) {
       this.detachOpenWebRXInputHandlers(this.openwebrxAudioAdapter);
     }
     this.openwebrxAudioAdapter = adapter;
+    this.openwebrxOwnedByRuntime = false;
     logger.info(`OpenWebRX audio adapter ${adapter ? 'set' : 'cleared'}`);
   }
 
@@ -595,9 +614,10 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       logger.warn('audio stream is already running');
       return;
     }
-    
+
+    let acquiredOpenWebRXFromRuntime = false;
+    const startGeneration = ++this.inputIngestGeneration;
     try {
-      this.inputIngestGeneration += 1;
       logger.info('starting audio stream');
       
       // 从配置获取设备名称并解析为设备ID
@@ -705,25 +725,44 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       }
 
       // 检测是否为 OpenWebRX SDR 虚拟设备
-      if (configuredInputDeviceId?.startsWith('openwebrx-') || audioConfig.inputDeviceName?.startsWith('[SDR]')) {
+      if (isOpenWebRXAudioInputConfig({
+        inputDeviceId: configuredInputDeviceId,
+        inputDeviceName: audioConfig.inputDeviceName,
+      })) {
         logger.info('OpenWebRX virtual input device detected');
+        this.openwebrxInputRuntimeLossError = null;
+        this.openwebrxRuntimeLossEmitted = false;
 
-        if (!this.openwebrxAudioAdapter) {
-          logger.warn('OpenWebRX audio adapter not set, skipping audio stream start');
-          this.deviceId = configuredInputDeviceId || 'openwebrx-unknown';
-          this.activeInputDeviceName = audioConfig.inputDeviceName ?? null;
-          this.usingOpenWebRXInput = false;
-          this.isStreaming = true;
-          this.emit('started');
-          return;
+        let openwebrxAdapter: OpenWebRXAudioAdapter;
+        if (this.openwebrxRuntime) {
+          openwebrxAdapter = await this.openwebrxRuntime.acquireInput({
+            ...audioConfig,
+            inputDeviceId: configuredInputDeviceId,
+          });
+          acquiredOpenWebRXFromRuntime = true;
+          this.openwebrxOwnedByRuntime = true;
+          this.openwebrxAudioAdapter = openwebrxAdapter;
+        } else {
+          if (!this.openwebrxAudioAdapter) {
+            throw new RadioError({
+              code: RadioErrorCode.DEVICE_NOT_FOUND,
+              message: 'OpenWebRX audio adapter is not available',
+              userMessage: 'OpenWebRX audio source is unavailable',
+            });
+          }
+          openwebrxAdapter = this.openwebrxAudioAdapter;
+          this.openwebrxOwnedByRuntime = false;
         }
 
-        // Use OpenWebRX audio adapter
-        const openwebrxAdapter = this.openwebrxAudioAdapter;
-        this.usingOpenWebRXInput = true;
-        openwebrxAdapter.startReceiving();
+        const reportOpenWebRXRuntimeLoss = (error: Error) => {
+          if (this.openwebrxRuntimeLossEmitted) {
+            return;
+          }
+          this.openwebrxRuntimeLossEmitted = true;
+          this.openwebrxInputRuntimeLossError = error;
+          this.emit('error', error);
+        };
 
-        // Subscribe to audio data
         this.openwebrxAudioDataHandler = (samples: Float32Array) => {
           void this.ingestInputSamples(
             samples,
@@ -734,18 +773,34 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
 
         this.openwebrxErrorHandler = (error: Error) => {
           logger.error('OpenWebRX audio error', error);
-          this.emit('error', error);
+          reportOpenWebRXRuntimeLoss(error);
+        };
+
+        this.openwebrxDisconnectedHandler = (code: number, reason: string) => {
+          const message = `OpenWebRX disconnected (code ${code}${reason ? `: ${reason}` : ''})`;
+          logger.warn('OpenWebRX audio disconnected', { code, reason });
+          reportOpenWebRXRuntimeLoss(new RadioError({
+            code: RadioErrorCode.CONNECTION_LOST,
+            message,
+            userMessage: 'OpenWebRX connection lost',
+          }));
         };
 
         openwebrxAdapter.on('audioData', this.openwebrxAudioDataHandler);
         openwebrxAdapter.on('error', this.openwebrxErrorHandler);
+        openwebrxAdapter.on('disconnected', this.openwebrxDisconnectedHandler);
 
-        this.deviceId = configuredInputDeviceId || 'openwebrx-unknown';
+        openwebrxAdapter.startReceiving();
+
+        const activeStation = this.openwebrxRuntime?.getActiveStation();
+        this.usingOpenWebRXInput = true;
+        this.deviceId = configuredInputDeviceId || (activeStation ? `openwebrx-${activeStation.id}` : 'openwebrx-unknown');
         this.activeInputDeviceName = audioConfig.inputDeviceName ?? null;
         this.isStreaming = true;
         logger.info('OpenWebRX audio input started', {
           sourceSampleRate: openwebrxAdapter.getSampleRate(),
           processingSampleRate: this.inputProcessingSampleRate,
+          deviceId: this.deviceId,
         });
         this.emit('started');
         return;
@@ -825,11 +880,29 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       this.emit('started');
 
     } catch (error) {
+      if (startGeneration !== this.inputIngestGeneration) {
+        logger.debug('ignoring stale startStream failure after newer start/stop', {
+          startGeneration,
+          currentGeneration: this.inputIngestGeneration,
+        });
+        throw error;
+      }
       logger.error('failed to start audio stream', error);
       // 清理失败的输入流
       if (this.rtAudioInput) {
         this.cleanupRtAudioStream('input', this.rtAudioInput, 'start-failed');
         this.rtAudioInput = null;
+      }
+      if (acquiredOpenWebRXFromRuntime) {
+        this.openwebrxRuntimeLossEmitted = true;
+        if (this.openwebrxAudioAdapter) {
+          this.detachOpenWebRXInputHandlers(this.openwebrxAudioAdapter);
+        }
+        this.openwebrxRuntime?.releaseInput('start-stream-failed');
+        this.openwebrxAudioAdapter = null;
+        this.openwebrxOwnedByRuntime = false;
+        this.usingOpenWebRXInput = false;
+        this.openwebrxInputRuntimeLossError = null;
       }
       this.androidAudioInput?.stop();
       this.androidAudioInput = null;
@@ -850,6 +923,17 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     if (this.usingScuInput) this.resetScuInput();
     else this.inputIngestGeneration += 1;
     if (!this.isStreaming) {
+      if (this.openwebrxRuntime?.getAdapter()) {
+        this.openwebrxRuntimeLossEmitted = true;
+        if (this.openwebrxAudioAdapter) {
+          this.detachOpenWebRXInputHandlers(this.openwebrxAudioAdapter);
+        }
+        this.openwebrxRuntime.releaseInput('audio-stream-stopped');
+        this.openwebrxAudioAdapter = null;
+        this.openwebrxOwnedByRuntime = false;
+        this.usingOpenWebRXInput = false;
+        this.openwebrxInputRuntimeLossError = null;
+      }
       logger.warn('audio stream is not running');
       return;
     }
@@ -881,10 +965,20 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       }
 
       // 停止 OpenWebRX 音频输入
-      if (this.usingOpenWebRXInput && this.openwebrxAudioAdapter) {
-        this.detachOpenWebRXInputHandlers(this.openwebrxAudioAdapter);
-        this.openwebrxAudioAdapter.stopReceiving();
+      if (this.usingOpenWebRXInput || this.openwebrxOwnedByRuntime) {
+        this.openwebrxRuntimeLossEmitted = true;
+        if (this.openwebrxAudioAdapter) {
+          this.detachOpenWebRXInputHandlers(this.openwebrxAudioAdapter);
+        }
+        if (this.openwebrxOwnedByRuntime && this.openwebrxRuntime) {
+          this.openwebrxRuntime.releaseInput('audio-stream-stopped');
+          this.openwebrxAudioAdapter = null;
+          this.openwebrxOwnedByRuntime = false;
+        } else {
+          this.openwebrxAudioAdapter?.stopReceiving();
+        }
         this.usingOpenWebRXInput = false;
+        this.openwebrxInputRuntimeLossError = null;
         logger.info('OpenWebRX audio input stopped');
       }
 
@@ -1122,6 +1216,9 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       if (this.usingAndroidInput && this.androidInputRuntimeLossError) {
         throw this.androidInputRuntimeLossError;
       }
+      if (this.usingOpenWebRXInput && this.openwebrxInputRuntimeLossError) {
+        throw this.openwebrxInputRuntimeLossError;
+      }
       logger.info('starting audio output');
       
       // 从配置获取设备名称并解析为设备ID
@@ -1172,6 +1269,10 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
           resolvedOutputHardwareId = undefined;
         } else {
           await this.tciAudioAdapter.startOutput();
+          if (this.usingOpenWebRXInput && this.openwebrxInputRuntimeLossError) {
+            await this.tciAudioAdapter.stopOutput().catch(() => {});
+            throw this.openwebrxInputRuntimeLossError;
+          }
           this.usingTciOutput = true;
           this.outputStreamGeneration++;
           this.outputRuntimeIssueError = null;
@@ -1223,6 +1324,10 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
           output.stop();
           throw this.androidInputRuntimeLossError;
         }
+        if (this.usingOpenWebRXInput && this.openwebrxInputRuntimeLossError) {
+          output.stop();
+          throw this.openwebrxInputRuntimeLossError;
+        }
         this.androidAudioOutput = output;
         this.usingAndroidOutput = true;
         this.androidOutputRuntimeLossEmitted = false;
@@ -1260,6 +1365,10 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
         resolvedOutputHardwareId,
       );
 
+      if (this.usingOpenWebRXInput && this.openwebrxInputRuntimeLossError) {
+        throw this.openwebrxInputRuntimeLossError;
+      }
+
       this.isOutputting = true;
       logger.info('audio output started', { sampleRate: this.outputSampleRate });
 
@@ -1278,7 +1387,10 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
       this.outputDeviceId = null;
       this.activeOutputDeviceName = null;
       const normalizedError = error instanceof Error ? error : new Error(String(error));
-      if (normalizedError !== this.androidInputRuntimeLossError) {
+      if (
+        normalizedError !== this.androidInputRuntimeLossError
+        && normalizedError !== this.openwebrxInputRuntimeLossError
+      ) {
         this.emit('error', normalizedError);
       }
       throw error;
@@ -1708,6 +1820,11 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
     if (this.openwebrxErrorHandler) {
       adapter.off('error', this.openwebrxErrorHandler);
       this.openwebrxErrorHandler = null;
+    }
+
+    if (this.openwebrxDisconnectedHandler) {
+      adapter.off('disconnected', this.openwebrxDisconnectedHandler);
+      this.openwebrxDisconnectedHandler = null;
     }
   }
 

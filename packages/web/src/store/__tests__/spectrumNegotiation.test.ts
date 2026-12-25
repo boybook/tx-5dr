@@ -85,7 +85,6 @@ function createHarness(profileId: string | null = null) {
   const capabilitiesRef = { current: null as SpectrumCapabilities | null };
   const activeProfileIdRef = { current: profileId };
   const spectrumAutoPriorityPendingRef = { current: true };
-  const pendingDefaultOpenWebRXDetailProfileRef = { current: null as string | null };
 
   const radioDispatch = vi.fn((action: Parameters<typeof radioReducer>[1]) => {
     radioStateRef.current = radioReducer(radioStateRef.current, action);
@@ -101,7 +100,6 @@ function createHarness(profileId: string | null = null) {
     radioStateRef,
     activeProfileIdRef,
     spectrumAutoPriorityPendingRef,
-    pendingDefaultOpenWebRXDetailProfileRef,
     logger: {
       debug: vi.fn(),
       info: vi.fn(),
@@ -397,5 +395,54 @@ describe('spectrum negotiation', () => {
     expect(harness.radioStateRef.current.selectedSpectrumKind).toBe('radio-sdr');
     expect(harness.radioStateRef.current.subscribedSpectrumKind).toBeNull();
     expect(harness.radioService.subscribeSpectrum).not.toHaveBeenCalled();
+  });
+
+  it('keeps openwebrx-sdr selected without silent fallback while supported but temporarily unavailable', () => {
+    const harness = createHarness('profile-owrx');
+    harness.negotiator.applySpectrumSelection(createCapabilities({
+      profileId: 'profile-owrx',
+      openWebRXSupported: true,
+      openWebRXAvailable: true,
+    }));
+    expect(harness.radioStateRef.current.selectedSpectrumKind).toBe('openwebrx-sdr');
+
+    // Temporary outage: supported remains true, available drops false.
+    const outageCaps = createCapabilities({
+      profileId: 'profile-owrx',
+      openWebRXSupported: true,
+      openWebRXAvailable: false,
+    });
+    outageCaps.sources[1]!.reason = 'openwebrx_reconnecting';
+    harness.negotiator.applySpectrumSelection(outageCaps);
+    expect(harness.radioStateRef.current.selectedSpectrumKind).toBe('openwebrx-sdr');
+    expect(harness.radioStateRef.current.subscribedSpectrumKind).toBe('openwebrx-sdr');
+
+    // Recovery keeps openwebrx-sdr active seamlessly.
+    harness.negotiator.applySpectrumSelection(createCapabilities({
+      profileId: 'profile-owrx',
+      openWebRXSupported: true,
+      openWebRXAvailable: true,
+    }));
+    expect(harness.radioStateRef.current.selectedSpectrumKind).toBe('openwebrx-sdr');
+
+    // Switching to a profile where OpenWebRX is no longer supported falls back normally.
+    harness.negotiator.applySpectrumSelection(createCapabilities({
+      profileId: 'profile-owrx',
+      openWebRXSupported: false,
+      openWebRXAvailable: false,
+    }));
+    expect(harness.radioStateRef.current.selectedSpectrumKind).toBe('audio');
+  });
+
+  it('honors a saved openwebrx-sdr preference while OpenWebRX is still connecting', () => {
+    setPreferredSpectrumKind('profile-owrx', 'openwebrx-sdr');
+    const harness = createHarness('profile-owrx');
+    harness.negotiator.applySpectrumSelection(createCapabilities({
+      profileId: 'profile-owrx',
+      openWebRXSupported: true,
+      openWebRXAvailable: false,
+    }));
+    expect(harness.radioStateRef.current.selectedSpectrumKind).toBe('openwebrx-sdr');
+    expect(harness.radioStateRef.current.subscribedSpectrumKind).toBe('openwebrx-sdr');
   });
 });

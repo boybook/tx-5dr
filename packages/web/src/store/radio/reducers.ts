@@ -384,7 +384,9 @@ export function radioReducer(state: RadioState, action: RadioAction): RadioState
             : state.capabilityStates,
         currentRadioFrequency: action.payload.radioConnected ? state.currentRadioFrequency : null,
         operatingState: action.payload.radioConnected ? state.operatingState : null,
-        spectrumSessionState: action.payload.radioConnected ? state.spectrumSessionState : null,
+        spectrumSessionState: !action.payload.radioConnected && state.spectrumSessionState?.kind === 'radio-sdr'
+          ? null
+          : state.spectrumSessionState,
         fakeFrequencyEffective: action.payload.fakeFrequencyEffective ?? state.fakeFrequencyEffective,
       };
     }

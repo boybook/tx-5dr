@@ -328,3 +328,20 @@ normal resource plan, sidecar, radio bootstrap and TX coordinator. Profile
 handover must finish stopping the previous engine before switching; a failed
 stop retains the previous Profile. Audio peers are independent of radio type.
 See [Station testing](station-testing.md) for lifetime and physical permission.
+
+## OpenWebRX runtime ownership
+
+Engine-managed OpenWebRX audio input is owned by `OpenWebRXRuntimeController`
+under `AudioStreamManager` and `AudioSidecarController`, not as a one-shot
+optional resource in `EngineLifecycle`. Stations are resolved by stable
+`openwebrx-<id>` first (with legacy `[SDR] <name>` fallback). Missing stations
+and missing adapters fail explicitly instead of reporting `isStreaming = true`.
+`OpenWebRXAudioAdapter` bounds handshake time, tracks receive liveness via a
+watchdog (paused during profile cooldown or manual profile selection), cleans
+all timers on disconnect, and emits typed failures separating retryable
+disconnect/stall/backoff from unrecoverable IP bans. `OpenWebRXRuntimeController`
+preserves target frequency and detail-spectrum intent across transient
+reconnects until explicit engine stop. Runtime state is projected through
+`AudioSidecarStatusPayload` (`sourceKind: 'openwebrx'` and `openwebrx`
+snapshot) on WS handshake and state changes, and rendered independently of the
+radio CAT connection status.

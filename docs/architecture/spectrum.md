@@ -16,6 +16,22 @@ Supported radio SDR level domains are:
 The Web UI uses one shared spectrum component and interaction model, but range
 defaults and persisted manual ranges are selected by the level domain. Missing
 level metadata on legacy `radio-sdr` frames is interpreted as `raw` / `Level`.
+OpenWebRX frames declare `dbfs` / `dBFS` level metadata (`-140..20`).
+
+When OpenWebRX is configured as the profile's audio input, `openwebrx-sdr`
+remains `supported: true` even while temporarily disconnected, reconnecting,
+stalled, banned, or missing its station, reporting an explicit `reason` instead
+of dropping out. WebSocket subscriptions retain client intent for `openwebrx-sdr`
+while supported so recovery resumes frame delivery automatically. The browser
+keeps the `openwebrx-sdr` tab visible and does not silently fall back to `audio`
+during an active OpenWebRX outage; it displays the explicit source state and
+retry action instead.
+
+`OpenWebRXRuntimeController` owns OpenWebRX's digital detail (`DET` /
+`secondaryFft`) default policy: FT8 and FT4 sessions default to `DET` mode
+on connect (before initial tuning), an explicit user toggle to `FULL` is
+preserved across transient reconnects until sticky session intent is cleared,
+and switching away from FT8/FT4 exits `DET` mode automatically.
 
 ## Yaesu SCU-LAN10
 

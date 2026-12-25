@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -27,9 +27,11 @@ import {
   faSatelliteDish,
 } from '@fortawesome/free-solid-svg-icons';
 import { api } from '@tx5dr/core';
-import type { OpenWebRXStationConfig, OpenWebRXListenStatus, OpenWebRXProfile } from '@tx5dr/contracts';
+import { AudioSidecarStatus, type OpenWebRXStationConfig, type OpenWebRXListenStatus, type OpenWebRXProfile } from '@tx5dr/contracts';
 import { formatFrequencyMHz } from '@tx5dr/core';
 import { useAudioMonitorPlayback } from '../../hooks/useAudioMonitorPlayback';
+import { useWSEvent } from '../../hooks/useWSEvent';
+import { useAudioSidecarState, useConnection } from '../../store/radioStore';
 import { createLogger } from '../../utils/logger';
 import {
   presentRealtimeConnectivityFailure,
@@ -45,6 +47,8 @@ const logger = createLogger('OpenWebRXSettings');
  */
 export function OpenWebRXSettings() {
   const { t } = useTranslation('settings');
+  const connection = useConnection();
+  const audioSidecar = useAudioSidecarState();
 
   // Station list
   const [stations, setStations] = useState<OpenWebRXStationConfig[]>([]);
@@ -65,6 +69,7 @@ export function OpenWebRXSettings() {
   // Listen session — bound to a specific station
   const [listenStationId, setListenStationId] = useState<string | null>(null);
   const [listenStatus, setListenStatus] = useState<OpenWebRXListenStatus | null>(null);
+  const [listenError, setListenError] = useState<{ stationId: string; message: string } | null>(null);
   const [listenProfileId, setListenProfileId] = useState('');
   const [listenFrequency, setListenFrequency] = useState('14074000');
   const [listenModulation, setListenModulation] = useState('usb');
@@ -78,6 +83,12 @@ export function OpenWebRXSettings() {
     scope: 'openwebrx-preview',
     previewSessionId: listenStatus?.previewSessionId ?? null,
   });
+  const audioPlaybackStopRef = useRef(audioPlayback.stop);
+  audioPlaybackStopRef.current = audioPlayback.stop;
+  const listenStationIdRef = useRef(listenStationId);
+  listenStationIdRef.current = listenStationId;
+  const listenProfilesCountRef = useRef(listenProfiles.length);
+  listenProfilesCountRef.current = listenProfiles.length;
 
   // Load stations
   const loadStations = useCallback(async () => {
@@ -95,21 +106,65 @@ export function OpenWebRXSettings() {
     loadStations();
   }, [loadStations]);
 
-  // Poll listen status
+  // Hydrate any active listen session once on mount, then rely on WS push.
   useEffect(() => {
-    if (!listenStatus?.isListening) return;
-    const interval = setInterval(async () => {
-      try {
-        const result = await api.getOpenWebRXListenStatus();
-        if (result.status) {
-          setListenStatus(result.status);
+    let active = true;
+    api.getOpenWebRXListenStatus()
+      .then((result) => {
+        if (!active || !result.status?.isListening) {
+          return;
         }
-      } catch {
-        // ignore polling errors
+        const status = result.status;
+        setListenStatus(status);
+        setListenStationId(status.stationId);
+        if (status.currentProfileId) setListenProfileId(status.currentProfileId);
+        if (typeof status.frequency === 'number' && Number.isFinite(status.frequency)) {
+          setListenFrequency(String(status.frequency));
+        }
+        if (status.modulation) setListenModulation(status.modulation);
+      })
+      .catch(() => {
+        // ignore initial status fetch errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useWSEvent(
+    connection.state.radioService,
+    'openwebrxListenStatus',
+    useCallback((status: OpenWebRXListenStatus) => {
+      if (status.isListening) {
+        const switchingStation = listenStationIdRef.current !== status.stationId;
+        setListenStatus(status);
+        setListenError(null);
+        setListenStationId(status.stationId);
+        if (switchingStation) {
+          if (status.currentProfileId) setListenProfileId(status.currentProfileId);
+          if (typeof status.frequency === 'number' && Number.isFinite(status.frequency)) {
+            setListenFrequency(String(status.frequency));
+          }
+          if (status.modulation) setListenModulation(status.modulation);
+        }
+        return;
       }
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [listenStatus?.isListening]);
+
+      if (status.error) {
+        setListenError({ stationId: status.stationId, message: status.error });
+      }
+      if (listenStationIdRef.current !== status.stationId) {
+        return;
+      }
+
+      audioPlaybackStopRef.current();
+      setListenStatus(null);
+      if (!(status.error && listenProfilesCountRef.current > 0)) {
+        setListenStationId(null);
+        setListenProfiles([]);
+      }
+    }, []),
+  );
 
   // ===== Station CRUD =====
 
@@ -146,6 +201,7 @@ export function OpenWebRXSettings() {
   };
 
   const handleDeleteStation = async (id: string) => {
+    setListenError((prev) => (prev?.stationId === id ? null : prev));
     if (listenStationId === id) {
       await handleStopListen();
     }
@@ -207,6 +263,7 @@ export function OpenWebRXSettings() {
     }
 
     // Open listen panel — fetch available profiles first
+    setListenError(null);
     setListenStationId(stationId);
     setListenProfileId('');
     setListenProfiles([]);
@@ -227,6 +284,7 @@ export function OpenWebRXSettings() {
 
   const handleStartListen = async () => {
     if (!listenStationId || !listenProfileId) return;
+    setListenError(null);
     setIsStartingListen(true);
     try {
       await audioPlayback.preparePlaybackFromGesture();
@@ -260,6 +318,7 @@ export function OpenWebRXSettings() {
     } catch (error) {
       logger.error('Failed to stop listen', error);
     }
+    setListenError(null);
     setListenStatus(null);
     setListenStationId(null);
     setListenProfiles([]);
@@ -348,7 +407,23 @@ export function OpenWebRXSettings() {
           {stations.map(station => {
             const isListening = listenStationId === station.id;
             const isTesting = testingStationId === station.id;
+            const isInUseByEngine = Boolean(
+              audioSidecar?.sourceKind === 'openwebrx'
+              && audioSidecar.openwebrx?.stationId === station.id
+              && audioSidecar.status !== AudioSidecarStatus.IDLE,
+            );
+            const inUseChipColor: 'success' | 'warning' | 'danger' =
+              audioSidecar?.status === AudioSidecarStatus.DISABLED
+              || audioSidecar?.classification === 'ip-banned'
+              || audioSidecar?.classification === 'station-missing'
+              || audioSidecar?.openwebrx?.phase === 'banned'
+              || audioSidecar?.openwebrx?.phase === 'error'
+                ? 'danger'
+                : audioSidecar?.isConnected && audioSidecar?.openwebrx?.phase === 'connected'
+                  ? 'success'
+                  : 'warning';
             const stationTestResult = testResult?.stationId === station.id ? testResult : null;
+            const stationListenError = listenError?.stationId === station.id ? listenError.message : null;
 
             return (
               <div key={station.id} className="flex flex-col gap-2">
@@ -359,6 +434,12 @@ export function OpenWebRXSettings() {
                       <div className="flex items-center gap-2">
                         <span className="truncate text-sm font-medium text-foreground">{station.name}</span>
                         <Chip size="sm" variant="soft" color="accent"><Chip.Label>SDR</Chip.Label></Chip>
+                        {isInUseByEngine && (
+                          <Chip size="sm" variant="soft" color={inUseChipColor}>
+                            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                            <Chip.Label>{t('openwebrx.inUseByEngine')}</Chip.Label>
+                          </Chip>
+                        )}
                         {isListening && (
                           <Chip size="sm" variant="soft" color="success"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
                             <Chip.Label>{t('openwebrx.listening')}</Chip.Label>
@@ -429,6 +510,15 @@ export function OpenWebRXSettings() {
                 </Card>
 
                 {/* Test result for this station */}
+                {stationListenError && !listenStatus?.isListening && (
+                  <Alert status="danger">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{stationListenError}</Alert.Description>
+                    </Alert.Content>
+                  </Alert>
+                )}
+
                 {stationTestResult && (
                   stationTestResult.success ? (
                     <Alert status="success">

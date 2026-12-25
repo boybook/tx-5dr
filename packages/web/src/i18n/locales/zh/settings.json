@@ -1173,6 +1173,7 @@
     "selectStation": "选择站点",
     "selectProfile": "SDR Profile",
     "selectProfilePlaceholder": "请选择一个 Profile",
+    "inUseByEngine": "主引擎使用中",
     "frequency": "频率 (Hz)",
     "modulation": "调制模式",
     "startListen": "开始试听",

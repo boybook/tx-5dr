@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SpectrumSessionState } from '@tx5dr/contracts';
+import { RadioConnectionStatus, type SpectrumSessionState } from '@tx5dr/contracts';
 import { initialRadioState, radioReducer } from '../radioStore';
 
 function createSessionState(overrides: Partial<SpectrumSessionState> = {}): SpectrumSessionState {
@@ -39,5 +39,54 @@ describe('radioReducer spectrum session state', () => {
 
     expect(next.spectrumSessionState).toBe(first.spectrumSessionState);
     expect(next.currentRadioFrequency).toBe(14074000);
+  });
+
+  it('clears radio-sdr session state when CAT disconnects but preserves openwebrx-sdr and audio', () => {
+    const radioState = radioReducer(initialRadioState, {
+      type: 'setSpectrumSessionState',
+      payload: createSessionState({ kind: 'radio-sdr' }),
+    });
+    const afterRadioDisconnect = radioReducer(radioState, {
+      type: 'radioStatusUpdate',
+      payload: {
+        status: RadioConnectionStatus.DISCONNECTED,
+        radioConnected: false,
+        radioInfo: null,
+        radioConfig: initialRadioState.radioConfig,
+      },
+    });
+    expect(afterRadioDisconnect.spectrumSessionState).toBeNull();
+
+    const openwebrxSession = createSessionState({ kind: 'openwebrx-sdr' });
+    const openwebrxState = radioReducer(initialRadioState, {
+      type: 'setSpectrumSessionState',
+      payload: openwebrxSession,
+    });
+    const afterOpenWebRXRadioDisconnect = radioReducer(openwebrxState, {
+      type: 'radioStatusUpdate',
+      payload: {
+        status: RadioConnectionStatus.NOT_CONFIGURED,
+        radioConnected: false,
+        radioInfo: null,
+        radioConfig: initialRadioState.radioConfig,
+      },
+    });
+    expect(afterOpenWebRXRadioDisconnect.spectrumSessionState).toBe(openwebrxSession);
+
+    const audioSession = createSessionState({ kind: 'audio' });
+    const audioState = radioReducer(initialRadioState, {
+      type: 'setSpectrumSessionState',
+      payload: audioSession,
+    });
+    const afterAudioRadioDisconnect = radioReducer(audioState, {
+      type: 'radioStatusUpdate',
+      payload: {
+        status: RadioConnectionStatus.CONNECTION_LOST,
+        radioConnected: false,
+        radioInfo: null,
+        radioConfig: initialRadioState.radioConfig,
+      },
+    });
+    expect(afterAudioRadioDisconnect.spectrumSessionState).toBe(audioSession);
   });
 });

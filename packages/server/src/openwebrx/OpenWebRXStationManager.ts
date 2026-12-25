@@ -232,6 +232,7 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
 
       // Config listener
       client.on('config', (config: ServerConfig) => {
+        if (this.activeSession !== session) return;
         status.centerFreq = config.center_freq;
         status.sampleRate = config.samp_rate;
         if (config.sdr_id && config.profile_id) {
@@ -250,12 +251,14 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
 
       // S-meter listener
       client.on('smeter', (level: number) => {
+        if (this.activeSession !== session) return;
         status.smeterDb = level > 0 ? 10 * Math.log10(level) : -100;
       });
 
       // Audio listener: write to RingBuffer (BufferedPreviewAudioService handles the rest)
       let audioChunkCount = 0;
       client.on('audio', (pcm: Int16Array) => {
+        if (this.activeSession !== session) return;
         audioChunkCount++;
         if (audioChunkCount <= 3 || audioChunkCount % 100 === 0) {
           logger.debug('OpenWebRX audio chunk received', {
@@ -273,6 +276,7 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
 
       // Error listener
       client.on('error', (err: Error) => {
+        if (this.activeSession !== session) return;
         logger.error('Listen session error', err);
         status.error = err.message;
         this.emitStatus();
@@ -280,10 +284,15 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
 
       // Disconnected listener
       client.on('disconnected', (_code: number, reason: string) => {
+        if (this.activeSession !== session) return;
         logger.warn('Listen session disconnected', { reason });
+        if (session.smeterInterval) {
+          clearInterval(session.smeterInterval);
+          session.smeterInterval = null;
+        }
         status.connected = false;
         status.isListening = false;
-        this.emitStatus();
+        this.emitStatus(status);
       });
 
       // Set modulation and frequency
@@ -346,10 +355,14 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
       status.isListening = false;
 
       bufferedPreviewAudioService.destroy();
-      try { client.disconnect(); } catch { /* ignore */ }
+      if (session.smeterInterval) {
+        clearInterval(session.smeterInterval);
+        session.smeterInterval = null;
+      }
       this.activeSession = null;
+      try { client.disconnect(); } catch { /* ignore */ }
 
-      this.emitStatus();
+      this.emitStatus(status);
       throw error;
     }
   }
@@ -360,8 +373,10 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
     logger.info('Stopping listen session');
 
     const session = this.activeSession;
+    this.activeSession = null;
     if (session.smeterInterval) {
       clearInterval(session.smeterInterval);
+      session.smeterInterval = null;
     }
 
     session.bufferedPreviewAudioService.destroy();
@@ -374,8 +389,7 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
 
     session.status.connected = false;
     session.status.isListening = false;
-    this.activeSession = null;
-    this.emitStatus();
+    this.emitStatus(session.status);
 
     logger.info('Listen session stopped');
   }
@@ -426,9 +440,10 @@ export class OpenWebRXStationManager extends EventEmitter<OpenWebRXStationManage
 
   // ===== Private =====
 
-  private emitStatus(): void {
-    if (this.activeSession) {
-      this.emit('listenStatusChanged', { ...this.activeSession.status });
+  private emitStatus(statusOverride?: OpenWebRXListenStatus): void {
+    const status = statusOverride ?? this.activeSession?.status;
+    if (status) {
+      this.emit('listenStatusChanged', { ...status });
     }
   }
 
