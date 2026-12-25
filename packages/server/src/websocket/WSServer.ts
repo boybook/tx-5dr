@@ -2,7 +2,7 @@
 // WebSocket服务器 - 事件处理和消息传递需要使用any类型以保持灵活性
 
 import { RttyPlayMessageSchema, RttyTxAppendSchema, RttyTxRetractSchema } from '@tx5dr/contracts';
-import { ServerMessageKey, WSMessageType, RadioConnectionStatus, UserRole, WriteCapabilityPayloadSchema, WriteCapabilityGroupPayloadSchema, SetSplitFrequencyPayloadSchema, TuneToneStartPayloadSchema, SstvTxStartCommandSchema, SstvTxCancelCommandSchema, FaxCalibrationSetCommandSchema, FaxCalibrationResetCommandSchema, SpectrumViewportSchema, SLOT_PACK_HISTORY_LIMIT, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, type AppAction, type AppSubject } from '@tx5dr/contracts';
+import { ServerMessageKey, WSMessageType, RadioConnectionStatus, UserRole, WriteCapabilityPayloadSchema, WriteCapabilityGroupPayloadSchema, SetSplitFrequencyPayloadSchema, TuneToneStartPayloadSchema, SstvTxStartCommandSchema, SstvTxCancelCommandSchema, FaxCalibrationSetCommandSchema, FaxCalibrationResetCommandSchema, SpectrumControlInvocationSchema, SpectrumViewportSchema, SLOT_PACK_HISTORY_LIMIT, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, type AppAction, type AppSubject } from '@tx5dr/contracts';
 import type {
   ClockStatusSummary,
   DecodeErrorInfo,
@@ -1531,9 +1531,8 @@ export class WSServer extends WSMessageHandler {
       return;
     }
 
-    const id = (data as { id?: string } | undefined)?.id;
-    const action = (data as { action?: 'in' | 'out' | 'toggle' } | undefined)?.action;
-    if (!id || (action !== 'in' && action !== 'out' && action !== 'toggle')) {
+    const parsed = SpectrumControlInvocationSchema.safeParse(data);
+    if (!parsed.success) {
       this.sendToConnection(connectionId, WSMessageType.ERROR, {
         message: 'invokeSpectrumControl: invalid control payload',
       });
@@ -1541,7 +1540,8 @@ export class WSServer extends WSMessageHandler {
     }
 
     try {
-      await this.spectrumSessionCoordinator.invokeControl(connection.getSpectrumSubscription(), id, action);
+      const { id, action, value } = parsed.data;
+      await this.spectrumSessionCoordinator.invokeControl(connection.getSpectrumSubscription(), id, action, value);
       await this.sendSpectrumSessionStateToConnection(connection);
     } catch (error) {
       logger.warn('invokeSpectrumControl failed', error);

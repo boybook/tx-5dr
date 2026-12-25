@@ -188,6 +188,7 @@
     "retrying": "Waiting for spectrum data... retrying {{count}}/{{max}}",
     "noData": "No spectrum data. Waiting for the stream to recover...",
     "engineNotStarted": "Engine not started",
+    "scopeSpan": "Scope bandwidth",
     "transmittingPaused": "Transmitting, spectrum paused",
     "collapsed": "Spectrum collapsed",
     "restore": "Restore spectrum",

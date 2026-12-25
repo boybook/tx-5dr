@@ -69,7 +69,7 @@ export const HAMLIB_OPERATIONS = {
   ...operations(['getSupportedPreampLevels', 'getSupportedAttenuatorLevels', 'getSupportedTuningSteps', 'getAvailableCtcssTones', 'getAvailableDcsCodes', 'getSpectrumSpans'] as const, empty, z.array(number)),
   ...operations(['getSupportedModes', 'getSupportedAgcModes'] as const, empty, z.array(z.string())),
   ...operations(['promoteToFull', 'waitCWMessage', 'stopCWMessage', 'stopManagedSpectrum', 'startBackgroundTasks'] as const, empty, z.void()),
-  connect: { args: z.tuple([HamlibConfigSchema, z.object({ mode: z.enum(['full', 'control-only']).optional() }).optional()]), result: z.void() },
+  connect: { args: z.tuple([HamlibConfigSchema, z.object({ mode: z.enum(['full', 'control-only']).optional(), scuLan10: z.boolean().optional() }).optional()]), result: z.void() },
   disconnect: { args: z.tuple([z.string().optional()]), result: z.void() },
   probeResponding: { args: z.tuple([number]), result: z.boolean() },
   setKnownFrequency: { args: z.tuple([number]), result: z.void() },

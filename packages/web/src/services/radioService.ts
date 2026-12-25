@@ -2,6 +2,7 @@ import { api, WSClient } from '@tx5dr/core';
 import type {
   OperatorRuntimeSlot,
   SpectrumKind,
+  SpectrumControlInvocation,
   SpectrumViewport,
   WSSpectrumSubscriptionChangedMessage,
   WSSelectedFrame,
@@ -217,9 +218,9 @@ export class RadioService {
     this.sendSpectrumSubscription(this.desiredSpectrumKind);
   }
 
-  invokeSpectrumControl(id: string, action: 'in' | 'out' | 'toggle'): void {
+  invokeSpectrumControl(id: string, action: SpectrumControlInvocation['action'], value?: SpectrumControlInvocation['value']): void {
     if (this.isConnected) {
-      this.wsClient.invokeSpectrumControl(id, action);
+      this.wsClient.invokeSpectrumControl(id, action, value);
     }
   }
 

@@ -1,9 +1,10 @@
-import type { SpectrumFrame, SpectrumSourceAvailability } from '@tx5dr/contracts';
+import type { SpectrumFrame, SpectrumSourceAvailability, SpectrumSessionState } from '@tx5dr/contracts';
 import type { RadioConnectionConfig, IRadioConnection } from '../radio/connections/IRadioConnection.js';
 
 export interface RadioSpectrumSource {
   readonly key: object;
   readonly spanController?: RadioSpectrumSpanController;
+  readonly scope?: SpectrumSessionState['scope'];
   getAvailability(): Promise<SpectrumSourceAvailability>;
   start(listener: (frame: SpectrumFrame) => void): Promise<void>;
   stop(): Promise<void>;

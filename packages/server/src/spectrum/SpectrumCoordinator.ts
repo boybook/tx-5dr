@@ -15,6 +15,7 @@ import { SPECTRUM_DISPLAY_BIN_COUNT, createOpenWebRXSpectrumFrame, normalizeSpec
 import type { OpenWebRXSpectrumFrame } from '@openwebrx-js/api';
 import type { OpenWebRXAudioAdapter } from '../openwebrx/OpenWebRXAudioAdapter.js';
 import { RadioSpectrumSourceRegistry, type RadioSpectrumSource } from './RadioSpectrumSource.js';
+import { ScuLan10SpectrumSourceProvider } from './ScuLan10SpectrumSource.js';
 import {
   HamlibSpectrumSourceProvider,
   IcomWlanSpectrumSourceProvider,
@@ -62,6 +63,7 @@ export class SpectrumCoordinator extends EventEmitter<SpectrumCoordinatorEvents>
     super();
     this.registeredSourceRegistry = new RadioSpectrumSourceRegistry([
       new IcomWlanSpectrumSourceProvider(),
+      new ScuLan10SpectrumSourceProvider(),
       new TciIqSpectrumSourceProvider(),
       new HamlibSpectrumSourceProvider(
         async () => PhysicalRadioManager.listSupportedRigs() as Promise<SupportedRig[]>,
@@ -339,15 +341,10 @@ export class SpectrumCoordinator extends EventEmitter<SpectrumCoordinatorEvents>
       return 'openwebrx-sdr';
     }
 
-    if (radioAvailable) {
-      return 'radio-sdr';
-    }
-
-    if (!radioAvailable) {
-      return 'audio';
-    }
-
-    return 'audio';
+    // SCU servers can accept the optional scope connection but send blank
+    // placeholders. Keep the user's existing audio view until they choose RF.
+    if (configType === 'scu-lan10') return 'audio';
+    return radioAvailable ? 'radio-sdr' : 'audio';
   }
 
   private async startRegisteredRadioSource(source: RadioSpectrumSource): Promise<void> {

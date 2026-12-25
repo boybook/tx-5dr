@@ -46,7 +46,8 @@ export function createSpectrumNegotiator({
   };
 
   const pickSpectrumKindByPriority = (capabilities: SpectrumCapabilities): SpectrumKind => {
-    return SPECTRUM_PRIORITY.find((kind) => isSpectrumKindAvailable(capabilities, kind)) ?? 'audio';
+    return SPECTRUM_PRIORITY.find(kind => capabilities.sources.some(source =>
+      source.kind === kind && source.available && !source.manualSelection)) ?? 'audio';
   };
 
   const pickPreferredOrPriorityKind = (capabilities: SpectrumCapabilities): {

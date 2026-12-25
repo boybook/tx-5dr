@@ -136,6 +136,18 @@ describe('spectrum negotiation', () => {
     vi.unstubAllGlobals();
   });
 
+  it('only selects a manual scope on request and restores a saved choice', () => {
+    const capabilities = createCapabilities({ profileId: 'scu', radioAvailable: true });
+    capabilities.sources[0].manualSelection = true;
+    const harness = createHarness('scu');
+    harness.negotiator.applySpectrumSelection(capabilities);
+    expect(harness.radioStateRef.current.selectedSpectrumKind).toBe('audio');
+    setPreferredSpectrumKind('scu', 'radio-sdr');
+    const next = createHarness('scu');
+    next.negotiator.applySpectrumSelection(capabilities);
+    expect(next.radioStateRef.current.selectedSpectrumKind).toBe('radio-sdr');
+  });
+
   it('auto-upgrades from audio to radio SDR when radio SDR becomes available later', () => {
     const harness = createHarness();
 

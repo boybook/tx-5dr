@@ -21,7 +21,7 @@
     "test": "yarn test:unit && yarn test:logbook-performance",
     "test:unit": "vitest run --pool=forks --maxWorkers=2 --exclude 'src/**/*.performance.test.ts'",
     "test:logbook-performance": "vitest run --pool=forks src/log/__tests__/ADIFLogProvider.performance.test.ts --maxWorkers=1",
-    "test:station-integration": "vitest run --pool=forks src/simulation/PeerSession.performance.test.ts src/radio/__tests__/HamlibConnection.dummy.performance.test.ts src/radio/__tests__/HamlibConnection.network.performance.test.ts src/decode/__tests__/WSJTXDecodeSession.performance.test.ts --maxWorkers=1",
+    "test:station-integration": "vitest run --pool=forks src/simulation/PeerSession.performance.test.ts src/radio/__tests__/HamlibConnection.dummy.performance.test.ts src/radio/__tests__/HamlibConnection.network.performance.test.ts src/radio/__tests__/ScuLan10Connection.performance.test.ts src/audio/__tests__/ScuLan10Decode.performance.test.ts src/decode/__tests__/WSJTXDecodeSession.performance.test.ts --maxWorkers=1",
     "profile:cpu": "yarn build && node --cpu-prof dist/index.js",
     "profile:heap": "yarn build && node --heap-prof dist/index.js"
   },
