@@ -24,7 +24,7 @@ import { SCU_LAN10_MODELS, ScuLan10ConfigSchema, type ScuLan10Config } from '@tx
 import type { CWKeyActiveLevel, DigitalModeRadioModePreference, HamlibConfig, HamlibConfigField, PttMethod, RigConfigSchemaResponse } from '@tx5dr/contracts';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleCheck, faCircleExclamation, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { buildRadioTypeSelectionPatch, DEFAULT_SCU_LAN10_CONFIG, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
+import { buildRadioTypeSelectionPatch, DEFAULT_DIGITAL_MODE_RADIO_MODE, DEFAULT_SCU_LAN10_CONFIG } from './profileDefaults';
 import { AdvancedItem, ConnectionTypePicker, ConnectionTypeSummary, PresetChips, TxCompensationField } from './RadioSettingsParts';
 import { SettingsBlock, SettingsSection } from '../../settings/SettingsLayout';
 
@@ -1437,7 +1437,7 @@ export const RadioDeviceSettings = forwardRef<RadioDeviceSettingsRef, RadioDevic
           <AdvancedItem
             title={t('radio.digitalModeRadioModeTitle')}
             summary={t(`radio.digitalModeRadioModeOptions.${digitalMode}`)}
-            modified={digitalMode !== (NEW_PROFILE_RADIO_DEFAULTS.digitalModeRadioMode ?? 'none')}
+            modified={digitalMode !== DEFAULT_DIGITAL_MODE_RADIO_MODE[config.type]}
           >
             <Select
               fullWidth

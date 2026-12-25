@@ -83,7 +83,12 @@ export class ScuYaesuControl {
     }
     try {
       await this.rig.sendRawWrite(Buffer.from(enabled ? 'TX1;' : 'TX0;'));
-      if (await this.read('TX') !== (enabled ? '1' : '0')) throw new Error('SCU-LAN10 PTT readback mismatch');
+      const state = await this.read('TX');
+      // TX2 is the radio's own PTT (microphone or foot switch) with CAT keying off, so it
+      // also confirms a release.
+      if (enabled ? state !== '1' : state !== '0' && state !== '2') {
+        throw new Error('SCU-LAN10 PTT readback mismatch');
+      }
     } catch (error) {
       await this.rig.sendRawWrite(Buffer.from('TX0;')).catch(() => undefined);
       throw error;

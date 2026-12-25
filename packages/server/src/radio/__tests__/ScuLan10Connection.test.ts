@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ScuLan10ConfigSchema } from '@tx5dr/contracts';
 import { ScuLan10Session } from '../connections/scu-lan10/session.js';
 import { readScopeRange, SCU_SPANS } from '../connections/scu-lan10/scope.js';
+import { ScuYaesuControl } from '../connections/scu-lan10/yaesu-control.js';
 import { Device, Message, decode, encode, readAudio } from '../connections/scu-lan10/protocol.js';
 
 const { createSocket } = vi.hoisted(() => ({ createSocket: vi.fn() }));
@@ -167,5 +168,29 @@ describe('SCU-LAN10', () => {
     const pending = expect(session.query('FA;', /^FA/)).rejects.toThrow(/cancelled/);
     session.close();
     await pending;
+  });
+});
+
+describe('SCU-LAN10 PTT release', () => {
+  function control(txReadback: string) {
+    const written: string[] = [];
+    const rig = {
+      sendRaw: async () => Buffer.from(txReadback),
+      sendRawWrite: async (data: Buffer) => { written.push(data.toString('ascii')); },
+    };
+    const args = [rig, 1049] as unknown as ConstructorParameters<typeof ScuYaesuControl>;
+    return { written, control: new ScuYaesuControl(...args) };
+  }
+
+  it.each(['TX0;', 'TX2;'])('confirms a release when the radio reports %s', async (readback) => {
+    const { written, control: scu } = control(readback);
+    await expect(scu.setPtt(false)).resolves.toBeUndefined();
+    expect(written).toEqual(['TX0;']);
+  });
+
+  it('retries and reports a release while CAT keying is still on', async () => {
+    const { written, control: scu } = control('TX1;');
+    await expect(scu.setPtt(false)).rejects.toThrow(/readback mismatch/);
+    expect(written).toEqual(['TX0;', 'TX0;']);
   });
 });

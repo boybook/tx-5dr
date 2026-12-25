@@ -5,7 +5,7 @@ import { ScuLan10Connection } from '../connections/ScuLan10Connection.js';
 import { ScuLan10SpectrumSource } from '../../spectrum/ScuLan10SpectrumSource.js';
 import { SpectrumFrameSchema, type SpectrumFrame } from '@tx5dr/contracts';
 import type { MeterData } from '../connections/IRadioConnection.js';
-import { Device, Message, decode, encode, readAudio } from '../connections/scu-lan10/protocol.js';
+import { Device, Message, decode, encode } from '../connections/scu-lan10/protocol.js';
 
 const { createSocket } = vi.hoisted(() => ({ createSocket: vi.fn() }));
 vi.mock('node:dgram', () => ({ createSocket }));
