@@ -12,6 +12,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBellSlash } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import { useBufferedMeterData } from '../../../hooks/useBufferedMeterData';
+import { useDisplayNotificationSettings } from '../../../hooks/useDisplayNotificationSettings';
+import { useSmoothedTxPower } from '../../../hooks/useSmoothedTxPower';
 import { TxVolumeGainControl } from './TxVolumeGainControl';
 import { useOutsidePressDismiss } from '../digital/useOutsidePressDismiss';
 
@@ -255,8 +257,13 @@ export const RadioMetersDisplay: React.FC<RadioMetersDisplayProps> = ({
     level: buffered.level.value,
     power: buffered.power.value,
   });
-  const powerValue = meterCapabilities?.power === false ? null : buffered.power.value;
-  const powerIsTimeout = meterCapabilities?.power === false ? true : buffered.power.isTimeout;
+  const { settings } = useDisplayNotificationSettings();
+  const powerIsTimeout = meterCapabilities?.power === false || buffered.power.isTimeout;
+  const powerValue = useSmoothedTxPower(
+    isPttActive && !powerIsTimeout ? buffered.power.value : null,
+    settings.txPowerSmoothing,
+    settings.txPowerSmoothingStrength,
+  );
   const isAlcOverLimit = shouldAutoOpenAlcWarning(
     showAlc,
     isPttActive,

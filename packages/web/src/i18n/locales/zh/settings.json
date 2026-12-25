@@ -160,6 +160,15 @@
     },
     "pageDescription": "界面语言、提醒方式和消息显示。",
     "sectionGeneral": "通用",
+    "txPowerSmoothing": "发射功率显示平滑",
+    "txPowerSmoothingDesc": "减少所有电台功率数字和条形表的跳动，不影响实际发射功率。",
+    "txPowerStrength": {
+      "label": "平滑强度",
+      "description": "强度越高，读数越稳定，但对功率变化的响应越慢。",
+      "weak": "弱",
+      "medium": "中",
+      "strong": "强"
+    },
     "highlightSection": "消息高亮"
   },
   "profileSetup": {

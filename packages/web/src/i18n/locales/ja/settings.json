@@ -160,6 +160,15 @@
     },
     "pageDescription": "表示言語、通知、メッセージの表示方法。",
     "sectionGeneral": "一般",
+    "txPowerSmoothing": "送信電力の表示を滑らかにする",
+    "txPowerSmoothingDesc": "すべての無線機で送信電力の数値とバーのちらつきを抑えます。実際の送信電力には影響しません。",
+    "txPowerStrength": {
+      "label": "平滑化の強さ",
+      "description": "強くするほど表示は安定しますが、電力の変化が反映されるまでに時間がかかります。",
+      "weak": "弱",
+      "medium": "中",
+      "strong": "強"
+    },
     "highlightSection": "メッセージのハイライト"
   },
   "profileSetup": {

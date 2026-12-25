@@ -14,6 +14,8 @@ import {
   getHighlightTypeLabels,
   getHighlightTypeDescriptions,
   PRESET_COLORS,
+  TX_POWER_SMOOTHING_STRENGTHS,
+  isTxPowerSmoothingStrength,
   getOrderedHighlightTypes,
   getDisplayNotificationSettings,
   getDefaultDisplayNotificationSettings,
@@ -286,6 +288,56 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
                   {(['system', 'zh', 'en', 'ja'] as const).map((mode) => (
                     <ListBox.Item key={mode} id={mode} textValue={t(`settings:language.${mode}`)}>
                       {t(`settings:language.${mode}`)}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          )}
+        />
+        <SettingsRow
+          label={t('settings:display.txPowerSmoothing')}
+          description={t('settings:display.txPowerSmoothingDesc')}
+          control={(
+            <Switch
+              aria-label={t('settings:display.txPowerSmoothing')}
+              isSelected={settings.txPowerSmoothing}
+              onChange={(txPowerSmoothing) => setSettings(prev => ({ ...prev, txPowerSmoothing }))}
+            >
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
+          )}
+        />
+        <SettingsRow
+          label={t('settings:display.txPowerStrength.label')}
+          description={t('settings:display.txPowerStrength.description')}
+          control={(
+            <Select
+              fullWidth
+              className="w-40"
+              aria-label={t('settings:display.txPowerStrength.label')}
+              isDisabled={!settings.txPowerSmoothing}
+              value={settings.txPowerSmoothingStrength}
+              onChange={(key) => {
+                if (isTxPowerSmoothingStrength(key)) {
+                  setSettings(prev => ({ ...prev, txPowerSmoothingStrength: key }));
+                }
+              }}
+            >
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {TX_POWER_SMOOTHING_STRENGTHS.map(strength => (
+                    <ListBox.Item key={strength} id={strength} textValue={t(`settings:display.txPowerStrength.${strength}`)}>
+                      {t(`settings:display.txPowerStrength.${strength}`)}
                       <ListBox.ItemIndicator />
                     </ListBox.Item>
                   ))}

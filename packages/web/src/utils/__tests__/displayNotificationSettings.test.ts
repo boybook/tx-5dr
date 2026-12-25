@@ -7,6 +7,7 @@ import {
   getOrderedHighlightTypes,
   isDefaultSettings,
   resetDisplayNotificationSettings,
+  saveDisplayNotificationSettings,
   resolveHighestPriorityHighlight,
   type DisplayNotificationSettings,
 } from '../displayNotificationSettings';
@@ -26,6 +27,8 @@ function createSettings(): DisplayNotificationSettings {
       dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
     },
     frameTableGroupHeaderEnabled: DEFAULT_DISPLAY_SETTINGS.frameTableGroupHeaderEnabled,
+    txPowerSmoothing: DEFAULT_DISPLAY_SETTINGS.txPowerSmoothing,
+    txPowerSmoothingStrength: DEFAULT_DISPLAY_SETTINGS.txPowerSmoothingStrength,
   };
 }
 
@@ -89,7 +92,53 @@ describe('displayNotificationSettings utils', () => {
       },
       frameTableCycleBackgrounds: DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds,
       frameTableGroupHeaderEnabled: true,
+      txPowerSmoothing: false,
+      txPowerSmoothingStrength: 'medium',
     });
+  });
+
+  it('keeps TX power smoothing independent of highlighting and resets it to off', () => {
+    store.set('tx5dr_display_notification_settings', JSON.stringify({
+      enabled: false,
+      txPowerSmoothing: true,
+    }));
+    expect(getDisplayNotificationSettings()).toMatchObject({
+      enabled: false,
+      txPowerSmoothing: true,
+      txPowerSmoothingStrength: 'medium',
+    });
+    saveDisplayNotificationSettings({ ...getDisplayNotificationSettings(), txPowerSmoothingStrength: 'strong' });
+    resetDisplayNotificationSettings();
+    expect(getDisplayNotificationSettings()).toMatchObject({
+      txPowerSmoothing: false,
+      txPowerSmoothingStrength: 'medium',
+    });
+  });
+
+  it.each(['weak', 'medium', 'strong'] as const)('remembers %s smoothing even when switched off', strength => {
+    saveDisplayNotificationSettings({ ...createSettings(), txPowerSmoothing: true, txPowerSmoothingStrength: strength });
+    expect(getDisplayNotificationSettings().txPowerSmoothingStrength).toBe(strength);
+    saveDisplayNotificationSettings({ ...getDisplayNotificationSettings(), txPowerSmoothing: false });
+    expect(getDisplayNotificationSettings()).toMatchObject({
+      txPowerSmoothing: false,
+      txPowerSmoothingStrength: strength,
+    });
+  });
+
+  it('falls back to medium for an invalid strength without disabling smoothing', () => {
+    store.set('tx5dr_display_notification_settings', JSON.stringify({
+      txPowerSmoothing: true,
+      txPowerSmoothingStrength: 'invalid',
+    }));
+    expect(getDisplayNotificationSettings()).toMatchObject({
+      txPowerSmoothing: true,
+      txPowerSmoothingStrength: 'medium',
+    });
+  });
+
+  it('does not enable TX power smoothing from a string value', () => {
+    store.set('tx5dr_display_notification_settings', JSON.stringify({ txPowerSmoothing: 'false' }));
+    expect(getDisplayNotificationSettings().txPowerSmoothing).toBe(false);
   });
 
   it('keeps stored FrameTable group header setting', () => {

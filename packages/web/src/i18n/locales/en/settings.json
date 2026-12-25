@@ -160,6 +160,15 @@
     },
     "pageDescription": "Interface language, alerts, and how messages are displayed.",
     "sectionGeneral": "General",
+    "txPowerSmoothing": "Smooth transmit power display",
+    "txPowerSmoothingDesc": "Reduce jumps in the power reading and bar for all radios without changing actual transmit power.",
+    "txPowerStrength": {
+      "label": "Smoothing strength",
+      "description": "Stronger smoothing makes readings steadier but slower to reflect power changes.",
+      "weak": "Low",
+      "medium": "Medium",
+      "strong": "High"
+    },
     "highlightSection": "Message highlighting"
   },
   "profileSetup": {

@@ -19,6 +19,13 @@ export interface FrameTableCycleBackgrounds {
   };
 }
 
+export const TX_POWER_SMOOTHING_STRENGTHS = ['weak', 'medium', 'strong'] as const;
+export type TxPowerSmoothingStrength = typeof TX_POWER_SMOOTHING_STRENGTHS[number];
+
+export function isTxPowerSmoothingStrength(value: unknown): value is TxPowerSmoothingStrength {
+  return TX_POWER_SMOOTHING_STRENGTHS.some(strength => strength === value);
+}
+
 export interface DisplayNotificationSettings {
   enabled: boolean; // 全局开关
   highlights: {
@@ -28,6 +35,8 @@ export interface DisplayNotificationSettings {
   };
   frameTableCycleBackgrounds: FrameTableCycleBackgrounds;
   frameTableGroupHeaderEnabled: boolean;
+  txPowerSmoothing: boolean;
+  txPowerSmoothingStrength: TxPowerSmoothingStrength;
 }
 
 // 默认设置
@@ -58,6 +67,8 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplayNotificationSettings = {
     },
   },
   frameTableGroupHeaderEnabled: true,
+  txPowerSmoothing: false,
+  txPowerSmoothingStrength: 'medium',
 };
 
 // 预设颜色选项
@@ -131,6 +142,8 @@ function cloneDefaultSettings(): DisplayNotificationSettings {
       dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
     },
     frameTableGroupHeaderEnabled: DEFAULT_DISPLAY_SETTINGS.frameTableGroupHeaderEnabled,
+    txPowerSmoothing: DEFAULT_DISPLAY_SETTINGS.txPowerSmoothing,
+    txPowerSmoothingStrength: DEFAULT_DISPLAY_SETTINGS.txPowerSmoothingStrength,
   };
 }
 
@@ -166,6 +179,10 @@ function mergeDisplayNotificationSettings(parsed: Partial<DisplayNotificationSet
       },
     },
     frameTableGroupHeaderEnabled: parsed?.frameTableGroupHeaderEnabled ?? DEFAULT_DISPLAY_SETTINGS.frameTableGroupHeaderEnabled,
+    txPowerSmoothing: parsed?.txPowerSmoothing === true,
+    txPowerSmoothingStrength: isTxPowerSmoothingStrength(parsed?.txPowerSmoothingStrength)
+      ? parsed.txPowerSmoothingStrength
+      : DEFAULT_DISPLAY_SETTINGS.txPowerSmoothingStrength,
   };
 }
 
