@@ -9,6 +9,7 @@ import {
   useMyRelatedTimeline,
   useOperators,
 } from '../../../store/radioStore';
+import { hasEnabledAutoCallCandidate } from '../../plugins/pluginUsageState';
 import { usePluginSnapshot } from '../../../hooks/usePluginSnapshot';
 import { resolveOperatorTargetCallsigns } from '../../../utils/operatorTargets';
 import {
@@ -134,6 +135,7 @@ export const MyRelatedFramesTable: React.FC<MyRelatedFT8TableProps> = ({ classNa
         </div>
       ) : (
         <FramesTable
+          showAutoCallImpact={hasEnabledAutoCallCandidate(pluginSnapshot.plugins)}
           groups={groups}
           className="h-full"
           myCallsigns={selectedOperatorCallsigns}

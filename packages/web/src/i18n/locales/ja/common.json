@@ -134,6 +134,30 @@
     "selectColor": "色を選択してください",
     "currentColor": "現在の色: {{value}}"
   },
+  "decodeReliability": {
+    "technical": "技術データ",
+    "title": {
+      "suspect": "信頼度が低い",
+      "unverified": "未検証",
+      "pending": "確認待ち"
+    },
+    "reason": {
+      "assisted": "補助デコードを独立に確認できていません。",
+      "correction": "多くの誤り訂正が必要でした。",
+      "conflict": "デコーダー間でメッセージの内容が一致しません。",
+      "experimental": "実験的なデコード結果は未確認です。",
+      "unverified": "信頼度の判定に必要な情報が不足しています。",
+      "pending": "Hybrid が各デコーダーの結果を集計中です。"
+    },
+    "excluded": "自動呼び出しの対象外",
+    "wait": "確認まで自動呼び出しを保留"
+  },
+  "ft8Debug": {
+    "quality": "品質 · Q",
+    "evidence": "デコード根拠",
+    "raw": "すべてのパラメーター",
+    "expired": "この受信記録は置き換えられたか、履歴から削除されました。"
+  },
   "slotPacks": {
     "noMessages": "デコードメッセージはまだありません",
     "connectFirst": "最初にTX5DRサーバーに接続してください",
@@ -582,6 +606,16 @@
     "ft4Decoder": "FT4 デコーダー",
     "ft4Encoder": "FT4 エンコーダー",
     "ft8Profile": "FT8 デコードモード",
+    "ft8Guard": {
+      "title": "デコード信頼度の保護",
+      "description": "信頼度の低いメッセージに印を付け、自動選択の対象から除外します。保存後、次の受信スロットから適用します。",
+      "lowQualityAt": "JTDX 品質スコア",
+      "highErrorsAt": "硬判定の誤り数",
+      "qualityHint": "しきい値を下げると除外が減ります。",
+      "errorsHint": "品質スコアがない場合に使用します。値を上げると除外が減ります。",
+      "scope": "この設定は誤り訂正の判定だけに適用します。補助デコードとペイロードの不一致は別に判定します。",
+      "reset": "既定値に戻す"
+    },
     "ft8Profiles": {
       "wsjtx-lib": "普段の交信に適した従来のデコーダーです。",
       "wsjtx": "従来の方式で早期デコードでき、普段の受信に適しています。",

@@ -134,6 +134,30 @@
     "selectColor": "Select Color",
     "currentColor": "Current color: {{value}}"
   },
+  "decodeReliability": {
+    "technical": "Technical data",
+    "title": {
+      "suspect": "Low confidence",
+      "unverified": "Unverified",
+      "pending": "Awaiting confirmation"
+    },
+    "reason": {
+      "assisted": "Assisted decoding lacks independent confirmation.",
+      "correction": "Decoding required extensive error correction.",
+      "conflict": "Decoders disagree on the message payload.",
+      "experimental": "The experimental decode has not been confirmed.",
+      "unverified": "Insufficient data to assess this decode.",
+      "pending": "Hybrid is collecting evidence from the decoders."
+    },
+    "excluded": "Excluded from automatic calling",
+    "wait": "Automatic calling paused for this signal"
+  },
+  "ft8Debug": {
+    "quality": "Quality · Q",
+    "evidence": "Decode evidence",
+    "raw": "All parameters",
+    "expired": "This observation was replaced or removed from history."
+  },
   "slotPacks": {
     "noMessages": "No decoded messages",
     "connectFirst": "Please connect to TX5DR server first",
@@ -582,6 +606,16 @@
     "ft4Decoder": "FT4 decoder",
     "ft4Encoder": "FT4 encoder",
     "ft8Profile": "FT8 decode mode",
+    "ft8Guard": {
+      "title": "FT8 decode protection",
+      "description": "Flag doubtful decodes and exclude them from automatic target selection starting with the next receive slot.",
+      "lowQualityAt": "JTDX quality",
+      "highErrorsAt": "Hard errors",
+      "qualityHint": "Lower this threshold to flag fewer messages.",
+      "errorsHint": "Used without a quality score. Raise it to flag fewer messages.",
+      "scope": "These thresholds cover correction cost only. Assistance and conflicting payloads are assessed separately.",
+      "reset": "Reset thresholds"
+    },
     "ft8Profiles": {
       "wsjtx-lib": "The default decoder for everyday contacts.",
       "wsjtx": "Classic WSJT-X decoding with early results for everyday listening.",

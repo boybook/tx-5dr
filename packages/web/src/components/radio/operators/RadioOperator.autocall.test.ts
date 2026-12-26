@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hasEnabledAutoCallCandidate } from '../../plugins/pluginUsageState';
 import type { PluginStatus } from '@tx5dr/contracts';
 import {
   getActiveTransmitControlPlugins,
@@ -24,6 +25,23 @@ function createPlugin(overrides: Partial<PluginStatus>): PluginStatus {
 }
 
 describe('RadioOperator auto-call indicator', () => {
+  it('keeps the decode warning for enabled candidate plugins even when paused', () => {
+    const candidate = createPlugin({
+      permissions: ['operator:transmit-control'],
+      capabilities: ['auto_call_control', 'auto_call_candidate'],
+      autoCallEnabledOperatorIds: ['op1'],
+    });
+    expect(hasEnabledAutoCallCandidate([])).toBe(false);
+    expect(hasEnabledAutoCallCandidate([candidate])).toBe(true);
+    expect(hasEnabledAutoCallCandidate([
+      { ...candidate, pausedOperatorIds: ['op1'], autoCallEnabledOperatorIds: [] },
+    ])).toBe(true);
+    expect(hasEnabledAutoCallCandidate([
+      { ...candidate, loaded: false }, { ...candidate, enabled: false }, { ...candidate, autoDisabled: true },
+      { ...candidate, capabilities: ['auto_call_execution'] },
+    ])).toBe(false);
+  });
+
   it('hides unavailable plugins but keeps settings reachable before auto-call starts', () => {
     const plugin = createPlugin({
       permissions: ['operator:transmit-control'],

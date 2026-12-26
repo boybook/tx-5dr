@@ -538,7 +538,15 @@ function appendFrozenDisplayMessage(
   }
 
   if (state.frozenMessageKeys.has(messageKey)) {
-    return state;
+    // A final Hybrid snapshot can arrive after the previous RX slot froze.
+    if (!message.reliability) return state;
+    const group = state.frozenGroups.find(g => g.startMs === slotStartMs && g.headerContextKey === headerContextKey);
+    const previous = group?.messages.find(m => buildFrozenMessageKey(slotStartMs, m) === messageKey);
+    if (!previous || (previous.reliability?.status === message.reliability.status
+      && previous.debugObservationId === message.debugObservationId)) return state;
+    return { ...state, frozenGroups: state.frozenGroups.map(g => g !== group ? g : {
+      ...g, messages: g.messages.map(m => m === previous ? { ...m, ...message } : m),
+    }) };
   }
 
   const frozenMessageKeys = new Set(state.frozenMessageKeys);
@@ -867,6 +875,8 @@ function frameToDisplayMessage(frame: FrameMessage, slotStartMs: number): FrameD
   const locationInfo = parseFT8LocationInfo(frame.message);
 
   return {
+    reliability: frame.reliability, decodeSource: frame.decodeSource,
+    ...(frame.ft8 && { debugObservationId: frame.ft8.observationId }),
     utc: utcSeconds,
     db: frame.snr === -999 ? 'TX' : frame.snr,
     dt: frame.snr === -999 ? '-' : frame.dt,

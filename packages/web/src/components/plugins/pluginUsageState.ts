@@ -148,6 +148,12 @@ export function getPluginUsageState(
   return { state: 'active', reason: 'running' };
 }
 
+/** The warning describes a plugin rule even while automatic calling is paused. */
+export function hasEnabledAutoCallCandidate(plugins: PluginStatus[]): boolean {
+  return plugins.some(plugin => plugin.loaded && plugin.enabled && !plugin.autoDisabled
+    && plugin.type === 'utility' && plugin.capabilities?.includes('auto_call_candidate'));
+}
+
 /** Operator-scope number setting an auto-call plugin may expose for its proposal priority. */
 export const AUTO_CALL_PRIORITY_SETTING = 'autocallPriority';
 

@@ -20,8 +20,8 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleQuestion } from '@fortawesome/free-solid-svg-icons';
 import { api, ApiError } from '@tx5dr/core';
-import type { DecodeWindowSettings, Ft8Decoder } from '@tx5dr/contracts';
-import { DEFAULT_DECODE_WINDOW_SETTINGS, FT4_WINDOW_PRESETS, FT8_WINDOW_PRESETS, FT8RS_PROFILES, Ft8DxCallSchema } from '@tx5dr/contracts';
+import type { DecodeWindowSettings, Ft8Decoder, Ft8Protection } from '@tx5dr/contracts';
+import { DEFAULT_FT8_PROTECTION, DEFAULT_DECODE_WINDOW_SETTINGS, FT4_WINDOW_PRESETS, FT8_WINDOW_PRESETS, FT8RS_PROFILES, Ft8DxCallSchema } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
 import { openExternal } from '../../utils/openExternal';
 import { SettingsAdvancedDisclosure } from './SettingsAdvancedDisclosure';
@@ -116,7 +116,53 @@ function decoderFor(mode: DecodeMode, dxCall: string): Ft8Decoder {
   return { backend: 'ft8rs', profile: mode };
 }
 
+function ProtectionSettings({ value, disabled, onChange }: {
+  value: Ft8Protection;
+  disabled: boolean;
+  onChange: (value: Ft8Protection) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <SettingsRow label={t('system.ft8Guard.title')} description={t('system.ft8Guard.description')} control={(
+        <Switch aria-label={t('system.ft8Guard.title')} isSelected={value.enabled} isDisabled={disabled}
+          onChange={enabled => onChange({ ...value, enabled })}>
+          <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>
+        </Switch>
+      )} />
+      {value.enabled && (
+        <SettingsBlock>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(['lowQualityAt', 'highErrorsAt'] as const).map(field => {
+              const quality = field === 'lowQualityAt';
+              return (
+                <label key={field} className="flex flex-col gap-1">
+                  <span className="flex justify-between gap-2 text-sm font-medium">
+                    {t(`system.ft8Guard.${field}`)}
+                    <span className="font-mono tabular-nums">{quality ? '≤ ' + value[field].toFixed(2) : '≥ ' + value[field]}</span>
+                  </span>
+                  <input type="range" min={quality ? 0 : 1} max={quality ? 1 : 174} step={quality ? 0.01 : 1}
+                    className="w-full accent-accent" disabled={disabled} value={value[field]}
+                    onChange={event => onChange({ ...value, [field]: event.currentTarget.valueAsNumber })} />
+                  <span className="text-xs text-muted">{t(quality ? 'system.ft8Guard.qualityHint' : 'system.ft8Guard.errorsHint')}</span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-xs text-muted">{t('system.ft8Guard.scope')}</span>
+            <Button size="sm" variant="ghost" isDisabled={disabled} onPress={() => onChange(DEFAULT_FT8_PROTECTION)}>
+              {t('system.ft8Guard.reset')}
+            </Button>
+          </div>
+        </SettingsBlock>
+      )}
+    </>
+  );
+}
+
 interface DecodeWindowState {
+  protection: Ft8Protection;
   mode: DecodeMode;
   dxCall: string;
   decodeDepth: number;
@@ -129,6 +175,7 @@ interface DecodeWindowState {
 const MAX_CUSTOM_WINDOWS = 8;
 
 const DEFAULT_DECODE_WINDOW_STATE: DecodeWindowState = {
+  protection: DEFAULT_FT8_PROTECTION,
   mode: 'wsjtx-lib', dxCall: '',
   decodeDepth: DEFAULT_DECODE_WINDOW_SETTINGS.decodeDepth ?? 3,
   ft8Preset: DEFAULT_DECODE_WINDOW_SETTINGS.ft8?.preset ?? 'balanced',
@@ -144,6 +191,7 @@ function buildDecodeWindowState(settings?: DecodeWindowSettings): DecodeWindowSt
   const ft4Preset = resolvedSettings.ft4?.preset ?? DEFAULT_DECODE_WINDOW_STATE.ft4Preset;
 
   return {
+    protection: resolvedSettings.ft8Protection ?? DEFAULT_FT8_PROTECTION,
     mode: decoder?.backend === 'ft8rs' ? decoder.profile : 'wsjtx-lib',
     dxCall: decoder?.backend === 'ft8rs' && decoder.profile === 'dx' ? decoder.dxCall : '',
     decodeDepth: resolvedSettings.decodeDepth ?? DEFAULT_DECODE_WINDOW_STATE.decodeDepth,
@@ -156,6 +204,9 @@ function buildDecodeWindowState(settings?: DecodeWindowSettings): DecodeWindowSt
 
 function decodeWindowStatesEqual(left: DecodeWindowState, right: DecodeWindowState): boolean {
   return left.ft8Preset === right.ft8Preset
+    && left.protection.enabled === right.protection.enabled
+    && left.protection.lowQualityAt === right.protection.lowQualityAt
+    && left.protection.highErrorsAt === right.protection.highErrorsAt
     && left.mode === right.mode
     && (left.mode !== 'dx' || left.dxCall === right.dxCall)
     && left.decodeDepth === right.decodeDepth
@@ -453,6 +504,7 @@ export const DecodeSettings: React.FC = () => {
       try {
         await api.updateDecodeWindowSettings({
           ft8Decoder: decoderFor(mode, dxCall),
+          ft8Protection: decodeWindowState.protection,
           decodeDepth: decodeWindowState.decodeDepth,
           ft8: {
             preset: decodeWindowState.ft8Preset,
@@ -526,6 +578,10 @@ export const DecodeSettings: React.FC = () => {
               <FieldError>{t('system.dxCallInvalid')}</FieldError>
             </TextField>
           )} />
+        )}
+        {mode !== 'wsjtx-lib' && (
+          <ProtectionSettings value={decodeWindowState.protection} disabled={isSavingDecodeWindows}
+            onChange={protection => setDecodeWindowState(prev => ({ ...prev, protection }))} />
         )}
         <WsjtxSelector label={t('system.ft8Encoder')} />
         <SettingsAdvancedDisclosure description={t('system.ft8DecodeWindow')}>

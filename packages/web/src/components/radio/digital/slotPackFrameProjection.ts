@@ -35,6 +35,8 @@ export function createSlotPackFrameProjector(options: ProjectionOptions) {
       }
       const location = parseFT8LocationInfo(frame.message);
       messages.push({
+        reliability: frame.reliability, decodeSource: frame.decodeSource,
+        ...(frame.ft8 && { debugObservationId: frame.ft8.observationId }),
         utc, db: frame.snr, dt: frame.dt, freq: Math.round(frame.freq), message: frame.message,
         ...(location.callsign && { locationCallsign: location.callsign }),
         ...(location.country && { country: location.country }),

@@ -304,6 +304,20 @@ describe('myRelatedTimelineReducer', () => {
     expect(rxMessages.map(message => message.message)).toEqual(['CQ JA2YYY PM95']);
   });
 
+  it('refreshes the reliability of a frozen row without appending another reception', () => {
+    const context = { currentMode: mode, visibleOperatorCallsigns: ['BG5BNW'], targetCallsigns: [] };
+    const frame = createRxFrame('BG5BNW JA1AAA R-12', 1510);
+    const state = reduce([
+      { type: 'syncLiveContext', payload: { ...context, liveSlotStartMs: 15000 } },
+      { type: 'ingestSlotPack', payload: { ...context, liveSlotStartMs: 15000,
+        slotPack: createSlotPack(15000, [{ ...frame, reliability: { status: 'pending' } }], createFrequencyContext()) } },
+      { type: 'syncLiveContext', payload: { ...context, liveSlotStartMs: 30000 } },
+      { type: 'ingestSlotPack', payload: { ...context, liveSlotStartMs: 30000,
+        slotPack: createSlotPack(15000, [{ ...frame, reliability: { status: 'normal' } }], createFrequencyContext(), 2) } },
+    ]);
+    expect(state.frozenGroups.flatMap(g => g.messages.map(m => m.reliability?.status))).toEqual(['normal']);
+  });
+
   it('freezes the previous live cycle when the next cycle starts', () => {
     const firstStart = Date.UTC(2026, 4, 6, 6, 28, 30);
     const secondStart = firstStart + mode.slotMs;

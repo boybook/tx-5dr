@@ -17,7 +17,7 @@ import { CallsignInfoPopover } from './CallsignInfoPopover';
 import { getFrameGroupRenderRange } from './frameVirtualRange';
 import { BOTTOM_TOLERANCE_PX, FOLLOW_COALESCE_MS, TOP_TOLERANCE_PX, getBottomGroupSignature, getPointerPauseRemaining, movedAwayFromBottom, shouldShowScrollToBottomButton } from './framesTableAutoScroll';
 import { calculateGridDistance, extractBaseCallsign, FT8MessageParser, type GridLocation } from '@tx5dr/core';
-import { FT8MessageType, type StrategyMessagePresentationBadge, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
+import { type FrameMessage, FT8MessageType, type StrategyMessagePresentationBadge, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
 import { resolvePluginLabel } from '../../../utils/pluginLocales';
 import { resolveFrameCallsign } from './frameCallsign';
 import {
@@ -25,6 +25,8 @@ import {
   resolveStrategyPresentationClass,
   type FrameRowMessageFacts,
 } from './frameRowPresentation';
+
+import { DecodeReliabilityMark } from './DecodeReliabilityMark';
 
 type BadgeTone = StrategyMessagePresentationBadge['tone'];
 
@@ -49,6 +51,9 @@ function resolveBadgeChipColor(tone: BadgeTone): 'default' | 'accent' | 'success
 }
 
 export interface FrameDisplayMessage {
+  reliability?: FrameMessage['reliability'];
+  debugObservationId?: string;
+  decodeSource?: string;
   utc: string;
   db: number | 'TX';
   dt: number | '-';
@@ -112,6 +117,7 @@ interface FramesTableProps {
   targetCallsign?: string;
   onMessageHover?: (freq: number | null) => void; // 消息hover回调
   showLogbookAnalysisVisuals?: boolean; // 是否显示日志本分析的视觉效果（划线、标签等）
+  showAutoCallImpact?: boolean;
   enableCallsignPopover?: boolean; // 是否启用呼号信息浮层（hover国旗区域弹出）
   scrollToBottomTrigger?: number; // 外部触发滚动到底部（递增时触发）
   showGroupHeader?: boolean; // 是否在周期组前显示轻量上下文标题
@@ -334,6 +340,7 @@ interface MessageRowProps {
   myCallsigns: string[];
   targetCallsigns: string[];
   showLogbookAnalysisVisuals: boolean;
+  showAutoCallImpact: boolean;
   enableCallsignPopover: boolean;
   queueCallsignOrder: Readonly<Record<string, number>>;
   strategyName?: string;
@@ -350,7 +357,7 @@ interface MessageRowProps {
 
 const MessageRow = React.memo<MessageRowProps>(({
   message, group, isFirstInGroup, isLastInGroup, gridCols, isNarrow, myCallsigns, targetCallsigns,
-  showLogbookAnalysisVisuals, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation,
+  showLogbookAnalysisVisuals, showAutoCallImpact, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation,
   cycleBackgrounds, isZh, highlightTypeLabels,
   getHighestPriorityHighlight, getHighlightColor,
   onDoubleClick, onMouseEnter, onMouseLeave,
@@ -553,6 +560,9 @@ const MessageRow = React.memo<MessageRowProps>(({
           >
             {message.message}
           </span>
+          {message.db !== 'TX' && message.reliability && message.reliability.status !== 'normal' && (
+            <DecodeReliabilityMark key={message.debugObservationId ?? message.message} row={message} value={message.reliability} showAutoCallImpact={showAutoCallImpact} />
+          )}
           {badgeNodes}
         </span>
       </div>
@@ -568,7 +578,7 @@ const EMPTY_CALLSIGNS: string[] = [];
 
 // ─── 主组件 ─────────────────────────────────
 
-export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, className = '', onRowDoubleClick, myCallsigns = EMPTY_CALLSIGNS, targetCallsigns = EMPTY_CALLSIGNS, targetCallsign = '', onMessageHover, showLogbookAnalysisVisuals = true, enableCallsignPopover = false, scrollToBottomTrigger, showGroupHeader = false, groupHeaderMessageCount = false, shouldShowGroupHeader: shouldShowGroupHeaderPredicate, groupHeaderBand = null, groupHeaderMode = null, queueCallsignOrder = EMPTY_QUEUE_CALLSIGN_ORDER, strategyName, strategyMessagePresentation, enableSorting = false, distanceOriginGrid }) => {
+export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, className = '', onRowDoubleClick, myCallsigns = EMPTY_CALLSIGNS, targetCallsigns = EMPTY_CALLSIGNS, targetCallsign = '', onMessageHover, showLogbookAnalysisVisuals = true, enableCallsignPopover = false, showAutoCallImpact = false, scrollToBottomTrigger, showGroupHeader = false, groupHeaderMessageCount = false, shouldShowGroupHeader: shouldShowGroupHeaderPredicate, groupHeaderBand = null, groupHeaderMode = null, queueCallsignOrder = EMPTY_QUEUE_CALLSIGN_ORDER, strategyName, strategyMessagePresentation, enableSorting = false, distanceOriginGrid }) => {
   const { t, i18n } = useTranslation();
   const isZh = i18n.language === 'zh';
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
@@ -974,6 +984,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                           myCallsigns={myCallsigns}
                           targetCallsigns={activeTargetCallsigns}
                           showLogbookAnalysisVisuals={showLogbookAnalysisVisuals}
+                          showAutoCallImpact={showAutoCallImpact}
                           enableCallsignPopover={enableCallsignPopover}
                           queueCallsignOrder={queueCallsignOrder}
                           strategyName={strategyName}

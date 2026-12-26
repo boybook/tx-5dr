@@ -134,6 +134,30 @@
     "selectColor": "选择颜色",
     "currentColor": "当前颜色: {{value}}"
   },
+  "decodeReliability": {
+    "technical": "技术数据",
+    "title": {
+      "suspect": "低置信度",
+      "unverified": "未验证",
+      "pending": "等待确认"
+    },
+    "reason": {
+      "assisted": "辅助解码尚未得到独立确认",
+      "correction": "解码时需要纠正较多错误",
+      "conflict": "不同解码器得到的消息载荷不一致",
+      "experimental": "实验性解码结果尚未得到确认",
+      "unverified": "缺少判断可靠性所需的解码数据",
+      "pending": "Hybrid 正在汇总各解码器的结果"
+    },
+    "excluded": "不用于自动起呼",
+    "wait": "确认前暂不自动起呼"
+  },
+  "ft8Debug": {
+    "quality": "质量 · Q",
+    "evidence": "解码证据",
+    "raw": "全部参数",
+    "expired": "该接收记录已被替换或移出历史。"
+  },
   "slotPacks": {
     "noMessages": "暂无解码消息",
     "connectFirst": "请先连接到TX5DR服务器",
@@ -582,6 +606,16 @@
     "ft4Decoder": "FT4 解码器",
     "ft4Encoder": "FT4 编码器",
     "ft8Profile": "FT8 解码模式",
+    "ft8Guard": {
+      "title": "存疑解码保护",
+      "description": "标记存疑消息，自动选择新目标时排除这些消息。保存后从下一接收时隙生效。",
+      "lowQualityAt": "JTDX 质量分数",
+      "highErrorsAt": "硬判决错误数",
+      "qualityHint": "调低阈值可减少标记。",
+      "errorsHint": "没有质量分数时使用。调高阈值可减少标记。",
+      "scope": "阈值只影响纠错判定，辅助解码和载荷冲突单独判断。",
+      "reset": "恢复默认值"
+    },
     "ft8Profiles": {
       "wsjtx-lib": "默认模式，沿用原有解码方式，适合日常通联。",
       "wsjtx": "沿用经典算法，支持提前解码，适合日常接收。",

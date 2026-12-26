@@ -8,6 +8,7 @@ import type { WSSelectedFrame } from '@tx5dr/contracts';
 import { useSplitLayoutActions } from '../../common/SplitLayout';
 import { useTranslation } from 'react-i18next';
 import { useCallsignFilterRules } from '../../../hooks/useCallsignFilterRules';
+import { hasEnabledAutoCallCandidate } from '../../plugins/pluginUsageState';
 import { usePluginSnapshot } from '../../../hooks/usePluginSnapshot';
 import { resolveOperatorTargetCallsigns } from '../../../utils/operatorTargets';
 import {
@@ -147,6 +148,7 @@ export const SlotPacksMessageDisplay: React.FC<SlotPacksMessageDisplayProps> = R
 
   return (
     <FramesTable
+      showAutoCallImpact={hasEnabledAutoCallCandidate(pluginSnapshot.plugins)}
       groups={frameGroups}
       className={className}
       myCallsigns={myCallsigns}
