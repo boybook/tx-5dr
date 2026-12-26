@@ -161,6 +161,13 @@
     "category": "desktop"
   },
   {
+    "name": "vail-decoder",
+    "version": "b3b4980",
+    "license": "GPL-3.0-or-later",
+    "url": "https://github.com/TheRealKamisama/vail-decoder/tree/b3b498054f4ea988b0c994cffc5a8023105f7818",
+    "category": "protocol"
+  },
+  {
     "name": "WSJT-X",
     "version": "—",
     "license": "GPL-3.0",
