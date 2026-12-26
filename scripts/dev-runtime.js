@@ -2,6 +2,7 @@ const net = require('net');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const mode = process.argv[2] || process.env.TX5DR_DEV_MODE || 'web';
@@ -104,6 +105,17 @@ async function startTurbo() {
         [selectedServerPort, selectedWebPort],
       )
     : null;
+  // The supervisor owns the gateway ready file and the backend reads it to
+  // announce the active browser port. Share that path and the internal control
+  // token with both processes so the external dev server behaves like the
+  // packaged one.
+  const networkAccessFile = mode === 'app'
+    ? process.env.TX5DR_NETWORK_ACCESS_FILE
+      || path.join(os.tmpdir(), `tx5dr-network-access-${process.pid}.json`)
+    : null;
+  const internalShutdownToken = mode === 'app'
+    ? process.env.TX5DR_INTERNAL_SHUTDOWN_TOKEN || crypto.randomBytes(32).toString('hex')
+    : null;
   if (mode === 'app') {
     syncServerBuildInfoForSupervisor();
   }
@@ -117,6 +129,9 @@ async function startTurbo() {
   console.log(`[dev-runtime] Web dev server port (Vite HMR): ${selectedWebPort}`);
   if (selectedAppGatewayPort) {
     console.log(`[dev-runtime] Desktop app gateway port: ${selectedAppGatewayPort}`);
+  }
+  if (networkAccessFile) {
+    console.log(`[dev-runtime] Gateway network access file: ${networkAccessFile}`);
   }
   console.log(`[dev-runtime] Server ready file: ${serverReadyFile}`);
   console.log(`[dev-runtime] rtc-data-audio UDP port: ${process.env.RTC_DATA_AUDIO_UDP_PORT || '50110'}`);
@@ -153,6 +168,8 @@ async function startTurbo() {
           TX5DR_APP_GATEWAY_PORT: String(selectedAppGatewayPort),
           TX5DR_RUNTIME_MANAGEMENT: 'app',
           EMBEDDED: 'true',
+          TX5DR_NETWORK_ACCESS_FILE: networkAccessFile,
+          TX5DR_INTERNAL_SHUTDOWN_TOKEN: internalShutdownToken,
         }
       : {}),
     RTC_DATA_AUDIO_UDP_PORT: process.env.RTC_DATA_AUDIO_UDP_PORT || '50110',

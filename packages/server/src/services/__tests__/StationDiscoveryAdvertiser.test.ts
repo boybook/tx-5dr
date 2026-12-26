@@ -1,4 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginDistribution, RemoteAccessPreset } from '@tx5dr/contracts';
 import {
@@ -263,6 +265,33 @@ describe('StationDiscoveryAdvertiser', () => {
     expect(advertiser.advertisement).toMatchObject({ port: 8076, txt: { proto: 'http' } });
 
     await advertiser.stop();
+  });
+
+  it('reads the gateway HTTPS port from the shared network access file', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'tx5dr-dev-discovery-'));
+    const file = path.join(dir, 'network-access.json');
+    writeFileSync(file, JSON.stringify({
+      httpPort: 8077,
+      httpOk: true,
+      httpsPort: 8443,
+      httpsOk: true,
+    }), 'utf-8');
+    const fake = fakePublisher();
+    const advertiser = new StationDiscoveryAdvertiser({
+      env: { TX5DR_NETWORK_ACCESS_FILE: file, WEB_PORT: '8076' },
+      getDistribution: async () => 'app',
+      getPreset: () => 'lan',
+      getInstanceId: async () => ID,
+      createPublisher: () => fake.publisher,
+    });
+
+    try {
+      await advertiser.refresh();
+      expect(advertiser.advertisement).toMatchObject({ port: 8443, txt: { proto: 'https' } });
+    } finally {
+      await advertiser.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
