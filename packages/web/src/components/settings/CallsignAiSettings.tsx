@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Input, Label, ListBox, Select, Switch, TextField } from '@heroui/react';
 import { api } from '@tx5dr/core';
-import { UserRole, type CallsignAiProvider, type CallsignAiSettings as CallsignAiSettingsData } from '@tx5dr/contracts';
+import {
+  BUILTIN_CALLSIGN_MODEL, LOCAL_CALLSIGN_AI_DEFAULTS, UserRole,
+  type CallsignAiProvider, type CallsignAiSettings as CallsignAiSettingsData,
+} from '@tx5dr/contracts';
 import { useHasMinRole } from '../../store/authStore';
 import { createLogger } from '../../utils/logger';
 import { SettingsPage, SettingsRow, SettingsSection, SettingsBlock } from './SettingsLayout';
@@ -62,24 +65,36 @@ export const CallsignAiSettings: React.FC = () => {
     form.clearApiKey
   )), [form, saved]);
 
+  const hasSavedKey = saved?.apiKeyConfigured && saved.provider === form?.provider
+    && saved.endpoint === form.endpoint.trim();
+
+  function selectProvider(provider: CallsignAiProvider) {
+    if (!form || !saved || provider === form.provider) return;
+    const defaults = provider === 'local' ? LOCAL_CALLSIGN_AI_DEFAULTS : { model: '', endpoint: '' };
+    const fields = saved.provider === provider ? toForm(saved) : defaults;
+    setForm({ ...fields, enabled: form.enabled, provider, apiKey: '', clearApiKey: false });
+  }
+
   const save = async () => {
     if (!form) return;
     setSaving(true);
     setError(null);
     try {
-      const settings = await api.updateCallsignAiSettings({
-        enabled: form.enabled,
-        provider: form.provider,
-        model: form.model,
-        endpoint: form.endpoint,
-        ...(form.apiKey ? { apiKey: form.apiKey } : {}),
-        ...(form.clearApiKey ? { clearApiKey: true } : {}),
-      });
+      const settings = await api.updateCallsignAiSettings(form.provider === 'builtin'
+        ? { enabled: form.enabled, provider: 'builtin' }
+        : {
+            enabled: form.enabled,
+            provider: form.provider,
+            model: form.model,
+            endpoint: form.endpoint,
+            ...(form.apiKey ? { apiKey: form.apiKey } : {}),
+            ...(form.clearApiKey ? { clearApiKey: true } : {}),
+          });
       setSaved(settings);
       setForm(toForm(settings));
     } catch (saveError) {
       logger.error('failed to save callsign AI settings', saveError);
-      setError(saveError instanceof Error ? saveError.message : t('callsignAi.saveFailed'));
+      setError(t('callsignAi.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -103,6 +118,7 @@ export const CallsignAiSettings: React.FC = () => {
             description={t('callsignAi.enabledDescription')}
             control={(
               <Switch
+                size="sm"
                 isSelected={form.enabled}
                 isDisabled={!canEdit || loading || saving}
                 onChange={enabled => setForm(current => current ? { ...current, enabled } : current)}
@@ -119,13 +135,16 @@ export const CallsignAiSettings: React.FC = () => {
                 value={form.provider}
                 isDisabled={!canEdit || loading || saving}
                 onChange={key => {
-                  if (key === 'local' || key === 'api') setForm(current => current ? { ...current, provider: key } : current);
+                  if (key === 'builtin' || key === 'local' || key === 'api') selectProvider(key);
                 }}
               >
                 <Label>{t('callsignAi.provider')}</Label>
                 <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
                 <Select.Popover>
                   <ListBox>
+                    <ListBox.Item id="builtin" textValue={t('callsignAi.builtin')}>
+                      {t('callsignAi.builtin')}<ListBox.ItemIndicator />
+                    </ListBox.Item>
                     <ListBox.Item id="local" textValue={t('callsignAi.local')}>
                       {t('callsignAi.local')}<ListBox.ItemIndicator />
                     </ListBox.Item>
@@ -135,21 +154,30 @@ export const CallsignAiSettings: React.FC = () => {
                   </ListBox>
                 </Select.Popover>
               </Select>
-              <TextField fullWidth value={form.model} onChange={model => setForm(current => current ? { ...current, model } : current)} isDisabled={!canEdit || loading || saving}>
-                <Label>{t('callsignAi.model')}</Label>
-                <Input />
-              </TextField>
-              <TextField className="md:col-span-2" fullWidth value={form.endpoint} onChange={endpoint => setForm(current => current ? { ...current, endpoint } : current)} isDisabled={!canEdit || loading || saving}>
-                <Label>{t('callsignAi.endpoint')}</Label>
-                <Input type="url" />
-              </TextField>
+              {form.provider === 'builtin' ? (
+                <div className="min-w-0 self-center">
+                  <div className="text-sm font-medium">{t('callsignAi.model')}</div>
+                  <div className="break-all text-xs text-muted">{BUILTIN_CALLSIGN_MODEL}</div>
+                </div>
+              ) : (
+                <>
+                  <TextField fullWidth value={form.model} onChange={model => setForm({ ...form, model })} isDisabled={!canEdit || saving}>
+                    <Label>{t('callsignAi.model')}</Label>
+                    <Input />
+                  </TextField>
+                  <TextField className="md:col-span-2" fullWidth value={form.endpoint} onChange={endpoint => setForm({ ...form, endpoint })} isDisabled={!canEdit || saving}>
+                    <Label>{t('callsignAi.endpoint')}</Label>
+                    <Input type="url" />
+                  </TextField>
+                </>
+              )}
               {form.provider === 'api' && (
                 <div className="flex items-end gap-2 md:col-span-2">
                   <TextField className="min-w-0 flex-1" fullWidth value={form.apiKey} onChange={apiKey => setForm(current => current ? { ...current, apiKey, clearApiKey: false } : current)} isDisabled={!canEdit || loading || saving}>
                     <Label>{t('callsignAi.apiKey')}</Label>
-                    <Input type="password" placeholder={saved?.apiKeyConfigured && !form.clearApiKey ? t('callsignAi.keyConfigured') : t('callsignAi.apiKeyPlaceholder')} />
+                    <Input type="password" placeholder={hasSavedKey && !form.clearApiKey ? t('callsignAi.keyConfigured') : t('callsignAi.apiKeyPlaceholder')} />
                   </TextField>
-                  {saved?.apiKeyConfigured && (
+                  {hasSavedKey && (
                     <Button
                       variant="secondary"
                       isDisabled={!canEdit || loading || saving}
@@ -162,8 +190,11 @@ export const CallsignAiSettings: React.FC = () => {
               )}
             </div>
             <p className="mt-3 text-xs leading-5 text-muted">
-              {form.provider === 'local' ? t('callsignAi.localHelp') : t('callsignAi.apiHelp')}
+              {t(`callsignAi.${form.provider}Help`)}
             </p>
+            {saved?.apiKeyConfigured && !hasSavedKey && (
+              <p className="mt-2 text-xs text-warning">{t('callsignAi.replaceKey')}</p>
+            )}
           </SettingsBlock>
         </SettingsSection>
       )}

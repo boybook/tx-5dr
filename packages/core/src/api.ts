@@ -6,6 +6,7 @@ import {
   IncompleteQsoCommitResponseSchema, IncompleteQsoDismissResponseSchema,
   IncompleteQsoRetrySyncResponseSchema,
   StationIdentitySchema,
+  CallsignAiProviderInfoSchema, CallsignAiResultSchema, CallsignAiSettingsSchema,
 } from '@tx5dr/contracts';
 
 const logger = createLogger('API');
@@ -2333,22 +2334,24 @@ export const api = {
 
   // ===== 呼号追踪 =====
 
-  getCallsignAiProvider(): Promise<{ provider: string | null }> {
-    return apiRequest('/callsigns/ai');
+  async getCallsignAiProvider() {
+    return CallsignAiProviderInfoSchema.parse(await apiRequest('/callsigns/ai'));
   },
 
-  checkCallsignAi(callsign: string): Promise<{
-    result: 'plausible' | 'unusual' | 'typo' | 'uncertain' | 'failed' | 'busy' | 'disabled';
-  }> {
-    return apiRequest('/callsigns/ai', { method: 'POST', body: JSON.stringify({ callsign }) });
+  async checkCallsignAi(callsign: string, expectedProvider?: string | null) {
+    const response = await apiRequest('/callsigns/ai', {
+      method: 'POST', body: JSON.stringify({ callsign, expectedProvider }),
+    });
+    return CallsignAiResultSchema.parse(response);
   },
 
-  getCallsignAiSettings(): Promise<CallsignAiSettings> {
-    return apiRequest('/callsigns/ai/settings');
+  async getCallsignAiSettings(): Promise<CallsignAiSettings> {
+    return CallsignAiSettingsSchema.parse(await apiRequest('/callsigns/ai/settings'));
   },
 
-  updateCallsignAiSettings(settings: UpdateCallsignAiSettingsRequest): Promise<CallsignAiSettings> {
-    return apiRequest('/callsigns/ai/settings', { method: 'PUT', body: JSON.stringify(settings) });
+  async updateCallsignAiSettings(settings: UpdateCallsignAiSettingsRequest): Promise<CallsignAiSettings> {
+    const response = await apiRequest('/callsigns/ai/settings', { method: 'PUT', body: JSON.stringify(settings) });
+    return CallsignAiSettingsSchema.parse(response);
   },
 
   async getCallsignTracking(callsign: string, apiBase?: string): Promise<{

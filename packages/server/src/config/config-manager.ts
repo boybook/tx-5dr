@@ -1216,9 +1216,13 @@ export class ConfigManager {
     return { enabled: true, provider, endpoint, model, apiKey };
   }
 
-  async updateCallsignAiConfig(update: UpdateCallsignAiSettingsRequest): Promise<CallsignAiConfig> {
+  private buildCallsignAiConfig(update: UpdateCallsignAiSettingsRequest): CallsignAiConfig {
+    if (update.provider === 'builtin') return CallsignAiConfigSchema.parse(update);
+
     const current = this.getCallsignAiConfig();
-    const apiKey = update.clearApiKey ? '' : update.apiKey?.trim() || current.apiKey;
+    const sameEndpoint = current.provider === update.provider && current.endpoint === update.endpoint;
+    const savedKey = sameEndpoint ? current.apiKey : '';
+    const apiKey = update.clearApiKey ? '' : update.apiKey?.trim() || savedKey;
     const next = CallsignAiConfigSchema.parse({
       enabled: update.enabled,
       provider: update.provider,
@@ -1237,8 +1241,19 @@ export class ConfigManager {
     if (next.provider === 'api' && (url.protocol !== 'https:' || (next.enabled && !next.apiKey))) {
       throw new Error('API callsign AI requires an HTTPS endpoint and an API key');
     }
+    return next;
+  }
+
+  async updateCallsignAiConfig(update: UpdateCallsignAiSettingsRequest): Promise<CallsignAiConfig> {
+    const previous = this.config.callsignAi;
+    const next = this.buildCallsignAiConfig(update);
     this.config.callsignAi = next;
-    await this.saveConfig();
+    try {
+      await this.saveConfig();
+    } catch (error) {
+      if (this.config.callsignAi === next) this.config.callsignAi = previous;
+      throw error;
+    }
     return { ...next };
   }
 

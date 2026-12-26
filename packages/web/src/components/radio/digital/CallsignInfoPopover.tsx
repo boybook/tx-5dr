@@ -202,11 +202,17 @@ function CallsignAiCheck({ callsign }: { callsign: string }) {
     try {
       if (!provider) {
         const info = await api.getCallsignAiProvider();
+        if (info.builtin) {
+          const response = await api.checkCallsignAi(callsign, null);
+          setStatus(response.result);
+          return;
+        }
         setProvider(info.provider ?? '');
         setStatus(info.provider ? 'idle' : 'disabled');
         return;
       }
-      const response = await api.checkCallsignAi(callsign);
+      const response = await api.checkCallsignAi(callsign, provider);
+      if (response.result === 'disabled') setProvider('');
       setStatus(response.result);
     } catch {
       setStatus(provider ? 'failed' : 'access');

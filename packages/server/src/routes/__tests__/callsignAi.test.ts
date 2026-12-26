@@ -1,7 +1,12 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { callsignAiRoutes } from '../callsignAi.js';
-import { UserRole } from '@tx5dr/contracts';
+import { BUILTIN_CALLSIGN_MODEL, LOCAL_CALLSIGN_AI_DEFAULTS, UserRole } from '@tx5dr/contracts';
+import { callsignDecisionScore } from '../../callsign/builtin.js';
+import { RuntimeStateManager } from '../../config/RuntimeStateManager.js';
 import { AuthManager } from '../../auth/AuthManager.js';
 import { ConfigManager } from '../../config/config-manager.js';
 
@@ -41,6 +46,52 @@ it('rejects AI calls when auth is disabled, even for unauthenticated admin fallb
   vi.spyOn(AuthManager.getInstance(), 'isAuthEnabled').mockReturnValue(false);
   expect((await post('K1ABC')).statusCode).toBe(403);
   expect(upstream).not.toHaveBeenCalled();
+});
+
+it('defaults to the offline model, persists opt-in and checks decorated calls without network access', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tx5dr-callsign-ai-'));
+  vi.stubEnv('TX5DR_CONFIG_DIR', directory);
+  vi.stubEnv('TX5DR_CALLSIGN_AI_URL', '');
+  const manager = ConfigManager.getInstance();
+  try {
+    await manager.initialize();
+    expect((await app.inject('/ai/settings')).json()).toEqual({
+      enabled: false, provider: 'builtin', model: BUILTIN_CALLSIGN_MODEL, endpoint: '', apiKeyConfigured: false,
+    });
+    expect((await post('K1ABC')).json()).toEqual({ result: 'disabled' });
+    const saved = await app.inject({
+      method: 'PUT', url: '/ai/settings', payload: { enabled: true, provider: 'builtin' },
+    });
+    expect(saved.statusCode).toBe(200);
+    await manager.initialize();
+    expect((await app.inject('/ai')).json()).toEqual({ provider: null, builtin: true });
+    for (const callsign of ['k1abc', 'BA1ABC', 'EA8/W1AW/QRP', 'B7/BY7AB/P', 'BG5DRB/MM']) {
+      expect((await post(callsign)).json()).toEqual({ result: 'plausible' });
+    }
+    for (const callsign of ['A123456', '123456789', 'CQ', 'W1AW//P', 'EA8/W1AW/QQ']) {
+      expect((await post(callsign)).json()).toEqual({ result: 'unusual' });
+    }
+    const local = await app.inject({
+      method: 'PUT', url: '/ai/settings', payload: { enabled: true, provider: 'local', ...LOCAL_CALLSIGN_AI_DEFAULTS },
+    });
+    expect(local.statusCode).toBe(200);
+    expect((await app.inject('/ai')).json()).toEqual({ provider: '127.0.0.1:11434' });
+    const pending = await app.inject({
+      method: 'POST', url: '/ai', payload: { callsign: 'W1AW', expectedProvider: null },
+    });
+    expect(pending.json()).toEqual({ result: 'disabled' });
+    expect(upstream).not.toHaveBeenCalled();
+  } finally {
+    RuntimeStateManager.getInstance().disposeForTests();
+    Reflect.set(ConfigManager, 'instance', null);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  ['K1ABC', 7.951314], ['EA8/W1AW/QRP', 9.8854065], ['KK1KKKK', 9.813882], ['A123456', -14.939955],
+] as const)('matches the training pipeline decision_function for %s', (callsign, score) => {
+  expect(callsignDecisionScore(callsign)).toBeCloseTo(score, 4);
 });
 
 it('rejects unauthorized and malformed requests locally', async () => {

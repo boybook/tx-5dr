@@ -1,5 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { CallsignAiSettingsSchema, UpdateCallsignAiSettingsSchema, UserRole } from '@tx5dr/contracts';
+import {
+  CallsignAiCheckRequestSchema, CallsignAiSettingsSchema, UpdateCallsignAiSettingsSchema,
+  UserRole, type CallsignAiConfig,
+} from '@tx5dr/contracts';
+import { checkBuiltinCallsign } from '../callsign/builtin.js';
 import { AuthManager } from '../auth/AuthManager.js';
 import { requireRole } from '../auth/authPlugin.js';
 import { ConfigManager } from '../config/config-manager.js';
@@ -8,17 +12,19 @@ import { ConfigManager } from '../config/config-manager.js';
 const outcomes = ['plausible', 'unusual', 'typo', 'uncertain'] as const;
 const instruction = `Assess the structural plausibility of one amateur radio callsign. Consider international prefixes, portable operation, special events and possible decoding errors. You have no licence registry or operator identity evidence. Never claim authenticity. Respond with exactly one word: plausible (ordinary structure), unusual (unlikely prefix or structure), typo (likely character confusion), uncertain (insufficient evidence).`;
 
-function provider(config: ReturnType<ConfigManager['getCallsignAiConfig']>) {
-  if (!config.enabled || !URL.canParse(config.endpoint)) return null;
+function provider(config: CallsignAiConfig) {
+  if (!config.enabled) return null;
+  if (config.provider === 'builtin') return { kind: 'builtin' } as const;
+  if (!URL.canParse(config.endpoint)) return null;
   const url = new URL(config.endpoint);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.username || url.password || url.search || url.hash) return null;
   if (config.provider === 'local' && (!local || !['http:', 'https:'].includes(url.protocol))) return null;
   if (config.provider === 'api' && (url.protocol !== 'https:' || !config.apiKey)) return null;
-  return { url, model: config.model, key: config.apiKey };
+  return { kind: config.provider, url, model: config.model, key: config.apiKey };
 }
 
-function settingsView(config: ReturnType<ConfigManager['getCallsignAiConfig']>) {
+function settingsView(config: CallsignAiConfig) {
   return CallsignAiSettingsSchema.parse({
     enabled: config.enabled,
     provider: config.provider,
@@ -57,15 +63,21 @@ export async function callsignAiRoutes(app: FastifyInstance) {
   });
   app.get('/ai', admin, async () => {
     const configured = provider(configManager.getCallsignAiConfig());
+    if (configured?.kind === 'builtin') return { provider: null, builtin: true };
     return { provider: configured ? configured.url.host : null };
   });
-  app.post<{ Body: { callsign?: unknown } }>('/ai', { ...admin, bodyLimit: 256 }, async (request, reply) => {
-    const input = request.body?.callsign;
-    if (typeof input !== 'string' || !/^[a-zA-Z0-9/]{1,24}$/.test(input)) {
+  app.post('/ai', { ...admin, bodyLimit: 512 }, async (request, reply) => {
+    const parsed = CallsignAiCheckRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
       return reply.code(400).send({ message: 'Invalid callsign input' });
     }
+    const { callsign, expectedProvider } = parsed.data;
     const config = provider(configManager.getCallsignAiConfig());
     if (!config) return { result: 'disabled' };
+    // An offline check must never become an external request after a concurrent settings change.
+    const destination = config.kind === 'builtin' ? null : config.url.host;
+    if (expectedProvider !== undefined && expectedProvider !== destination) return { result: 'disabled' };
+    if (config.kind === 'builtin') return { result: checkBuiltinCallsign(callsign) };
     if (busy || Date.now() < nextRequest) return { result: 'busy' };
     busy = true;
     nextRequest = Date.now() + 5000;
@@ -78,7 +90,7 @@ export async function callsignAiRoutes(app: FastifyInstance) {
         },
         body: JSON.stringify({
           model: config.model, max_tokens: 32, stream: false,
-          messages: [{ role: 'system', content: instruction }, { role: 'user', content: input.toUpperCase() }],
+          messages: [{ role: 'system', content: instruction }, { role: 'user', content: callsign.toUpperCase() }],
         }),
       });
       if (!response.ok) {
