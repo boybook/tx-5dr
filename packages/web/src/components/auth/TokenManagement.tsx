@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, type ReactElement } from 'react';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('TokenManagement');
@@ -35,7 +35,7 @@ import {
   Permission,
   PERMISSION_GROUPS,
 } from '@tx5dr/contracts';
-import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest } from '@tx5dr/contracts';
+import type { TokenInfo, CreateTokenRequest, NetworkInfo, PermissionGrant, PresetFrequency, UpdateTokenRequest, OAuthIdentity, OAuthProviderAdmin } from '@tx5dr/contracts';
 import { useOperators } from '../../store/radioStore';
 import { SettingsPage } from '../settings/SettingsLayout';
 import { OAuthSettings } from '../settings/OAuthSettings';
@@ -161,19 +161,69 @@ function hasUnconditionalFrequencyGrant(grants: PermissionGrant[] | undefined): 
   ));
 }
 
+function oauthIdentityName(identity: { displayName?: string; email?: string; subject: string }): string {
+  return identity.displayName || identity.email || identity.subject;
+}
+
+function oauthBindingKey(tokenId: string, { providerId, issuer, subject }: OAuthIdentity): string {
+  return JSON.stringify([tokenId, providerId, issuer, subject]);
+}
+
+interface OAuthBindingsProps {
+  token: TokenInfo;
+  providerNames: Record<string, string>;
+  unlinkingKey: string | null;
+  onUnlink: (tokenId: string, identity: OAuthIdentity) => void;
+}
+
+function OAuthBindings({ token, providerNames, unlinkingKey, onUnlink }: OAuthBindingsProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-separator pt-3">
+      <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
+      {token.oauthIdentities?.length ? token.oauthIdentities.map((identity) => {
+        const bindingKey = oauthBindingKey(token.id, identity);
+        const accountName = oauthIdentityName(identity);
+        return (
+          <div key={bindingKey} role="group" aria-label={accountName} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-xs text-foreground">{accountName}</p>
+              <p className="truncate text-xs text-muted">
+                {providerNames[identity.providerId] ?? identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
+              </p>
+              <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
+            </div>
+            <Button
+              size="sm"
+              variant="danger-soft"
+              isPending={unlinkingKey === bindingKey}
+              isDisabled={unlinkingKey !== null}
+              onPress={() => onUnlink(token.id, identity)}
+            >
+              {t('auth:oauth.adminUnlink')}
+            </Button>
+          </div>
+        );
+      }) : (
+        <p className="text-xs text-muted">{t('auth:oauth.adminBindingsEmpty')}</p>
+      )}
+    </div>
+  );
+}
+
 interface TokenCardProps {
   token: TokenInfo;
+  revokedBindings?: ReactElement;
   operators: { id: string; context: { myCall: string; frequency?: number } }[];
   onRevoke: (id: string) => void;
   onRegenerate: (id: string) => void;
   onShare: (token: TokenInfo) => void;
   onEdit: (token: TokenInfo) => void;
-  onUnlinkOAuth: (tokenId: string, providerId: string, issuer: string, subject: string) => void;
-  oauthUnlinkingKey: string | null;
 }
 
-function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, onUnlinkOAuth, oauthUnlinkingKey }: TokenCardProps) {
+function TokenCard({ token, revokedBindings, operators, onRevoke, onRegenerate, onShare, onEdit }: TokenCardProps) {
   const { t } = useTranslation();
+  const [showBindings, setShowBindings] = useState(false);
   const [tokenCopied, setTokenCopied] = useState(false);
   const [tokenVisible, setTokenVisible] = useState(false);
   const roleLabels: Record<string, string> = {
@@ -189,7 +239,7 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, 
     } catch { /* ignore */ }
   }, []);
   return (
-    <Card {...SETTINGS_CARD_PROPS} className={`gap-0 p-0 ${SETTINGS_CARD_CLASS_NAME} ${token.revoked ? 'opacity-50' : ''}`}>
+    <Card {...SETTINGS_CARD_PROPS} className={`gap-0 p-0 ${SETTINGS_CARD_CLASS_NAME} ${token.revoked && !revokedBindings ? 'opacity-50' : ''}`}>
       <Card.Content className="gap-2 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -218,6 +268,17 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, 
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {revokedBindings && (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-expanded={showBindings}
+                onPress={() => setShowBindings(open => !open)}
+              >
+                {t('auth:oauth.manageBindings')}
+                <FontAwesomeIcon icon={faChevronDown} className={`transition-transform ${showBindings ? '' : '-rotate-90'}`} />
+              </Button>
+            )}
             {token.token && !token.revoked && (
               <Tooltip>
                 <Button
@@ -319,36 +380,20 @@ function TokenCard({ token, operators, onRevoke, onRegenerate, onShare, onEdit, 
               <Chip.Label>{t('auth:token.loginCredential.cardSelfService')}</Chip.Label>
             </Chip>
           )}
+          {token.oauthIdentities && token.oauthIdentities.length > 0 && (
+            <Chip size="sm" variant="soft" color="success" className="h-5 text-xs">
+              <Chip.Label>
+                {token.oauthIdentities.length > 1
+                  ? t('auth:oauth.cardBoundMore', {
+                    name: oauthIdentityName(token.oauthIdentities[0]),
+                    count: token.oauthIdentities.length,
+                  })
+                  : t('auth:oauth.cardBound', { name: oauthIdentityName(token.oauthIdentities[0]) })}
+              </Chip.Label>
+            </Chip>
+          )}
         </div>
-        {token.oauthIdentities && token.oauthIdentities.length > 0 && (
-          <div className="flex flex-col gap-1.5 border-t border-separator pt-2">
-            <p className="text-xs font-medium text-muted">{t('auth:oauth.adminBindingsTitle')}</p>
-            {token.oauthIdentities.map((identity) => {
-              const bindingKey = `${token.id}:${identity.providerId}:${identity.issuer}:${identity.subject}`;
-              const accountName = identity.displayName || identity.email || identity.subject;
-              return (
-                <div key={bindingKey} className="flex items-center justify-between gap-3 rounded-(--field-radius) bg-default px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs text-foreground">{accountName}</p>
-                    <p className="truncate text-xs text-muted">
-                      {identity.providerId}{identity.email && identity.email !== accountName ? ` · ${identity.email}` : ''}
-                    </p>
-                    <p className="break-all text-xs text-muted">{identity.issuer} · {identity.subject}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="danger-soft"
-                    isPending={oauthUnlinkingKey === bindingKey}
-                    isDisabled={oauthUnlinkingKey !== null}
-                    onPress={() => onUnlinkOAuth(token.id, identity.providerId, identity.issuer, identity.subject)}
-                  >
-                    {t('auth:oauth.adminUnlink')}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {showBindings && revokedBindings}
         {token.token && !token.revoked && (
           <div className="flex items-center gap-1 rounded-(--field-radius) bg-default px-3 py-1.5">
             <code className="flex-1 text-xs break-all text-muted select-all">
@@ -415,6 +460,7 @@ export function TokenManagement() {
   const [loading, setLoading] = useState(true);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingToken, setEditingToken] = useState<TokenInfo | null>(null);
+  const editingTokenLive = editingToken ? (tokens.find(token => token.id === editingToken.id) ?? editingToken) : null;
   const [copied, setCopied] = useState(false);
   const [networkInfo, setNetworkInfo] = useState<NetworkInfo | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
@@ -424,6 +470,10 @@ export function TokenManagement() {
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const [oauthUnlinkingKey, setOauthUnlinkingKey] = useState<string | null>(null);
+  const [oauthProviderNames, setOAuthProviderNames] = useState<Record<string, string>>({});
+  const handleOAuthProvidersChange = useCallback((providers: OAuthProviderAdmin[]) => {
+    setOAuthProviderNames(Object.fromEntries(providers.map(provider => [provider.id, provider.displayName])));
+  }, []);
 
   // 创建表单状态
   const [newLabel, setNewLabel] = useState('');
@@ -755,15 +805,10 @@ export function TokenManagement() {
     }
   }, [loadTokens, t]);
 
-  const handleUnlinkOAuth = useCallback(async (
-    tokenId: string,
-    providerId: string,
-    issuer: string,
-    subject: string,
-  ) => {
-    const bindingKey = `${tokenId}:${providerId}:${issuer}:${subject}`;
+  const handleUnlinkOAuth = useCallback(async (tokenId: string, identity: OAuthIdentity) => {
+    const { providerId, issuer, subject } = identity;
     try {
-      setOauthUnlinkingKey(bindingKey);
+      setOauthUnlinkingKey(oauthBindingKey(tokenId, identity));
       await api.unlinkOAuthLink(tokenId, providerId, { issuer, subject });
       addToast({ title: t('auth:oauth.adminUnlinkSuccess'), color: 'success', timeout: 3000 });
       await loadTokens();
@@ -862,6 +907,12 @@ export function TokenManagement() {
     );
   }
 
+  const bindingProps = {
+    providerNames: oauthProviderNames,
+    unlinkingKey: oauthUnlinkingKey,
+    onUnlink: handleUnlinkOAuth,
+  };
+
   return (
     <SettingsPage
       title={t('auth:token.title')}
@@ -896,8 +947,6 @@ export function TokenManagement() {
                 onRegenerate={handleRegenerate}
                 onShare={handleShare}
                 onEdit={handleEdit}
-                onUnlinkOAuth={handleUnlinkOAuth}
-                oauthUnlinkingKey={oauthUnlinkingKey}
               />
             ))}
             {revokedTokens.length > 0 && (
@@ -917,13 +966,12 @@ export function TokenManagement() {
                   <TokenCard
                     key={token.id}
                     token={token}
+                    revokedBindings={token.oauthIdentities?.length ? <OAuthBindings token={token} {...bindingProps} /> : undefined}
                     operators={operators}
                     onRevoke={handleRevoke}
                     onRegenerate={handleRegenerate}
                     onShare={handleShare}
                     onEdit={handleEdit}
-                    onUnlinkOAuth={handleUnlinkOAuth}
-                    oauthUnlinkingKey={oauthUnlinkingKey}
                   />
                 ))}
               </>
@@ -932,7 +980,7 @@ export function TokenManagement() {
         );
       })()}
 
-      <OAuthSettings />
+      <OAuthSettings onProvidersChange={handleOAuthProvidersChange} />
 
       {/* 创建 Token 弹窗 */}
       <Modal.Backdrop isOpen={createModalOpen} onOpenChange={(open) => !open && closeFormModal()}>
@@ -1156,6 +1204,9 @@ export function TokenManagement() {
                       </p>
                     )}
                   </>
+                )}
+                {editingToken && editingTokenLive && (
+                  <OAuthBindings token={editingTokenLive} {...bindingProps} />
                 )}
                 </Card.Content>
               </Card>
