@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { rttyRadioMode } from '@tx5dr/contracts';
 import type { EngineMode } from '@tx5dr/contracts';
 import { assertRadioExecution, prepareRadioTransmission } from './RadioExecutionPolicy.js';
@@ -1114,6 +1115,9 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
         };
       }
 
+      case 'scu-lan10':
+        return { manufacturer: 'Yaesu', model: config.scuLan10?.model ?? 'SCU-LAN10', connectionType: 'scu-lan10' };
+
       case 'tci':
         return {
           manufacturer: 'Expert Electronics',
@@ -1726,7 +1730,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
    * state, so both keep escalating immediately, as do fatal host errors.
    */
   private shouldTolerateFrequencyPollFailure(error: Error): boolean {
-    if (this.connection?.getType() !== RadioConnectionType.HAMLIB) {
+    if (this.connection?.getType() !== RadioConnectionType.HAMLIB && this.connection?.getType() !== RadioConnectionType.SCU_LAN10) {
       return false;
     }
     if (error instanceof RadioError) {
@@ -2789,7 +2793,7 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
       releaseError = error;
       logger.warn(`Post-connect PTT release failed: ${buildCapabilityDiagnosticMessage(error)}`);
     }
-    if (connection.getType() !== RadioConnectionType.HAMLIB) return;
+    if (connection.getType() !== RadioConnectionType.HAMLIB && connection.getType() !== RadioConnectionType.SCU_LAN10) return;
     const softwareKeyed = this.currentConfig.pttMethod !== 'vox' && this.currentConfig.pttMethod !== 'none';
     if (!softwareKeyed || !connection.getPTT) {
       if (releaseError) throw releaseError;
@@ -3851,6 +3855,8 @@ export class PhysicalRadioManager extends EventEmitter<PhysicalRadioManagerEvent
     if (a.type !== b.type) {
       return false;
     }
+
+    if (a.type === 'scu-lan10') return !!a.scuLan10 && isDeepStrictEqual(a.scuLan10, b.scuLan10);
 
     // 比较 ICOM WLAN 配置
     if (a.type === 'icom-wlan' && b.type === 'icom-wlan') {

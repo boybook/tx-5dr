@@ -5,6 +5,7 @@ import {
   IncompleteQsoHealthResponseSchema,
   IncompleteQsoCommitResponseSchema, IncompleteQsoDismissResponseSchema,
   IncompleteQsoRetrySyncResponseSchema,
+  SelfShareTokenResponseSchema,
   StationIdentitySchema,
   CallsignAiProviderInfoSchema, CallsignAiResultSchema, CallsignAiSettingsSchema,
 } from '@tx5dr/contracts';
@@ -83,12 +84,22 @@ import type {
   PasswordLoginRequest,
   AuthStatus,
   AuthMeResponse,
+  SelfShareTokenResponse,
   TokenInfo,
   CreateTokenRequest,
   CreateTokenResponse,
   UpdateTokenRequest,
   UpdateSelfLoginCredentialRequest,
   UpdateAuthConfigRequest,
+  OAuthConfigResponse,
+  OAuthConfigUpdateRequest,
+  OAuthProviderListResponse,
+  OAuthStartResponse,
+  OAuthExchangeRequest,
+  OAuthBindLoginRequest,
+  OAuthPendingInfoResponse,
+  OAuthUnlinkResponse,
+  OAuthAdminUnlinkRequest,
   RemoteAccessSecurityStatus,
   UpdateRemoteAccessSecurityRequest,
   NetworkInfo,
@@ -792,6 +803,14 @@ export const api = {
   },
 
   /**
+   * 获取当前已登录用户自己的访问令牌（用于扫码快捷登录）
+   */
+  async getSelfShareToken(apiBase?: string): Promise<SelfShareTokenResponse> {
+    const data = await apiRequest<unknown>('/auth/me/share-token', undefined, apiBase);
+    return SelfShareTokenResponseSchema.parse(data);
+  },
+
+  /**
    * 获取所有 Token 列表（Admin）
    */
   async getTokens(apiBase?: string): Promise<TokenInfo[]> {
@@ -823,6 +842,22 @@ export const api = {
         body: JSON.stringify(updates),
       },
       apiBase
+    );
+  },
+
+  /**
+   * 解除指定 Token 的 OAuth 绑定（Admin）
+   */
+  async unlinkOAuthLink(
+    tokenId: string,
+    providerId: string,
+    request: OAuthAdminUnlinkRequest,
+    apiBase?: string,
+  ): Promise<OAuthUnlinkResponse> {
+    return apiRequest<OAuthUnlinkResponse>(
+      `/auth/tokens/${encodeURIComponent(tokenId)}/oauth-links/${encodeURIComponent(providerId)}`,
+      { method: 'DELETE', body: JSON.stringify(request) },
+      apiBase,
     );
   },
 
@@ -890,6 +925,114 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(updates),
       },
+      apiBase,
+    );
+  },
+
+  // ========== OAuth 登录API ==========
+
+  /**
+   * 获取登录页可用的 OAuth 提供商列表（无需认证）
+   */
+  async getOAuthProviders(apiBase?: string): Promise<OAuthProviderListResponse> {
+    return apiRequest<OAuthProviderListResponse>('/auth/oauth/providers', undefined, apiBase);
+  },
+
+  /**
+   * 构造浏览器跳转到 OAuth 授权入口的 URL
+   */
+  getOAuthStartUrl(providerId: string, origin?: string, apiBase?: string): string {
+    const baseUrl = apiBase || getConfiguredApiBase();
+    const url = `${baseUrl}/auth/oauth/${encodeURIComponent(providerId)}/start`;
+    return origin ? `${url}?origin=${encodeURIComponent(origin)}` : url;
+  },
+
+  /**
+   * 兑换 OAuth 登录一次性码（返回 JWT）
+   */
+  async exchangeOAuthLoginCode(request: OAuthExchangeRequest, apiBase?: string): Promise<LoginResponse> {
+    return apiRequest<LoginResponse>(
+      '/auth/oauth/exchange',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      apiBase,
+    );
+  },
+
+  /**
+   * 未绑定的 OAuth 身份：用现有令牌或用户名密码完成绑定并登录
+   */
+  async bindOAuthLogin(request: OAuthBindLoginRequest, apiBase?: string): Promise<LoginResponse> {
+    return apiRequest<LoginResponse>(
+      '/auth/oauth/pending/bind-login',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      apiBase,
+    );
+  },
+
+  /**
+   * 获取当前浏览器待绑定的 OAuth 外部账号名称
+   */
+  async getOAuthPending(apiBase?: string): Promise<OAuthPendingInfoResponse> {
+    return apiRequest<OAuthPendingInfoResponse>(
+      '/auth/oauth/pending', undefined, apiBase,
+    );
+  },
+
+  async cancelOAuthPending(pendingId: string, apiBase?: string): Promise<{ success: boolean }> {
+    return apiRequest('/auth/oauth/pending', {
+      method: 'DELETE',
+      body: JSON.stringify({ pendingId }),
+    }, apiBase);
+  },
+
+  /**
+   * 获取 OAuth 配置（Admin）
+   */
+  async getOAuthConfig(apiBase?: string): Promise<OAuthConfigResponse> {
+    return apiRequest<OAuthConfigResponse>('/auth/oauth/config', undefined, apiBase);
+  },
+
+  /**
+   * 更新 OAuth 配置（Admin）
+   */
+  async updateOAuthConfig(request: OAuthConfigUpdateRequest, apiBase?: string): Promise<OAuthConfigResponse> {
+    return apiRequest<OAuthConfigResponse>(
+      '/auth/oauth/config',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(request),
+      },
+      apiBase,
+    );
+  },
+
+  /**
+   * 获取当前账号绑定 OAuth 提供商的授权地址
+   */
+  async startOAuthBind(providerId: string, origin?: string, apiBase?: string): Promise<OAuthStartResponse> {
+    return apiRequest<OAuthStartResponse>(
+      `/auth/oauth/${encodeURIComponent(providerId)}/bind`,
+      {
+        method: 'POST',
+        ...(origin ? { body: JSON.stringify({ origin }) } : {}),
+      },
+      apiBase,
+    );
+  },
+
+  /**
+   * 解除当前账号绑定的 OAuth 提供商
+   */
+  async unlinkOAuth(providerId: string, apiBase?: string): Promise<OAuthUnlinkResponse> {
+    return apiRequest<OAuthUnlinkResponse>(
+      `/auth/oauth/links/${encodeURIComponent(providerId)}`,
+      { method: 'DELETE' },
       apiBase,
     );
   },
@@ -2888,9 +3031,12 @@ export const {
   getAuthStatus,
   login,
   getAuthMe,
+  getSelfShareToken,
+  getOAuthPending,
   getTokens,
   createToken,
   updateToken: updateAuthToken,
+  unlinkOAuthLink,
   revokeToken,
   regenerateToken,
   getHello,

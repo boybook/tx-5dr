@@ -21,21 +21,21 @@ export function hasHamlibSupportProbe(connection: IRadioConnection): connection 
 
 export function isHamlibStaticLevelSupported(connection: IRadioConnection, level: string): boolean {
   const candidate = connection as Partial<HamlibSupportProbeConnection>;
-  return connection.getType() === RadioConnectionType.HAMLIB
+  return (connection.getType() === RadioConnectionType.HAMLIB || connection.getType() === RadioConnectionType.SCU_LAN10)
     && typeof candidate.isSupportedLevel === 'function'
     && candidate.isSupportedLevel(level);
 }
 
 export function isHamlibStaticFunctionSupported(connection: IRadioConnection, functionName: string): boolean {
   const candidate = connection as Partial<HamlibSupportProbeConnection>;
-  return connection.getType() === RadioConnectionType.HAMLIB
+  return (connection.getType() === RadioConnectionType.HAMLIB || connection.getType() === RadioConnectionType.SCU_LAN10)
     && typeof candidate.isSupportedFunction === 'function'
     && candidate.isSupportedFunction(functionName);
 }
 
 export function isHamlibStaticVfoOpSupported(connection: IRadioConnection, opName: string): boolean {
   const candidate = connection as Partial<HamlibSupportProbeConnection>;
-  return connection.getType() === RadioConnectionType.HAMLIB
+  return (connection.getType() === RadioConnectionType.HAMLIB || connection.getType() === RadioConnectionType.SCU_LAN10)
     && typeof candidate.isSupportedVfoOp === 'function'
     && candidate.isSupportedVfoOp(opName);
 }

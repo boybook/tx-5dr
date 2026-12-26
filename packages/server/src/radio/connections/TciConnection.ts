@@ -1220,9 +1220,19 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
       this.observeMeterCapabilities({ swr: true });
       changed = true;
     }
-    if (frame.alc) {
-      const raw = frame.alc.value;
-      const isDbfs = frame.alc.unit === 'dbfs';
+    let alc = frame.alc;
+    if (!alc && this.handshakeResult?.identity.device?.trim().toLowerCase() === 'openx6x00') {
+      // OpenX6X00 appends its 0–10 front-panel ALC reading to TX_SENSORS.
+      // The ExpertSDR3 dialect leaves this sixth field in extraArgs.
+      const field = frame.extraArgs?.[0]?.trim();
+      if (field && /^\d+(?:\.\d+)?$/.test(field)) {
+        const level = Number(field);
+        if (level <= 10) alc = { value: level * 10, unit: 'percent' };
+      }
+    }
+    if (alc) {
+      const raw = alc.value;
+      const isDbfs = alc.unit === 'dbfs';
       const percent = isDbfs
         ? clampPercent(((raw + 20) / 20) * 100)
         : clampPercent(raw);
@@ -1230,7 +1240,7 @@ export class TciConnection extends EventEmitter<IRadioConnectionEvents> implemen
         raw,
         percent,
         alert: isDbfs ? raw >= -3 : percent >= 100,
-        unit: frame.alc.unit,
+        unit: alc.unit,
       };
       this.lastAlcAtMs = frame.receivedAtMs;
       this.observeMeterCapabilities({ alc: true });

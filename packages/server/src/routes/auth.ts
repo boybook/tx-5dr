@@ -6,8 +6,10 @@ import {
   CreateTokenRequestSchema,
   UpdateTokenRequestSchema,
   UpdateSelfLoginCredentialRequestSchema,
+  SelfShareTokenResponseSchema,
   UpdateAuthConfigRequestSchema,
   UpdateRemoteAccessSecurityRequestSchema,
+  OAuthAdminUnlinkRequestSchema,
   UserRole,
 } from '@tx5dr/contracts';
 import { AuthManager, AuthManagerError } from '../auth/AuthManager.js';
@@ -15,6 +17,7 @@ import { requireRole } from '../auth/authPlugin.js';
 import { BrowserLoginCodeCapacityError } from '../auth/BrowserLoginCodeStore.js';
 import { WSServer } from '../websocket/WSServer.js';
 import { LoginAttemptLimiter } from '../auth/LoginAttemptLimiter.js';
+import { oauthRoutes } from './oauth.js';
 import { getTrustedClientIp } from '../security/trusted-client.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -209,7 +212,45 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo?.maxOperators,
       permissionGrants: tokenInfo?.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
+      oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
+  });
+
+  // GET /api/auth/me/share-token — 已认证用户按需获取自己的访问令牌用于扫码登录
+  fastify.get('/me/share-token', {
+    onRequest: [async (_request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+    }],
+  }, async (request, reply) => {
+    if (!request.authUser || !authManager.isAuthEnabled()) {
+      return reply.code(401).send({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Not authenticated', userMessage: 'Please login first' },
+      });
+    }
+
+    const { tokenId } = request.authUser;
+    if (!authManager.isTokenStillValid(tokenId)) {
+      return reply.code(401).send({
+        success: false,
+        error: { code: 'INVALID_TOKEN', message: 'Token is invalid or expired', userMessage: 'Token is invalid or expired' },
+      });
+    }
+
+    const tokenInfo = authManager.getTokenById(tokenId);
+    if (!tokenInfo?.token) {
+      return reply.code(404).send({
+        success: false,
+        error: { code: 'SHARE_TOKEN_UNAVAILABLE', message: 'No shareable access token is available for this account', userMessage: 'No shareable access token is available for this account' },
+      });
+    }
+
+    return SelfShareTokenResponseSchema.parse({
+      id: tokenInfo.id,
+      token: tokenInfo.token,
+      label: tokenInfo.label,
+      role: tokenInfo.role,
+    });
   });
 
   // PUT /api/auth/me/login-credential — 当前用户设置/修改用户名密码登录
@@ -254,6 +295,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       maxOperators: tokenInfo.maxOperators,
       permissionGrants: tokenInfo.permissionGrants,
       loginCredential: authManager.getAuthMeLoginCredential(request.authUser.tokenId),
+      oauthLinks: authManager.getOAuthLinks(request.authUser.tokenId),
     };
   });
 
@@ -363,6 +405,43 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     return result;
   });
 
+  // DELETE /api/auth/tokens/:id/oauth-links/:provider — Admin 解除指定 OAuth 绑定
+  fastify.delete<{
+    Params: { id: string; provider: string };
+  }>('/tokens/:id/oauth-links/:provider', {
+    preHandler: [requireRole(UserRole.ADMIN)],
+  }, async (request, reply) => {
+    const { id, provider } = request.params;
+    const parsed = OAuthAdminUnlinkRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        success: false,
+        error: {
+          code: 'OAUTH_LINK_KEY_REQUIRED',
+          message: 'Issuer and subject are required to remove an OAuth link',
+          userMessage: 'Select a specific OAuth account to remove',
+        },
+      });
+    }
+    const { issuer, subject } = parsed.data;
+
+    const result = await authManager.unlinkOAuthIdentity(id, provider, subject, issuer);
+    if (!result.success) {
+      if (result.error === 'NOT_FOUND') {
+        return reply.code(404).send({
+          success: false,
+          error: { code: 'NOT_FOUND', message: 'Token does not exist', userMessage: 'Token does not exist' },
+        });
+      }
+      return reply.code(404).send({
+        success: false,
+        error: { code: 'OAUTH_LINK_NOT_FOUND', message: 'OAuth link not found', userMessage: 'This OAuth account is not linked' },
+      });
+    }
+
+    return { success: true, oauthLinks: result.oauthLinks ?? [] };
+  });
+
   // DELETE /api/auth/tokens/:id — Admin 撤销 Token
   fastify.delete<{ Params: { id: string } }>('/tokens/:id', {
     preHandler: [requireRole(UserRole.ADMIN)],
@@ -402,4 +481,8 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     return result;
   });
+
+  await fastify.register(async (scope) => {
+    oauthRoutes(scope, loginLimiter);
+  }, { prefix: '/oauth' });
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { TEST_OIDC_PROVIDER } from './testOAuthFakes.js';
 import { AuthManager } from '../AuthManager.js';
 import { RuntimeStateManager } from '../../config/RuntimeStateManager.js';
 import { tx5drPaths } from '../../utils/app-paths.js';
@@ -165,5 +166,38 @@ describe('AuthManager remote access migration', () => {
       preset: 'public',
       allowedOrigins: ['http://radio.example.com'],
     });
+  });
+
+  it('does not import callback origins or rewrite the OAuth configuration on startup', async () => {
+    const manager = AuthManager.getInstance();
+    await manager.initialize();
+    const file = path.join(configDir, 'auth.json');
+    const config = JSON.parse(readFileSync(file, 'utf8'));
+    config.oauth.providers = [{
+      ...TEST_OIDC_PROVIDER,
+      redirectUri: 'https://old.example.test/api/auth/oauth/oidc/callback',
+      redirectOrigins: ['https://unlisted.example.test'],
+    }];
+    const original = JSON.stringify(config);
+    writeFileSync(file, original);
+    await manager.initialize();
+
+    expect(manager.getOAuthAllowedOrigins()).toEqual([]);
+    expect(readFileSync(file, 'utf8') === original).toBe(true);
+  });
+
+  it('preserves existing links when a provider is removed and the server restarts', async () => {
+    const manager = AuthManager.getInstance();
+    await manager.initialize();
+    const admin = manager.listTokens().find(token => token.system)!;
+    await manager.updateOAuthConfig({ providers: [TEST_OIDC_PROVIDER] });
+    const identity = { providerId: TEST_OIDC_PROVIDER.id, issuer: TEST_OIDC_PROVIDER.issuer, subject: 'alice' };
+    await manager.linkOAuthIdentity(admin.id, identity);
+    await manager.updateOAuthConfig({ providers: [] });
+    await manager.initialize();
+
+    expect(manager.getOAuthLinks(admin.id)).toEqual([expect.objectContaining(identity)]);
+    expect(manager.listPublicOAuthProviders()).toEqual([]);
+    expect(manager.getOAuthAllowedOrigins()).toEqual([]);
   });
 });

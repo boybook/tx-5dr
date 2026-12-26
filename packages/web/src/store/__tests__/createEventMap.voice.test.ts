@@ -24,6 +24,8 @@ describe('createRadioEventMap voice frequency sync', () => {
       isPublicViewer: false,
       loginError: null,
       loginLoading: false,
+      oauthPending: null,
+      oauthError: null,
     };
 
     const eventMap = createRadioEventMap({
@@ -91,6 +93,8 @@ describe('createRadioEventMap voice frequency sync', () => {
       isPublicViewer: false,
       loginError: null,
       loginLoading: false,
+      oauthPending: null,
+      oauthError: null,
     };
 
     const eventMap = createRadioEventMap({

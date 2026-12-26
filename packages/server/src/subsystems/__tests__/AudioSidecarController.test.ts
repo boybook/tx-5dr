@@ -481,4 +481,298 @@ describe('AudioSidecarController', () => {
     expect(audioStreamManager.startStream).toHaveBeenCalledTimes(2);
     expect(sidecar.buildStatusPayload().retryAttempt).toBe(1);
   });
+
+  it('retries OpenWebRX CONNECTION_FAILED and CONNECTION_LOST until startStream reconnects', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    audioStreamManager.startStream
+      .mockRejectedValueOnce(new RadioError({
+        code: RadioErrorCode.CONNECTION_FAILED,
+        message: 'ECONNREFUSED',
+      }))
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined);
+
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+    });
+
+    await sidecar.start();
+    await flushAsync();
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.RETRYING);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    await flushAsync();
+    expect(sidecar.isConnected()).toBe(true);
+
+    audioStreamManager.emit('error', new RadioError({
+      code: RadioErrorCode.CONNECTION_LOST,
+      message: 'OpenWebRX disconnected (code 1006)',
+    }));
+    await flushAsync();
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.RETRYING);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    await flushAsync();
+    expect(sidecar.isConnected()).toBe(true);
+    expect(audioStreamManager.startStream).toHaveBeenCalledTimes(3);
+  });
+
+  it('enters disabled immediately when OpenWebRX station config is missing (INVALID_CONFIG)', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    audioStreamManager.startStream.mockRejectedValueOnce(
+      new RadioError({
+        code: RadioErrorCode.INVALID_CONFIG,
+        message: 'OpenWebRX station not found for configured audio input: [SDR] Missing',
+      }),
+    );
+
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+    });
+
+    await sidecar.start();
+    await flushAsync();
+
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.DISABLED);
+    expect(audioStreamManager.startStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('includes sourceKind and openwebrx runtime snapshot and reacts to runtime stateChanged', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    configManagerMock.getAudioConfig.mockReturnValue({
+      inputDeviceId: 'openwebrx-st-1',
+      inputDeviceName: '[SDR] Remote SDR',
+      outputDeviceName: 'ICOM WLAN',
+      inputSampleRate: 12000,
+      outputSampleRate: 12000,
+    });
+
+    let phase: 'connected' | 'waiting-profile' | 'banned' = 'connected';
+    const openwebrxRuntime = Object.assign(new EventEmitter(), {
+      clearStickyIntent: vi.fn(),
+      getStatusSnapshot: vi.fn((_cfg: unknown, ctx: { sidecarStatus: AudioSidecarStatus; classification?: string }) => ({
+        stationId: 'st-1',
+        stationName: 'Remote SDR',
+        stationUrl: 'ws://example:8073',
+        phase: ctx.classification === 'ip-banned' ? 'banned' : phase,
+        connected: phase === 'connected',
+        serverVersion: '1.2.2',
+        currentProfileId: 'sdr|20m',
+        currentProfileName: '20m',
+        centerFreq: 14_100_000,
+        sampleRate: 200_000,
+        targetFrequency: 14_074_000,
+        frequencyCovered: phase === 'connected',
+        clientCount: 1,
+        cooldownUntilMs: null,
+        detailSpectrumActive: false,
+        pendingProfileSelect: phase === 'waiting-profile',
+      })),
+    });
+
+    const payloads: any[] = [];
+    engineEmitter.on('audioSidecarStatusChanged', (payload: any) => payloads.push(payload));
+
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+      openwebrxRuntime: openwebrxRuntime as any,
+    });
+
+    await sidecar.start();
+    await flushAsync();
+    expect(payloads.at(-1)).toMatchObject({
+      status: AudioSidecarStatus.CONNECTED,
+      sourceKind: 'openwebrx',
+      openwebrx: { stationId: 'st-1', phase: 'connected' },
+    });
+
+    // Runtime state change broadcasts immediately.
+    phase = 'waiting-profile';
+    openwebrxRuntime.emit('stateChanged');
+    expect(payloads.at(-1)?.openwebrx?.phase).toBe('waiting-profile');
+
+    // Stream stall retries with exact classification.
+    audioStreamManager.emit('error', new RadioError({
+      code: RadioErrorCode.CONNECTION_LOST,
+      message: 'OpenWebRX stream stalled',
+      context: { openwebrxClassification: 'stream-stalled' },
+    }));
+    await flushAsync();
+    expect(payloads.at(-1)).toMatchObject({
+      status: AudioSidecarStatus.RETRYING,
+      classification: 'stream-stalled',
+    });
+
+    // IP ban stops retrying immediately and keeps banned classification.
+    audioStreamManager.startStream.mockRejectedValueOnce(new RadioError({
+      code: RadioErrorCode.AUTH_FAILED,
+      message: 'OpenWebRX server banned this IP',
+      context: { openwebrxClassification: 'ip-banned', unrecoverable: true },
+    }));
+    await vi.advanceTimersByTimeAsync(3_000);
+    await flushAsync();
+    expect(payloads.at(-1)).toMatchObject({
+      status: AudioSidecarStatus.DISABLED,
+      classification: 'ip-banned',
+      openwebrx: { phase: 'banned' },
+    });
+
+    // Explicit stop clears sticky intent.
+    await sidecar.stop('test-stop');
+    expect(openwebrxRuntime.clearStickyIntent).toHaveBeenCalledOnce();
+  });
+
+  it('classifies server-backoff as retryable rather than unrecoverable', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    audioStreamManager.startStream.mockRejectedValueOnce(new RadioError({
+      code: RadioErrorCode.CONNECTION_FAILED,
+      message: 'OpenWebRX server rejected connection: too many clients',
+      context: { openwebrxClassification: 'server-backoff' },
+    }));
+
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+    });
+
+    await sidecar.start();
+    await flushAsync();
+
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.RETRYING);
+    expect(sidecar.buildStatusPayload().classification).toBe('server-backoff');
+  });
+
+  it('clears stale ip-banned classification on retryNow() and successful reconnect', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    audioStreamManager.startStream
+      .mockRejectedValueOnce(new RadioError({
+        code: RadioErrorCode.AUTH_FAILED,
+        message: 'OpenWebRX server banned this IP',
+        context: { openwebrxClassification: 'ip-banned', unrecoverable: true },
+      }))
+      .mockResolvedValueOnce(undefined);
+
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+    });
+
+    await sidecar.start();
+    await flushAsync();
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.DISABLED);
+    expect(sidecar.buildStatusPayload().classification).toBe('ip-banned');
+
+    await sidecar.retryNow();
+    await flushAsync();
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.CONNECTED);
+    expect(sidecar.buildStatusPayload().classification).toBeUndefined();
+    expect(sidecar.buildStatusPayload().lastError).toBeNull();
+  });
+
+  it('ignores retryNow() when sidecar is IDLE (engine stopped)', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+    });
+
+    await sidecar.retryNow();
+    await flushAsync();
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.IDLE);
+    expect(audioStreamManager.startStream).not.toHaveBeenCalled();
+  });
+
+  it('invalidates in-flight startStream() on stop() and prevents startOutput or retry loop', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    let resolveStart!: () => void;
+    audioStreamManager.startStream.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      resolveStart = resolve;
+    }));
+    const openwebrxRuntime = Object.assign(new EventEmitter(), {
+      clearStickyIntent: vi.fn(),
+      releaseInput: vi.fn(),
+      getStatusSnapshot: vi.fn(() => null),
+    });
+
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+      openwebrxRuntime: openwebrxRuntime as any,
+    });
+
+    await sidecar.start();
+    await sidecar.stop('engine-stopped');
+    expect(openwebrxRuntime.releaseInput).toHaveBeenCalledWith('engine-stopped');
+
+    resolveStart();
+    await flushAsync();
+    expect(sidecar.getStatus()).toBe(AudioSidecarStatus.IDLE);
+    expect(audioStreamManager.startOutput).not.toHaveBeenCalled();
+  });
+
+  it('suppresses transitional connected OpenWebRX status broadcasts during stop()', async () => {
+    const { engineEmitter, audioStreamManager, audioVolumeController } = makeDeps();
+    configManagerMock.getAudioConfig.mockReturnValue({
+      inputDeviceId: 'openwebrx-st-1',
+      inputDeviceName: '[SDR] Remote SDR',
+      outputDeviceName: 'ICOM WLAN',
+      inputSampleRate: 12000,
+      outputSampleRate: 12000,
+    });
+    const openwebrxRuntime = Object.assign(new EventEmitter(), {
+      clearStickyIntent: vi.fn(),
+      releaseInput: vi.fn(() => {
+        openwebrxRuntime.emit('stateChanged');
+      }),
+      getStatusSnapshot: vi.fn(() => ({
+        stationId: 'st-1',
+        stationName: 'Remote SDR',
+        stationUrl: 'ws://example:8073',
+        phase: 'idle' as const,
+        connected: false,
+        serverVersion: null,
+        currentProfileId: null,
+        currentProfileName: null,
+        centerFreq: null,
+        sampleRate: null,
+        targetFrequency: null,
+        frequencyCovered: null,
+        clientCount: 0,
+        cooldownUntilMs: null,
+        detailSpectrumActive: false,
+        pendingProfileSelect: false,
+      })),
+    });
+
+    const statuses: Array<{ status: AudioSidecarStatus; isConnected: boolean; phase?: string }> = [];
+    engineEmitter.on('audioSidecarStatusChanged', (p: any) => {
+      statuses.push({ status: p.status, isConnected: p.isConnected, phase: p.openwebrx?.phase });
+    });
+
+    const sidecar = new AudioSidecarController({
+      engineEmitter: engineEmitter as any,
+      audioStreamManager: audioStreamManager as any,
+      audioVolumeController: audioVolumeController as any,
+      openwebrxRuntime: openwebrxRuntime as any,
+    });
+
+    await sidecar.start();
+    await flushAsync();
+    statuses.length = 0;
+
+    await sidecar.stop('engine-stopped');
+    expect(statuses).toEqual([
+      { status: AudioSidecarStatus.IDLE, isConnected: false, phase: 'idle' },
+    ]);
+  });
 });

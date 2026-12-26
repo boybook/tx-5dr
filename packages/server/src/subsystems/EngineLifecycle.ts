@@ -9,9 +9,9 @@ import type { RadioOperatorManager } from '../operator/RadioOperatorManager.js';
 import type { VoiceSessionManager } from '../voice/VoiceSessionManager.js';
 import { ConfigManager } from '../config/config-manager.js';
 import { ResourceManager, type SimplifiedResourceConfig } from '../utils/ResourceManager.js';
+import { ScuLan10Connection } from '../radio/connections/ScuLan10Connection.js';
 import { IcomWlanAudioAdapter } from '../audio/IcomWlanAudioAdapter.js';
 import { TciAudioAdapter } from '../audio/TciAudioAdapter.js';
-import { OpenWebRXAudioAdapter } from '../openwebrx/OpenWebRXAudioAdapter.js';
 import { AudioDeviceManager } from '../audio/audio-device-manager.js';
 import type { AudioSidecarController } from './AudioSidecarController.js';
 import {
@@ -88,9 +88,6 @@ export class EngineLifecycle {
   // TCI / SunSDR 音频适配器
   private tciAudioAdapter: TciAudioAdapter | null = null;
 
-  // OpenWebRX 音频适配器
-  private openwebrxAudioAdapter: OpenWebRXAudioAdapter | null = null;
-
   // 语音会话管理器
   private voiceSessionManager: VoiceSessionManager | null = null;
 
@@ -113,10 +110,6 @@ export class EngineLifecycle {
 
   getIsPTTActive(): boolean {
     return this.deps.subsystems.transmissionPipeline.getIsPTTActive();
-  }
-
-  getOpenWebRXAudioAdapter(): OpenWebRXAudioAdapter | null {
-    return this.openwebrxAudioAdapter;
   }
 
   getEngineState(): EngineState {
@@ -182,7 +175,36 @@ export class EngineLifecycle {
   private buildConnectionAdapterResourcePlan(configManager: ConfigManager): SimplifiedResourceConfig[] {
     const { radioManager, audioStreamManager } = this.deps;
 
+    const attachScuAudio = () => {
+      const connection = radioManager.getActiveConnection();
+      audioStreamManager.setScuLan10Connection(connection instanceof ScuLan10Connection ? connection : null);
+    };
+    const detachScuAudio = () => audioStreamManager.setScuLan10Connection(null);
+    let scuAttached = false;
+
     return [
+      {
+        name: 'scuLan10Audio',
+        start: async () => {
+          if (configManager.getRadioConfig().type !== 'scu-lan10') return;
+          radioManager.on('connected', attachScuAudio);
+          radioManager.on('disconnected', detachScuAudio);
+          radioManager.on('reconnecting', detachScuAudio);
+          scuAttached = true;
+          attachScuAudio();
+        },
+        stop: async () => {
+          if (!scuAttached) return;
+          scuAttached = false;
+          radioManager.off('connected', attachScuAudio);
+          radioManager.off('disconnected', detachScuAudio);
+          radioManager.off('reconnecting', detachScuAudio);
+          detachScuAudio();
+        },
+        priority: 2,
+        dependencies: [],
+        optional: true,
+      },
       {
         name: 'icomWlanAudioAdapter',
         start: async () => {
@@ -241,111 +263,6 @@ export class EngineLifecycle {
             audioStreamManager.setTciAudioAdapter(null);
             this.tciAudioAdapter = null;
             logger.debug('TCI audio adapter cleaned up');
-          }
-        },
-        priority: 2,
-        dependencies: [],
-        optional: true,
-      },
-      {
-        name: 'openwebrxAudioAdapter',
-        start: async () => {
-          const audioConfig = configManager.getAudioConfig();
-          if (!audioConfig.inputDeviceName?.startsWith('[SDR]')) {
-            logger.debug('Not OpenWebRX input mode, skipping adapter init');
-            return;
-          }
-          logger.debug('Initializing OpenWebRX audio adapter');
-          const stationName = audioConfig.inputDeviceName.replace(/^\[SDR\]\s*/, '');
-          const stations = configManager.getOpenWebRXStations();
-          const station = stations.find(s => s.name === stationName);
-          if (!station) {
-            logger.warn('OpenWebRX station not found for device', { deviceName: audioConfig.inputDeviceName });
-            return;
-          }
-          this.openwebrxAudioAdapter = new OpenWebRXAudioAdapter(station);
-          try {
-            await this.openwebrxAudioAdapter.connect();
-            const lastFreq = configManager.getLastSelectedFrequency();
-            if (lastFreq?.frequency) {
-              await this.openwebrxAudioAdapter.setTargetFrequency(lastFreq.frequency);
-            }
-            audioStreamManager.setOpenWebRXAudioAdapter(this.openwebrxAudioAdapter);
-
-            this.openwebrxAudioAdapter.on('profileSelectRequired', (data) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              this.deps.engineEmitter.emit('openwebrxProfileSelectRequest' as any, data);
-            });
-
-            this.openwebrxAudioAdapter.on('connected', () => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              this.deps.engineEmitter.emit('openwebrxConnectionChanged' as any, { connected: true });
-            });
-
-            this.openwebrxAudioAdapter.on('disconnected', () => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              this.deps.engineEmitter.emit('openwebrxConnectionChanged' as any, { connected: false });
-            });
-
-            this.openwebrxAudioAdapter.on('profileChanged', (profileId: string) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              this.deps.engineEmitter.emit('openwebrxProfileChanged' as any, { profileId });
-            });
-
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            this.deps.engineEmitter.emit('openwebrxConnectionChanged' as any, { connected: true });
-
-            this.openwebrxAudioAdapter.on('error', (err: Error) => {
-              this.deps.engineEmitter.emit('radioError', {
-                message: err.message,
-                userMessage: err.message,
-                code: 'OPENWEBRX_ERROR',
-                severity: 'error' as const,
-                suggestions: [] as string[],
-                timestamp: new Date().toISOString(),
-                profileId: null,
-                profileName: null,
-              });
-            });
-
-            this.openwebrxAudioAdapter.on('clientCountChanged', (count: number) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              this.deps.engineEmitter.emit('openwebrxClientCount' as any, { count });
-            });
-
-            this.openwebrxAudioAdapter.on('cooldownWait', (data) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              this.deps.engineEmitter.emit('openwebrxCooldownNotice' as any, data);
-            });
-
-            this.deps.engineEmitter.on('frequencyChanged', (data: { frequency: number }) => {
-              if (this.openwebrxAudioAdapter?.isConnected()) {
-                this.openwebrxAudioAdapter.setTargetFrequency(data.frequency).catch(err => {
-                  if (err?.name === 'ProfileSwitchCancelledError') {
-                    logger.debug('OpenWebRX profile switch cancelled by newer request');
-                  } else {
-                    logger.error('Failed to sync OpenWebRX frequency', err);
-                  }
-                });
-              }
-            });
-
-            logger.debug('OpenWebRX audio adapter initialized');
-          } catch (error) {
-            logger.error('Failed to connect OpenWebRX adapter', error);
-            this.openwebrxAudioAdapter = null;
-            throw error;
-          }
-        },
-        stop: async () => {
-          if (this.openwebrxAudioAdapter) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            this.deps.engineEmitter.emit('openwebrxConnectionChanged' as any, { connected: false });
-            this.openwebrxAudioAdapter.stopReceiving();
-            this.openwebrxAudioAdapter.disconnect();
-            audioStreamManager.setOpenWebRXAudioAdapter(null);
-            this.openwebrxAudioAdapter = null;
-            logger.debug('OpenWebRX audio adapter cleaned up');
           }
         },
         priority: 2,

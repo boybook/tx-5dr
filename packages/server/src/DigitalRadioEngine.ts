@@ -80,6 +80,7 @@ import { PhysicalTxCoordinator } from './transmission/PhysicalTxCoordinator.js';
 import { OperatorIntentCoordinator } from './transmission/OperatorIntentCoordinator.js';
 import type { PhysicalTxSnapshot } from './transmission/TransmissionIntent.js';
 import type { OpenWebRXAudioAdapter } from './openwebrx/OpenWebRXAudioAdapter.js';
+import { OpenWebRXRuntimeController } from './openwebrx/OpenWebRXRuntimeController.js';
 import { MemoryLeakDetector } from './utils/MemoryLeakDetector.js';
 import { ResourceManager } from './utils/ResourceManager.js';
 import { RadioError } from './utils/errors/RadioError.js';
@@ -296,6 +297,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
 
   // 子系统
   private audioVolumeController: AudioVolumeController;
+  private openwebrxRuntime: OpenWebRXRuntimeController;
   private audioSidecar: AudioSidecarController;
   private radioBridge: RadioBridge;
   private rigctldBridge: RigctldBridge;
@@ -674,10 +676,17 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     );
     this.audioVolumeController.setupEventListeners();
 
+    this.openwebrxRuntime = new OpenWebRXRuntimeController({
+      engineEmitter: this,
+      getCurrentModeName: () => (this.engineMode === 'digital' ? this.currentMode.name : null),
+    });
+    this.audioStreamManager.setOpenWebRXRuntime(this.openwebrxRuntime);
+
     this.audioSidecar = new AudioSidecarController({
       engineEmitter: this,
       audioStreamManager: this.audioStreamManager,
       audioVolumeController: this.audioVolumeController,
+      openwebrxRuntime: this.openwebrxRuntime,
       onOutputIssue: (error) => this.physicalTxCoordinator.handleAudioOutputIssue(error),
       onDeviceLost: (issue) => this.txFaultMonitor.reportAudioDeviceLost(issue),
     });
@@ -1149,7 +1158,17 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
   }
 
   public getOpenWebRXAudioAdapter(): OpenWebRXAudioAdapter | null {
-    return this.engineLifecycle.getOpenWebRXAudioAdapter();
+    return this.openwebrxRuntime?.getAdapter() ?? null;
+  }
+
+  public toggleOpenWebRXDetailSpectrum(): boolean {
+    return this.openwebrxRuntime?.toggleDetailSpectrum(
+      this.engineMode === 'digital' ? this.currentMode.name : null,
+    ) ?? false;
+  }
+
+  public isOpenWebRXDetailSpectrumIntended(): boolean {
+    return this.openwebrxRuntime?.isDesiredDetailSpectrumActive() ?? false;
   }
 
   public getEngineMode(): EngineMode {
@@ -1254,6 +1273,8 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       this.cwDecoderManager.on('cwDecoderTranscriptReset', (event) => {
         this.emit('cwDecoderEvent', {
           kind: 'transcript_reset',
+          channelId: event.channelId,
+          ...(event.preserveHistory ? { preserveHistory: true } : {}),
           sessionId: event.sessionId,
           timestamp: event.timestamp,
         });
@@ -1261,6 +1282,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       this.cwDecoderManager.on('cwDecoderPending', (event) => {
         this.emit('cwDecoderEvent', {
           kind: 'pending',
+          channelId: event.channelId,
           text: event.text,
           confidence: event.confidence,
           timestamp: event.timestamp,
@@ -1268,7 +1290,11 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
         if (event.sessionId && event.version != null) {
           this.emit('cwDecoderEvent', {
             kind: 'transcript_pending',
+            channelId: event.channelId,
+            sessionId: event.sessionId,
+            version: event.version,
             pending: event.text ? {
+              channelId: event.channelId,
               sessionId: event.sessionId,
               version: event.version,
               text: event.text,
@@ -1287,6 +1313,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       });
       this.cwDecoderManager.on('cwDecoderCommit', (event) => {
         const segment = {
+          channelId: event.channelId,
           id: event.id,
           sessionId: event.sessionId ?? 'legacy',
           sequence: event.sequence ?? 0,
@@ -1830,6 +1857,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     try {
       await this.stopTuneTone('engine destroyed');
       await this.audioSidecar.stop('engine-destroy');
+      this.openwebrxRuntime?.dispose();
       await this.androidOperatorAudioService?.destroy();
       this.androidOperatorAudioService = null;
     } catch (err) {
@@ -3259,6 +3287,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       pendingText: status.lastPendingText,
       committedText: status.lastCommittedText,
       queuedSamples: status.queuedSamples,
+      ...(status.channels ? { channels: status.channels } : {}),
     };
   }
 

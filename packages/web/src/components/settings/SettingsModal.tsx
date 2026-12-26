@@ -378,9 +378,12 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         variant="opaque"
         // macOS desktop app: the dialog starts below the traffic-light row, so the
         // lights sit on the backdrop instead of the dialog's top-left corner.
-        style={titlebarTopInset !== null && !isMobile
-          ? { '--settings-top-inset': `${titlebarTopInset}px` } as React.CSSProperties
-          : undefined}
+        // Elsewhere it keeps clear of the status bar and the window controls.
+        style={isMobile ? undefined : {
+          '--settings-top-inset': titlebarTopInset !== null
+            ? `${titlebarTopInset}px`
+            : 'max(0.75rem, var(--page-inset-top), var(--window-corner-height))',
+        } as React.CSSProperties}
       >
         <Modal.Container
           placement="center"
@@ -393,8 +396,8 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
           <Modal.Dialog
             className={
               isMobile
-                ? 'gap-0 p-0'
-                : 'gap-0 p-0 w-[calc(100vw-1.5rem)] max-w-6xl h-[min(840px,calc(100dvh-0.75rem-var(--settings-top-inset,0.75rem)))]'
+                ? 'gap-0 p-0 pt-[var(--page-inset-top)] pb-[var(--page-inset-bottom)] pl-[var(--page-inset-left)] pr-[var(--page-inset-right)]'
+                : 'gap-0 p-0 w-[calc(100vw-2*max(0.75rem,var(--page-inset-left),var(--page-inset-right)))] max-w-6xl h-[min(840px,calc(100dvh-0.75rem-var(--settings-top-inset,0.75rem)))]'
             }
           >
             <Modal.CloseTrigger />

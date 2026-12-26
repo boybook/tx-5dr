@@ -14,7 +14,7 @@ configureApi(getApiBaseUrl());
 function ThemedApp() {
   return (
     <>
-      <AppToastProvider placement="top" className="top-[60px]" />
+      <AppToastProvider placement="top" className="top-[max(60px,calc(var(--page-inset-top)+0.5rem))]" />
       <App />
     </>
   );

@@ -20,6 +20,8 @@ function createHarness(paused: boolean) {
     isPublicViewer: false,
     loginError: null,
     loginLoading: false,
+    oauthPending: null,
+    oauthError: null,
   };
 
   const radioService = {

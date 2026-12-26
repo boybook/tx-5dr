@@ -29,6 +29,8 @@ const SIGNAL_ANALYSIS_LOG_INTERVAL_MS = 10_000;
 
 export interface DeepCWDecoderBackendOptions {
   poolFactory?: (config: CWDecoderConfig) => CWDecoderWorkerPool;
+  /** Already started by the channel group. Each lane mixes its own input to 800 Hz. */
+  sharedPool?: CWDecoderWorkerPool;
 }
 
 export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> implements CWDecoderBackend {
@@ -44,9 +46,10 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
   private get modelCenterHz(): number {
     return this.isAudioCW ? 800 : this.config.targetFreqHz;
   }
+  private readonly sharedPool?: CWDecoderWorkerPool;
   private pool: CWDecoderWorkerPool | null = null;
   private decodeTimer: ReturnType<typeof setInterval> | null = null;
-  private decodeInFlight = false;
+  private decodeInFlight: symbol | null = null;
   private lastDecodeSampleCursor = 0;
   private totalSamplesReceived = 0;
   private resetGeneration = 0;
@@ -70,6 +73,7 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
 
   constructor(options: DeepCWDecoderBackendOptions = {}) {
     super();
+    this.sharedPool = options.sharedPool;
     this.poolFactory = options.poolFactory ?? ((config) => new CWDecoderWorkerPool({
       workerCount: config.workerCount,
       modelPath: config.modelPath,
@@ -89,9 +93,10 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
     this.beginTranscriptSession();
     this.setStatus(this.makeStatus('starting', false, null));
 
-    const pool = this.poolFactory({ ...this.config, targetFreqHz: this.modelCenterHz });
+    const pool = this.sharedPool ?? this.poolFactory({ ...this.config, targetFreqHz: this.modelCenterHz });
     this.pool = pool;
-    await pool.start();
+    if (!this.sharedPool) await pool.start();
+    if (this.pool !== pool) return;
     const telemetry = pool.getTelemetrySnapshot();
     if (telemetry.status !== 'running') {
       const error = telemetry.lastError ?? 'DeepCW decoder is unavailable';
@@ -119,20 +124,20 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
     }
     const pool = this.pool;
     this.pool = null;
-    if (pool) {
+    this.decodeInFlight = null;
+    this.resetStreamingState();
+    if (pool && !this.sharedPool) {
       await pool.stop().catch((error) => logger.warn('DeepCW worker pool stop failed', error));
     }
-    this.decodeInFlight = false;
-    this.resetStreamingState();
     this.lastSignalAnalysisLogAt = 0;
     this.status = { ...this.status, lastPendingText: '', lastCommittedText: '', lastDecodeAt: null, queuedSamples: 0 };
     this.setStatus(this.makeStatus('stopped', false, null));
     logger.debug('DeepCW backend stopped', { reason });
   }
 
-  clearTranscript(): void {
+  clearTranscript(options: { preserveHistory?: boolean } = {}): void {
     const timestamp = Date.now();
-    this.beginTranscriptSession(timestamp);
+    this.beginTranscriptSession(timestamp, options.preserveHistory);
     this.status = {
       ...this.status,
       lastPendingText: '',
@@ -165,10 +170,12 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
     const changed = nextConfig.targetFreqHz !== this.config.targetFreqHz
       || nextConfig.filterWidthHz !== this.config.filterWidthHz;
     this.config = nextConfig;
-    this.pool?.updateTuning({
-      targetFreqHz: this.modelCenterHz,
-      filterWidthHz: nextConfig.filterWidthHz,
-    });
+    if (!this.sharedPool) {
+      this.pool?.updateTuning({
+        targetFreqHz: this.modelCenterHz,
+        filterWidthHz: nextConfig.filterWidthHz,
+      });
+    }
     if (!changed) {
       this.emit('status', this.getStatus());
       return;
@@ -242,7 +249,8 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
       return;
     }
 
-    this.decodeInFlight = true;
+    const jobToken = Symbol('cw-decode');
+    this.decodeInFlight = jobToken;
     const generation = this.resetGeneration;
     this.lastDecodeSampleCursor = this.totalSamplesReceived;
     try {
@@ -308,12 +316,13 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
       }
       this.emit('status', this.getStatus());
     } catch (error) {
+      if (generation !== this.resetGeneration) return;
       const message = error instanceof Error ? error.message : String(error);
       this.setStatus(this.makeStatus('error', false, message));
       this.emitError(message, true);
       logger.warn('DeepCW decode job failed', { error: message });
     } finally {
-      this.decodeInFlight = false;
+      if (this.decodeInFlight === jobToken) this.decodeInFlight = null;
     }
   }
 
@@ -351,13 +360,14 @@ export class DeepCWDecoderBackend extends EventEmitter<CWDecoderBackendEvents> i
     this.commitHelper.resetPendingState();
   }
 
-  private beginTranscriptSession(timestamp = Date.now()): void {
+  private beginTranscriptSession(timestamp = Date.now(), preserveHistory = false): void {
     this.sessionId = createTranscriptSessionId();
     this.commitSequence = 0;
     this.pendingVersion = 0;
     this.resetStreamingState();
     const event: CWDecoderTranscriptResetEvent = {
       type: 'transcript_reset',
+      ...(preserveHistory ? { preserveHistory: true } : {}),
       backend: 'deepcw-onnx',
       sessionId: this.sessionId,
       timestamp,

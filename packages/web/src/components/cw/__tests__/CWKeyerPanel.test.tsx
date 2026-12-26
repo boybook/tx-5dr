@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
   const send = vi.fn();
   return {
     send,
+    updateDecoderConfig: vi.fn(),
     toast: vi.fn(),
     setCurrentOperatorId: vi.fn(),
     engineMode: 'cw' as string,
@@ -39,6 +40,17 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../utils/toast', () => ({ addToast: mocks.toast }));
+vi.mock('../../keyboard-mode/ModeFrequencyControl', () => ({ ModeFrequencyControl: () => null }));
+vi.mock('../../../store/authStore', () => ({ useCan: () => true }));
+vi.mock('../../../hooks/useCWDecoder', () => ({
+  useCWDecoder: () => ({
+    config: { rxSideband: 'USB', targetFreqHz: 800 },
+    channelCount: 1,
+    updateConfig: mocks.updateDecoderConfig,
+    txTuningPending: false,
+    loading: false,
+  }),
+}));
 vi.mock('@tx5dr/core', async original => ({ ...await original<object>(), api: mocks.api }));
 vi.mock('../../../store/radioStore', () => ({
   useConnection: () => ({ state: { isConnected: true, radioService: mocks.service } }),
@@ -214,6 +226,78 @@ describe('CWKeyerPanel message slots', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('CWKeyerPanel tuning protection', () => {
+  it('places TX frequency immediately before the SSB message field and saves without sending the draft', async () => {
+    const view = await mountPanel();
+    expect(screen.queryByRole('spinbutton', { name: 'cwReception.txFrequency (Hz)' })).toBeNull();
+    view.rerender(<><CWKeyerPanel audioToneHz={800} /></>);
+    const tone = screen.getByRole('spinbutton', { name: 'cwReception.txFrequency (Hz)' }) as HTMLInputElement;
+    expect(tone.closest('label')?.textContent).toContain('cwReception.txFrequency');
+    const message = screen.getByPlaceholderText('radio:cw.textInputPlaceholder') as HTMLInputElement;
+    expect(tone.closest('label')?.nextElementSibling?.contains(message)).toBe(true);
+    fireEvent.change(message, { target: { value: 'CQ' } });
+    tone.focus();
+    fireEvent.change(tone, { target: { value: '950' } });
+    fireEvent.keyDown(tone, { key: 'Escape' });
+    expect(tone.value).toBe('800');
+    expect(mocks.updateDecoderConfig).not.toHaveBeenCalled();
+    tone.focus();
+    fireEvent.change(tone, { target: { value: '1200' } });
+    fireEvent.keyDown(tone, { key: 'Enter' });
+    expect(mocks.updateDecoderConfig).toHaveBeenCalledWith({ targetFreqHz: 1200 });
+    expect(message.value).toBe('CQ');
+    expect(sentMessages('cwTextInput')).toEqual([]);
+  });
+
+  it('locks the TX frequency field during transmission', async () => {
+    mocks.keyerStatus = activeStatus();
+    const view = await mountPanel();
+    view.rerender(<><CWKeyerPanel audioToneHz={800} /></>);
+    const tone = screen.getByRole('spinbutton', { name: 'cwReception.txFrequency (Hz)' }) as HTMLInputElement;
+    expect(tone.disabled).toBe(true);
+  });
+
+  it('blocks macros and buffered sends until tuning completes, preserving the draft', async () => {
+    const view = await mountPanel();
+    view.rerender(<><CWKeyerPanel audioToneHz={800} txTuningPending /></>);
+    const input = screen.getByPlaceholderText('radio:cw.textInputPlaceholder');
+    fireEvent.change(input, { target: { value: 'test' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'radio:cw.send' }));
+    fireEvent.keyDown(window, { key: 'F1', code: 'F1' });
+    fireEvent.click(screen.getByRole('button', { name: /F1.*CQ DE BG5DRB/ }));
+    expect(sentMessages('cwPlayMessage')).toEqual([]);
+    expect(sentMessages('cwTextInput')).toEqual([]);
+
+    view.rerender(<><CWKeyerPanel audioToneHz={950} /></>);
+    expect(sentMessages('cwTextInput')).toEqual([]);
+    fireEvent.keyDown(screen.getByPlaceholderText('radio:cw.textInputPlaceholder'), { key: 'Enter', code: 'Enter' });
+    expect(sentMessages('cwTextInput')).toEqual([expect.objectContaining({ text: 'TEST' })]);
+  });
+
+  it('still lets Escape stop an active transmission during tuning', async () => {
+    mocks.keyerStatus = activeStatus({ messageId: 's2' });
+    const view = await mountPanel();
+    view.rerender(<><CWKeyerPanel txTuningPending /></>);
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    expect(mocks.send).toHaveBeenCalledWith('cwStopMessage', {});
+  });
+
+  it('drops queued and newly typed realtime characters across tuning', async () => {
+    localStorage.setItem('tx5dr_cw_text_input_mode', 'realtime');
+    const view = await mountPanel();
+    const input = screen.getByPlaceholderText('radio:cw.realtimeTextInputPlaceholder');
+    fireEvent.keyDown(input, { key: 'a', code: 'KeyA' });
+    view.rerender(<><CWKeyerPanel txTuningPending /></>);
+    fireEvent.keyDown(input, { key: 'b', code: 'KeyB' });
+    view.rerender(ui());
+    fireEvent.keyDown(input, { key: 'c', code: 'KeyC' });
+    await waitFor(() => expect(sentMessages('cwTextInput')).toEqual([
+      expect.objectContaining({ text: 'C' }),
+    ]));
   });
 });
 

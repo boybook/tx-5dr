@@ -17,6 +17,7 @@ operation guides belong in [tx-5dr-site](https://github.com/boybook/tx-5dr-site)
 - [Spectrum amplitude and rendering](architecture/spectrum.md)
 - [Persistence durability and sync checkpoints](architecture/persistence-durability.md)
 - [Frontend state and rendering](architecture/frontend-rendering.md)
+- [Authentication and OAuth login](architecture/authentication.md)
 - [Assisted QSO queue and parallel protocol lanes](architecture/assisted-qso-queue.md)
 
 ## Public extension contract

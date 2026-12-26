@@ -301,15 +301,20 @@ After startup completes and the signal handlers are installed,
   with `TX5DR_DISCOVERY=1`. `TX5DR_DISCOVERY=0` always turns it off.
 
 The announced port is the browser-facing Web entrypoint
-(`TX5DR_DISCOVERY_HTTPS_PORT`, else `TX5DR_DISCOVERY_PORT`, `WEB_PORT` or
-`TX5DR_HTTP_PORT`). TXT records carry only the version, the station instance ID
-and the protocol. Address records are published under `tx5dr-<instance id
-prefix>.local`, never the machine's host name, which would expose it and compete
-with the operating system's own mDNS responder.
+(`TX5DR_DISCOVERY_HTTPS_PORT`, else the supervised desktop gateway's active
+HTTPS port from `TX5DR_NETWORK_ACCESS_FILE`, else `TX5DR_DISCOVERY_PORT`, the
+gateway's HTTP port, `WEB_PORT` or `TX5DR_HTTP_PORT`). TXT records carry only
+the version, the station instance ID and the protocol. Address records are
+published under `tx5dr-<instance id prefix>.local`, never the machine's host
+name, which would expose it and compete with the operating system's own mDNS
+responder.
 
 `AuthManager.onRemoteAccessChanged` re-evaluates the announcement after a saved
-preset change, and a 30-second check of the machine's addresses republishes it
-after a network change. When nothing is announced, the mDNS socket is closed.
+preset change, the desktop supervisor calls
+`POST /api/system/internal/refresh-discovery` whenever the local Web gateway
+starts or restarts (e.g. toggling Desktop HTTPS or changing its port), and a
+30-second check of the machine's addresses republishes it after a network
+change. When nothing is announced, the mDNS socket is closed.
 
 Discovery starts in the background and never blocks or fails startup. A failed
 bind of UDP 5353 is logged once and closes the socket without retrying; the next
@@ -323,3 +328,20 @@ normal resource plan, sidecar, radio bootstrap and TX coordinator. Profile
 handover must finish stopping the previous engine before switching; a failed
 stop retains the previous Profile. Audio peers are independent of radio type.
 See [Station testing](station-testing.md) for lifetime and physical permission.
+
+## OpenWebRX runtime ownership
+
+Engine-managed OpenWebRX audio input is owned by `OpenWebRXRuntimeController`
+under `AudioStreamManager` and `AudioSidecarController`, not as a one-shot
+optional resource in `EngineLifecycle`. Stations are resolved by stable
+`openwebrx-<id>` first (with legacy `[SDR] <name>` fallback). Missing stations
+and missing adapters fail explicitly instead of reporting `isStreaming = true`.
+`OpenWebRXAudioAdapter` bounds handshake time, tracks receive liveness via a
+watchdog (paused during profile cooldown or manual profile selection), cleans
+all timers on disconnect, and emits typed failures separating retryable
+disconnect/stall/backoff from unrecoverable IP bans. `OpenWebRXRuntimeController`
+preserves target frequency and detail-spectrum intent across transient
+reconnects until explicit engine stop. Runtime state is projected through
+`AudioSidecarStatusPayload` (`sourceKind: 'openwebrx'` and `openwebrx`
+snapshot) on WS handshake and state changes, and rendered independently of the
+radio CAT connection status.

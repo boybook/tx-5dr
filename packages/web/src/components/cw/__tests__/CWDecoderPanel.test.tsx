@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   bus: null as unknown as import('node:events').EventEmitter,
   service: null as unknown,
   canControl: true,
+  transmitting: false,
   api: {
     getCWDecoderConfig: vi.fn(),
     getCWDecoderBackends: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('@tx5dr/core', async original => ({ ...await original<object>(), api: mocks.api }));
 vi.mock('../../../store/authStore', () => ({ useCan: () => mocks.canControl }));
 vi.mock('../../../store/radioStore', () => ({
+  useCWState: () => ({ cwKeyerStatus: { active: mocks.transmitting } }),
   useConnection: () => ({ state: { isConnected: true, radioService: mocks.service } }),
 }));
 
@@ -84,6 +86,7 @@ beforeEach(() => {
   mocks.bus = bus;
   mocks.service = { isConnected: true, wsClientInstance: { onWSEvent: bus.on.bind(bus), offWSEvent: bus.off.bind(bus), send: vi.fn() } };
   mocks.canControl = true;
+  mocks.transmitting = false;
   mocks.api.getCWDecoderConfig.mockResolvedValue({ success: true, config: { enabled: false, backend: 'deepcw-onnx' } });
   mocks.api.getCWDecoderBackends.mockResolvedValue({ success: true, backends: [{ id: 'deepcw-onnx', label: 'DeepCW' }] });
   // Response shapes mirror packages/core api: { success, config, status }.
@@ -95,6 +98,80 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('CWDecoderPanel channel selection', () => {
+  const fixed = {
+    rxSideband: 'USB', channelCount: 2, channelMode: 'fixed',
+    channelFrequenciesHz: [600, 913], targetFreqHz: 800,
+  };
+
+  it('sets only TX to the exact fixed channel frequency and skips redundant writes', async () => {
+    mocks.api.getCWDecoderConfig.mockResolvedValueOnce({ config: fixed });
+    mocks.api.updateCWDecoderConfig.mockResolvedValueOnce({ config: { ...fixed, targetFreqHz: 913 } });
+    await mountRunning();
+    const row = screen.getByRole('button', { name: /913 Hz/ });
+    await act(async () => { fireEvent.click(row); });
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenCalledWith({ targetFreqHz: 913 });
+    fireEvent.click(row);
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenCalledTimes(1);
+    expect(mocks.api.updateCWDecoderTuning).not.toHaveBeenCalled();
+  });
+
+  it('blocks a second channel write while saving and permits retry after a failed save', async () => {
+    mocks.api.getCWDecoderConfig.mockResolvedValueOnce({ config: fixed });
+    let failSave!: (reason: Error) => void;
+    mocks.api.updateCWDecoderConfig
+      .mockReturnValueOnce(new Promise((_resolve, reject) => { failSave = reject; }))
+      .mockResolvedValueOnce({ config: { ...fixed, targetFreqHz: 913 } });
+    await mountRunning();
+    const first = screen.getByRole('button', { name: /600 Hz/ }) as HTMLButtonElement;
+    const second = screen.getByRole('button', { name: /913 Hz/ }) as HTMLButtonElement;
+    fireEvent.click(second);
+    expect(first.disabled).toBe(true);
+    fireEvent.click(first);
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenCalledTimes(1);
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenCalledWith({ targetFreqHz: 913 });
+
+    await act(async () => { failSave(new Error('Tone save failed')); });
+    expect(screen.getByText(/Tone save failed/)).toBeTruthy();
+    expect(second.disabled).toBe(false);
+    await act(async () => { fireEvent.click(second); });
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenCalledTimes(2);
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenLastCalledWith({ targetFreqHz: 913 });
+    expect(screen.queryByText(/Tone save failed/)).toBeNull();
+  });
+
+  it('uses the displayed LSB scan result only on click, not while scanning or drifting', async () => {
+    const config = { ...fixed, rxSideband: 'LSB', channelMode: 'auto' };
+    mocks.api.getCWDecoderConfig.mockResolvedValueOnce({ config });
+    mocks.api.updateCWDecoderConfig.mockResolvedValueOnce({ config: { ...config, targetFreqHz: 1257 } });
+    await mountRunning();
+    const scan = (targetFreqHz: number) => act(() => {
+      mocks.bus.emit('cwDecoderStatusChanged', {
+        ...LISTENING_STATUS, channels: [{ channelId: 2, targetFreqHz }],
+      });
+    });
+    scan(1256.7);
+    fireEvent.click(screen.getByRole('button', { name: /scanning/ }));
+    expect(mocks.api.updateCWDecoderConfig).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /1257 Hz/ })); });
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenCalledWith({ targetFreqHz: 1257 });
+    scan(1301);
+    expect(mocks.api.updateCWDecoderConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['transmitting', 'read-only'])('allows viewing without retuning when %s', async reason => {
+    mocks.transmitting = reason === 'transmitting';
+    mocks.canControl = reason !== 'read-only';
+    mocks.api.getCWDecoderConfig.mockResolvedValueOnce({ config: fixed });
+    await mountRunning();
+    const row = screen.getByRole('button', { name: /913 Hz/ });
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+    expect(mocks.api.updateCWDecoderConfig).not.toHaveBeenCalled();
+  });
 });
 
 describe('CWDecoderPanel transcript', () => {

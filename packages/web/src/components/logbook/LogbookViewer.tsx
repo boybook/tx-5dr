@@ -167,6 +167,12 @@ function getCompactPageItems(page: number, total: number): Array<number | 'ellip
 
 /** Menu item id for the "all" entry of a filter menu: it clears the filter. */
 const FILTER_ALL_KEY = '__all__';
+/** For content that starts below the page's top edge, where nothing covers it any more. */
+const BELOW_TOP_EDGE_STYLE = {
+  '--page-inset-top': '0px',
+  '--window-corner-width': '0px',
+  '--window-corner-height': '0px',
+} as React.CSSProperties;
 
 /** The chosen filter value of a single-selection filter menu, or undefined to clear it. */
 function selectedFilterKey(keys: Selection): string | undefined {
@@ -2359,8 +2365,15 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
   const isExportRangeIncomplete = exportRangeMode === 'range' && (!exportDateRange?.start || !exportDateRange.end);
   const pendingExportFormatLabel = pendingExportFormat === 'csv' ? t('export.csv') : t('export.adif');
 
+  // The globe fills the page's top edge. Anything else that comes first starts below it.
+  const globeAtTop = viewPolicy.showLogbookContent && logbookView === 'qsos'
+    && !(viewPolicy.showHealthBanner && health) && !(viewPolicy.showLoadError && error) && !persistentWriteFailure;
+
   return (
-    <div className="w-full">
+    <div
+      className={`w-full transition-[padding] duration-[420ms] ease-in-out motion-reduce:transition-none ${globeAtTop ? '' : 'pt-[max(var(--page-inset-top),var(--window-corner-height))]'}`}
+    >
+    <div style={globeAtTop ? undefined : BELOW_TOP_EDGE_STYLE}>
       {viewPolicy.showHealthBanner && health && (
         <div className="p-2 md:px-4 lg:px-6 max-w-7xl mx-auto">
           <Alert status={health.state === 'loading' ? 'accent' : health.state === 'degraded' ? 'warning' : 'danger'}>
@@ -2515,6 +2528,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
 
       {viewPolicy.showLogbookContent && logbookView === 'qsos' && (
       <div className="p-2 md:p-4 lg:p-6 max-w-7xl mx-auto">
+      <div className="pl-[max(0px,calc(var(--page-inset-left)-1rem))] pr-[max(0px,calc(var(--page-inset-right)-1rem))]">
       {/* 通知区域 */}
       {/* Plugin-based sync provider messages */}
       {syncProviders.filter(provider => syncConfigured[provider.id] && (syncStatus.providers[provider.id]?.supported ?? provider.statusSupported)).map(provider => {
@@ -2978,6 +2992,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         </Modal.Container>
       </Modal.Backdrop>
       </div>
+      </div>
       )}
 
       <LogbookRecoveryModal
@@ -3004,6 +3019,7 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         onRetryUnsaved={retryUnsavedQso}
         onDiscardUnsaved={discardUnsavedQso}
       />
+    </div>
     </div>
   );
 };

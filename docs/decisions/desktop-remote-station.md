@@ -54,6 +54,18 @@ and re-checked for every call. The station list and connection
 state crossing to that page are decoded with `DesktopStationsStateSchema` and the
 related schemas in `@tx5dr/contracts`.
 
+The iOS app (`tx5dr-ios`) shows station pages in a web view and offers the same
+bridge as a remote station window with one capability, `stations`:
+`stations.getCurrent` and `stations.openManager`, which returns to the app's own
+station list. Everything else is absent, so pages must test the capability or
+member they need, never infer it from the presence of `electronAPI`.
+
+The main page, logbook, live map and spectrum declare `viewport-fit=cover` and place
+their own controls inside the safe area with the `--page-inset-*` variables of
+`packages/web/src/index.css`; the iOS app then gives them its whole window and sets the
+`--window-corner-*` variables described there. A page without the declaration is
+inset by the app, so older stations and plugin pages keep working.
+
 Standalone plugin page windows never receive app lifecycle, app directories,
 shortcut settings, desktop updates, desktop HTTPS, desktop remote access or the
 station manager, even for their own station; their preload is granted the same

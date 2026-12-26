@@ -41,6 +41,39 @@ describe('server sensitive log redaction', () => {
     });
   });
 
+  it('redacts OAuth callback parameters and legacy pending tickets', () => {
+    const result = redactSensitiveText(
+      '/api/auth/oauth/oidc/callback?code=oauth-code&state=oauth-state /api/auth/oauth/pending/legacy-ticket/bind-login',
+    );
+    expect(result).toBe(
+      '/api/auth/oauth/oidc/callback?code=<redacted>&state=<redacted> /api/auth/oauth/pending/<redacted>/bind-login',
+    );
+  });
+
+  it('keeps the state and error code of ordinary diagnostics', () => {
+    for (const diagnostic of [
+      { code: 'ECONNRESET', connection: { state: 'closed' } },
+      { state: 'disconnected', code: 'ECONNRESET' },
+      { state: 'error', error: 'Radio did not apply USB' },
+    ]) {
+      expect(redactSensitiveLogValue(diagnostic)).toEqual(diagnostic);
+      expect(redactSensitiveText(JSON.stringify(diagnostic))).toBe(JSON.stringify(diagnostic));
+    }
+    expect(redactSensitiveLogValue({ code: 'txdr_blc_loginCode' })).toEqual({ code: '<redacted>' });
+  });
+
+  it('redacts OAuth secrets, binding identifiers and browser cookies', () => {
+    const result = redactSensitiveLogValue({
+      clientSecret: 'secret-value',
+      client_secret: 'secret-value',
+      cookie: 'tx5dr_oauth_login=secret-value; tx5dr_oauth_state=secret-value; tx5dr_oauth_pending=secret-value',
+      url: '/pending?pendingId=secret-value#oauth_login_code=secret-value&oauth_pending=secret-value',
+      raw: '{"clientSecret":"secret-value with spaces"}',
+    });
+    expect(JSON.stringify(result)).not.toContain('secret-value');
+    expect(JSON.stringify(result)).not.toContain('with spaces');
+  });
+
   it('never exposes query credentials from the Fastify request serializer', () => {
     const serialized = serializeRequestForLog({
       method: 'GET',

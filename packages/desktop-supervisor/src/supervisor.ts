@@ -586,6 +586,7 @@ export class DesktopSupervisor {
         TX5DR_SERVER_PORT_AUTO: '1',
         TX5DR_SERVER_PORT_SCAN_STEPS: String(DEFAULT_PORT_SCAN_STEPS),
         TX5DR_INTERNAL_SHUTDOWN_TOKEN: this.internalShutdownToken,
+        TX5DR_NETWORK_ACCESS_FILE: this.getClientToolsReadyPath(),
         TX5DR_CONFIG_DIR: getAppConfigDir(),
         TX5DR_DATA_DIR: getAppDataDir(),
         TX5DR_CACHE_DIR: getAppCacheDir(),
@@ -706,6 +707,7 @@ export class DesktopSupervisor {
         }
         this.selectedWebPort = ready.httpPort;
         this.selectedHttpsPort = ready.httpsOk ? ready.httpsPort : null;
+        await this.refreshEmbeddedServerDiscovery();
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -804,6 +806,35 @@ export class DesktopSupervisor {
       } catch {
         escalate();
       }
+    });
+  }
+
+  private async refreshEmbeddedServerDiscovery(): Promise<void> {
+    if (!this.serverProcess || hasChildExited(this.serverProcess) || !this.selectedServerPort) {
+      return;
+    }
+    const port = this.selectedServerPort;
+    await new Promise<void>((resolve) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port,
+        path: '/api/system/internal/refresh-discovery',
+        method: 'POST',
+        timeout: 5_000,
+        headers: {
+          'content-type': 'application/json',
+          'x-tx5dr-internal-token': this.internalShutdownToken,
+        },
+      }, (res) => {
+        res.resume();
+        res.on('end', () => resolve());
+      });
+      req.on('error', () => resolve());
+      req.on('timeout', () => {
+        req.destroy();
+        resolve();
+      });
+      req.end('{}');
     });
   }
 

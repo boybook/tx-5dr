@@ -35,6 +35,16 @@ export const AudioSidecarPhaseSchema = z.enum([
   'runtime',
 ]);
 
+export const AudioSidecarSourceKindSchema = z.enum([
+  'rtaudio',
+  'android',
+  'openwebrx',
+  'icom-wlan',
+  'tci',
+  'scu-lan10',
+]);
+export type AudioSidecarSourceKind = z.infer<typeof AudioSidecarSourceKindSchema>;
+
 export const AudioSidecarClassificationSchema = z.enum([
   'startup-failure',
   'runtime-loss',
@@ -42,7 +52,45 @@ export const AudioSidecarClassificationSchema = z.enum([
   'sample-rate-fallback-failed',
   'device-unavailable',
   'disabled',
+  'network-disconnected',
+  'stream-stalled',
+  'server-backoff',
+  'ip-banned',
+  'station-missing',
 ]);
+export type AudioSidecarClassification = z.infer<typeof AudioSidecarClassificationSchema>;
+
+export const AudioSidecarOpenWebRXPhaseSchema = z.enum([
+  'idle',
+  'connecting',
+  'connected',
+  'waiting-profile',
+  'cooldown',
+  'reconnecting',
+  'banned',
+  'error',
+]);
+export type AudioSidecarOpenWebRXPhase = z.infer<typeof AudioSidecarOpenWebRXPhaseSchema>;
+
+export const AudioSidecarOpenWebRXStatusSchema = z.object({
+  stationId: z.string().nullable(),
+  stationName: z.string().nullable(),
+  stationUrl: z.string().nullable().optional(),
+  phase: AudioSidecarOpenWebRXPhaseSchema,
+  connected: z.boolean(),
+  serverVersion: z.string().nullable().optional(),
+  currentProfileId: z.string().nullable(),
+  currentProfileName: z.string().nullable(),
+  centerFreq: z.number().nullable(),
+  sampleRate: z.number().nullable(),
+  targetFrequency: z.number().nullable(),
+  frequencyCovered: z.boolean().nullable(),
+  clientCount: z.number().int().nonnegative(),
+  cooldownUntilMs: z.number().int().nonnegative().nullable(),
+  detailSpectrumActive: z.boolean(),
+  pendingProfileSelect: z.boolean(),
+});
+export type AudioSidecarOpenWebRXStatus = z.infer<typeof AudioSidecarOpenWebRXStatusSchema>;
 
 export const AudioSidecarFallbackSchema = z.object({
   active: z.boolean(),
@@ -83,6 +131,10 @@ export const AudioSidecarStatusPayloadSchema = z.object({
   fallback: AudioSidecarFallbackSchema.optional(),
   /** 当前重试原因摘要 */
   retryReason: z.string().optional(),
+  /** 输入音频源种类 */
+  sourceKind: AudioSidecarSourceKindSchema.optional(),
+  /** OpenWebRX 运行时快照（仅当 sourceKind 为 openwebrx 时有值） */
+  openwebrx: AudioSidecarOpenWebRXStatusSchema.nullable().optional(),
 });
 
 export type AudioSidecarStatusPayload = z.infer<typeof AudioSidecarStatusPayloadSchema>;

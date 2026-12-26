@@ -2293,6 +2293,7 @@ __metadata:
     node-datachannel: "npm:0.32.3"
     node-wav: "npm:^0.0.2"
     onnxruntime-node: "npm:^1.26.0"
+    openid-client: "npm:^6.9.1"
     pngjs: "npm:^7.0.0"
     rasterwave-node: "npm:0.6.0"
     rubato-fft-node: "npm:^0.2.0"
@@ -5484,6 +5485,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"jose@npm:^6.2.18":
+  version: 6.3.1
+  resolution: "jose@npm:6.3.1"
+  checksum: 10c0/3d5389b9de826b1ec2a51677ba41b986f2c034ee5505c39290ba8d5f925c46cd23e563c1fee39891b129060aeea99102ffabb0ad37ab3510d48cdd28479c15df
+  languageName: node
+  linkType: hard
+
 "js-tokens@npm:^3.0.0 || ^4.0.0, js-tokens@npm:^4.0.0":
   version: 4.0.0
   resolution: "js-tokens@npm:4.0.0"
@@ -6784,6 +6792,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"oauth4webapi@npm:^3.8.9":
+  version: 3.8.9
+  resolution: "oauth4webapi@npm:3.8.9"
+  checksum: 10c0/04567cc375142acfc25fafbbf78b4cb1e5145185cb603d5694c5085f9fabb18474438fedd93531b04d5561ab1153a7a582b3f2767329724a09c5f10fc9c846a1
+  languageName: node
+  linkType: hard
+
 "object-assign@npm:^4.1.1":
   version: 4.1.1
   resolution: "object-assign@npm:4.1.1"
@@ -6851,6 +6866,16 @@ __metadata:
     onnxruntime-common: "npm:1.31.1"
   checksum: 10c0/c368f1a727338f40b99873aa049803e59ef7b2c8f3d1f1901bc61524267709e67a8eab7df9a87872603503a7c93442a1183d454f0e365d99b71ebe0a1f19fa12
   conditions: (os=win32 | os=darwin | os=linux)
+  languageName: node
+  linkType: hard
+
+"openid-client@npm:^6.9.1":
+  version: 6.9.1
+  resolution: "openid-client@npm:6.9.1"
+  dependencies:
+    jose: "npm:^6.2.18"
+    oauth4webapi: "npm:^3.8.9"
+  checksum: 10c0/9a3c90e9368420b345b06572432090267decae11b8253b07c4e4364b57f1165f49ea97040e5e498e0a1f90ab3b1173ea924b51e8d67fbc4083039f049ae7a3f0
   languageName: node
   linkType: hard
 

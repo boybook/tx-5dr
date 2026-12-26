@@ -83,7 +83,7 @@ export const RttyLeftLayout: React.FC = React.memo(() => {
     <div className="h-full flex flex-col">
       {/* Top toolbar */}
       <div
-        className="shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 cursor-default select-none @container"
+        className="shrink-0 flex justify-between items-center gap-2 p-1 px-2 md:p-2 md:px-3 pl-[max(0.5rem,calc(var(--window-corner-width)-var(--page-inset-left)))] md:pl-[max(0.75rem,calc(var(--window-corner-width)-var(--page-inset-left)))] cursor-default select-none @container"
         data-tauri-drag-region="deep"
         style={{
           WebkitAppRegion: 'drag',

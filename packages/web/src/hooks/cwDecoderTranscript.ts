@@ -40,7 +40,7 @@ export interface CWDecoderTranscriptState {
 }
 
 export type CWDecoderTranscriptAction =
-  | { type: 'reset'; sessionId: string; timestamp?: number }
+  | { type: 'reset'; sessionId: string; preserveHistory?: boolean; timestamp?: number }
   | { type: 'pending'; pending: CWDecoderPendingSegment | null; timestamp?: number }
   | { type: 'commit'; segment: CWDecoderTranscriptSegment; timestamp?: number }
   | { type: 'legacy_pending'; text: string; confidence?: number; timestamp?: number; raw?: unknown }
@@ -55,6 +55,35 @@ export const EMPTY_CW_DECODER_TRANSCRIPT: CWDecoderTranscriptState = {
   updatedAt: 0,
 };
 
+export interface CWDecoderTranscripts {
+  single: CWDecoderTranscriptState;
+  channels: Partial<Record<number, CWDecoderTranscriptState>>;
+}
+
+export const EMPTY_CW_DECODER_TRANSCRIPTS: CWDecoderTranscripts = {
+  single: EMPTY_CW_DECODER_TRANSCRIPT,
+  channels: {},
+};
+
+export function cwDecoderTranscriptsReducer(
+  state: CWDecoderTranscripts,
+  action: CWDecoderTranscriptAction & { channelId?: number },
+): CWDecoderTranscripts {
+  if (action.type === 'clear') return EMPTY_CW_DECODER_TRANSCRIPTS;
+
+  const { channelId } = action;
+  if (channelId === undefined) {
+    const single = cwDecoderTranscriptReducer(state.single, action);
+    return single === state.single ? state : { ...state, single };
+  }
+
+  if (!Number.isInteger(channelId) || channelId < 1 || channelId > 10) return state;
+  const current = state.channels[channelId] ?? EMPTY_CW_DECODER_TRANSCRIPT;
+  const next = cwDecoderTranscriptReducer(current, action);
+  if (next === current) return state;
+  return { ...state, channels: { ...state.channels, [channelId]: next } };
+}
+
 const MAX_TRANSCRIPT_SEGMENTS = 1000;
 const LEGACY_STATUS_SESSION_ID = 'legacy-status';
 const LEGACY_EVENT_SESSION_ID = 'legacy-events';
@@ -67,7 +96,7 @@ export function cwDecoderTranscriptReducer(
     case 'reset':
       return {
         sessionId: action.sessionId,
-        segments: [],
+        segments: action.preserveHistory ? state.segments : [],
         pending: null,
         updatedAt: action.timestamp ?? Date.now(),
       };
@@ -101,6 +130,22 @@ export function cwDecoderTranscriptReducer(
     default:
       return state;
   }
+}
+
+/** Separate retunes and sessions without inserting frequency labels into decoded text. */
+export function deriveCWChannelConfirmedText(segments: CWDecoderTranscriptSegment[]): string {
+  const groups: CWDecoderTranscriptSegment[][] = [];
+  for (const segment of segments) {
+    const group = groups.at(-1);
+    const previous = group?.at(-1);
+    if (group && previous && previous.sessionId === segment.sessionId
+      && previous.targetFreqHz === segment.targetFreqHz) {
+      group.push(segment);
+    } else {
+      groups.push([segment]);
+    }
+  }
+  return groups.map(deriveCWDecoderConfirmedText).filter(Boolean).join('\n');
 }
 
 export function deriveCWDecoderConfirmedText(segments: CWDecoderTranscriptSegment[]): string {
@@ -158,8 +203,11 @@ function reduceCommit(
 
   const sessionId = replacingLegacy ? segment.sessionId : state.sessionId ?? segment.sessionId;
   const currentSegments = replacingLegacy ? [] : state.segments;
+  // Retuning preserves confirmed history, but a new session can reuse
+  // segment IDs and sequence numbers from the previous frequency.
   const duplicate = currentSegments.some(existing => (
-    existing.id === segment.id || (existing.sessionId === segment.sessionId && existing.sequence === segment.sequence)
+    existing.sessionId === segment.sessionId
+    && (existing.id === segment.id || existing.sequence === segment.sequence)
   ));
   if (duplicate) return state;
 

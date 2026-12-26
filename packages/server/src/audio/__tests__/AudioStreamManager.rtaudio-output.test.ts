@@ -155,10 +155,14 @@ vi.mock('../../config/config-manager.js', () => ({
   },
 }));
 
-vi.mock('../../utils/audioUtils.js', () => ({
-  clearResamplerCache: vi.fn(),
-  resampleAudioProfessional: mockResampleAudioProfessional,
-}));
+vi.mock('../../utils/audioUtils.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/audioUtils.js')>();
+  return {
+    ...actual,
+    clearResamplerCache: vi.fn(),
+    resampleAudioProfessional: mockResampleAudioProfessional,
+  };
+});
 
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => mockLogger,
@@ -552,6 +556,38 @@ describe('AudioStreamManager RtAudio output diagnostics', () => {
     await manager.stopStream();
   });
 
+  it('plays independent 12 kHz TX frames at 48 kHz without truncation or carry-over', async () => {
+    const manager = new AudioStreamManager();
+    manager.setVolumeGain(1);
+    await manager.startOutput();
+
+    const source = Float32Array.from(
+      { length: 1_024 },
+      (_, i) => 0.5 * Math.sin(2 * Math.PI * 750 * i / 12_000),
+    );
+    const playFrame = async (samples: Float32Array) => {
+      mockRtAudioState.writes = [];
+      await manager.playAudio(samples, 12_000);
+      expect(mockRtAudioState.writes).toHaveLength(64);
+      return Buffer.concat(mockRtAudioState.writes);
+    };
+
+    try {
+      const first = await playFrame(source);
+      expect(first.some((byte) => byte !== 0)).toBe(true);
+      expect(mockRtAudioState.writes[63].some((byte) => byte !== 0)).toBe(true);
+
+      const repeated = await playFrame(source);
+      expect(repeated.equals(first)).toBe(true);
+
+      const silence = await playFrame(new Float32Array(source.length));
+      expect(silence.every((byte) => byte === 0)).toBe(true);
+      expect(mockResampleAudioProfessional).not.toHaveBeenCalled();
+    } finally {
+      await manager.stopOutput();
+    }
+  });
+
   it('logs submitted and consumed RtAudio output chunks with playback amplitude stats', async () => {
     process.env.TX5DR_RTAUDIO_CONSUME_DIAGNOSTICS = '1';
     const manager = new AudioStreamManager();
@@ -785,6 +821,97 @@ describe('AudioStreamManager RtAudio output diagnostics', () => {
         consumedChunks: 0,
       }),
     );
+  });
+
+  describe('event-loop stalls while the device keeps playing', () => {
+    async function startStallablePlayback(durationSeconds = 8) {
+      mockRtAudioState.consumeOnWrite = false;
+      const manager = new AudioStreamManager();
+      const errors: Error[] = [];
+      manager.on('error', (error) => errors.push(error));
+      await manager.startOutput();
+      // setImmediate stays real: it is what separates the timer and poll phases.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+      vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
+      const output = (manager as unknown as { rtAudioOutput: InstanceType<typeof MockRtAudio> }).rtAudioOutput;
+      const playback = manager.playAudio(new Float32Array(48_000 * durationSeconds).fill(0.5), 48_000, {
+        playbackKind: 'digital', txEnvelopeProfile: 'ft8-ft4',
+      }).then(() => 'completed', (error: Error) => error.message);
+      await flushPlaybackWork();
+
+      let delivered = 0;
+      /** One loop iteration: expired timers, queued native callbacks, setImmediate. */
+      const turn = async (ms: number, deviceConsumes = true) => {
+        vi.advanceTimersByTime(ms);
+        while (deviceConsumes && delivered < mockRtAudioState.writes.length) {
+          delivered++;
+          output.consumeNextFrame();
+        }
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      };
+      const run = async (ms: number, deviceConsumes = true) => {
+        for (let elapsed = 0; elapsed < ms; elapsed += 50) await turn(50, deviceConsumes);
+      };
+      return { errors, playback, run, turn };
+    }
+
+    it('does not report a consumption stall and stays on the slot timeline', async () => {
+      const { errors, playback, run, turn } = await startStallablePlayback();
+      await run(500);
+      vi.setSystemTime(Date.now() + 1_400);
+      // Long enough for the watchdog to expire before any callback is delivered.
+      await turn(250);
+      expect(errors).toEqual([]);
+
+      await run(6_200);
+      await expect(playback).resolves.toBe('completed');
+      expect(errors).toEqual([]);
+      const skipped = mockLogger.warn.mock.calls.find(([message]) => String(message).includes('skipped waveform missed'));
+      expect(skipped?.[1].skippedMs).toBeGreaterThan(1_250);
+      expect(skipped?.[1].skippedMs).toBeLessThan(1_400);
+    });
+
+    it('does not skip past write failures at the end of a transmission', async () => {
+      const { playback, run } = await startStallablePlayback(4);
+      await run(3_900);
+      mockRtAudioState.throwOnWrite = true;
+      // Coarse timers (Windows) make the bounded retries outlast the prebuffer.
+      for (let tick = 0; tick < 25; tick++) {
+        vi.setSystemTime(Date.now() + 10);
+        await run(5);
+      }
+      await expect(playback).resolves.toContain('consecutive times');
+    });
+
+    it('fails a frame that lost too much waveform without blaming the device', async () => {
+      const { errors, playback, run, turn } = await startStallablePlayback();
+      await run(500);
+      vi.setSystemTime(Date.now() + 3_000);
+      await turn(250);
+      await expect(playback).resolves.toContain('event-loop stalls dropped');
+      expect(errors).toEqual([]);
+    });
+
+    it('summarizes repeated stalls in one record', async () => {
+      const { playback, run } = await startStallablePlayback();
+      for (let stall = 0; stall < 3; stall++) {
+        await run(500);
+        vi.setSystemTime(Date.now() + 300);
+      }
+      await run(6_000);
+      await expect(playback).resolves.toBe('completed');
+      const records = mockLogger.warn.mock.calls.filter(([message]) => String(message).includes('skipped waveform missed'));
+      expect(records).toHaveLength(1);
+      expect(records[0]?.[1]).toMatchObject({ skips: 3 });
+    });
+
+    it('still reports a device that stops consuming', async () => {
+      const { errors, playback, run } = await startStallablePlayback();
+      await run(500);
+      await run(1_300, false);
+      await expect(playback).resolves.toContain('no frame consumption');
+      expect(errors).toHaveLength(1);
+    });
   });
 
   it('acknowledges RtAudio playback only after the device consumes a frame', async () => {

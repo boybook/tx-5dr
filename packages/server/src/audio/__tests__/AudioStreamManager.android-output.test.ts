@@ -7,6 +7,7 @@ const { mockConfigManager, mockAndroidOutputState, MockAndroidAudioOutputSocket,
   const androidOutputState = {
     starts: 0,
     stops: 0,
+    writes: [] as Float32Array[],
     instances: [] as Array<{ device: unknown; streamConfig: unknown }>,
   };
 
@@ -24,6 +25,11 @@ const { mockConfigManager, mockAndroidOutputState, MockAndroidAudioOutputSocket,
 
     async start() {
       androidOutputState.starts += 1;
+    }
+
+    async write(samples: Float32Array, _gain: number) {
+      androidOutputState.writes.push(samples.slice());
+      return true;
     }
 
     stop() {
@@ -68,10 +74,14 @@ vi.mock('../../config/config-manager.js', () => ({
   },
 }));
 
-vi.mock('../../utils/audioUtils.js', () => ({
-  clearResamplerCache: vi.fn(),
-  resampleAudioProfessional: vi.fn(async (samples: Float32Array) => samples),
-}));
+vi.mock('../../utils/audioUtils.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/audioUtils.js')>();
+  return {
+    ...actual,
+    clearResamplerCache: vi.fn(),
+    resampleAudioProfessional: vi.fn(async (samples: Float32Array) => samples),
+  };
+});
 
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => ({
@@ -130,6 +140,7 @@ describe('AudioStreamManager Android output contract', () => {
     mockAndroidOutputState.starts = 0;
     mockAndroidOutputState.stops = 0;
     mockAndroidOutputState.instances = [];
+    mockAndroidOutputState.writes = [];
     mockConfigManager.getAudioConfig.mockReset();
     mockConfigManager.getOpenWebRXStations.mockClear();
     mockConfigManager.getRadioConfig.mockClear();
@@ -165,6 +176,39 @@ describe('AudioStreamManager Android output contract', () => {
       outputSampleRate: 44100,
       outputChannels: 1,
     });
+  });
+
+  it.each([44100, 48000])('plays isolated 12 kHz TX frames at %i Hz', async (outputSampleRate) => {
+    mockConfigManager.getAudioConfig.mockReturnValue({
+      outputDeviceName: '[Android] USB Audio CODEC',
+      inputSampleRate: 48000,
+      outputSampleRate,
+      inputBufferSize: 64,
+      outputBufferSize: 64,
+      outputSampleFormat: 'float32',
+      outputChannelMode: 'both',
+    });
+    const manager = new AudioStreamManager();
+    const tone = Float32Array.from(
+      { length: 600 },
+      (_, i) => 0.5 * Math.sin(2 * Math.PI * 700 * i / 12000),
+    );
+    const writes = mockAndroidOutputState.writes;
+    const sampleCount = () => writes.reduce((sum, chunk) => sum + chunk.length, 0);
+    await manager.startOutput();
+    try {
+      await manager.playAudio(tone, 12000);
+      expect(sampleCount()).toBe(outputSampleRate / 20);
+      expect(writes.some(chunk => chunk.some(v => Math.abs(v) > 0.4))).toBe(true);
+      expect(writes.every(chunk => chunk.every(Number.isFinite))).toBe(true);
+
+      writes.length = 0;
+      await manager.playAudio(new Float32Array(tone.length), 12000);
+      expect(sampleCount()).toBe(outputSampleRate / 20);
+      expect(writes.every(chunk => chunk.every(v => Math.abs(v) < 1e-7))).toBe(true);
+    } finally {
+      await manager.stopOutput();
+    }
   });
 
   it('maps Android int16 output to s16le mono', async () => {

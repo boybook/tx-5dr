@@ -74,7 +74,7 @@ function OpenRadioControlPanel({ isOpen, onClose }: RadioControlPanelProps) {
   // Mobile: full screen (no close button, visual-viewport sizing from panel.css); desktop: max-w-3xl.
   return <Modal.Backdrop isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
     <Modal.Container size={isMobile ? 'full' : 'lg'} scroll="inside" placement="center" className={isMobile ? 'cap-panel-viewport' : undefined}>
-    <Modal.Dialog className={`radio-capability-controls radio-capability-panel${isMobile ? ' cap-panel-mobile' : ' max-w-3xl'}`}>
+    <Modal.Dialog className={`radio-capability-controls radio-capability-panel${isMobile ? ' cap-panel-mobile modal-edge-to-edge' : ' max-w-3xl'}`}>
       {!isMobile && <Modal.CloseTrigger />}
       <Modal.Header className="cap-panel-header flex flex-col gap-0.5 pb-2" data-capability-navigation={isMobile || undefined}
         onPointerDownCapture={isMobile ? () => setNavigationRevision(value => value + 1) : undefined}>

@@ -767,4 +767,178 @@ describe('AudioStreamManager ICOM WLAN output pacing', () => {
     adapter.emit('audioData', new Float32Array([0.5, 0.6]));
     expect(nativeFrames).toHaveLength(1);
   });
+
+  it('rejects OpenWebRX startStream with DEVICE_NOT_FOUND when neither runtime nor adapter is available', async () => {
+    mockConfigManager.getAudioConfig.mockReturnValue({
+      inputDeviceId: 'openwebrx-remote',
+      inputDeviceName: '[SDR] Remote SDR',
+      outputDeviceName: 'ICOM WLAN',
+      sampleRate: 48000,
+      bufferSize: 1024,
+    });
+    const manager = new AudioStreamManager();
+    const started = vi.fn();
+    manager.on('started', started);
+    manager.on('error', () => {});
+
+    await expect(manager.startStream()).rejects.toMatchObject({
+      code: 'DEVICE_NOT_FOUND',
+    });
+    expect(started).not.toHaveBeenCalled();
+    expect(manager.getStatus().isStreaming).toBe(false);
+  });
+
+  it('acquires OpenWebRX via runtime, emits CONNECTION_LOST once on disconnect, fails startOutput, and suppresses error on stopStream', async () => {
+    mockConfigManager.getAudioConfig.mockReturnValue({
+      inputDeviceId: 'openwebrx-remote',
+      inputDeviceName: '[SDR] Remote SDR',
+      outputDeviceName: 'ICOM WLAN',
+      sampleRate: 48000,
+      bufferSize: 1024,
+    });
+    const adapter: MockOpenWebRXAdapter = Object.assign(new EventEmitter(), {
+      getSampleRate: vi.fn().mockReturnValue(12000),
+      startReceiving: vi.fn(),
+      stopReceiving: vi.fn(),
+    });
+    const runtime = {
+      acquireInput: vi.fn().mockResolvedValue(adapter),
+      releaseInput: vi.fn(),
+      getActiveStation: vi.fn().mockReturnValue({ id: 'remote', name: 'Remote SDR', url: 'ws://sdr.example' }),
+    };
+
+    const manager = new AudioStreamManager();
+    manager.setOpenWebRXRuntime(runtime as never);
+    const errors: Array<{ code?: string }> = [];
+    manager.on('error', (error) => errors.push(error as { code?: string }));
+
+    await manager.startStream();
+    expect(runtime.acquireInput).toHaveBeenCalledOnce();
+    expect(adapter.startReceiving).toHaveBeenCalledOnce();
+
+    // Unexpected disconnect emits CONNECTION_LOST once and deduplicates subsequent error/disconnect.
+    adapter.emit('disconnected', 1006, 'network drop');
+    adapter.emit('error', new Error('duplicate error'));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.code).toBe('CONNECTION_LOST');
+
+    await expect(manager.startOutput()).rejects.toMatchObject({
+      code: 'CONNECTION_LOST',
+    });
+
+    await manager.stopStream();
+    expect(runtime.releaseInput).toHaveBeenCalledWith('audio-stream-stopped');
+
+    // Intentional stop suppresses runtime-loss errors from a subsequent disconnect event.
+    await manager.startStream();
+    errors.length = 0;
+    runtime.releaseInput.mockImplementationOnce(() => {
+      adapter.emit('disconnected', 1000, 'normal closure');
+    });
+    await manager.stopStream();
+    expect(errors).toHaveLength(0);
+  });
+
+  it('cancels an in-flight OpenWebRX runtime acquisition when stopStream() is called before streaming starts', async () => {
+    const adapter: MockOpenWebRXAdapter = Object.assign(new EventEmitter(), {
+      getSampleRate: vi.fn().mockReturnValue(12000),
+      startReceiving: vi.fn(),
+      stopReceiving: vi.fn(),
+    });
+    const runtime = {
+      acquireInput: vi.fn(),
+      releaseInput: vi.fn(),
+      getAdapter: vi.fn(() => adapter),
+      getActiveStation: vi.fn(() => null),
+    };
+
+    const manager = new AudioStreamManager();
+    manager.setOpenWebRXRuntime(runtime as never);
+
+    await manager.stopStream();
+    expect(runtime.releaseInput).toHaveBeenCalledWith('audio-stream-stopped');
+  });
+
+  it('fails startOutput and stops TCI output if OpenWebRX disconnects during async output startup without duplicate error', async () => {
+    mockConfigManager.getAudioConfig.mockReturnValue({
+      inputDeviceId: 'openwebrx-remote',
+      inputDeviceName: '[SDR] Remote SDR',
+      outputDeviceName: 'TCI Audio',
+      sampleRate: 48000,
+      bufferSize: 1024,
+    });
+    const adapter: MockOpenWebRXAdapter = Object.assign(new EventEmitter(), {
+      getSampleRate: vi.fn().mockReturnValue(12000),
+      startReceiving: vi.fn(),
+      stopReceiving: vi.fn(),
+    });
+    const runtime = {
+      acquireInput: vi.fn().mockResolvedValue(adapter),
+      releaseInput: vi.fn(),
+      getAdapter: vi.fn(() => adapter),
+      getActiveStation: vi.fn().mockReturnValue({ id: 'remote', name: 'Remote SDR', url: 'ws://sdr.example' }),
+    };
+    const tciAdapter: MockTciAdapter = {
+      sendAudio: vi.fn().mockResolvedValue(undefined),
+      getSampleRate: vi.fn().mockReturnValue(12000),
+      startOutput: vi.fn(async () => {
+        adapter.emit('disconnected', 1006, 'lost during output start');
+      }),
+      stopOutput: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const manager = new AudioStreamManager();
+    manager.setOpenWebRXRuntime(runtime as never);
+    manager.setTciAudioAdapter(tciAdapter as never);
+    const errors: Array<{ code?: string }> = [];
+    manager.on('error', (error) => errors.push(error as { code?: string }));
+
+    await manager.startStream();
+    await expect(manager.startOutput()).rejects.toMatchObject({ code: 'CONNECTION_LOST' });
+    expect(tciAdapter.stopOutput).toHaveBeenCalledOnce();
+    expect(errors).toHaveLength(1);
+    await manager.stopStream();
+  });
+
+  it('ignores stale startStream() rejection after stopStream() and a newer session start', async () => {
+    const staleReject = deferred<never>();
+    const newAdapter: MockOpenWebRXAdapter = Object.assign(new EventEmitter(), {
+      getSampleRate: vi.fn().mockReturnValue(12000),
+      startReceiving: vi.fn(),
+      stopReceiving: vi.fn(),
+    });
+    const runtime = {
+      acquireInput: vi.fn()
+        .mockImplementationOnce(() => staleReject.promise)
+        .mockResolvedValueOnce(newAdapter),
+      releaseInput: vi.fn(),
+      getAdapter: vi.fn(() => null),
+      getActiveStation: vi.fn().mockReturnValue({ id: 'remote', name: 'Remote SDR', url: 'ws://sdr.example' }),
+    };
+
+    mockConfigManager.getAudioConfig.mockReturnValue({
+      inputDeviceId: 'openwebrx-remote',
+      inputDeviceName: '[SDR] Remote SDR',
+      outputDeviceName: 'ICOM WLAN',
+      sampleRate: 48000,
+      bufferSize: 1024,
+    });
+
+    const manager = new AudioStreamManager();
+    manager.setOpenWebRXRuntime(runtime as never);
+    const errors: unknown[] = [];
+    manager.on('error', (error) => errors.push(error));
+
+    const firstStart = manager.startStream();
+    await manager.stopStream();
+    await manager.startStream();
+    expect(manager.getStatus().isStreaming).toBe(true);
+
+    staleReject.reject(new Error('stale cancelled'));
+    await expect(firstStart).rejects.toThrow('stale cancelled');
+    expect(manager.getStatus().isStreaming).toBe(true);
+    expect(errors).toHaveLength(0);
+
+    await manager.stopStream();
+  });
 });

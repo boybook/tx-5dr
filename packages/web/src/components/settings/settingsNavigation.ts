@@ -34,7 +34,7 @@ export type SettingsTab =
  * Tab ids from before the regrouping. `openSettingsModal` events and saved links may
  * still use them; `resolveSettingsTab` maps them to the page that now holds that content.
  */
-export type LegacySettingsTab = 'radio' | 'audio' | 'system' | 'help_improve' | 'plugins' | 'decode_time';
+export type LegacySettingsTab = 'radio' | 'audio' | 'system' | 'help_improve' | 'plugins' | 'decode_time' | 'oauth';
 
 export type SettingsTabRequest = SettingsTab | LegacySettingsTab;
 
@@ -160,6 +160,8 @@ export function resolveSettingsTab(request: SettingsTabRequest | undefined, perm
         return 'diagnostics';
       case 'plugins':
         return 'plugins_automation';
+      case 'oauth':
+        return 'tokens';
       default:
         return request;
     }

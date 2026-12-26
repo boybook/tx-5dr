@@ -1,12 +1,21 @@
 import type { EventEmitter } from 'eventemitter3';
 import {
   AudioSidecarStatus,
+  RADIO_AUDIO_DEVICES,
+  type AudioDeviceSettings,
+  type AudioSidecarClassification,
   type AudioSidecarError,
+  type AudioSidecarSourceKind,
   type AudioSidecarStatusPayload,
   type DigitalRadioEngineEvents,
 } from '@tx5dr/contracts';
 import { AudioDeviceManager } from '../audio/audio-device-manager.js';
+import { isAndroidAudioDeviceId } from '../audio/android-audio-devices.js';
 import { AudioStreamManager, getAudioRuntimeIssue, type RtAudioRuntimeIssue } from '../audio/AudioStreamManager.js';
+import {
+  isOpenWebRXAudioInputConfig,
+  type OpenWebRXRuntimeController,
+} from '../openwebrx/OpenWebRXRuntimeController.js';
 import type { AudioVolumeController } from './AudioVolumeController.js';
 import { ConfigManager } from '../config/config-manager.js';
 import { ProfileManager } from '../config/ProfileManager.js';
@@ -24,13 +33,14 @@ const YAESU_FALLBACK_SAMPLE_RATE = 44100;
 const DEFAULT_SAMPLE_RATE = 48000;
 
 type AudioSidecarPhase = 'startStream' | 'startOutput' | 'runtime';
-type AudioSidecarClassification =
-  | 'startup-failure'
-  | 'runtime-loss'
-  | 'sample-rate-fallback'
-  | 'sample-rate-fallback-failed'
-  | 'device-unavailable'
-  | 'disabled';
+
+const EXPLICIT_OPENWEBRX_CLASSIFICATIONS = new Set<AudioSidecarClassification>([
+  'ip-banned',
+  'server-backoff',
+  'stream-stalled',
+  'network-disconnected',
+  'station-missing',
+]);
 
 interface RuntimeFallbackState {
   active: boolean;
@@ -46,6 +56,7 @@ export interface AudioSidecarDeps {
   engineEmitter: EventEmitter<DigitalRadioEngineEvents>;
   audioStreamManager: AudioStreamManager;
   audioVolumeController: AudioVolumeController;
+  openwebrxRuntime?: OpenWebRXRuntimeController;
   onOutputIssue?: (error: Error) => Promise<unknown> | unknown;
   /** Any audio device that needs a restart: device loss or driver failure. */
   onDeviceLost?: (issue: RtAudioRuntimeIssue) => void;
@@ -62,7 +73,7 @@ export interface AudioSidecarDeps {
  *
  * 不负责：
  * - 电台 CAT 连接与状态机。
- * - ICOM WLAN / OpenWebRX 音频适配器的启停（仍在 ResourceManager 中作为可选资源）。
+ * - ICOM WLAN 音频适配器的启停（OpenWebRX 运行时由 OpenWebRXRuntimeController 持有，经由 AudioStreamManager 统一托管）。
  * - 发射链路的音频就绪判定与物理 lease 控制。
  */
 export class AudioSidecarController {
@@ -86,8 +97,15 @@ export class AudioSidecarController {
   private audioStreamErrorHandler: ((error: Error) => void) | null = null;
   private isStopping = false;
   private isHandlingRuntimeLoss = false;
+  private readonly openwebrxStateChangedHandler = () => {
+    if (this.status !== AudioSidecarStatus.IDLE && !this.isStopping && !this.isHandlingRuntimeLoss) {
+      this.emitStatus();
+    }
+  };
 
-  constructor(private deps: AudioSidecarDeps) {}
+  constructor(private deps: AudioSidecarDeps) {
+    this.deps.openwebrxRuntime?.on('stateChanged', this.openwebrxStateChangedHandler);
+  }
 
   // ─── Public API ───────────────────────────────────────────────────────
 
@@ -120,13 +138,17 @@ export class AudioSidecarController {
    * 取消所有 timer、关闭音频资源、停止 voice session，回到 IDLE。
    */
   async stop(reason = 'engine-stopped'): Promise<void> {
+    this.pendingAttempt += 1;
     if (this.status === AudioSidecarStatus.IDLE && !this.retryTimer) {
+      this.deps.openwebrxRuntime?.clearStickyIntent();
       return;
     }
     this.isStopping = true;
     logger.info('stopping audio sidecar', { reason, previousStatus: this.status });
     this.clearRetryTimer();
+    this.deps.openwebrxRuntime?.releaseInput?.(reason);
     await this.teardownAudio();
+    this.deps.openwebrxRuntime?.clearStickyIntent();
     this.retryAttempt = 0;
     this.lastError = null;
     this.deviceName = null;
@@ -147,6 +169,14 @@ export class AudioSidecarController {
    * 立即触发一次重试（前端"立即重试"按钮）。
    */
   async retryNow(): Promise<void> {
+    if (this.isStopping) {
+      logger.debug('retryNow ignored: sidecar is stopping');
+      return;
+    }
+    if (this.status === AudioSidecarStatus.IDLE) {
+      logger.debug('retryNow ignored: sidecar is idle');
+      return;
+    }
     if (this.status === AudioSidecarStatus.CONNECTED) {
       logger.debug('retryNow ignored: already connected');
       return;
@@ -158,6 +188,9 @@ export class AudioSidecarController {
     logger.info('manual audio retry requested');
     this.clearRetryTimer();
     this.nextRetryDelayMs = null;
+    this.classification = undefined;
+    this.lastError = null;
+    this.retryReason = undefined;
     this.setStatus(AudioSidecarStatus.CONNECTING);
     void this.attemptStart();
   }
@@ -171,6 +204,15 @@ export class AudioSidecarController {
   }
 
   buildStatusPayload(): AudioSidecarStatusPayload {
+    const audioConfig = ConfigManager.getInstance().getAudioConfig();
+    const sourceKind = this.resolveSourceKind(audioConfig);
+    const openwebrx = sourceKind === 'openwebrx' && this.deps.openwebrxRuntime
+      ? this.deps.openwebrxRuntime.getStatusSnapshot(audioConfig, {
+          sidecarStatus: this.status,
+          classification: this.classification,
+        })
+      : null;
+
     return {
       status: this.status,
       isConnected: this.status === AudioSidecarStatus.CONNECTED,
@@ -193,6 +235,8 @@ export class AudioSidecarController {
           }
         : undefined,
       retryReason: this.retryReason,
+      sourceKind,
+      openwebrx,
     };
   }
 
@@ -209,6 +253,11 @@ export class AudioSidecarController {
     } catch (error) {
       if (attemptId !== this.pendingAttempt || this.isStopping) return;
       await this.handleFailure(error, 'startStream');
+      return;
+    }
+
+    if (attemptId !== this.pendingAttempt || this.isStopping) {
+      await this.safeStopInput();
       return;
     }
 
@@ -233,6 +282,7 @@ export class AudioSidecarController {
     this.lastError = null;
     this.connectedAt = Date.now();
     this.retryReason = undefined;
+    this.classification = undefined;
     this.phase = undefined;
     this.setStatus(AudioSidecarStatus.CONNECTED);
     this.scheduleStableConnectionCheckpoint();
@@ -249,8 +299,12 @@ export class AudioSidecarController {
     this.retryReason = summary.userMessage ?? summary.message;
 
     if (this.isUnrecoverable(error)) {
-      this.classification = 'disabled';
-      logger.error(`audio ${phase} failed with unrecoverable error`, { error: summary });
+      const explicitClassification = this.resolveExplicitClassification(error);
+      this.classification = explicitClassification ?? 'disabled';
+      logger.error(`audio ${phase} failed with unrecoverable error`, {
+        error: summary,
+        classification: this.classification,
+      });
       this.setStatus(AudioSidecarStatus.DISABLED);
       return;
     }
@@ -502,11 +556,56 @@ export class AudioSidecarController {
       || normalized.includes('closed');
   }
 
+  private resolveSourceKind(audioConfig: AudioDeviceSettings): AudioSidecarSourceKind {
+    if (isOpenWebRXAudioInputConfig(audioConfig)) {
+      return 'openwebrx';
+    }
+    if (audioConfig.inputDeviceId === 'icom-wlan-input' || audioConfig.inputDeviceName === 'ICOM WLAN') {
+      return 'icom-wlan';
+    }
+    if (audioConfig.inputDeviceId === 'tci-input' || audioConfig.inputDeviceName === 'TCI Audio') {
+      return 'tci';
+    }
+    if (audioConfig.inputDeviceId === 'scu-lan10-input' || audioConfig.inputDeviceName === RADIO_AUDIO_DEVICES['scu-lan10']) {
+      return 'scu-lan10';
+    }
+    if (
+      audioConfig.inputRouteKey
+      || isAndroidAudioDeviceId(audioConfig.inputDeviceId)
+      || audioConfig.inputDeviceName?.startsWith('[Android]')
+    ) {
+      return 'android';
+    }
+    return 'rtaudio';
+  }
+
+  private resolveExplicitClassification(error: unknown): AudioSidecarClassification | null {
+    if (!(error instanceof RadioError)) {
+      return null;
+    }
+    const tagged = error.context?.openwebrxClassification;
+    if (typeof tagged === 'string' && EXPLICIT_OPENWEBRX_CLASSIFICATIONS.has(tagged as AudioSidecarClassification)) {
+      return tagged as AudioSidecarClassification;
+    }
+    if (
+      error.code === RadioErrorCode.INVALID_CONFIG
+      && this.resolveSourceKind(ConfigManager.getInstance().getAudioConfig()) === 'openwebrx'
+    ) {
+      return 'station-missing';
+    }
+    if (error.code === RadioErrorCode.CONNECTION_LOST || error.code === RadioErrorCode.CONNECTION_TIMEOUT) {
+      return 'network-disconnected';
+    }
+    return null;
+  }
+
   private classifyFailure(
     error: unknown,
     phase: 'startStream' | 'startOutput' | 'runtime',
     issue: RtAudioRuntimeIssue | null,
   ): AudioSidecarClassification {
+    const explicit = this.resolveExplicitClassification(error);
+    if (explicit) return explicit;
     if (this.runtimeFallback?.active && issue?.runtimeLoss) return 'sample-rate-fallback-failed';
     if (issue?.runtimeLoss || phase === 'runtime') return 'runtime-loss';
     if (error instanceof RadioError && error.code === RadioErrorCode.DEVICE_NOT_FOUND) return 'device-unavailable';
@@ -606,6 +705,8 @@ export class AudioSidecarController {
       if (error.code === RadioErrorCode.UNSUPPORTED_MODE) return true;
       if (error.code === RadioErrorCode.INVALID_CONFIG) return true;
       if (error.code === RadioErrorCode.MISSING_CONFIG) return true;
+      if (error.context?.unrecoverable === true) return true;
+      if (error.context?.openwebrxClassification === 'ip-banned') return true;
     }
     return false;
   }

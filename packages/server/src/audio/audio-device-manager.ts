@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // AudioDeviceManager - 设备枚举
 
-import { AudioDevice, type AudioDeviceResolution, type AudioDeviceResolutionSet, type AudioDeviceSettings } from '@tx5dr/contracts';
+import { RADIO_AUDIO_DEVICES, SCU_LAN10_SAMPLE_RATE, type HamlibConfig, AudioDevice, type AudioDeviceResolution, type AudioDeviceResolutionSet, type AudioDeviceSettings } from '@tx5dr/contracts';
 import { createRtAudioInstance, describeConfiguredRtAudioBackend, type RtAudioInstance } from './rtaudio-api.js';
 import { ConfigManager } from '../config/config-manager.js';
 import { createLogger } from '../utils/logger.js';
@@ -28,7 +28,7 @@ import {
 } from './linux-usb-audio-identity.js';
 
 const logger = createLogger('AudioDeviceManager');
-type RadioType = 'none' | 'network' | 'serial' | 'icom-wlan' | 'tci';
+type RadioType = HamlibConfig['type'];
 type AudioDirection = 'input' | 'output';
 type AudioDeviceAvailability = 'available' | 'cached' | 'active';
 
@@ -200,6 +200,9 @@ export class AudioDeviceManager {
       deduped.push(this.fallbackDevice(direction));
     }
 
+    if (ConfigManager.getInstance().getRadioConfig().type === 'scu-lan10') {
+      deduped.unshift(this.createScuLan10Device(direction));
+    }
     if (direction === 'input') {
       if (this.shouldShowIcomWlanDevice()) {
         deduped.unshift(this.createIcomWlanDevice('input'));
@@ -974,6 +977,15 @@ export class AudioDeviceManager {
     return true;
   }
 
+  private createScuLan10Device(type: 'input' | 'output'): AudioDevice {
+    return {
+      id: `scu-lan10-${type}`, name: RADIO_AUDIO_DEVICES['scu-lan10'], type,
+      backend: 'scu-lan10', transport: 'virtual', kind: 'virtual',
+      sampleRate: SCU_LAN10_SAMPLE_RATE, sampleRates: [SCU_LAN10_SAMPLE_RATE], channels: 1,
+      isDefault: false, availability: 'available', isActiveByTx5dr: false,
+    };
+  }
+
   private createIcomWlanDevice(type: 'input' | 'output'): AudioDevice {
     return {
       id: `icom-wlan-${type}`,
@@ -1215,15 +1227,16 @@ export class AudioDeviceManager {
         configuredHardwareId: configuredHardwareId ?? configuredDevice.hardwareId ?? null,
         configuredDevice,
         effectiveDevice: configuredDevice,
-        status: configuredDevice.id.startsWith('openwebrx-') || configuredDevice.id.startsWith('icom-wlan-') || configuredDevice.id.startsWith('tci-')
+        status: configuredDevice.id.startsWith('scu-lan10-') || configuredDevice.id.startsWith('openwebrx-') || configuredDevice.id.startsWith('icom-wlan-') || configuredDevice.id.startsWith('tci-')
           ? 'virtual-selected'
           : 'selected',
         reason: null,
       };
     }
 
-    if (configuredDeviceName === 'ICOM WLAN' && radioType === 'icom-wlan') {
-      const virtualDevice = this.createIcomWlanDevice(direction);
+    if ((configuredDeviceName === 'ICOM WLAN' && radioType === 'icom-wlan')
+        || (configuredDeviceName === RADIO_AUDIO_DEVICES['scu-lan10'] && radioType === 'scu-lan10')) {
+      const virtualDevice = radioType === 'scu-lan10' ? this.createScuLan10Device(direction) : this.createIcomWlanDevice(direction);
       return {
         configuredDeviceName,
         configuredRouteKey: null,
@@ -1232,7 +1245,7 @@ export class AudioDeviceManager {
         configuredDevice: virtualDevice,
         effectiveDevice: virtualDevice,
         status: 'virtual-selected',
-        reason: 'icom-wlan-radio-audio',
+        reason: `${radioType}-radio-audio`,
       };
     }
 
@@ -1366,6 +1379,7 @@ export class AudioDeviceManager {
       return legacyDevice?.id;
     }
 
+    if (deviceName === RADIO_AUDIO_DEVICES['scu-lan10']) return 'scu-lan10-input';
     if (deviceName === 'ICOM WLAN') {
       return 'icom-wlan-input';
     }
@@ -1408,6 +1422,7 @@ export class AudioDeviceManager {
       return legacyDevice?.id;
     }
 
+    if (deviceName === RADIO_AUDIO_DEVICES['scu-lan10']) return 'scu-lan10-output';
     if (deviceName === 'ICOM WLAN') {
       return 'icom-wlan-output';
     }

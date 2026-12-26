@@ -52,6 +52,19 @@ type BandSwitcherContext = PluginContextFor<readonly [
   'radio:tuner-control',
 ]>;
 
+/**
+ * Bookkeeping of a switch the Host accepted, waiting for the next tick. A switch
+ * can outlast its timer hook, and the store is closed once that hook returns.
+ */
+const settledSwitches = new WeakMap<BandSwitcherContext, (ctx: BandSwitcherContext) => void>();
+
+function commitSettledSwitch(ctx: BandSwitcherContext): void {
+  const commit = settledSwitches.get(ctx);
+  if (!commit) return;
+  settledSwitches.delete(ctx);
+  commit(ctx);
+}
+
 function getSwitchMode(ctx: BandSwitcherContext): SwitchMode {
   return ctx.config.bandSwitchMode === 'rotation' ? 'rotation' : 'schedule';
 }
@@ -199,7 +212,7 @@ function isWritableCapabilityAvailable(snapshot: CapabilityList, id: string): bo
     && state.availability !== 'unavailable';
 }
 
-async function shouldAutoTuneAfterSwitch(ctx: BandSwitcherContext): Promise<boolean> {
+function shouldAutoTuneAfterSwitch(ctx: BandSwitcherContext): boolean {
   if (ctx.config.autoTuneAfterSwitchEnabled !== true) return false;
   if (!ctx.radio.isConnected) {
     ctx.log.debug('Scheduled band switch auto tune skipped because radio is not connected');
@@ -231,22 +244,28 @@ function configureTimer(ctx: BandSwitcherContext): void {
   ctx.timers.clear(TIMER_ID);
 }
 
+/**
+ * Must reach `submit` without awaiting: only the timer hook's own turn may call
+ * the Host. `onSettled` runs on the next tick, and only if the Host accepted.
+ */
 async function switchRadioTo(
   ctx: BandSwitcherContext,
   targetFrequency: number,
   mode: SwitchMode,
+  onSettled?: (ctx: BandSwitcherContext) => void,
 ): Promise<void> {
   ctx.log.info('Scheduled band switch setting radio frequency', {
     fromFrequency: ctx.radio.frequency,
     targetFrequency,
     mode,
   });
-  const autoTune = await shouldAutoTuneAfterSwitch(ctx);
+  const autoTune = shouldAutoTuneAfterSwitch(ctx);
   await ctx.radioCommands.submit({
     type: 'switch-band',
     frequency: targetFrequency,
     autoTune,
   });
+  if (onSettled) settledSwitches.set(ctx, onSettled);
   if (autoTune) ctx.log.info('Scheduled band switch auto tune triggered');
 }
 
@@ -267,11 +286,14 @@ async function runHeldScheduleWindow(ctx: BandSwitcherContext, target: ScheduleT
 async function runOneShotScheduleWindow(ctx: BandSwitcherContext, target: ScheduleTarget): Promise<void> {
   if (getAppliedWindow(ctx) === target.windowKey) return;
   if (!canSwitchRadio(ctx)) return;
-  if (Math.abs(ctx.radio.frequency - target.frequency) > FREQUENCY_TOLERANCE_HZ) {
-    await switchRadioTo(ctx, target.frequency, 'schedule');
+  if (Math.abs(ctx.radio.frequency - target.frequency) <= FREQUENCY_TOLERANCE_HZ) {
+    markAppliedWindow(ctx, target.windowKey);
+    return;
   }
   // Only a settled Host command marks the window, so a busy or failing radio is retried.
-  markAppliedWindow(ctx, target.windowKey);
+  await switchRadioTo(ctx, target.frequency, 'schedule', (nextCtx) => {
+    markAppliedWindow(nextCtx, target.windowKey);
+  });
 }
 
 async function runRotationCheck(ctx: BandSwitcherContext, now: Date): Promise<void> {
@@ -285,8 +307,10 @@ async function runRotationCheck(ctx: BandSwitcherContext, now: Date): Promise<vo
     return;
   }
 
-  await switchRadioTo(ctx, targetFrequency, 'rotation');
-  commitRotationTarget(ctx, targetFrequency, now);
+  // Dated by this check, so a slow switch does not stretch the interval.
+  await switchRadioTo(ctx, targetFrequency, 'rotation', (nextCtx) => {
+    commitRotationTarget(nextCtx, targetFrequency, now);
+  });
 }
 
 async function runScheduleCheck(ctx: BandSwitcherContext, now: Date): Promise<void> {
@@ -317,6 +341,7 @@ async function runBandSwitchCheck(ctx: BandSwitcherContext, now = new Date()): P
   if (!acquireCheckLease(ctx)) return;
 
   try {
+    commitSettledSwitch(ctx);
     if (getSwitchMode(ctx) === 'rotation') {
       await runRotationCheck(ctx, now);
       return;
@@ -413,11 +438,13 @@ export const scheduledBandSwitcherPlugin = definePlugin({
     onConfigChange(changes, ctx) {
       configureTimer(ctx);
       if (changes.bandSwitchEnabled !== true) {
+        settledSwitches.delete(ctx);
         clearAppliedWindow(ctx);
       }
     },
     onTimer(timerId, ctx) {
       if (timerId !== TIMER_ID) return;
+      // Not returned: auto tune can take longer than the Host lets a hook run.
       void runBandSwitchCheck(ctx).catch((error) => {
         ctx.log.error('Scheduled band switch failed', error);
       });

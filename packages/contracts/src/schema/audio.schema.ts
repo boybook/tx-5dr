@@ -4,6 +4,7 @@ export const AudioDeviceBackendSchema = z.enum([
   'rtaudio',
   'android',
   'icom-wlan',
+  'scu-lan10',
   'openwebrx',
   'tci',
   'network',
@@ -175,7 +176,7 @@ export const AudioDeviceSettingsResponseSchema = z.object({
 
 export const AudioSettingsResolveRequestSchema = z.object({
   audio: AudioDeviceSettingsSchema,
-  radioType: z.enum(['none', 'network', 'serial', 'icom-wlan', 'tci']).optional(),
+  radioType: z.enum(['none', 'network', 'serial', 'icom-wlan', 'scu-lan10', 'tci']).optional(),
 });
 
 export const AudioSettingsResolveResponseSchema = z.object({

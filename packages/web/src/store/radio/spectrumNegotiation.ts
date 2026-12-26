@@ -20,7 +20,6 @@ interface SpectrumNegotiationDeps {
   radioStateRef: React.MutableRefObject<RadioState>;
   activeProfileIdRef: React.MutableRefObject<string | null>;
   spectrumAutoPriorityPendingRef: React.MutableRefObject<boolean>;
-  pendingDefaultOpenWebRXDetailProfileRef: React.MutableRefObject<string | null>;
   logger: Logger;
 }
 
@@ -31,7 +30,6 @@ export function createSpectrumNegotiator({
   radioStateRef,
   activeProfileIdRef,
   spectrumAutoPriorityPendingRef,
-  pendingDefaultOpenWebRXDetailProfileRef,
   logger,
 }: SpectrumNegotiationDeps) {
   const SPECTRUM_PRIORITY: SpectrumKind[] = ['openwebrx-sdr', 'radio-sdr', 'audio'];
@@ -45,8 +43,17 @@ export function createSpectrumNegotiator({
     return capabilities.sources.some((source) => source.kind === kind && source.available);
   };
 
+  const isSpectrumKindSupported = (capabilities: SpectrumCapabilities, kind: SpectrumKind | null): boolean => {
+    if (!kind) {
+      return false;
+    }
+
+    return capabilities.sources.some((source) => source.kind === kind && source.supported);
+  };
+
   const pickSpectrumKindByPriority = (capabilities: SpectrumCapabilities): SpectrumKind => {
-    return SPECTRUM_PRIORITY.find((kind) => isSpectrumKindAvailable(capabilities, kind)) ?? 'audio';
+    return SPECTRUM_PRIORITY.find(kind => capabilities.sources.some(source =>
+      source.kind === kind && source.available && !source.manualSelection)) ?? 'audio';
   };
 
   const pickPreferredOrPriorityKind = (capabilities: SpectrumCapabilities): {
@@ -56,6 +63,12 @@ export function createSpectrumNegotiator({
     const preferredKind = getPreferredSpectrumKind(
       capabilities.profileId ?? activeProfileIdRef.current,
     );
+    if (
+      preferredKind === 'openwebrx-sdr'
+      && isSpectrumKindSupported(capabilities, 'openwebrx-sdr')
+    ) {
+      return { kind: 'openwebrx-sdr', usedPreference: true };
+    }
     if (isSpectrumKindAvailable(capabilities, preferredKind)) {
       return { kind: preferredKind as SpectrumKind, usedPreference: true };
     }
@@ -88,7 +101,6 @@ export function createSpectrumNegotiator({
     radioFramePromotionInFlight = false;
     activeProfileIdRef.current = profileId;
     spectrumAutoPriorityPendingRef.current = true;
-    pendingDefaultOpenWebRXDetailProfileRef.current = null;
 
     radioDispatch({ type: 'setSelectedSpectrumKind', payload: null });
     radioDispatch({ type: 'setSubscribedSpectrumKind', payload: null });
@@ -110,7 +122,6 @@ export function createSpectrumNegotiator({
       return;
     }
 
-    const profileId = capabilities.profileId;
     const currentSelectedKind = radioStateRef.current.selectedSpectrumKind;
     const shouldAutoApplyPriority = spectrumAutoPriorityPendingRef.current;
     let usedPreference = false;
@@ -119,17 +130,19 @@ export function createSpectrumNegotiator({
       const picked = pickPreferredOrPriorityKind(capabilities);
       effectiveKind = picked.kind;
       usedPreference = picked.usedPreference;
+    } else if (isSpectrumKindAvailable(capabilities, currentSelectedKind)) {
+      effectiveKind = currentSelectedKind as SpectrumKind;
+    } else if (
+      currentSelectedKind === 'openwebrx-sdr'
+      && isSpectrumKindSupported(capabilities, 'openwebrx-sdr')
+    ) {
+      // Do not silently fall back to audio when OpenWebRX temporarily drops.
+      // Keep the view anchored so SpectrumDisplay shows an explicit degraded
+      // state and resumes automatically when the connection recovers.
+      effectiveKind = 'openwebrx-sdr';
     } else {
-      effectiveKind = isSpectrumKindAvailable(capabilities, currentSelectedKind)
-        ? currentSelectedKind as SpectrumKind
-        : pickSpectrumKindByPriority(capabilities);
+      effectiveKind = pickSpectrumKindByPriority(capabilities);
     }
-    const currentModeName = radioStateRef.current.currentMode?.name ?? null;
-    const shouldAutoEnableOpenWebRXDetail = shouldAutoApplyPriority
-      && !usedPreference
-      && effectiveKind === 'openwebrx-sdr'
-      && profileId !== null
-      && (currentModeName === 'FT8' || currentModeName === 'FT4');
 
     capabilitiesRef.current = capabilities;
     radioDispatch({ type: 'setSpectrumCapabilities', payload: capabilities });
@@ -138,10 +151,6 @@ export function createSpectrumNegotiator({
     if (!isSpectrumSubscriptionPaused()) {
       radioService.subscribeSpectrum(effectiveKind);
     }
-
-    pendingDefaultOpenWebRXDetailProfileRef.current = shouldAutoEnableOpenWebRXDetail
-      ? profileId
-      : null;
 
     if (shouldAutoApplyPriority) {
       // A stored preference is an explicit user choice — do not keep auto-upgrading away from it.
@@ -162,7 +171,6 @@ export function createSpectrumNegotiator({
 
   const applyModeDrivenSpectrumNegotiation = () => {
     radioFramePromotionInFlight = false;
-    pendingDefaultOpenWebRXDetailProfileRef.current = null;
     radioDispatch({ type: 'setSelectedSpectrumKind', payload: null });
     radioDispatch({ type: 'setSubscribedSpectrumKind', payload: null });
 
@@ -196,19 +204,6 @@ export function createSpectrumNegotiator({
       return;
     }
     radioDispatch({ type: 'setSpectrumSessionState', payload: sessionState });
-
-    const pendingProfileId = pendingDefaultOpenWebRXDetailProfileRef.current;
-    const currentModeName = radioStateRef.current.currentMode?.name ?? null;
-    const shouldAutoEnableDetail = pendingProfileId !== null
-      && currentProfileId === pendingProfileId
-      && sessionState.kind === 'openwebrx-sdr'
-      && sessionState.sourceMode === 'full'
-      && (currentModeName === 'FT8' || currentModeName === 'FT4');
-
-    if (shouldAutoEnableDetail) {
-      pendingDefaultOpenWebRXDetailProfileRef.current = null;
-      radioService.invokeSpectrumControl('openwebrx-detail-toggle', 'toggle');
-    }
   };
 
   const onSpectrumFrame = (frame: SpectrumFrame) => {

@@ -11,6 +11,9 @@ export function getRadioTypeLabel(config: HamlibConfig, t: TFunction): string {
     case 'serial': return config.serial?.path
       ? `${t('profileModal.serial')} | ${config.serial.path}`
       : t('profileModal.serial');
+    case 'scu-lan10': return config.scuLan10
+      ? `Yaesu ${config.scuLan10.model} | SCU-LAN10 | ${config.scuLan10.ip}`
+      : 'Yaesu SCU-LAN10';
     case 'icom-wlan': return config.icomWlan?.ip
       ? `ICOM WLAN | ${config.icomWlan.ip}`
       : 'ICOM WLAN';

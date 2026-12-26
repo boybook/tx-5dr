@@ -1,11 +1,12 @@
 import React from 'react';
-import { ListBox, Select } from '@heroui/react';
-import type { LastFrequencyResponse } from '@tx5dr/contracts';
+import { ListBox, Select, Spinner } from '@heroui/react';
+import { CW_SSB_TARGET_MAX_HZ, type LastFrequencyResponse } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
 import { ModeFrequencyControl } from '../keyboard-mode/ModeFrequencyControl';
 import { useCWDecoder } from '../../hooks/useCWDecoder';
 import { useCan } from '../../store/authStore';
-import { useRadioModeState } from '../../store/radioStore';
+import { useCWState, useRadioModeState } from '../../store/radioStore';
+import { CW_DECODER_TARGET_MIN_HZ } from '../../utils/cwDecoderTuning';
 
 const DEFAULT_CW_FREQUENCY = 14_000_000;
 
@@ -27,15 +28,63 @@ const modes = [
   { id: 'LSB-D', label: 'SSB · LSB-D', rxSideband: 'LSB', cwDataMode: true },
 ] as const;
 
-export const CWReceptionControl: React.FC = () => {
-  const { t } = useTranslation('radio');
-  const { config, updateConfig, loading, error } = useCWDecoder();
-  const { currentRadioFrequency: dial } = useRadioModeState();
+function useCWTuningControls() {
+  const { config, channelCount, updateConfig, txTuningPending, loading, error } = useCWDecoder();
+  const { cwKeyerStatus } = useCWState();
   const canConfigure = useCan('update', 'CWDecoderConfig');
-  const [saving, setSaving] = React.useState(false);
+  const disabled = !config || loading || txTuningPending || !canConfigure || !!cwKeyerStatus?.active;
   const sideband = config?.rxSideband ?? 'native';
   const selected = sideband !== 'native' && config?.cwDataMode ? `${sideband}-D` : sideband;
   const tone = config?.targetFreqHz ?? 800;
+  return { channelCount, updateConfig, txTuningPending, error, disabled, sideband, selected, tone };
+}
+
+export function CWAudioToneControl() {
+  const { t } = useTranslation('radio');
+  const { channelCount, updateConfig, disabled, sideband, selected, tone } = useCWTuningControls();
+  if (sideband === 'native') return null;
+
+  const frequencyLabel = t('cwReception.txFrequency');
+  const label = `${frequencyLabel} (Hz)`;
+  const hint = channelCount > 1 ? label : `${t('cwReception.rxTx')} · ${label}`;
+  return (
+    <label className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-sm tabular-nums" title={hint}>
+      {frequencyLabel}
+      <input
+        key={`${selected}-${tone}`}
+        type="number"
+        inputMode="numeric"
+        aria-label={label}
+        className="h-9 w-20 rounded-lg bg-default-100 px-2 disabled:opacity-60"
+        min={CW_DECODER_TARGET_MIN_HZ}
+        max={CW_SSB_TARGET_MAX_HZ}
+        step={1}
+        defaultValue={tone}
+        disabled={disabled}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' && event.key !== 'Escape') return;
+          event.preventDefault();
+          if (event.key === 'Escape') event.currentTarget.value = String(tone);
+          event.currentTarget.blur();
+        }}
+        onBlur={event => {
+          const input = event.currentTarget;
+          const next = input.valueAsNumber;
+          input.value = String(tone);
+          if (disabled || !Number.isInteger(next) || next === tone
+            || next < CW_DECODER_TARGET_MIN_HZ || next > CW_SSB_TARGET_MAX_HZ) return;
+          void updateConfig({ targetFreqHz: next });
+        }}
+      />
+      Hz
+    </label>
+  );
+}
+
+export const CWReceptionControl: React.FC = () => {
+  const { t } = useTranslation('radio');
+  const { updateConfig, txTuningPending, error, disabled, sideband, selected, tone } = useCWTuningControls();
+  const { currentRadioFrequency: dial } = useRadioModeState();
   const offset = sideband === 'USB' ? tone : -tone;
 
   return (
@@ -45,13 +94,12 @@ export const CWReceptionControl: React.FC = () => {
         variant="secondary"
         aria-label={t('cwReception.source')}
         value={selected}
-        isDisabled={!config || loading || saving || !canConfigure}
+        isDisabled={disabled}
         onChange={key => {
           const mode = modes.find(item => item.id === key);
           if (!mode || mode.id === selected) return;
           const { rxSideband, cwDataMode } = mode;
-          setSaving(true);
-          void updateConfig({ rxSideband, cwDataMode }).finally(() => setSaving(false));
+          void updateConfig({ rxSideband, cwDataMode });
         }}
       >
         <Select.Trigger className="h-7 min-h-7 rounded-lg px-2">
@@ -69,12 +117,10 @@ export const CWReceptionControl: React.FC = () => {
           </ListBox>
         </Select.Popover>
       </Select>
-      {sideband !== 'native' && (
-        <output className="font-mono tabular-nums">
-          {t('cwReception.rxTx')} · AF {tone} Hz
-          {dial && dial > 0 ? ` · RF ≈ ${((dial + offset) / 1e6).toFixed(6)} MHz` : null}
-        </output>
+      {sideband !== 'native' && dial != null && dial > 0 && (
+        <output className="font-mono tabular-nums">RF ≈ {((dial + offset) / 1e6).toFixed(6)} MHz</output>
       )}
+      {txTuningPending && <Spinner size="sm" />}
       {error && (
         <span role="alert" className="text-xs text-danger">
           {t('cwReception.error', { message: error })}

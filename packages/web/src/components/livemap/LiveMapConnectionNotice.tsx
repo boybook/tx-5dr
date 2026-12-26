@@ -32,7 +32,7 @@ const LiveMapConnectionNotice: React.FC<LiveMapConnectionNoticeProps> = ({ block
   if (finalKey) {
     if (!blocking) {
       return (
-        <div className="pointer-events-auto absolute right-4 top-4 z-40 sm:right-5 sm:top-5">
+        <div className="pointer-events-auto absolute right-[max(1rem,var(--page-inset-right))] top-[max(1rem,calc(var(--page-inset-top)+0.25rem))] z-40 sm:right-[max(1.25rem,var(--page-inset-right))] sm:top-[max(1.25rem,calc(var(--page-inset-top)+0.25rem))]">
           <div role="alert" className="flex max-w-sm items-center gap-3 rounded-xl border border-white/10 bg-[rgba(15,23,42,0.85)] px-3 py-2 text-xs text-[rgba(226,232,240,0.9)] shadow-xl backdrop-blur-md">
             <span>{t(finalKey)}</span>
             <button
@@ -63,7 +63,7 @@ const LiveMapConnectionNotice: React.FC<LiveMapConnectionNoticeProps> = ({ block
   }
 
   return (
-    <div className="pointer-events-none absolute right-4 top-4 z-40 sm:right-5 sm:top-5">
+    <div className="pointer-events-none absolute right-[max(1rem,var(--page-inset-right))] top-[max(1rem,calc(var(--page-inset-top)+0.25rem))] z-40 sm:right-[max(1.25rem,var(--page-inset-right))] sm:top-[max(1.25rem,calc(var(--page-inset-top)+0.25rem))]">
       <div role="status" className="flex items-center gap-2 rounded-full border border-white/10 bg-[rgba(15,23,42,0.6)] px-3 py-1.5 text-xs text-[rgba(226,232,240,0.75)] backdrop-blur-md">
         <Spinner size="sm" color="current" />
         <span>{t(status === 'reconnecting' ? 'liveMap.status.reconnecting' : 'liveMap.status.connecting')}</span>

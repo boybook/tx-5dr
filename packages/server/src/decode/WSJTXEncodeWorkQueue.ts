@@ -1,6 +1,6 @@
 import { EventEmitter } from 'eventemitter3';
 import { WSJTXLib, WSJTXMode } from 'wsjtx-lib';
-import { resampleAudioProfessional } from '../utils/audioUtils.js';
+import { resampleTxFrame } from '../utils/audioUtils.js';
 import { createLogger } from '../utils/logger.js';
 import { WSJTXNativeGate } from './WSJTXNativeGate.js';
 import { digitalMessageTextsMatch, normalizeDigitalMessageText } from './digitalMessageValidation.js';
@@ -147,11 +147,10 @@ export class WSJTXEncodeWorkQueue extends EventEmitter<EncodeWorkQueueEvents> {
       const INTERNAL_SAMPLE_RATE = 12000;
       if (encodeSampleRate !== INTERNAL_SAMPLE_RATE) {
         logger.debug(`resampling: ${encodeSampleRate}Hz -> ${INTERNAL_SAMPLE_RATE}Hz`);
-        finalAudio = await resampleAudioProfessional(
+        finalAudio = await resampleTxFrame(
           finalAudio,
           encodeSampleRate,
           INTERNAL_SAMPLE_RATE,
-          1 // 单声道
         );
       }
 

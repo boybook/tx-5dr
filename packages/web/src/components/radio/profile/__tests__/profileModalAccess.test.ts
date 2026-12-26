@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { HamlibConfig, RadioProfile } from '@tx5dr/contracts';
 import {
   buildRadioTypeSelectionPatch,
+  DEFAULT_DIGITAL_MODE_RADIO_MODE,
   isProfileRedactedForModal,
   looksLikeRedactedProfile,
+  NEW_PROFILE_RADIO_DEFAULTS,
 } from '../profileDefaults';
 
 function makeProfile(radio: HamlibConfig): RadioProfile {
@@ -58,6 +60,35 @@ describe('radio profile type selection and modal redaction guard', () => {
     expect(tciPatch.type).toBe('tci');
     expect(tciPatch.tci?.host).toBe('127.0.0.1');
     expect(tciPatch.tci?.port).toBe(40001);
+  });
+
+  it.each([
+    ['serial', 'usb'],
+    ['network', 'usb'],
+    ['tci', 'usb'],
+    ['icom-wlan', 'usb-data'],
+    ['scu-lan10', 'usb-data'],
+  ] as const)('gives a new %s profile the %s digital radio mode', (type, expected) => {
+    expect(buildRadioTypeSelectionPatch(NEW_PROFILE_RADIO_DEFAULTS, type).digitalModeRadioMode).toBe(expected);
+  });
+
+  it('moves an untouched digital radio mode along when the type changes', () => {
+    let config: HamlibConfig = NEW_PROFILE_RADIO_DEFAULTS;
+    for (const type of ['scu-lan10', 'serial', 'icom-wlan', 'scu-lan10', 'none'] as const) {
+      config = { ...config, ...buildRadioTypeSelectionPatch(config, type) };
+      expect(config.digitalModeRadioMode).toBe(DEFAULT_DIGITAL_MODE_RADIO_MODE[type]);
+    }
+  });
+
+  it.each([
+    ['serial', 'usb-data', 'network'],
+    ['serial', 'none', 'scu-lan10'],
+    ['icom-wlan', 'usb', 'icom-wlan'],
+    ['scu-lan10', 'usb', 'serial'],
+    ['serial', undefined, 'scu-lan10'],
+  ] as const)('keeps a %s digital radio mode of %s when selecting %s', (from, digitalModeRadioMode, type) => {
+    const patch = buildRadioTypeSelectionPatch({ type: from, digitalModeRadioMode }, type);
+    expect(patch).not.toHaveProperty('digitalModeRadioMode');
   });
 
   it('allows admins to edit incomplete saved network profiles once admin profiles are loaded', () => {

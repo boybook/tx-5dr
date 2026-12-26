@@ -104,6 +104,7 @@ export interface FrequencyBandOverlay {
   centerStepHz?: number;
   widthStepHz?: number;
   description?: string;
+  compactLabel?: boolean;
   /**
    * Optional tone lines drawn inside the band, as offsets from the centre so
    * they follow the band while it is dragged (for example RTTY mark/space).
@@ -4586,10 +4587,21 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
                 onPointerDown={canDragCenter ? (event) => handleFrequencyBandOverlayPointerDown(event, overlay, 'center') : undefined}
               >
                 <div className={`mx-auto h-full w-px bg-cyan-100 transition-opacity ${isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
-                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-xs select-none">
-                  {label}
-                </div>
+                {!overlay.compactLabel && (
+                  <div className="absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-100 shadow-xs select-none">
+                    {label}
+                  </div>
+                )}
               </div>
+              {overlay.compactLabel && centerPosition >= 0 && centerPosition <= 100 && (
+                <div
+                  className="pointer-events-none absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] z-10 w-20 max-w-full -translate-x-1/2 rounded-sm bg-black/75 py-0.5 text-center text-[10px] font-semibold leading-3 text-cyan-100 tabular-nums select-none"
+                  style={{ left: `clamp(min(2.5rem, 50%), ${centerPosition}%, max(50%, 100% - 2.5rem))` }}
+                >
+                  <div>{overlay.label} · {widthHz} Hz</div>
+                  <div>{Math.round(centerFrequency)} Hz</div>
+                </div>
+              )}
             </div>
           );
         })}
@@ -4666,7 +4678,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               >
                 <div className={`w-0.5 h-full ${lineClassName}`} />
                 {overlay.label && (
-                  <div className={`absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm select-none ${labelClassName}`}>
+                  <div className={`absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm select-none ${labelClassName}`}>
                     {overlay.label}
                   </div>
                 )}
@@ -4705,7 +4717,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
             <>
               <div className="w-0.5 h-full bg-amber-400/55" />
               <div
-                className={`absolute bottom-1 left-1/2 -translate-x-1/2 max-w-[5rem] truncate px-1 text-xs font-semibold bg-black/60 rounded-sm text-amber-300 select-none transition-opacity ${
+                className={`absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] left-1/2 -translate-x-1/2 max-w-[5rem] truncate px-1 text-xs font-semibold bg-black/60 rounded-sm text-amber-300 select-none transition-opacity ${
                   isHovered ? 'opacity-100' : 'opacity-0'
                 }`}
               >
@@ -4777,7 +4789,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
             <>
               <div className={`w-0.5 h-full ${isDragging ? 'bg-red-500' : 'bg-red-500/50'}`} />
               <div
-                className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-red-500 select-none"
+                className="absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-red-500 select-none"
               >
                 TX
               </div>
@@ -4833,7 +4845,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               <Popover.Trigger
                 tabIndex={-1}
                 className="absolute z-10 pointer-events-auto cursor-help"
-                style={{ left: `${position}%`, bottom: '1.5rem', transform: 'translateX(-50%)' }}
+                style={{ left: `${position}%`, bottom: 'calc(1.5rem + var(--spectrum-inset-bottom, 0px))', transform: 'translateX(-50%)' }}
                 onMouseEnter={() => setHoveredWarningOperatorId(operatorId)}
                 onMouseLeave={() => setHoveredWarningOperatorId(null)}
                 onPointerDown={(event) => event.stopPropagation()}
@@ -4897,7 +4909,7 @@ export const WebGLWaterfall: React.FC<WebGLWaterfallProps> = ({
               >
                 <div className="w-0.5 h-full bg-green-500/50" />
                 <div
-                  className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-green-500 select-none"
+                  className="absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] left-1/2 -translate-x-1/2 px-1 text-xs font-semibold bg-black/60 rounded-sm text-green-500 select-none"
                 >
                   RX
                 </div>

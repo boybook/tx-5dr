@@ -2,7 +2,7 @@
 // WebSocket服务器 - 事件处理和消息传递需要使用any类型以保持灵活性
 
 import { RttyPlayMessageSchema, RttyTxAppendSchema, RttyTxRetractSchema } from '@tx5dr/contracts';
-import { ServerMessageKey, WSMessageType, RadioConnectionStatus, UserRole, WriteCapabilityPayloadSchema, WriteCapabilityGroupPayloadSchema, SetSplitFrequencyPayloadSchema, TuneToneStartPayloadSchema, SstvTxStartCommandSchema, SstvTxCancelCommandSchema, FaxCalibrationSetCommandSchema, FaxCalibrationResetCommandSchema, SpectrumViewportSchema, SLOT_PACK_HISTORY_LIMIT, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, type AppAction, type AppSubject } from '@tx5dr/contracts';
+import { ServerMessageKey, WSMessageType, RadioConnectionStatus, UserRole, WriteCapabilityPayloadSchema, WriteCapabilityGroupPayloadSchema, SetSplitFrequencyPayloadSchema, TuneToneStartPayloadSchema, SstvTxStartCommandSchema, SstvTxCancelCommandSchema, FaxCalibrationSetCommandSchema, FaxCalibrationResetCommandSchema, SpectrumControlInvocationSchema, SpectrumViewportSchema, SLOT_PACK_HISTORY_LIMIT, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, type AppAction, type AppSubject } from '@tx5dr/contracts';
 import type {
   ClockStatusSummary,
   DecodeErrorInfo,
@@ -56,11 +56,17 @@ const logger = createLogger('WSServer');
 const DECODE_WORKER_UNAVAILABLE_USER_MESSAGE_KEY = 'errors:code.DECODE_WORKER_UNAVAILABLE.userMessage';
 const SPECTRUM_CAPABILITIES_TIMEOUT_MS = 3000;
 const SPECTRUM_SLOW_CLIENT_BYTES = 256 * 1024;
+const SLOT_HISTORY_RESTORE_SLICE_MS = 5;
 const IMAGE_RX_SLOW_CLIENT_BYTES = 256 * 1024;
 const DECODE_WORKER_UNAVAILABLE_SUGGESTION_KEYS = [
   'errors:code.DECODE_WORKER_UNAVAILABLE.suggestions.0',
   'errors:code.DECODE_WORKER_UNAVAILABLE.suggestions.1',
 ];
+
+/** One running history restore of a connection; its identity is the supersession token. */
+interface SlotHistoryRestore {
+  heldSlotPacks: Map<string, SlotPack>;
+}
 
 /**
  * WebSocket连接包装器
@@ -82,6 +88,7 @@ export class WSConnection extends WSMessageHandler {
   private ws: WebSocketInstance; // WebSocket实例(支持不同的WebSocket库)
   private id: string;
   private clientInstanceId: string | null = null;
+  private slotHistoryRestore: SlotHistoryRestore | null = null;
   private enabledOperatorIds: Set<string> = new Set(); // 客户端启用的操作员ID列表
   // Handshake requested every operator (enabledOperatorIds: null). The enabled set is then
   // re-resolved by WSServer whenever the operator list changes, so operators created later
@@ -167,6 +174,36 @@ export class WSConnection extends WSMessageHandler {
    */
   getId(): string {
     return this.id;
+  }
+
+  /** Start a slot history restore. It supersedes the previous one and takes over its held updates. */
+  beginSlotHistoryRestore(): SlotHistoryRestore {
+    this.slotHistoryRestore = { heldSlotPacks: this.slotHistoryRestore?.heldSlotPacks ?? new Map() };
+    return this.slotHistoryRestore;
+  }
+
+  /** False once a newer restore or a history clear took over, or the client left. */
+  isSlotHistoryRestoreCurrent(restore: SlotHistoryRestore): boolean {
+    return this.slotHistoryRestore === restore && this.isAlive;
+  }
+
+  /** Keep the latest copy of a live update until the running restore ended. */
+  holdDuringSlotHistoryRestore(slotPack: SlotPack): boolean {
+    if (!this.slotHistoryRestore) return false;
+    this.slotHistoryRestore.heldSlotPacks.set(slotPack.slotId, slotPack);
+    return true;
+  }
+
+  /** End a restore that is still current and return the updates it held back. */
+  endSlotHistoryRestore(restore: SlotHistoryRestore): SlotPack[] {
+    if (this.slotHistoryRestore !== restore) return [];
+    this.slotHistoryRestore = null;
+    return this.isAlive ? [...restore.heldSlotPacks.values()] : [];
+  }
+
+  /** The history was cleared: whatever a restore still had to send is obsolete. */
+  cancelSlotHistoryRestore(): void {
+    this.slotHistoryRestore = null;
   }
 
   setClientInstanceId(clientInstanceId: string): void {
@@ -606,6 +643,8 @@ export class WSServer extends WSMessageHandler {
     });
 
     this.digitalRadioEngine.on('slotPacksReset', (data) => {
+      // A restore still in progress would append the discarded history again.
+      for (const connection of this.connections.values()) connection.cancelSlotHistoryRestore();
       this.broadcast(WSMessageType.SLOT_PACKS_RESET, data);
     });
 
@@ -1320,8 +1359,12 @@ export class WSServer extends WSMessageHandler {
     const requestedSource = requestedKind
       ? capabilities.sources.find(source => source.kind === requestedKind)
       : null;
-    const effectiveKind = requestedKind && requestedSource?.available ? requestedKind : null;
-    const reason = requestedKind && effectiveKind === null
+    const canSubscribe = Boolean(
+      requestedKind
+      && (requestedSource?.available || (requestedKind === 'openwebrx-sdr' && requestedSource?.supported)),
+    );
+    const effectiveKind = canSubscribe ? requestedKind : null;
+    const reason = requestedKind && !requestedSource?.available
       ? (requestedSource?.reason ?? (requestedSource ? 'spectrum_source_unavailable' : 'spectrum_source_unknown'))
       : undefined;
 
@@ -1492,9 +1535,8 @@ export class WSServer extends WSMessageHandler {
       return;
     }
 
-    const id = (data as { id?: string } | undefined)?.id;
-    const action = (data as { action?: 'in' | 'out' | 'toggle' } | undefined)?.action;
-    if (!id || (action !== 'in' && action !== 'out' && action !== 'toggle')) {
+    const parsed = SpectrumControlInvocationSchema.safeParse(data);
+    if (!parsed.success) {
       this.sendToConnection(connectionId, WSMessageType.ERROR, {
         message: 'invokeSpectrumControl: invalid control payload',
       });
@@ -1502,7 +1544,8 @@ export class WSServer extends WSMessageHandler {
     }
 
     try {
-      await this.spectrumSessionCoordinator.invokeControl(connection.getSpectrumSubscription(), id, action);
+      const { id, action, value } = parsed.data;
+      await this.spectrumSessionCoordinator.invokeControl(connection.getSpectrumSubscription(), id, action, value);
       await this.sendSpectrumSessionStateToConnection(connection);
     } catch (error) {
       logger.warn('invokeSpectrumControl failed', error);
@@ -2675,19 +2718,23 @@ export class WSServer extends WSMessageHandler {
     const activeConnections = this.getActiveConnections().filter(conn => conn.isHandshakeCompleted());
 
     // 为每个客户端分别生成定制化的SlotPack
-    const customizedPromises = activeConnections.map(async (connection) => {
-      try {
-        const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
-        connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
-      } catch (error) {
-        logger.error(`failed to customize SlotPack for connection ${connection.getId()}`, error);
-        // 发送原始数据作为后备
-        connection.send(WSMessageType.SLOT_PACK_UPDATED, slotPack);
-      }
-    });
+    const customizedPromises = activeConnections
+      .filter((connection) => !connection.holdDuringSlotHistoryRestore(slotPack))
+      .map((connection) => this.sendLiveSlotPack(connection, slotPack));
 
     await Promise.all(customizedPromises);
     logger.debug(`sent customized slot pack to ${activeConnections.length} clients`);
+  }
+
+  private async sendLiveSlotPack(connection: WSConnection, slotPack: SlotPack): Promise<void> {
+    try {
+      const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
+      connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
+    } catch (error) {
+      logger.error(`failed to customize SlotPack for connection ${connection.getId()}`, error);
+      // 发送原始数据作为后备
+      connection.send(WSMessageType.SLOT_PACK_UPDATED, slotPack);
+    }
   }
 
   /**
@@ -2781,11 +2828,22 @@ export class WSServer extends WSMessageHandler {
     connection.send(WSMessageType.OPERATORS_LIST, { operators: filteredOperators });
   }
 
+  /**
+   * Restore the retained history, up to SLOT_PACK_HISTORY_LIMIT packs. Every
+   * step resolves in microtasks, so the loop must yield explicitly: otherwise
+   * one connecting browser blocks audio output and PTT for the whole history.
+   * Clients treat everything between start and complete as history and raise no
+   * reply notification for it, so live updates wait until the restore ended.
+   * A superseded restore sends nothing more, because its successor owns the
+   * client's reset buffer.
+   */
   private async sendProjectedRecentSlotPacks(
     connection: WSConnection,
     options?: { reset?: boolean; limit?: number },
   ): Promise<void> {
     const { reset = false, limit = SLOT_PACK_HISTORY_LIMIT } = options ?? {};
+    const restore = connection.beginSlotHistoryRestore();
+    const isCurrent = () => connection.isSlotHistoryRestoreCurrent(restore);
     if (reset) {
       connection.send(WSMessageType.SLOT_PACKS_RESET, { phase: 'start' });
     }
@@ -2800,14 +2858,27 @@ export class WSServer extends WSMessageHandler {
         .filter((slotPack) => slotPack.frames.length > 0)
         .sort((a, b) => a.startMs - b.startMs)
         .slice(-limit);
+      let sliceStartedAt = performance.now();
       for (const slotPack of recentSlotPacks) {
+        if (performance.now() - sliceStartedAt >= SLOT_HISTORY_RESTORE_SLICE_MS) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          sliceStartedAt = performance.now();
+        }
+        if (!isCurrent()) return;
         const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
+        if (!isCurrent()) return;
         connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
       }
     } finally {
-      if (reset) {
+      if (reset && isCurrent()) {
         connection.send(WSMessageType.SLOT_PACKS_RESET, { phase: 'complete' });
       }
+      // One turn later, so the rest of a handshake still precedes live updates.
+      setImmediate(() => {
+        for (const slotPack of connection.endSlotHistoryRestore(restore)) {
+          void this.sendLiveSlotPack(connection, slotPack);
+        }
+      });
     }
   }
 

@@ -12,9 +12,12 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faMicrochip, faSatelliteDish } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
+import { CW_MAX_RX_CHANNELS, CW_RX_CHANNEL_WIDTH_HZ, CW_SSB_TARGET_MAX_HZ } from '@tx5dr/contracts';
 import { useCWDecoder } from '../../hooks/useCWDecoder';
+import { deriveCWChannelConfirmedText } from '../../hooks/cwDecoderTranscript';
 import { setCWQSOHisCallsign } from '../../store/cwQsoDraftStore';
 import { useCan } from '../../store/authStore';
+import { useCWState } from '../../store/radioStore';
 import { openExternal } from '../../utils/openExternal';
 import {
   getCWDecoderErrorMessageKey,
@@ -25,6 +28,7 @@ import {
 } from '../../utils/cwDecoderRuntimeOptions';
 import {
   CW_DECODER_FILTER_WIDTH_OPTIONS,
+  CW_DECODER_TARGET_MIN_HZ,
   clampCWDecoderFilterWidth,
   clampCWDecoderTargetFreq,
 } from '../../utils/cwDecoderTuning';
@@ -96,13 +100,19 @@ export function CWDecoderPanel() {
   const [settingsDraft, setSettingsDraft] = useState<DecoderSettingsDraft | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingFilterWidth, setSavingFilterWidth] = useState<number | null>(null);
+  const [savingChannels, setSavingChannels] = useState(false);
+  const [selectedChannel, setSelectedChannel] = useState(1);
   const canControlDecoder = useCan('execute', 'CWDecoder');
   const canConfigureDecoder = useCan('update', 'CWDecoderConfig');
+  const { cwKeyerStatus } = useCWState();
   const {
     config,
+    txTuningPending,
     backends,
     effectiveBackend,
     status,
+    channelCount,
+    channelTranscripts,
     pendingText,
     confirmedText,
     confirmedSegments,
@@ -119,7 +129,21 @@ export function CWDecoderPanel() {
   const modelSize = String(config?.modelSize ?? config?.model ?? status.model ?? effectiveBackend?.model ?? 'tiny');
   const runtimeBackend = String(config?.runtimeBackend ?? config?.runtime ?? status.runtime ?? effectiveBackend?.runtime ?? 'cpu');
   const targetFreqHz = clampCWDecoderTargetFreq(config?.targetFreqHz ?? 800, config?.rxSideband);
-  const filterWidthHz = clampCWDecoderFilterWidth(typeof config?.filterWidthHz === 'number' ? config.filterWidthHz : 800);
+  const ssb = config?.rxSideband === 'USB' || config?.rxSideband === 'LSB';
+  const multi = channelCount > 1;
+  const channelMode = config?.channelMode ?? 'auto';
+  const activeChannel = selectedChannel <= channelCount ? selectedChannel : 1;
+  const activeTranscript = channelTranscripts[activeChannel];
+  const fixedFrequencies = useMemo(() => Array.from(
+    { length: Math.max(channelCount, config?.channelFrequenciesHz?.length ?? 0) },
+    (_, index) => config?.channelFrequenciesHz?.[index] ?? Math.round((index + 0.5) * CW_RX_CHANNEL_WIDTH_HZ),
+  ), [channelCount, config?.channelFrequenciesHz]);
+  const activeFrequency = fixedFrequencies[activeChannel - 1];
+  const activeText = useMemo(() => deriveCWChannelConfirmedText(activeTranscript?.segments ?? []),
+    [activeTranscript?.segments]);
+  const hasChannelText = Object.values(channelTranscripts).some(row => row?.segments.length || row?.pending?.text);
+  const configuredWidth = clampCWDecoderFilterWidth(typeof config?.filterWidthHz === 'number' ? config.filterWidthHz : 800);
+  const filterWidthHz = multi ? Math.min(configuredWidth, CW_RX_CHANNEL_WIDTH_HZ) : configuredWidth;
   const model = (status.model ?? modelSize) || t('cw.decoder.modelUnknown', 'default');
   const runtime = getCWDecoderRuntimeLabel((status.runtime ?? runtimeBackend) || t('cw.decoder.runtimeUnknown', 'auto'));
   const isEnabled = status.enabled || status.running || status.state === 'starting';
@@ -134,12 +158,12 @@ export function CWDecoderPanel() {
         ? 'warning'
         : 'default';
   const transcriptLabels = useMemo<DecoderTranscriptLabels>(() => ({
-    title: t('cw.decoder.transcript', 'Transcript'),
+    title: multi ? `CW ${activeChannel} · ${t('cw.decoder.transcript', 'Transcript')}` : t('cw.decoder.transcript', 'Transcript'),
     empty: t('cw.decoder.pendingEmpty', 'Listening for decoded Morse...'),
     useCallsign: (callsign) => t('cw.decoder.useCallsign', 'Use callsign {{callsign}}', { callsign }),
     noCallsign: t('cw.decoder.noCallsign', 'No callsign found'),
-    clear: t('cw.decoder.clear', 'Clear'),
-  }), [t]);
+    clear: multi ? t('cw.decoder.clearAllChannels', 'Clear all channels') : t('cw.decoder.clear', 'Clear'),
+  }), [t, multi, activeChannel]);
   const draft = settingsDraft ?? makeSettingsDraft(backendId, modelSize, runtimeBackend);
   const draftBackend = backends.find(item => item.id === draft.backend) ?? effectiveBackend;
   const draftBackendLabel = getBackendLabel(draftBackend) || draft.backend || t('cw.decoder.backendUnknown', 'backend');
@@ -149,8 +173,10 @@ export function CWDecoderPanel() {
   const runtimeBackendOptions = normalizeCWDecoderRuntimeBackends(draftBackend?.runtimeBackends);
   const normalizedDraftRuntimeBackend = normalizeSelectedCWDecoderRuntimeBackend(draft.runtimeBackend, runtimeBackendOptions);
   const filterWidthOptions = useMemo(() => (
-    Array.from(new Set<number>([...CW_DECODER_FILTER_WIDTH_OPTIONS, filterWidthHz])).sort((left, right) => left - right)
-  ), [filterWidthHz]);
+    Array.from(new Set<number>([...CW_DECODER_FILTER_WIDTH_OPTIONS, filterWidthHz]))
+      .filter(width => !multi || width <= CW_RX_CHANNEL_WIDTH_HZ)
+      .sort((left, right) => left - right)
+  ), [filterWidthHz, multi]);
   const settingsChanged = draft.backend !== backendId
     || normalizedDraftModelSize !== modelSize
     || normalizedDraftRuntimeBackend !== runtimeBackend;
@@ -163,6 +189,7 @@ export function CWDecoderPanel() {
   const handleEnabledChange = (enabled: boolean) => {
     if (!canControlDecoder) return;
     if (enabled) {
+      if (loading || savingChannels) return;
       void start();
     } else {
       void stop();
@@ -200,13 +227,36 @@ export function CWDecoderPanel() {
     }));
   };
 
+  const channelControlsDisabled = !canConfigureDecoder || loading || savingChannels || savingFilterWidth !== null
+    || status.state === 'starting' || status.state === 'stopping';
+
+  const selectChannel = (id: number, frequency: number | null | undefined) => {
+    setSelectedChannel(id);
+    // Snapshot the displayed tone on click; scanner updates must not retune TX.
+    if (!ssb || channelControlsDisabled || txTuningPending || cwKeyerStatus?.active
+      || frequency == null || !Number.isFinite(frequency)) return;
+    const hz = Math.round(frequency);
+    if (hz < CW_DECODER_TARGET_MIN_HZ || hz > CW_SSB_TARGET_MAX_HZ || hz === config?.targetFreqHz) return;
+    void updateConfig({ targetFreqHz: hz });
+  };
+
+  const changeChannels = async (patch: { channelCount: number } | { channelMode: 'auto' | 'fixed' } | { channelFrequenciesHz: number[] }) => {
+    if (!ssb || channelControlsDisabled) return;
+    setSavingChannels(true);
+    try {
+      await updateConfig(patch);
+    } finally {
+      setSavingChannels(false);
+    }
+  };
+
   const handleFilterWidthChange = async (width: number) => {
     if (!canConfigureDecoder || savingFilterWidth !== null || width === filterWidthHz) return;
     const nextWidth = clampCWDecoderFilterWidth(width);
     setSavingFilterWidth(nextWidth);
     try {
-      await tuneRuntime({ targetFreqHz, filterWidthHz: nextWidth });
-      await updateConfig({ targetFreqHz, filterWidthHz: nextWidth });
+      await tuneRuntime({ filterWidthHz: nextWidth });
+      await updateConfig({ filterWidthHz: nextWidth });
     } finally {
       setSavingFilterWidth(null);
     }
@@ -278,7 +328,8 @@ export function CWDecoderPanel() {
               {/* The native title hint sits on a wrapper: RAC Select and its trigger drop `title`. */}
               <span
                 className="w-[76px] shrink-0"
-                title={t('cw.decoder.filterSummary', '{{target}} Hz tone · {{width}} Hz width', {
+                title={multi ? t('cw.decoder.channelWidth', '{{width}} Hz per channel', { width: filterWidthHz })
+                  : t('cw.decoder.filterSummary', '{{target}} Hz tone · {{width}} Hz width', {
                   target: targetFreqHz,
                   width: filterWidthHz,
                 })}
@@ -288,7 +339,7 @@ export function CWDecoderPanel() {
                   variant="secondary"
                   aria-label={t('cw.decoder.filter', 'Audio filter')}
                   value={String(filterWidthHz)}
-                  isDisabled={!canConfigureDecoder || savingFilterWidth !== null}
+                  isDisabled={channelControlsDisabled}
                   onChange={(key) => {
                     // Re-selecting the current width keeps it.
                     if (key == null || Array.isArray(key)) return;
@@ -318,7 +369,73 @@ export function CWDecoderPanel() {
           )}
         />
 
-        {showDecoderDetails && decoderErrorText && (
+        {ssb && (
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+            <label className="flex items-center gap-1.5">
+              {t('cw.decoder.channelCount', 'RX channels')}
+              <select
+                className="rounded-md bg-surface-secondary px-2 py-1 text-foreground"
+                value={channelCount}
+                disabled={channelControlsDisabled}
+                onChange={event => void changeChannels({ channelCount: Number(event.currentTarget.value) })}
+              >
+                {Array.from({ length: CW_MAX_RX_CHANNELS }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>{i + 1}</option>
+                ))}
+              </select>
+            </label>
+            {multi && (
+              <label className="flex items-center gap-1.5">
+                {t('cw.decoder.channelMode', 'Tuning')}
+                <select
+                  className="rounded-md bg-surface-secondary px-2 py-1 text-foreground"
+                  value={channelMode}
+                  disabled={channelControlsDisabled}
+                  onChange={event => void changeChannels({ channelMode: event.currentTarget.value === 'fixed' ? 'fixed' : 'auto' })}
+                >
+                  <option value="auto">{t('cw.decoder.channelAuto', 'Auto scan')}</option>
+                  <option value="fixed">{t('cw.decoder.channelFixed', 'Fixed frequencies')}</option>
+                </select>
+              </label>
+            )}
+            {multi && channelMode === 'fixed' && (
+              <label className="flex items-center gap-1.5">
+                CW {activeChannel}
+                <input
+                  key={`${activeChannel}-${activeFrequency}`}
+                  className="w-20 rounded-md bg-surface-secondary px-2 py-1 text-foreground"
+                  type="number"
+                  min={100}
+                  max={CW_SSB_TARGET_MAX_HZ}
+                  step={1}
+                  required
+                  defaultValue={activeFrequency}
+                  disabled={channelControlsDisabled}
+                  onKeyDown={event => {
+                    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+                    event.preventDefault();
+                    if (event.key === 'Escape') event.currentTarget.value = String(activeFrequency);
+                    if (event.currentTarget.reportValidity()) event.currentTarget.blur();
+                  }}
+                  onBlur={event => {
+                    const input = event.currentTarget;
+                    const frequency = input.valueAsNumber;
+                    input.value = String(activeFrequency);
+                    if (!Number.isInteger(frequency) || frequency < 100 || frequency > CW_SSB_TARGET_MAX_HZ
+                      || frequency === activeFrequency) return;
+                    const channelFrequenciesHz = [...fixedFrequencies];
+                    channelFrequenciesHz[activeChannel - 1] = frequency;
+                    void changeChannels({ channelFrequenciesHz });
+                  }}
+                />
+                Hz
+              </label>
+            )}
+            {savingChannels && <Spinner size="sm" />}
+          </div>
+        )}
+
+        {(showDecoderDetails || error) && decoderErrorText && (
           <div
             className="mt-3 break-words rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs leading-5 text-danger-soft-foreground"
             title={decoderErrorKey ? status.lastError ?? undefined : undefined}
@@ -327,14 +444,50 @@ export function CWDecoderPanel() {
           </div>
         )}
 
+        {multi && (showDecoderDetails || channelMode === 'fixed') && (
+          <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-border/60">
+            {Array.from({ length: channelCount }, (_, index) => {
+              const id = index + 1;
+              const frequency = channelMode === 'fixed'
+                ? fixedFrequencies[index]
+                : status.channels?.find(channel => channel.channelId === id)?.targetFreqHz;
+              const row = channelTranscripts[id];
+              const preview = deriveCWChannelConfirmedText(row?.segments.slice(-12) ?? []).slice(-48);
+              const pending = row?.pending?.text ?? '';
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={activeChannel === id}
+                  disabled={ssb && txTuningPending}
+                  onClick={() => selectChannel(id, frequency)}
+                  className={`flex w-full items-center gap-2 px-2 py-1 text-left font-mono text-xs hover:bg-surface-secondary ${
+                    activeChannel === id ? 'bg-accent/10 text-accent' : 'text-foreground'
+                  }`}
+                >
+                  <span className="w-5 shrink-0 text-right">{id}</span>
+                  <span className="w-16 shrink-0 text-right text-muted">
+                    {frequency != null ? `${Math.round(frequency)} Hz`
+                      : channelMode === 'auto' && status.running ? t('cw.decoder.scanning', 'Scanning') : '—'}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate" dir="rtl">
+                    <bdi dir="ltr">{preview}{pending && <span className="text-muted"> {pending}</span>}</bdi>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <DecoderTranscriptView
+          key={multi ? activeChannel : 0}
           visible={showDecoderDetails}
-          confirmedText={confirmedText}
-          pendingText={pendingText}
+          confirmedText={multi ? activeText : confirmedText}
+          pendingText={multi ? activeTranscript?.pending?.text ?? '' : pendingText}
           labels={transcriptLabels}
           onUseCallsign={setCWQSOHisCallsign}
           onClear={clearTranscript}
-          clearDisabled={!canControlDecoder || (confirmedSegments.length === 0 && !pendingText)}
+          clearDisabled={!canControlDecoder || (multi ? !hasChannelText : confirmedSegments.length === 0 && !pendingText)}
         />
       </div>
 

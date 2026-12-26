@@ -11,6 +11,7 @@ import { createLogger } from '../../utils/logger';
 import { isElectron, isMacOS } from '../../utils/config';
 import { OperatorsContext } from '../../store/radio/contexts';
 import { useViewportHeightValue } from '../../hooks/useViewportHeight';
+import { usePageInset } from '../../hooks/usePageInset';
 import {
   buildPagedQSOGlobeModel,
   buildWholeLogGlobeModel,
@@ -622,10 +623,11 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
     showReception && running,
     receptionTheme,
   );
+  const insetTop = usePageInset('top', containerRef);
   const defaultGlobeHeight = useMemo(() => {
     const effectiveWidth = globeWidth || GLOBE_WIDTH_FALLBACK;
-    return Math.max(GLOBE_HEIGHT_MIN, Math.min(GLOBE_HEIGHT_MAX, Math.round(effectiveWidth * 0.33)));
-  }, [globeWidth]);
+    return Math.max(GLOBE_HEIGHT_MIN, Math.min(GLOBE_HEIGHT_MAX, Math.round(effectiveWidth * 0.33))) + insetTop;
+  }, [globeWidth, insetTop]);
   const globeHeight = useMemo(() => {
     if (fillViewport) {
       return Math.max(GLOBE_HEIGHT_MIN, viewportHeight);
@@ -641,7 +643,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
   const hasDesktopOverlay = globeWidth >= 1024 && (!!desktopLeftOverlay || !!desktopRightOverlay);
   const leftOverlayPaddingClassName = isElectron() && isMacOS()
     ? 'px-6 pb-6 pt-14 xl:px-8 xl:pt-16'
-    : 'px-6 pb-6 pt-5 xl:px-8 xl:pt-6';
+    : 'px-6 pb-6 pt-[max(1.25rem,calc(var(--window-corner-height)+0.5rem))] xl:px-8 xl:pt-[max(1.5rem,calc(var(--window-corner-height)+0.5rem))]';
 
   useEffect(() => {
     const element = containerRef.current;
@@ -1503,7 +1505,12 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
         if (event.target instanceof HTMLCanvasElement) closePinnedOnUserMove();
       }}
       className={`relative w-full overflow-hidden border-b border-border/10 ${GLOBE_BACKDROP_CLASS} transition-[min-height,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]`}
-      style={{ minHeight: globeHeight, height: globeHeight }}
+      style={{
+        minHeight: globeHeight,
+        height: globeHeight,
+        // The controls keep clear of the home indicator only where the globe reaches the page's end.
+        '--globe-inset-bottom': fillViewport || isExpanded ? 'var(--page-inset-bottom)' : '0px',
+      } as React.CSSProperties}
     >
       {/* Lens specks and the centre glow belong to the globe; they fade out
           with the unrolling (MORPH_MS) and stay off the flat map. */}
@@ -1591,7 +1598,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       )}
 
       {topOverlay && !hideHud && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-4 pt-4 sm:pt-5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-[max(1rem,var(--window-corner-width))] pt-[max(1rem,calc(var(--page-inset-top)+0.25rem))] sm:pt-[max(1.25rem,calc(var(--page-inset-top)+0.25rem))]">
           <div className="pointer-events-auto max-w-full">{topOverlay}</div>
         </div>
       )}
@@ -1614,9 +1621,9 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
       </div>
 
       {/* Anchor the legend above the controls even when they wrap. */}
-      <div className={`absolute left-4 z-[35] ${hideHud ? 'hidden' : ''} ${onLiveMapEnabledChange
-        ? 'bottom-16 right-4 sm:bottom-5 sm:right-64 lg:bottom-6'
-        : 'bottom-4 right-52 sm:bottom-5 lg:bottom-6'} sm:left-5 lg:left-6`}>
+      <div className={`absolute left-[max(1rem,var(--page-inset-left))] z-[35] ${hideHud ? 'hidden' : ''} ${onLiveMapEnabledChange
+        ? 'bottom-[calc(3rem+max(1rem,var(--globe-inset-bottom)))] right-[max(1rem,var(--page-inset-right))] sm:bottom-[max(1.25rem,var(--globe-inset-bottom))] sm:right-64 lg:bottom-[max(1.5rem,var(--globe-inset-bottom))]'
+        : 'bottom-[max(1rem,var(--globe-inset-bottom))] right-52 sm:bottom-[max(1.25rem,var(--globe-inset-bottom))] lg:bottom-[max(1.5rem,var(--globe-inset-bottom))]'} sm:left-[max(1.25rem,var(--page-inset-left))] lg:left-[max(1.5rem,var(--page-inset-left))]`}>
       <div className="relative z-10 flex flex-wrap items-center gap-2">
         {!fillViewport && <button
           type="button"
@@ -1968,7 +1975,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
 
       </div>
       {/* How the map is viewed, apart from the layer toggles: the camera, then the projection. */}
-      <div className={`absolute bottom-4 right-4 z-30 ${hideHud ? 'hidden' : 'flex'} items-center gap-2 sm:bottom-5 sm:right-5 lg:bottom-6 lg:right-6`}>
+      <div className={`absolute bottom-[max(1rem,var(--globe-inset-bottom))] right-[max(1rem,var(--page-inset-right))] z-30 ${hideHud ? 'hidden' : 'flex'} items-center gap-2 sm:bottom-[max(1.25rem,var(--globe-inset-bottom))] sm:right-[max(1.25rem,var(--page-inset-right))] lg:bottom-[max(1.5rem,var(--globe-inset-bottom))] lg:right-[max(1.5rem,var(--page-inset-right))]`}>
         {isLive && onAutoViewChange && <GlobeIconToggle
           active={autoView}
           icon={faVideo}
@@ -2019,7 +2026,7 @@ const RecentQSOGlobeCard: React.FC<RecentQSOGlobeCardProps> = ({
             {desktopLeftOverlay}
           </div>
           <div />
-          <div className="pointer-events-none flex min-h-0 flex-col items-end justify-start px-6 pb-6 pt-8 xl:px-8 xl:pt-10">
+          <div className="pointer-events-none flex min-h-0 flex-col items-end justify-start px-6 pb-6 pt-[calc(2rem+var(--page-inset-top))] xl:px-8 xl:pt-[calc(2.5rem+var(--page-inset-top))]">
             {desktopRightOverlay}
           </div>
         </div>
