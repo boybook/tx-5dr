@@ -310,7 +310,8 @@ name, which would expose it and compete with the operating system's own mDNS
 responder.
 
 `AuthManager.onRemoteAccessChanged` re-evaluates the announcement after a saved
-preset change, the desktop supervisor calls
+preset change, the desktop supervisor (including when it attaches to the external
+development backend) calls
 `POST /api/system/internal/refresh-discovery` whenever the local Web gateway
 starts or restarts (e.g. toggling Desktop HTTPS or changing its port), and a
 30-second check of the machine's addresses republishes it after a network
