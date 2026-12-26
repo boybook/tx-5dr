@@ -10,7 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MeterCapabilities, MeterData } from '@tx5dr/contracts';
 import { RadioMetersDisplay, setAlcAutoPromptSuppressedForSession } from '../RadioMetersDisplay';
 
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...await importOriginal<typeof import('react-i18next')>(),
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 vi.mock('../TxVolumeGainControl', () => ({
