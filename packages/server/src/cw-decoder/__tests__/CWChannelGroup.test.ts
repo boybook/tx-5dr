@@ -37,6 +37,7 @@ function createMockPool() {
 function config(update: Partial<CWDecoderConfig> = {}): CWDecoderConfig {
   return {
     ...DEFAULT_CW_DECODER_CONFIG,
+    backend: 'deepcw-onnx',
     enabled: true,
     rxSideband: 'USB',
     channelCount: CW_MAX_RX_CHANNELS,

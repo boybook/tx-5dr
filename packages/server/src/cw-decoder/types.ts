@@ -1,7 +1,7 @@
 import type { DecodeWorkerTelemetryWorker } from '@tx5dr/contracts';
 import type { EventEmitter } from 'eventemitter3';
 
-export type CWDecoderBackendId = 'deepcw-onnx';
+export type CWDecoderBackendId = import('@tx5dr/contracts').CWDecoderBackend;
 export type CWDecoderLifecycleState = 'stopped' | 'starting' | 'running' | 'stopping' | 'unavailable' | 'error';
 
 export interface CWDecoderConfig {
@@ -158,7 +158,7 @@ export interface CWDecoderCharacterSpan {
 
 export const DEFAULT_CW_DECODER_CONFIG: CWDecoderConfig = {
   enabled: false,
-  backend: 'deepcw-onnx',
+  backend: 'vail',
   inputSampleRate: 9_600,
   decodeSampleRate: 3_200,
   runtimeBackend: 'cpu',

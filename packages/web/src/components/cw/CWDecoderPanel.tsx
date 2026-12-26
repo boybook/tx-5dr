@@ -145,7 +145,10 @@ export function CWDecoderPanel() {
   const configuredWidth = clampCWDecoderFilterWidth(typeof config?.filterWidthHz === 'number' ? config.filterWidthHz : 800);
   const filterWidthHz = multi ? Math.min(configuredWidth, CW_RX_CHANNEL_WIDTH_HZ) : configuredWidth;
   const model = (status.model ?? modelSize) || t('cw.decoder.modelUnknown', 'default');
-  const runtime = getCWDecoderRuntimeLabel((status.runtime ?? runtimeBackend) || t('cw.decoder.runtimeUnknown', 'auto'));
+  const hasModel = !Array.isArray(effectiveBackend?.modelSizes) || effectiveBackend.modelSizes.length > 0;
+  const runtime = getCWDecoderRuntimeLabel(
+    (hasModel ? status.runtime : effectiveBackend?.runtime) || runtimeBackend || t('cw.decoder.runtimeUnknown', 'auto'),
+  );
   const isEnabled = status.enabled || status.running || status.state === 'starting';
   const showDecoderDetails = isEnabled || status.state === 'stopping';
   const decoderErrorKey = error ? null : getCWDecoderErrorMessageKey(status.lastErrorCode);
@@ -168,6 +171,7 @@ export function CWDecoderPanel() {
   const draftBackend = backends.find(item => item.id === draft.backend) ?? effectiveBackend;
   const draftBackendLabel = getBackendLabel(draftBackend) || draft.backend || t('cw.decoder.backendUnknown', 'backend');
   const draftAttribution = getBackendAttribution(draft.backend, draftBackend);
+  const draftHasModel = !Array.isArray(draftBackend?.modelSizes) || draftBackend.modelSizes.length > 0;
   const modelSizeOptions = stringList(draftBackend?.modelSizes, DEFAULT_MODEL_SIZES);
   const normalizedDraftModelSize = modelSizeOptions.includes(draft.modelSize) ? draft.modelSize : modelSizeOptions[0] ?? draft.modelSize;
   const runtimeBackendOptions = normalizeCWDecoderRuntimeBackends(draftBackend?.runtimeBackends);
@@ -178,8 +182,8 @@ export function CWDecoderPanel() {
       .sort((left, right) => left - right)
   ), [filterWidthHz, multi]);
   const settingsChanged = draft.backend !== backendId
-    || normalizedDraftModelSize !== modelSize
-    || normalizedDraftRuntimeBackend !== runtimeBackend;
+    || (draftHasModel && normalizedDraftModelSize !== modelSize)
+    || (runtimeBackendOptions.length > 1 && normalizedDraftRuntimeBackend !== runtimeBackend);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -280,8 +284,7 @@ export function CWDecoderPanel() {
     try {
       await updateConfig({
         backend: draft.backend,
-        modelSize: normalizedDraftModelSize,
-        runtimeBackend: normalizedDraftRuntimeBackend,
+        ...(draftHasModel ? { modelSize: normalizedDraftModelSize, runtimeBackend: normalizedDraftRuntimeBackend } : {}),
       });
       closeSettings();
     } finally {
@@ -305,8 +308,7 @@ export function CWDecoderPanel() {
             <>
               <FontAwesomeIcon icon={faMicrochip} className="text-[10px]" />
               <span className="truncate">{backendId || t('cw.decoder.backendUnknown', 'backend')}</span>
-              <span>·</span>
-              <span className="truncate">{model}</span>
+              {hasModel && <><span>·</span><span className="truncate">{model}</span></>}
               <span>·</span>
               <span className="truncate">{runtime}</span>
               <Tooltip delay={0}>
@@ -498,7 +500,7 @@ export function CWDecoderPanel() {
             <Modal.Header className="flex flex-col items-start gap-1">
               <Modal.Heading>{t('cw.decoder.settings', 'Decoder settings')}</Modal.Heading>
               <span className="text-xs font-normal text-muted">
-                {draftBackendLabel} · {normalizedDraftModelSize} · {getCWDecoderRuntimeLabel(normalizedDraftRuntimeBackend)}
+                {draftBackendLabel} · {draftHasModel && <>{normalizedDraftModelSize} · </>} {getCWDecoderRuntimeLabel(normalizedDraftRuntimeBackend)}
               </span>
             </Modal.Header>
             <Modal.Body className="flex flex-col gap-4 text-foreground">
@@ -549,31 +551,33 @@ export function CWDecoderPanel() {
                 )}
               </div>
 
-              <Select
-                fullWidth
-                value={normalizedDraftModelSize || null}
-                isDisabled={!canConfigureDecoder || savingSettings}
-                onChange={(key) => {
-                  if (key == null || Array.isArray(key)) return;
-                  handleModelSizeChange(key);
-                }}
-              >
-                <Label>{t('cw.decoder.modelSize', 'Model size')}</Label>
-                <Select.Trigger>
-                  <Select.Value>{selectedTextOnly}</Select.Value>
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {modelSizeOptions.map(size => (
-                      <ListBox.Item key={size} id={size} textValue={size}>
-                        {t(`cw.decoder.modelSizes.${size}`, size)}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    ))}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+              {draftHasModel && (
+                <Select
+                  fullWidth
+                  value={normalizedDraftModelSize || null}
+                  isDisabled={!canConfigureDecoder || savingSettings}
+                  onChange={(key) => {
+                    if (key == null || Array.isArray(key)) return;
+                    handleModelSizeChange(key);
+                  }}
+                >
+                  <Label>{t('cw.decoder.modelSize', 'Model size')}</Label>
+                  <Select.Trigger>
+                    <Select.Value>{selectedTextOnly}</Select.Value>
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {modelSizeOptions.map(size => (
+                        <ListBox.Item key={size} id={size} textValue={size}>
+                          {t(`cw.decoder.modelSizes.${size}`, size)}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+              )}
 
               <Select
                 fullWidth

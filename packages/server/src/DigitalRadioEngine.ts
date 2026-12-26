@@ -213,6 +213,19 @@ export interface DeepCWBackendDescriptorOptions {
   runtimeBackend?: CWDecoderRuntimeBackend;
 }
 
+function makeCWBackendDescriptor(id: CWDecoderConfig['backend'], options: DeepCWBackendDescriptorOptions): CWDecoderBackendDescriptor {
+  if (id === 'deepcw-onnx') return makeDeepCWBackendDescriptor(options);
+  return {
+    id, name: 'vail', label: 'vail', available: options.available,
+    error: options.error ?? null, reason: options.error ?? undefined,
+    runtimeBackends: ['wasm'], runtime: 'wasm', modelSizes: [],
+    languages: ['en'], modes: ['streaming'],
+    attributionName: 'vail / TheRealKamisama',
+    sourceUrl: 'https://github.com/TheRealKamisama/vail-decoder',
+    license: 'GPL-3.0-or-later',
+  };
+}
+
 export function makeDeepCWBackendDescriptor(options: DeepCWBackendDescriptorOptions): CWDecoderBackendDescriptor {
   const runtimeBackends = resolveDeepCWRuntimeBackends();
   return {
@@ -1361,7 +1374,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
 
   public getCWDecoderBackends() {
     const config = ConfigManager.getInstance().getCWDecoderConfig();
-    return this.getCWDecoderManager().getBackends().map((backend) => makeDeepCWBackendDescriptor({
+    return this.getCWDecoderManager().getBackends().map((backend) => makeCWBackendDescriptor(backend.id, {
       available: backend.available,
       error: backend.error,
       runtimeBackend: config.runtimeBackend,
@@ -3229,7 +3242,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
     const merged = {
       ...DEFAULT_CW_DECODER_CONFIG,
       ...config,
-      backend: 'deepcw-onnx' as const,
+      backend: config.backend ?? DEFAULT_CW_DECODER_CONFIG.backend,
       inputSampleRate: this.audioStreamManager?.getInternalSampleRate?.() ?? DEFAULT_CW_DECODER_CONFIG.decodeSampleRate,
       decodeSampleRate: DEFAULT_CW_DECODER_CONFIG.decodeSampleRate,
     };
@@ -3273,14 +3286,14 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       config: contractConfig,
       active: status.state === 'running' && !status.muted,
       muted: status.muted,
-      backend: makeDeepCWBackendDescriptor({
+      backend: makeCWBackendDescriptor(status.backend, {
         available: status.backendAvailable,
         error: status.backendError,
         runtimeBackend: contractConfig.runtimeBackend,
       }),
       lastDecodeAt: status.lastDecodeAt ?? undefined,
       lastError: enabled ? status.backendError : null,
-      lastErrorCode: enabled ? getDeepCWErrorCode(status.backendError) : null,
+      lastErrorCode: enabled && status.backend === 'deepcw-onnx' ? getDeepCWErrorCode(status.backendError) : null,
       updatedAt: Date.now(),
       running: status.state === 'running',
       backendId: status.backend,

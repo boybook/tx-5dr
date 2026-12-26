@@ -3,6 +3,7 @@ import { EventEmitter } from 'eventemitter3';
 import { CW_DEFAULT_RX_CHANNELS, CW_MAX_RX_CHANNELS, CW_RX_CHANNEL_WIDTH_HZ } from '@tx5dr/contracts';
 import { CWChannelScanner, fixedCWChannelCenters } from './CWChannelScanner.js';
 import { DeepCWDecoderBackend } from './DeepCWDecoderBackend.js';
+import { VailDecoderBackend, VailWorker } from './VailDecoderBackend.js';
 import { FloatRingBuffer } from './FloatRingBuffer.js';
 import { CWDecoderWorkerPool } from '../worker-pool/CWDecoderWorkerPool.js';
 import type {
@@ -11,14 +12,15 @@ import type {
 } from './types.js';
 
 export interface CWChannelGroupOptions {
+  backend?: CWDecoderConfig['backend'];
   poolFactory?: (config: CWDecoderConfig) => CWDecoderWorkerPool;
 }
 
 /** One pool per receiver. Only the individual backends mix and resample audio. */
 export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> implements CWDecoderBackend {
-  readonly id = 'deepcw-onnx' as const;
-  private pool: CWDecoderWorkerPool | null = null;
-  private lanes: DeepCWDecoderBackend[] = [];
+  readonly id: CWDecoderConfig['backend'];
+  private pool: CWDecoderWorkerPool | VailWorker | null = null;
+  private lanes: (DeepCWDecoderBackend | VailDecoderBackend)[] = [];
   private scanner: CWChannelScanner | null = null;
   private preRoll: { sampleRate: number; audio: FloatRingBuffer } | null = null;
   private frequencies: Array<number | null> = [];
@@ -29,6 +31,7 @@ export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> impleme
 
   constructor(private readonly options: CWChannelGroupOptions = {}) {
     super();
+    this.id = options.backend ?? 'deepcw-onnx';
   }
 
   async start(config: CWDecoderConfig): Promise<void> {
@@ -47,13 +50,8 @@ export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> impleme
           config.channelMode === 'fixed' ? config.channelFrequenciesHz?.[index] ?? hz : hz)
       : [config.targetFreqHz];
     this.frequencies = centers.map(hz => this.scanner ? null : hz);
-    if (multi) {
-      const poolConfig = { ...config, targetFreqHz: 800, filterWidthHz: width };
-      const pool = this.options.poolFactory?.(poolConfig) ?? new CWDecoderWorkerPool({
-        workerCount: config.workerCount, modelPath: config.modelPath,
-        runtimeBackend: config.runtimeBackend, modelSize: config.modelSize,
-        language: config.language, targetFreqHz: 800, filterWidthHz: width,
-      });
+    if (this.id === 'vail' || multi) {
+      const pool = this.id === 'vail' ? new VailWorker() : this.createDeepCWPool(config, width);
       this.pool = pool;
       try {
         await pool.start();
@@ -64,15 +62,25 @@ export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> impleme
       if (generation !== this.generation) return;
       const telemetry = pool.getTelemetrySnapshot();
       if (this.failure || telemetry.status !== 'running') {
-        this.failure ??= telemetry.lastError ?? 'DeepCW decoder is unavailable';
+        this.failure ??= telemetry.lastError ?? 'CW decoder is unavailable';
         this.emit('error', { type: 'error', backend: this.id, error: this.failure, recoverable: true, timestamp: Date.now() });
         this.emit('status', this.getStatus());
         return;
       }
     }
 
+    const pool = this.pool;
+    if (pool instanceof VailWorker) pool.on('failure', error => {
+      if (generation !== this.generation) return;
+      this.ready = false;
+      this.failure = error;
+      this.emit('error', { type: 'error', backend: this.id, error, recoverable: true, timestamp: Date.now() });
+      this.emit('status', this.getStatus());
+    });
     this.lanes = centers.map((_, index) => {
-      const lane = new DeepCWDecoderBackend(this.pool ? { sharedPool: this.pool } : this.options);
+      const lane = pool instanceof VailWorker
+        ? new VailDecoderBackend(pool, index + 1)
+        : new DeepCWDecoderBackend(pool ? { sharedPool: pool } : this.options);
       const channelId = index + 1;
       lane.on('status', status => {
         if (!multi) this.emit('status', status);
@@ -92,6 +100,14 @@ export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> impleme
     if (generation !== this.generation) return;
     this.ready = true;
     this.emit('status', this.getStatus());
+  }
+
+  private createDeepCWPool(config: CWDecoderConfig, width: number) {
+    return this.options.poolFactory?.({ ...config, targetFreqHz: 800, filterWidthHz: width }) ?? new CWDecoderWorkerPool({
+      workerCount: config.workerCount, modelPath: config.modelPath,
+      runtimeBackend: config.runtimeBackend, modelSize: config.modelSize,
+      language: config.language, targetFreqHz: 800, filterWidthHz: width,
+    });
   }
 
   async stop(reason = 'channel-group-stop'): Promise<void> {
@@ -141,12 +157,12 @@ export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> impleme
   updateTuning(tuning: Pick<CWDecoderConfig, 'targetFreqHz' | 'filterWidthHz'>): void {
     if (!this.config) return;
     this.config = { ...this.config, ...tuning };
-    if (!this.pool) {
+    if (this.lanes.length <= 1) {
       this.lanes[0]?.updateTuning(tuning);
       return;
     }
     const filterWidthHz = Math.min(tuning.filterWidthHz, CW_RX_CHANNEL_WIDTH_HZ);
-    this.pool.updateTuning({ targetFreqHz: 800, filterWidthHz });
+    if (this.pool && !(this.pool instanceof VailWorker)) this.pool.updateTuning({ targetFreqHz: 800, filterWidthHz });
     this.lanes.forEach((lane, i) => {
       const targetFreqHz = this.frequencies[i];
       if (targetFreqHz != null) lane.updateTuning({ targetFreqHz, filterWidthHz });
@@ -196,14 +212,14 @@ export class CWChannelGroup extends EventEmitter<CWDecoderBackendEvents> impleme
 
   getStatus(): CWDecoderStatus {
     const statuses = this.lanes.map(lane => lane.getStatus());
-    if (statuses.length === 1) return statuses[0]!;
+    if (!this.failure && statuses.length === 1) return statuses[0]!;
     const first = statuses.find(status => status.state === 'error') ?? statuses[0];
     const latest = Math.max(0, ...statuses.map(status => status.lastDecodeAt ?? 0));
     return {
       enabled: this.config?.enabled ?? false,
       backend: this.id,
       state: this.failure ? 'unavailable' : first?.state ?? (this.config ? 'starting' : 'stopped'),
-      backendAvailable: first?.backendAvailable ?? false,
+      backendAvailable: !this.failure && (first?.backendAvailable ?? this.id === 'vail'),
       backendError: this.failure ?? first?.backendError ?? null,
       lastPendingText: '', lastCommittedText: '',
       lastDecodeAt: latest || null,

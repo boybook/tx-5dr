@@ -59,7 +59,7 @@ vi.mock('../../../hooks/useCWDecoder', () => ({
   }),
 }));
 
-import { CWAudioToneControl, CWFrequencyControl, CWReceptionControl } from '../CWFrequencyControl';
+import { CWAudioToneControl, CWFrequencyControl } from '../CWFrequencyControl';
 
 const mount = () => render(<><CWFrequencyControl /></>);
 const mountTone = () => render(<CWAudioToneControl />);
@@ -120,9 +120,26 @@ describe('CWFrequencyControl', () => {
     expect(displayedFrequency(container)).toBe('007.026.000');
   });
 
+  it('shows the native mode inside the dial without an audio offset', () => {
+    decoder.config = { ...decoder.config, rxSideband: 'native' };
+    mocks.liveFrequency = 7_100_000;
+    const { container } = mount();
+    expect(container.firstElementChild?.textContent).toContain('CW / CW-R');
+    expect(container.querySelector('output')).toBeNull();
+    expect(displayedFrequency(container)).toBe('007.100.000');
+  });
+
+  it('shows the data sideband and subtracts the LSB tone', () => {
+    decoder.config = { ...decoder.config, rxSideband: 'LSB', cwDataMode: true };
+    mocks.liveFrequency = 7_100_000;
+    const { container } = mount();
+    expect(container.firstElementChild?.textContent).toContain('LSB-D');
+    expect(container.querySelector('output')?.textContent).toBe('RF ≈ 7.099200 MHz');
+  });
+
   it('keeps the RF estimate but no AF input beside the mode selector', () => {
     mocks.liveFrequency = 14_025_000;
-    const { container } = render(<CWReceptionControl />);
+    const { container } = mount();
     expect(container.querySelector('input[type="number"]')).toBeNull();
     expect(container.textContent).toContain('RF ≈ 14.025800 MHz');
   });

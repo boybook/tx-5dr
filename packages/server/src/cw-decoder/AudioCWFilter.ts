@@ -11,7 +11,7 @@ export class AudioCWFilter {
   private readonly step: number;
   private readonly stages: Array<{ b: number; a1: number; a2: number; z: Float64Array }>;
 
-  constructor(readonly sampleRate: number, targetHz: number, widthHz: number) {
+  constructor(readonly sampleRate: number, targetHz: number, widthHz: number, private readonly outputRate: 3200 | 8000 = 3200) {
     const center = Math.max(100, Math.min(CW_SSB_TARGET_MAX_HZ, targetHz));
     // Keep the conjugate image and the Nyquist boundary outside the passband.
     const cutoff = Math.min(Math.max(50, widthHz / 2), 400, center * 0.8, (sampleRate / 2 - center) * 0.8);
@@ -32,7 +32,7 @@ export class AudioCWFilter {
   }
 
   process(input: Float32Array): Float32Array {
-    const output = new Float32Array(Math.floor((this.clock + input.length * 3200) / this.sampleRate));
+    const output = new Float32Array(Math.floor((this.clock + input.length * this.outputRate) / this.sampleRate));
     let cursor = 0;
     for (const x of input) {
       let i = x * Math.cos(this.phase);
@@ -48,9 +48,15 @@ export class AudioCWFilter {
         i = u;
         q = v;
       }
-      this.clock += 3200;
-      if (this.clock >= this.sampleRate) {
+      this.clock += this.outputRate;
+      while (this.clock >= this.sampleRate) {
         this.clock -= this.sampleRate;
+        if (this.outputRate === 8000) {
+          const angle = this.carrier * Math.PI / 5;
+          output[cursor++] = 2 * (i * Math.cos(angle) - q * Math.sin(angle));
+          this.carrier = (this.carrier + 1) % 10;
+          continue;
+        }
         // 800 Hz at 3200 samples/s is exactly a quarter cycle per sample.
         output[cursor++] = 2 * (this.carrier === 0 ? i : this.carrier === 1 ? -q : this.carrier === 2 ? -i : q);
         this.carrier = (this.carrier + 1) % 4;

@@ -1,6 +1,8 @@
 {
   "cwReception": {
     "source": "CW mode",
+    "native": "Native CW",
+    "audio": "SSB audio CW",
     "rxTx": "RX/TX",
     "tx": "TX",
     "txFrequency": "TX frequency",

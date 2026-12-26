@@ -5,7 +5,7 @@ import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { RadioMetersPanel } from '../components/radio/control/RadioMetersPanel';
 import { CWKeyerPanel } from '../components/cw/CWKeyerPanel';
 import { CWDecoderPanel } from '../components/cw/CWDecoderPanel';
-import { CWFrequencyControl, CWReceptionControl } from '../components/cw/CWFrequencyControl';
+import { CWFrequencyControl } from '../components/cw/CWFrequencyControl';
 import { CWLeftPluginSlot } from '../components/cw/CWLeftPluginSlot';
 import { CWSpectrumFilterOverlay } from '../components/cw/CWSpectrumFilterOverlay';
 import { CWDecoderProvider, useCWDecoder } from '../hooks/useCWDecoder';
@@ -116,7 +116,6 @@ export const CWLeftLayout: React.FC = React.memo(() => {
           <CWLeftPluginSlot operatorId={activeOperatorId} />
 
           <CWFrequencyControl />
-          <CWReceptionControl />
 
           {/* Spectrum Display (CW filter on audio, RF TX marker on radio SDR) */}
           <Card className="rounded-2xl gap-0 p-0 shrink-0 overflow-hidden">

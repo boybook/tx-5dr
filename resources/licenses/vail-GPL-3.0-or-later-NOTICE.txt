@@ -1,0 +1,10 @@
+vail-decoder
+Copyright (C) 2026 TheRealKamisama
+GNU General Public License version 3 or later (GPL-3.0-or-later)
+
+https://github.com/TheRealKamisama/vail-decoder
+Revision b3b498054f4ea988b0c994cffc5a8023105f7818
+
+TX-5DR embeds the decoder as WebAssembly. The matching TX-5DR source tree
+contains the original C sources, the TX-5DR bridge and the build script
+in third_party/vail. See the accompanying GNU GPL for terms and warranty.

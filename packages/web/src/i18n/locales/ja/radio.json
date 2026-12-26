@@ -1,6 +1,8 @@
 {
   "cwReception": {
     "source": "CW 送受信方式",
+    "native": "ネイティブ CW",
+    "audio": "SSB オーディオ CW",
     "rxTx": "送受信",
     "tx": "送信",
     "txFrequency": "送信周波数",

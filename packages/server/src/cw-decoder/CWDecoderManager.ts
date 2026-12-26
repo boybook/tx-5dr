@@ -45,6 +45,7 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
   private config: CWDecoderConfig;
   private status: CWDecoderStatus;
   private started = false;
+  private lifecycle: Promise<void> = Promise.resolve();
   private attachedAudio: AttachedAudioStream | null = null;
   private transmitMuted = false;
 
@@ -60,6 +61,7 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
   constructor(options: CWDecoderManagerOptions = {}) {
     super();
     this.backends = {
+      vail: options.backends?.vail ?? new CWChannelGroup({ backend: 'vail' }),
       'deepcw-onnx': options.backends?.['deepcw-onnx'] ?? new CWChannelGroup(),
     };
     this.config = this.normalizeConfig({ ...DEFAULT_CW_DECODER_CONFIG, ...options.initialConfig });
@@ -70,7 +72,7 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
   getBackends(): Array<{ id: CWDecoderBackendId; available: boolean; error: string | null }> {
     return Object.values(this.backends).map((backend) => {
       const status = backend.getStatus();
-      if (!this.started && backend.id === 'deepcw-onnx') {
+      if (status.state === 'stopped' && backend.id === 'deepcw-onnx') {
         // Availability is a lightweight dependency/file check only. Do not call
         // backend.updateConfig/start here, because those paths may load model
         // state for future backend implementations.
@@ -103,9 +105,22 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
     });
   }
 
-  async start(configUpdate: Partial<CWDecoderConfig> = {}): Promise<void> {
-    this.config = this.normalizeConfig({ ...this.config, ...configUpdate });
+  // A tuning event must not overtake a backend switch while its old worker exits.
+  private enqueue(operation: () => Promise<void>): Promise<void> {
+    const result = this.lifecycle.then(operation);
+    this.lifecycle = result.catch(() => undefined);
+    return result;
+  }
+
+  start(configUpdate: Partial<CWDecoderConfig> = {}): Promise<void> {
+    return this.enqueue(() => this.startBackend(configUpdate));
+  }
+
+  private async startBackend(configUpdate: Partial<CWDecoderConfig>): Promise<void> {
+    const next = this.normalizeConfig({ ...this.config, ...configUpdate });
     this.started = true;
+    const switching = this.selectBackend(next);
+    if (switching) await switching;
     this.emit('cwDecoderConfigChanged', this.getConfig());
 
     if (!this.config.enabled) {
@@ -118,10 +133,12 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
     this.setStatus(this.getBackend().getStatus());
   }
 
-  async stop(reason = 'manual'): Promise<void> {
-    this.started = false;
-    await this.getBackend().stop(reason);
-    this.setStatus(this.disabledStatus('stopped'));
+  stop(reason = 'manual'): Promise<void> {
+    return this.enqueue(async () => {
+      this.started = false;
+      await this.getBackend().stop(reason);
+      this.setStatus(this.disabledStatus('stopped'));
+    });
   }
 
   clearTranscript(): CWDecoderStatus {
@@ -136,18 +153,27 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
     return this.getStatus();
   }
 
-  async updateConfig(update: Partial<CWDecoderConfig>): Promise<void> {
-    const previousBackend = this.config.backend;
+  private selectBackend(next: CWDecoderConfig): Promise<void> | undefined {
+    const previous = this.getBackend();
+    this.config = next;
+    if (previous === this.getBackend()) return;
+    this.unbindBackend(previous);
+    this.bindBackend(this.getBackend());
+    this.setStatus(this.disabledStatus(this.started && next.enabled ? 'starting' : 'stopped'));
+    return previous.stop('backend-switch');
+  }
+
+  updateConfig(update: Partial<CWDecoderConfig>): Promise<void> {
+    return this.enqueue(() => this.applyConfig(update));
+  }
+
+  private async applyConfig(update: Partial<CWDecoderConfig>): Promise<void> {
     const previousConfig = this.config;
     const next = this.normalizeConfig({ ...this.config, ...update });
     const changeKind = getConfigChangeKind(previousConfig, next);
-    this.config = next;
+    const switching = this.selectBackend(next);
     this.emit('cwDecoderConfigChanged', this.getConfig());
-
-    if (previousBackend !== next.backend) {
-      this.unbindBackend(this.backends[previousBackend]);
-      this.bindBackend(this.getBackend());
-    }
+    if (switching) await switching;
 
     if (!this.started) {
       this.setStatus(this.config.enabled ? this.status : this.disabledStatus());
@@ -170,20 +196,23 @@ export class CWDecoderManager extends EventEmitter<CWDecoderManagerEvents> {
       return;
     }
 
-    await this.getBackend().updateConfig(this.config);
+    if (switching) await this.getBackend().start(this.config);
+    else await this.getBackend().updateConfig(this.config);
     this.setStatus(this.getBackend().getStatus());
   }
 
-  async updateRuntimeTuning(update: Partial<Pick<CWDecoderConfig, 'targetFreqHz' | 'filterWidthHz'>>): Promise<void> {
-    this.config = this.normalizeConfig({ ...this.config, ...update });
-    this.emit('cwDecoderConfigChanged', this.getConfig());
+  updateRuntimeTuning(update: Partial<Pick<CWDecoderConfig, 'targetFreqHz' | 'filterWidthHz'>>): Promise<void> {
+    return this.enqueue(async () => {
+      this.config = this.normalizeConfig({ ...this.config, ...update });
+      this.emit('cwDecoderConfigChanged', this.getConfig());
 
-    if (!this.started || !this.config.enabled) {
-      this.setStatus(this.config.enabled ? this.status : this.disabledStatus());
-      return;
-    }
+      if (!this.started || !this.config.enabled) {
+        this.setStatus(this.config.enabled ? this.status : this.disabledStatus());
+        return;
+      }
 
-    await this.applyRuntimeTuning();
+      await this.applyRuntimeTuning();
+    });
   }
 
   attachAudioStream(stream: CWDecoderAudioStream): void {

@@ -435,3 +435,29 @@ consumption from network/Android submission. They do not pace output. Synthetic
 peer replies enter normal capture or the audio-owned baseband contribution
 point; they never write the RX ring directly. Native monitoring does not label
 synthetic baseband as physical input. See [Station testing](station-testing.md).
+
+## CW receive backends
+
+`CWDecoderManager` owns the selected backend and forwards audio and transcript
+events only for that selection. Start, stop, configuration and tuning operations
+run in order so a retune cannot overtake a worker switch. A missing backend
+selects vail. Explicit
+DeepCW configurations keep their ONNX runtime and model preferences across
+switches. The backend descriptor advertises the effective runtime and an empty
+model list for decoders without model selection.
+
+Both engines use `CWChannelGroup` for fixed channels, automatic acquisition
+and pre-roll. DeepCW uses its windowed ONNX pool. For vail a single ordered
+worker owns a separate streaming WASM instance per active channel. It shifts
+each selected passband to 800 Hz and feeds 85-sample frames at 8 kHz.
+The last complete word and the partial word remain editable until another
+word arrives or a pause allows the worker to commit the tail. Later revisions
+can span frames. The worker tracks a bounded suffix of immutable commits and
+skips replayed letters even if the decoder changes the spacing. Retuning,
+reacquisition and clearing invalidate old results
+through the transcript session ID. The worker releases all instances on exit.
+
+The pinned C sources, bridge and reproducible build command are in
+`third_party/vail`. Run `WASI_SDK_PATH=/path/to/wasi-sdk sh third_party/vail/build.sh`
+with WASI SDK 27.0 to regenerate the embedded module. The staged worker
+requires no external model or WASI filesystem access.

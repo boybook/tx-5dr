@@ -7,10 +7,11 @@ import {
 } from '../cw-decoder.schema.js';
 
 describe('CW decoder contracts', () => {
-  it('parses v1 defaults', () => {
+  it('defaults to vail and preserves saved DeepCW settings', () => {
+    expect(CWDecoderConfigSchema.parse({ backend: 'deepcw-onnx' }).backend).toBe('deepcw-onnx');
     expect(CWDecoderConfigSchema.parse({})).toMatchObject({
       enabled: false,
-      backend: 'deepcw-onnx',
+      backend: 'vail',
       runtimeBackend: 'cpu',
       modelSize: 'tiny',
       language: 'en',

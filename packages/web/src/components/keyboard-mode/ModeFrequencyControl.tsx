@@ -61,6 +61,8 @@ function buildFrequencyDigits(frequency: number): DigitEntry[] {
 export interface ModeFrequencyControlProps {
   /** Mode sent with the operating-state intent, e.g. `CW`. */
   mode: string;
+  leadingControl?: React.ReactNode;
+  frequencyDetails?: React.ReactNode;
   /** Shown until the radio or the last-used frequency reports one. */
   defaultFrequency: number;
   /** Picks this mode's last-used frequency from `/radio/last-frequency`. */
@@ -73,6 +75,8 @@ export interface ModeFrequencyControlProps {
  */
 export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
   mode,
+  leadingControl,
+  frequencyDetails,
   defaultFrequency,
   pickLastFrequency,
 }) => {
@@ -291,11 +295,18 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
   }, [applyTxFrequency]);
 
   return (
-    <Card className="rounded-2xl relative w-full shrink-0 gap-0 p-0 shadow-none bg-default-soft dark:bg-default/50 border border-border dark:border-separator">
+    <Card className="@container rounded-2xl relative w-full shrink-0 gap-0 p-0 shadow-none bg-default-soft dark:bg-default/50 border border-border dark:border-separator">
+      {leadingControl && (
+        <div className="ml-2 mt-1 self-start @min-[30rem]:absolute @min-[30rem]:left-0 @min-[30rem]:top-0 @min-[30rem]:z-10">
+          {leadingControl}
+        </div>
+      )}
       <div className="absolute right-1 top-1 z-10">
         <SplitSettingsPopover className="h-6 min-w-6" />
       </div>
-      <Card.Content className="px-3 py-1.5">
+      <Card.Content className={leadingControl
+        ? 'gap-0 px-1 pb-1.5 pt-0 @min-[30rem]:px-28 @min-[30rem]:pt-1.5'
+        : 'px-3 py-1.5'}>
         {showSplitFrequencyControls ? (
           <SplitFrequencyLayout>
             {/* RX */}
@@ -384,6 +395,7 @@ export const ModeFrequencyControl: React.FC<ModeFrequencyControlProps> = ({
             <span className="ml-2 flex-none self-center translate-y-1 text-[11px] font-semibold text-muted/75">{t('frequency.mhz')}</span>
           </div>
         )}
+        {frequencyDetails}
       </Card.Content>
     </Card>
   );

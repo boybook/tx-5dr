@@ -100,6 +100,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('shows the model-free decoder and its actual runtime while preserving ONNX preferences', async () => {
+  mocks.api.getCWDecoderConfig.mockResolvedValueOnce({ config: { backend: 'vail', modelSize: 'tiny', runtimeBackend: 'cuda' } });
+  mocks.api.getCWDecoderBackends.mockResolvedValueOnce({ backends: [
+    { id: 'vail', label: 'vail', modelSizes: [], runtime: 'wasm', runtimeBackends: ['wasm'] },
+  ] });
+  render(ui());
+  await screen.findByText('WASM');
+  expect(screen.queryByText('tiny')).toBeNull();
+  expect(screen.queryByText('CUDA')).toBeNull();
+});
+
 describe('CWDecoderPanel channel selection', () => {
   const fixed = {
     rxSideband: 'USB', channelCount: 2, channelMode: 'fixed',

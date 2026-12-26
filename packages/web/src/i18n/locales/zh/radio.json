@@ -1,6 +1,8 @@
 {
   "cwReception": {
     "source": "CW 收发方式",
+    "native": "原生 CW",
+    "audio": "SSB 音频 CW",
     "rxTx": "收发",
     "tx": "发射",
     "txFrequency": "发射频率",

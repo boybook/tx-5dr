@@ -365,7 +365,8 @@ export function KeyboardMacroPanel({
         </div>
       </div>
 
-      <div className={`flex flex-col gap-3 ${fitContent ? '' : embedded ? 'flex-1 min-h-0 overflow-hidden' : 'px-3 pb-3'}`}>
+      {/* Leave room inside the clip for HeroUI surface shadows without moving the controls. */}
+      <div className={`flex flex-col gap-3 ${fitContent ? '' : embedded ? 'flex-1 min-h-0 overflow-hidden -m-1 p-1' : 'px-3 pb-3'}`}>
         {alerts}
         {inputArea}
 

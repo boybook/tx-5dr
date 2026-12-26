@@ -53,7 +53,7 @@ type CWTextInputMode = 'buffered' | 'realtime';
  * flex column, and its content must not stretch to the alert height.
  */
 const CW_ALERT_CLASS_NAMES = {
-  base: 'flex-none grow-0 gap-3 px-3 py-2.5',
+  base: 'flex-none grow-0 gap-3 bg-warning-soft px-3 py-2.5',
   content: 'h-auto min-h-0 justify-center',
   title: 'text-sm leading-5',
   description: 'text-xs leading-4',

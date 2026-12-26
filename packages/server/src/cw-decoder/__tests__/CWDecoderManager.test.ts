@@ -75,10 +75,47 @@ class MockBackend extends EventEmitter<CWDecoderBackendEvents> implements CWDeco
 }
 
 describe('CWDecoderManager', () => {
+  it('detaches the old engine and starts the selected engine on a live switch', async () => {
+    const deep = new MockBackend();
+    const manager = new CWDecoderManager({ backends: { 'deepcw-onnx': deep } });
+    const commits: string[] = [];
+    manager.on('cwDecoderCommit', event => commits.push(event.text));
+    try {
+      await manager.start({ backend: 'deepcw-onnx', enabled: true });
+      await manager.updateConfig({ backend: 'vail' });
+      expect(deep.stopCalls).toBe(1);
+      expect(manager.getStatus()).toMatchObject({ backend: 'vail', state: 'running' });
+      deep.emit('commit', { type: 'commit', id: 'old', backend: deep.id, text: 'OLD', confidence: 1, timestamp: 1 });
+      expect(commits).toEqual([]);
+      await manager.updateConfig({ backend: 'deepcw-onnx' });
+      expect(deep.startCalls).toBe(2);
+      expect(manager.getStatus()).toMatchObject({ backend: deep.id, state: 'running' });
+    } finally {
+      await manager.stop();
+    }
+  });
+
+  it('applies concurrent tuning after the selected backend has started', async () => {
+    const deep = new MockBackend();
+    const manager = new CWDecoderManager({ backends: { 'deepcw-onnx': deep } });
+    try {
+      await manager.start({ enabled: true });
+      await Promise.all([
+        manager.updateConfig({ backend: 'deepcw-onnx' }),
+        manager.updateRuntimeTuning({ targetFreqHz: 625 }),
+      ]);
+      expect(deep.startCalls).toBe(1);
+      expect(deep.tuningUpdates).toEqual([{ targetFreqHz: 625, filterWidthHz: 800 }]);
+      expect(manager.getStatus().state).toBe('running');
+    } finally {
+      await manager.stop();
+    }
+  });
+
   it('starts and stops the selected backend', async () => {
     const backend = new MockBackend();
     const manager = new CWDecoderManager({
-      initialConfig: { enabled: true },
+      initialConfig: { backend: 'deepcw-onnx', enabled: true },
       backends: { 'deepcw-onnx': backend },
     });
 
@@ -96,7 +133,7 @@ describe('CWDecoderManager', () => {
 
   it('forwards pending and commit events from the backend', async () => {
     const backend = new MockBackend();
-    const manager = new CWDecoderManager({ initialConfig: { enabled: true }, backends: { 'deepcw-onnx': backend } });
+    const manager = new CWDecoderManager({ initialConfig: { backend: 'deepcw-onnx', enabled: true }, backends: { 'deepcw-onnx': backend } });
     const pending: string[] = [];
     const commits: string[] = [];
     manager.on('cwDecoderPending', (event) => pending.push(event.text));
@@ -112,7 +149,7 @@ describe('CWDecoderManager', () => {
 
   it('clears backend transcript state', async () => {
     const backend = new MockBackend();
-    const manager = new CWDecoderManager({ initialConfig: { enabled: true }, backends: { 'deepcw-onnx': backend } });
+    const manager = new CWDecoderManager({ initialConfig: { backend: 'deepcw-onnx', enabled: true }, backends: { 'deepcw-onnx': backend } });
     await manager.start();
     backend.emit('status', {
       ...backend.getStatus(),
@@ -128,7 +165,7 @@ describe('CWDecoderManager', () => {
 
   it('consumes only the unified audioData stream with its processing sample rate', async () => {
     const backend = new MockBackend();
-    const manager = new CWDecoderManager({ initialConfig: { enabled: true }, backends: { 'deepcw-onnx': backend } });
+    const manager = new CWDecoderManager({ initialConfig: { backend: 'deepcw-onnx', enabled: true }, backends: { 'deepcw-onnx': backend } });
     const stream = new EventEmitter();
     manager.attachAudioStream(stream as never);
 
@@ -150,7 +187,7 @@ describe('CWDecoderManager', () => {
   it('updates runtime tuning without restarting the backend', async () => {
     const backend = new MockBackend();
     const manager = new CWDecoderManager({
-      initialConfig: { enabled: true, targetFreqHz: 800, filterWidthHz: 800 },
+      initialConfig: { backend: 'deepcw-onnx', enabled: true, targetFreqHz: 800, filterWidthHz: 800 },
       backends: { 'deepcw-onnx': backend },
     });
 
@@ -167,7 +204,7 @@ describe('CWDecoderManager', () => {
   it('persists tuning-only config changes without restarting the backend', async () => {
     const backend = new MockBackend();
     const manager = new CWDecoderManager({
-      initialConfig: { enabled: true, targetFreqHz: 800, filterWidthHz: 800 },
+      initialConfig: { backend: 'deepcw-onnx', enabled: true, targetFreqHz: 800, filterWidthHz: 800 },
       backends: { 'deepcw-onnx': backend },
     });
 
@@ -182,7 +219,7 @@ describe('CWDecoderManager', () => {
   it('persists already-applied runtime tuning without restarting the backend', async () => {
     const backend = new MockBackend();
     const manager = new CWDecoderManager({
-      initialConfig: { enabled: true, targetFreqHz: 800, filterWidthHz: 800 },
+      initialConfig: { backend: 'deepcw-onnx', enabled: true, targetFreqHz: 800, filterWidthHz: 800 },
       backends: { 'deepcw-onnx': backend },
     });
 

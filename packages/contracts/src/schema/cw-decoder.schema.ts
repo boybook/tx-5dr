@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { configPatchSchema } from '../utils/configPatchSchema.js';
 
-export const CWDecoderBackendSchema = z.enum(['deepcw-onnx']);
+export const CWDecoderBackendSchema = z.enum(['vail', 'deepcw-onnx']);
 export type CWDecoderBackend = z.infer<typeof CWDecoderBackendSchema>;
 
 export const CWDecoderRuntimeBackendSchema = z.enum([
@@ -40,7 +40,7 @@ export const CWDecoderConfigSchema = z.object({
   ).max(CW_MAX_RX_CHANNELS).optional(),
   cwDataMode: z.boolean().optional(),
   enabled: z.boolean().default(false),
-  backend: CWDecoderBackendSchema.default('deepcw-onnx'),
+  backend: CWDecoderBackendSchema.default('vail'),
   runtimeBackend: CWDecoderRuntimeBackendSchema.default('cpu'),
   modelSize: CWDecoderModelSizeSchema.default('tiny'),
   language: z.string().min(1).default('en'),
