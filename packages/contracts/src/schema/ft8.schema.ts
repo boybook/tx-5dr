@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LogbookAnalysisSchema } from './slot-info.schema.js';
+import { DecodeReliabilitySchema, LogbookAnalysisSchema } from './slot-info.schema.js';
 
 // FT8解码帧信息（基于wsjtx-lib的数据类型）
 export const FT8DecodeSchema = z.object({
@@ -293,6 +293,7 @@ export const ParsedFT8MessageSchema = z.object({
    * 部分解码消息不得作为自动呼叫/回复目标，仅供监控与防御使用。
    */
   isPartialDecode: z.boolean().optional(),
+  reliability: DecodeReliabilitySchema.optional(),
   logbookAnalysis: LogbookAnalysisSchema.optional(),
 });
 

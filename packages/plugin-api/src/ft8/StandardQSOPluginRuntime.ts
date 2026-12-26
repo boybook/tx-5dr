@@ -220,7 +220,7 @@ async function trySwitchToDirectedProtocol(
     const myCallsign = strategy.context.config.myCallsign;
     const directCalls = messages
         .filter((msg) => {
-            if (msg.isPartialDecode) {
+            if (msg.isPartialDecode || (msg.reliability && msg.reliability.status !== 'normal')) {
                 return false;
             }
             const message = msg.message;
@@ -398,6 +398,7 @@ const states: { [key in SlotsIndex]: StandardState } = {
             // 在TX1状态（刚发出呼叫，等待信号报告）时，如果收到其他人的直接呼叫，可以切换
             const directCalls = messages
                 .filter((msg) =>
+                    (!msg.reliability || msg.reliability.status === 'normal') &&
                     (msg.message.type === FT8MessageType.CALL ||
                      msg.message.type === FT8MessageType.SIGNAL_REPORT) &&
                     callsignMatches(msg.message.targetCallsign, strategy.context.config.myCallsign) &&
@@ -935,7 +936,7 @@ const states: { [key in SlotsIndex]: StandardState } = {
             // 收集所有CQ消息（部分解码的 `CQ <...>` 不参与回复）
             const cqCalls = messages
                 .filter((msg) =>
-                    !msg.isPartialDecode &&
+                    !msg.isPartialDecode && (!msg.reliability || msg.reliability.status === 'normal') &&
                     msg.message.type === FT8MessageType.CQ &&
                     strategy.operator.config.autoReplyToCQ)
                 .sort((a, b) => a.snr - b.snr);
@@ -1328,6 +1329,26 @@ export class StandardQSOPluginRuntime implements StrategyRuntime {
         if (this.completionSettlement?.recordId === settlement.recordId
             && this.completionSettlement.status === 'committed') return;
         this.completionSettlement = { ...settlement };
+    }
+
+    acceptsContinuation(row: ParsedFT8Message): boolean {
+        if (row.isPartialDecode) return false;
+        const msg = row.message;
+        const mine = this.operator.config.myCallsign;
+        if (this.state === 'TX6') {
+            const retry = this.validPost73Retry();
+            return !!retry && msg.type === FT8MessageType.RRR
+                && callsignMatches(msg.senderCallsign, retry.targetCallsign)
+                && callsignMatches(msg.targetCallsign, mine);
+        }
+        const peer = this.context.targetCallsign;
+        if (!peer) return false;
+        if (msg.type === FT8MessageType.FOX_RR73) {
+            if (msg.senderCallsign && !callsignMatches(msg.senderCallsign, peer)) return false;
+            return (this.state === 'TX1' && callsignMatches(msg.nextCallsign, mine))
+                || (this.state === 'TX3' && callsignMatches(msg.completedCallsign, mine));
+        }
+        return 'senderCallsign' in msg && callsignMatches(msg.senderCallsign, peer);
     }
 
     async handleReceivedAndDicideNext(messages: ParsedFT8Message[], options?: { isReDecision?: boolean }): Promise<StrategyDecision> {
@@ -2102,6 +2123,12 @@ export class StandardQSOPluginRuntime implements StrategyRuntime {
     }
 
     public getActivePost73RetryContext(): Post73RetryContext | undefined {
+        const retry = this.validPost73Retry();
+        if (!retry && this.post73RetryContext) this.clearPost73RetryContext('expired');
+        return retry;
+    }
+
+    private validPost73Retry(): Post73RetryContext | undefined {
         if (!this.post73RetryContext) {
             return undefined;
         }
@@ -2111,7 +2138,6 @@ export class StandardQSOPluginRuntime implements StrategyRuntime {
                 && this.post73RetryContext.lifecycleEpoch !== this.qsoLifecycleEpoch)
             || ((this.post73RetryContext.recordId ?? this.post73RetryContext.completedQSO?.id) !== undefined
                 && (this.post73RetryContext.recordId ?? this.post73RetryContext.completedQSO?.id) !== this.completedQSORecord?.id)) {
-            this.clearPost73RetryContext('expired');
             return undefined;
         }
 

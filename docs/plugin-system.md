@@ -1202,3 +1202,47 @@ text of one complete station transmission, and cycle counts in rules and timeout
 count those transmissions. Built-in standard exchanges use the same contract as external
 plugins. Scenarios do not receive station strategy state or device handles.
 See [Station testing](architecture/station-testing.md) for evidence and lifetime.
+
+
+### FT8 receive metadata in Plugin API 3.1
+
+`FrameMessage.confidence` is optional. Plugins that require a numeric score
+must check for its presence. Neither FT8 backend currently supplies one.
+For a raw frame from `onSlotActivity`, read the measurements independently.
+
+```ts
+const quality = frame.ft8?.quality;
+const tier = frame.ft8?.consensus?.confidence;
+const payloadType = frame.ft8?.i3;
+```
+
+Quality is a JTDX filter metric. The tier describes final Hybrid evidence.
+Both can be absent, including when the hook runs before the final stage.
+Evidence arriving later updates the slot snapshot without repeating the hook.
+See the [decode lifecycle](decisions/wsjtx-decode-lifecycle.md#ft8-observations-and-final-evidence).
+
+The optional `reliability` field on raw and parsed FT8 receptions carries
+`normal`, `pending`, `unverified` or `suspect` with a reason for the latter.
+Passive observation retains all rows. For an automatically chosen **new**
+target use the Host candidate pipeline. The Host excludes non-normal rows
+from acquisition but can still pass them to the current target's strategy
+or an existing queue entry. A warning does not invalidate a protocol reply.
+Older unassessed data does not establish positive evidence.
+
+A strategy can implement `acceptsContinuation(message)` to recognize a
+reply against live protocol state. This synchronous predicate must be pure.
+It grants no new target eligibility. The Host still enforces partial-call,
+operator, timing and reservation guards. Candidate filters may return a
+subset and scoring hooks can set finite scores. The Host retains each
+message's identity, measurements and assessment.
+
+An automatic call proposal must identify a sender in the current batch.
+A supplied frame must match the actual text, frequency and DT, with either
+the hook slot or the decoded RX slot. The Host reconstructs it before use.
+Hybrid can deliver an additional confirmed batch before encoding. Do not
+cache earlier candidates for submission on a later slot.
+
+The FT8 contest composer and generated scaffold target API 3.1.0.
+Rebuild bundled 2.x contest runtimes against the new SDK before deployment.
+The Host loader's legacy window cannot change a version check embedded in
+a previously distributed bundle.

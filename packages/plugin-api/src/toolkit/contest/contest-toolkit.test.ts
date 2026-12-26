@@ -319,6 +319,38 @@ describe('contest toolkit', () => {
     })).toThrow('contest_operating_invalid_simultaneous_signals');
   });
 
+  it('keeps live Host getters when overriding contest worked-station lookup', async () => {
+    const contest = createExampleContest();
+    const ctx = createMockContext({ permissions: CONTEST_LOGBOOK_PERMISSIONS });
+    let transmitting = false;
+    let limit = 3;
+    let frequency = 1500;
+    Object.defineProperties(ctx.operator, {
+      isTransmitting: { get: () => transmitting },
+      maxConcurrentStreams: { get: () => limit },
+      frequency: { get: () => frequency },
+    });
+    let view!: StrategyPluginContext;
+    const plugin = composeFT8ContestPlugin({
+      name: 'live-context', version: '1.0.0', contest,
+      permissions: CONTEST_LOGBOOK_PERMISSIONS,
+      logbook: standardFT8ContestLogbook({ contest }),
+      runtime: (_, context) => {
+        view = context;
+        return {} as StrategyRuntime;
+      },
+    });
+    plugin.createStrategyRuntime!(ctx as never);
+    expect(view.operator.isTransmitting).toBe(false);
+    expect(view.operator.hasWorkedCallsign).not.toBe(ctx.operator.hasWorkedCallsign);
+    transmitting = true;
+    limit = 1;
+    frequency = 1700;
+    await ctx.updateConfig({ parallelStreams: 2 });
+    expect(view.operator).toMatchObject({ isTransmitting: true, maxConcurrentStreams: 1, frequency: 1700 });
+    expect(view.config.parallelStreams).toBe(2);
+  });
+
   it('maps operating safety into Host strategy capabilities and rejects contradictions', () => {
     const contest = createExampleContest();
     const plugin = composeFT8ContestPlugin({
@@ -327,7 +359,7 @@ describe('contest toolkit', () => {
       contest,
       runtime: () => ({}) as StrategyRuntime,
     });
-    expect(plugin.minPluginApiVersion).toBe('2.5.0');
+    expect(plugin.minPluginApiVersion).toBe('3.1.0');
     expect(() => plugin.createStrategyRuntime?.({
       ...(createMockContext() as unknown as StrategyPluginContext),
       pluginApiVersion: '2.0.0',

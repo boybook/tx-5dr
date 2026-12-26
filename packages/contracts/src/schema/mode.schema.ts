@@ -141,8 +141,20 @@ export const Ft8DecoderSchema = z.union([
 ]);
 export type Ft8Decoder = z.infer<typeof Ft8DecoderSchema>;
 
+/** Per-session ft8rs acquisition guard. Both limits are inclusive. */
+export const Ft8ProtectionSchema = z.object({
+  enabled: z.boolean(),
+  lowQualityAt: z.number().min(0).max(1),
+  highErrorsAt: z.int().min(1).max(174),
+});
+export type Ft8Protection = z.infer<typeof Ft8ProtectionSchema>;
+export const DEFAULT_FT8_PROTECTION: Readonly<Ft8Protection> = Object.freeze({
+  enabled: true, lowQualityAt: 0.10, highErrorsAt: 36,
+});
+
 /** Per-mode decode-window presets and optional custom timing windows. */
 export const DecodeWindowSettingsSchema = z.object({
+  ft8Protection: Ft8ProtectionSchema.optional(),
   ft8Decoder: Ft8DecoderSchema.optional(),
   /** Global WSJT-X compatible decode depth: 1=Fast, 2=Normal, 3=Deep. */
   decodeDepth: z.number().int().min(1).max(3).optional(),

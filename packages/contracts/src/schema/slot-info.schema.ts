@@ -78,10 +78,65 @@ export const LogbookAnalysisSchema = z.object({
 
 export type LogbookAnalysis = z.infer<typeof LogbookAnalysisSchema>;
 
+/** Evidence for acquiring a new target. Never a gate on a current QSO. */
+export const DecodeReliabilitySchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('normal') }),
+  z.object({ status: z.literal('pending') }),
+  z.object({ status: z.literal('unverified') }),
+  z.object({ status: z.literal('suspect'), reason: z.enum(['assisted', 'correction', 'conflict', 'experimental']) }),
+]);
+
+const fecFields = {
+  fecMethod: z.enum(['bp', 'osd']).optional(),
+  apBitCount: z.int().min(0).max(174).optional(),
+  payloadBits: z.string().regex(/^[01]{77}$/).optional(),
+  apType: z.int().positive().optional(),
+  hardErrors: z.int().min(0).max(174).optional(),
+  dmin: z.number().nonnegative().optional(),
+  /** JTDX filter score only. Missing on assisted paths without a measurement. */
+  quality: z.number().min(0).max(1).optional(),
+};
+
+/** Final Hybrid consensus for one observation. Never a probability. */
+export const Ft8ConsensusSchema = z.object({
+  confidence: z.enum(['confirmed-multi', 'confirmed-regular', 'confirmed-ap', 'assisted', 'speculative']),
+  sources: z.array(z.string().min(1)).min(1),
+  importEligible: z.boolean(),
+  evidence: z.array(z.object({
+    ...fecFields,
+    source: z.string().min(1),
+    provenance: z.string().min(1),
+    text: z.string(),
+    snrDb: z.number().int(),
+    deltaFrequency: z.number(),
+    deltaTime: z.number(),
+  })).min(1),
+});
+
+const observationId = z.string().min(1).max(80);
+export const Ft8MetadataSchema = z.object({
+  observationId,
+  ...fecFields,
+  i3: z.int().min(0).max(7).optional(),
+  n3: z.int().min(0).max(7).optional(),
+  freeText: z.boolean().optional(),
+  special: z.boolean().optional(),
+  hashMessage: z.boolean().optional(),
+  sync: z.number().optional(),
+  syncSource: z.enum(['wsjtx', 'jtdx', 'experiment-fit', 'polar-fit']).optional(),
+  itone: z.array(z.int().min(0).max(7)).length(79).refine(tones => tones.some(Boolean)).optional(),
+  consensus: Ft8ConsensusSchema.optional(),
+}).refine(m => (m.sync === undefined) === (m.syncSource === undefined)
+  && (m.payloadBits === undefined
+    ? m.i3 === undefined && m.n3 === undefined && m.freeText === undefined
+    : m.i3 === Number.parseInt(m.payloadBits.slice(74), 2)
+      && m.n3 === (m.i3 === 0 ? Number.parseInt(m.payloadBits.slice(71, 74), 2) : undefined)
+      && m.freeText === (m.n3 === 0)), 'Inconsistent FT8 measurements');
+
 /**
  * Original decoder frame with RF metrics and unparsed message text.
  * `snr` is dB, `freq` is audio offset in hertz, `dt` is seconds, and
- * `confidence` is normalized to 0..1.
+ * `confidence` is optional. Missing measurements carry no numeric default.
  */
 export const FrameMessageSchema = z.object({
   /** 信号强度 (dB) */
@@ -93,7 +148,9 @@ export const FrameMessageSchema = z.object({
   /** 解码消息 */
   message: z.string(),
   /** 置信度 0-1 */
-  confidence: z.number().min(0).max(1).default(1.0),
+  confidence: z.number().min(0).max(1).optional(),
+  ft8: Ft8MetadataSchema.optional(),
+  reliability: DecodeReliabilitySchema.optional(),
   /** Native receive provenance, never part of the over-the-air text. */
   decodeSource: z.string().max(32).optional(),
   /** 基于日志本的分析结果（可选，仅在客户端定制化数据中提供） */
@@ -185,6 +242,9 @@ export const DecodeResultSchema = z.object({
   windowIdx: z.number().int().nonnegative(),
   /** 解码出的帧数据 */
   frames: z.array(FrameMessageSchema),
+  ft8Updates: z.array(z.object({
+    observationId, consensus: Ft8ConsensusSchema.optional(), reliability: DecodeReliabilitySchema.optional(),
+  })).optional(),
   /** 结果时间戳 */
   timestamp: z.number().default(() => Date.now()),
   /** 处理耗时（毫秒） */

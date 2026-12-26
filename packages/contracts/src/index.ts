@@ -15,6 +15,9 @@ export * from './schema/cycle.schema.js';
 export { 
   SlotPackSchema,
   FrameMessageSchema,
+  Ft8ConsensusSchema,
+  Ft8MetadataSchema,
+  DecodeReliabilitySchema,
   DecodeRequestSchema,
   DecodeResultSchema,
   SlotInfoSchema

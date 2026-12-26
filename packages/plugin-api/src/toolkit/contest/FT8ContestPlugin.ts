@@ -15,7 +15,7 @@ import type { VersionedContestSession } from './ContestSessionRepository.js';
 import type { FT8ContestDefinition } from './FT8ContestDefinition.js';
 import type { FT8ContestQso } from './FT8ContestModules.js';
 
-export const FT8_CONTEST_MIN_PLUGIN_API_VERSION = '2.5.0';
+export const FT8_CONTEST_MIN_PLUGIN_API_VERSION = '3.1.0';
 
 export interface FT8RuntimeModule<TContest> {
   readonly id: string;
@@ -136,22 +136,26 @@ function contestRuntimeContext(
   getMessagePresentation?: (operatorId: string) => StrategyMessagePresentationProjection | undefined,
 ): StrategyPluginContext {
   if (!getMessagePresentation) return context;
-  return {
-    ...context,
-    operator: {
-      ...context.operator,
-      async hasWorkedCallsign(callsign, options) {
-        const presentation = getMessagePresentation(context.operator.id);
-        if (!presentation) return context.operator.hasWorkedCallsign(callsign, options);
-        const normalizedCallsign = callsign.trim().toUpperCase();
-        const currentBand = context.radio.band.trim().toUpperCase();
-        return presentation.assignments.some((assignment) => (
-          assignment.subject.trim().toUpperCase() === normalizedCallsign
-            && (options?.anyBand === true || assignment.partition?.trim().toUpperCase() === currentBand)
-        ));
-      },
-    },
+  // Host fields are live getters. Spreading the context or operator here
+  // freezes TX state, settings and the safety limit on parallel streams.
+  const hasWorkedCallsign: StrategyPluginContext['operator']['hasWorkedCallsign'] = async (callsign, options) => {
+    const presentation = getMessagePresentation(context.operator.id);
+    if (!presentation) return context.operator.hasWorkedCallsign(callsign, options);
+    const normalizedCallsign = callsign.trim().toUpperCase();
+    const currentBand = context.radio.band.trim().toUpperCase();
+    return presentation.assignments.some((assignment) => (
+      assignment.subject.trim().toUpperCase() === normalizedCallsign
+        && (options?.anyBand === true || assignment.partition?.trim().toUpperCase() === currentBand)
+    ));
   };
+  const operator = Object.create(Object.getPrototypeOf(context.operator), {
+    ...Object.getOwnPropertyDescriptors(context.operator),
+    hasWorkedCallsign: { value: hasWorkedCallsign, enumerable: true },
+  });
+  return Object.create(Object.getPrototypeOf(context), {
+    ...Object.getOwnPropertyDescriptors(context),
+    operator: { value: operator, enumerable: true },
+  });
 }
 
 function decorateRuntime(

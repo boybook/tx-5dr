@@ -587,6 +587,14 @@ export interface StrategyDecisionResult extends StrategyDecision {
  * respect to the incoming slot/decode stream.
  */
 export interface StrategyRuntime {
+  /**
+   * Pure synchronous classification of a complete but withheld decode.
+   * Accept only replies belonging to existing protocol state (including a
+   * bounded final acknowledgement retry). Never acquire or revive a target.
+   * Accepted replies bypass candidate ranking and reach only this runtime.
+   */
+  acceptsContinuation?(message: ParsedFT8Message): boolean;
+
   /** Captures all mutable state needed to roll back the next decision. */
   checkpoint(): StrategyRuntimeCheckpoint;
 

@@ -204,7 +204,7 @@ TX-5DR shows its Plugin API version in Settings > Plugins.
  * `^minPluginApiVersion`, so declaring a lower floor than the API the plugin
  * builds against would offer it to Hosts that lack those APIs.
  */
-const GENERATED_PLUGIN_API_FLOOR = '2.6.0';
+const GENERATED_PLUGIN_API_FLOOR = '3.1.0';
 
 function generatePackageJson(config: PluginConfig): string {
   const devDeps: Record<string, string> = {

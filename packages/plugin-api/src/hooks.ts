@@ -106,7 +106,8 @@ export interface AutoCallProposal {
   callsign: string;
   /** Optional arbitration priority; higher values win. */
   priority?: number;
-  /** Optional triggering frame context used to preserve slot alignment. */
+  /** Optional source hint. Must match a current candidate by sender, text,
+   * frequency and DT. The Host reconstructs the frame from that observation. */
   lastMessage?: LastMessageInfo;
 }
 
@@ -149,9 +150,10 @@ export interface AutoCallExecutionPlan {
 /**
  * Raw and parsed decode activity for one slot.
  *
- * This is intentionally protocol-neutral: plugins can consume the original
- * `SlotPack.frames` when they need decoder metadata such as confidence while
- * still receiving the host-parsed messages used by normal decision hooks.
+ * Raw frames are snapshots at dispatch. Numeric `frame.confidence` is optional
+ * in API 3. `frame.ft8?.quality` describes JTDX filtering. Hybrid evidence may
+ * arrive later as `frame.ft8?.consensus` in the slot history. An absent value
+ * is unknown. Evidence updates do not replay this hook.
  */
 export interface SlotActivityEvent {
   /** Timing and identity of the slot represented by this event. */
@@ -202,7 +204,9 @@ export interface PluginHooks<Permissions extends readonly PluginPermission[] = r
    *
    * The host collects proposals from all active utility plugins, resolves
    * conflicts deterministically, and then triggers at most one host-managed
-   * `requestCall(...)` action for the winning proposal.
+   * `requestCall(...)` action for the winning proposal. The callsign must
+   * identify a sender in this batch. Hybrid may issue one additional batch
+   * of newly confirmed candidates before encoding.
    */
   onAutoCallCandidate?(
     slotInfo: SlotInfo,
@@ -227,7 +231,8 @@ export interface PluginHooks<Permissions extends readonly PluginPermission[] = r
   /**
    * Filters candidate target messages before the scoring phase.
    *
-   * The returned array feeds into the next plugin in the utility pipeline.
+   * The returned subset feeds the next plugin. The Host preserves reception
+   * identity and reliability. Filtering may enrich logbook analysis.
    * Returning an empty array intentionally removes every remaining candidate.
    */
   onFilterCandidates?(
