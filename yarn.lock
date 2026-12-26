@@ -299,10 +299,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@boybook/ft8rs-node@npm:0.1.2":
-  version: 0.1.2
-  resolution: "@boybook/ft8rs-node@npm:0.1.2"
-  checksum: 10c0/1e10f864d23b7a74f7a4a26b9bf9e59106ea7d50d004f5dab760fd40948fd9162072f329355d4e74d7a91685bc8562d24278405079aa84eeb8b0082461453114
+"@boybook/ft8rs-node@npm:0.1.3":
+  version: 0.1.3
+  resolution: "@boybook/ft8rs-node@npm:0.1.3"
+  checksum: 10c0/4a0aa5045ea638f34b9a4e7ce71b0529e1ea79f2fea9acc3e07aa442c00b6d2087872c2c61c8c4bfd9cfd0df0619eb1d428df07445c7fd32fa04898c4e0f08a1
   conditions: (os=linux | os=darwin | os=win32) & (cpu=x64 | cpu=arm64)
   languageName: node
   linkType: hard
@@ -2259,7 +2259,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@tx5dr/server@workspace:packages/server"
   dependencies:
-    "@boybook/ft8rs-node": "npm:0.1.2"
+    "@boybook/ft8rs-node": "npm:0.1.3"
     "@casl/ability": "npm:^6.8.0"
     "@fastify/cors": "npm:^11.0.1"
     "@fastify/jwt": "npm:^10.0.0"
