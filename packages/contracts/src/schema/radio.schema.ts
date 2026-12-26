@@ -201,7 +201,7 @@ export function radioAudioDeviceName(type: HamlibConfig['type']): string | undef
 }
 
 // The unit accepts up to 32 single-byte characters in each login field.
-const scuCredential = z.string().max(32).regex(/^[A-Za-z0-9\x60~!@#$%^&*()_+={}\[\]|:;"'.?\/-]+$/);
+const scuCredential = z.string().max(32).regex(/^[A-Za-z0-9\x60~!@#$%^&*()_+={}[\]|:;"'.?/-]+$/);
 const scuPort = z.number().int().min(49990).max(50009);
 export const ScuLan10ConfigSchema = z.object({
   ip: z.ipv4(),
