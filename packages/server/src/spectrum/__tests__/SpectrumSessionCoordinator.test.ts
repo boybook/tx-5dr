@@ -85,6 +85,47 @@ function deferred<T>() {
 }
 
 describe('SpectrumSessionCoordinator', () => {
+  it('queues manual SCU spans during meter polling and publishes new RF widths without waiting for CAT', async () => {
+    const engine = new MockEngine();
+    const connection = {
+      getSpectrumDisplayState: vi.fn(),
+      getRadioIoQueueSnapshot: () => ({ ...createBusySnapshot(true), activeTask: 'pollMeters' }),
+    };
+    const scope = { spans: [1000, 10000] };
+    const spanController = {
+      setSpan: vi.fn(), getSupportedSpans: async () => scope.spans, frameSpanScale: 1, preferFrameSpan: true,
+    };
+    const spectrum = Object.assign(new EventEmitter(), {
+      getActiveRadioSpectrumSource: () => ({ key: connection, scope, spanController }),
+    });
+    const coordinator = new SpectrumSessionCoordinator(engine as any, spectrum as any);
+    engine.radioManager.getConfig.mockReturnValue({ type: 'scu-lan10' });
+    engine.radioManager.getActiveConnection.mockReturnValue(connection);
+    engine.radioManager.isConnected.mockReturnValue(true);
+    const frame = (spanHz: number) => ({
+      ...audioFrame(14050000 - spanHz / 2, 14050000 + spanHz / 2), kind: 'radio-sdr',
+      meta: { spanHz, centerFrequency: 14050000, sourceBinCount: 850, displayBinCount: 850 },
+    });
+    spectrum.emit('frame', frame(10000));
+    const state = await coordinator.refresh('radio-sdr');
+    expect(state.displayRange).toEqual({ min: 14045000, max: 14055000 });
+    expect(state.scope).toEqual(scope);
+    expect(state.sourceMode).toBe('center');
+    expect(state.controls.some(control => control.id === 'digital-window-toggle')).toBe(false);
+    await coordinator.invokeControl('audio', 'scope-span', 'select', 1000);
+    await expect(coordinator.invokeControl('radio-sdr', 'scope-span', 'select', 999)).rejects.toThrow();
+    engine.radioManager.isSessionMutationInProgress.mockReturnValue(true);
+    await coordinator.invokeControl('radio-sdr', 'scope-span', 'select', 1000);
+    expect(spanController.setSpan).not.toHaveBeenCalled();
+    engine.radioManager.isSessionMutationInProgress.mockReturnValue(false);
+    await coordinator.invokeControl('radio-sdr', 'scope-span', 'select', 1000);
+    expect(spanController.setSpan).toHaveBeenCalledWith(1000);
+    expect((await coordinator.refresh('radio-sdr')).spanHz).toBe(10000);
+    spectrum.emit('frame', frame(1000));
+    expect((await coordinator.refresh('radio-sdr')).spanHz).toBe(1000);
+    expect(connection.getSpectrumDisplayState).not.toHaveBeenCalled();
+  });
+
   it('marks session state dirty only when audio frame geometry changes, not per frame', () => {
     const engine = new MockEngine();
     const spectrumCoordinator = new EventEmitter();

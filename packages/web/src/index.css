@@ -199,6 +199,18 @@ body.about-page.text-foreground.bg-background {
   background-color: var(--default) !important;
 }
 
+.logbook-top-scrim {
+  opacity: 0;
+}
+
+.logbook-scrolled .logbook-top-scrim {
+  opacity: 1;
+}
+
+.logbook-globe-dominant .logbook-top-scrim {
+  background-color: rgb(2 6 23 / 0.6);
+}
+
 html.logbook-page.logbook-globe-dominant {
   background-color: #020617 !important;
 }
@@ -206,6 +218,62 @@ html.logbook-page.logbook-globe-dominant {
 body.logbook-page.logbook-globe-dominant,
 body.logbook-page.logbook-globe-dominant.text-foreground.bg-background {
   background-color: #020617 !important;
+}
+
+/*
+ * What the system and the window draw over a page that fills the screen, that is,
+ * one with `viewport-fit=cover`; all zero on other pages. The home indicator covers
+ * only the lower part of its safe area, so controls may use the rest.
+ * An app that draws its own buttons in the window's top left corner sets the
+ * `--window-corner-*` size of that corner, measured from the window's edges, and
+ * `--window-corner-radii`, a `border-radius` value, when it knows how round the
+ * window or the screen is, with `--window-corner-radius-top` for the top left
+ * corner and `-bottom` for the rounder one at the bottom. A closed iPhone Duo
+ * has smaller corners at its hinge.
+ */
+:root {
+  /* An iPhone Duo has its status bar on the right, so nothing but this keeps the top left out of a round corner. */
+  --page-inset-top: max(env(safe-area-inset-top, 0px), calc(var(--window-corner-radius-top, 0px) * 0.2 - env(safe-area-inset-left, 0px)));
+  --page-inset-left: env(safe-area-inset-left, 0px);
+  --page-inset-right: env(safe-area-inset-right, 0px);
+  --page-inset-bottom: calc(env(safe-area-inset-bottom, 0px) * 0.6);
+  /* Keeps a bar at the bottom out of round corners; a home indicator implies them. */
+  --page-corner-gap: max(calc(var(--window-corner-radius-bottom, 0px) * 0.2), calc(var(--page-inset-bottom) * 0.6));
+  --window-corner-width: 0px;
+  --window-corner-height: 0px;
+}
+
+/*
+ * iOS gives scroll areas a layer of their own, which puts a dialog's content over
+ * its close button: still visible, but out of reach.
+ */
+@layer components {
+  .modal__close-trigger {
+    z-index: 10;
+  }
+
+  /* Dialogs keep clear of the status bar and the home indicator on narrow screens. */
+  @media (max-width: 639px) {
+    .modal__container:not(.modal__container--full) {
+      padding-top: max(1rem, var(--page-inset-top));
+      padding-bottom: max(1rem, var(--page-inset-bottom));
+    }
+  }
+
+  .modal__container--full .modal__dialog:not(.modal-edge-to-edge) {
+    padding-top: max(1.5rem, var(--page-inset-top));
+    padding-bottom: max(1.5rem, var(--page-inset-bottom));
+  }
+
+  .modal__container--full .modal__dialog:not(.modal-edge-to-edge) > .modal__close-trigger {
+    top: calc(var(--page-inset-top) + 1rem);
+  }
+}
+
+/* A banner below the main layout is at the page's end instead of the layout. */
+.App:has(> .app-bottom-banner) > :not(.app-bottom-banner) {
+  --page-inset-bottom: 0px;
+  --page-corner-gap: 0px;
 }
 
 /* 为根元素应用默认HeroUI背景 */
@@ -251,13 +319,13 @@ html.about-page #root {
 }
 
 .app-safe-area-pb {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--page-inset-bottom);
 }
 
 code {
   font-family: 
     /* 优先使用现代等宽字体 */
-    'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New',
+    Menlo, Monaco, ui-monospace, SFMono-Regular, 'Cascadia Code', 'Roboto Mono', Consolas, 'Liberation Mono', 'DejaVu Sans Mono', 'Droid Sans Mono', 'Courier New',
     /* 中文字体回退 - macOS */
     '-apple-system', 'PingFang SC', 'Hiragino Sans GB',
     /* 中文字体回退 - Windows */
@@ -277,7 +345,7 @@ code {
 .font-mono {
   font-family: 
     /* 西文等宽字体 */
-    'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New',
+    Menlo, Monaco, ui-monospace, SFMono-Regular, 'Cascadia Code', 'Roboto Mono', Consolas, 'Liberation Mono', 'DejaVu Sans Mono', 'Droid Sans Mono', 'Courier New',
     /* 中文字体回退 - macOS */
     '-apple-system', 'PingFang SC', 'Hiragino Sans GB',
     /* 中文字体回退 - Windows */

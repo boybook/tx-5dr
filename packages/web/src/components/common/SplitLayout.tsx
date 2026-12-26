@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faListUl, faMicrophone, faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
 import { useTranslation } from 'react-i18next';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import { usePageInset } from '../../hooks/usePageInset';
 
 interface SplitLayoutContextType {
   switchToRight: () => void;
@@ -94,6 +95,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
   const prevDefaultExtraRef = useRef(defaultExtraWidth);
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const sideInsets = usePageInset('left') + usePageInset('right');
   const [selectedTab, setSelectedTab] = useState<string>('left');
   const containerRef = useRef<HTMLDivElement>(null);
   const dragStartX = useRef<number>(0);
@@ -182,15 +184,18 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
   }, [hasExtraPane, selectedTab]);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    // A phone on its side loses width to the safe area, which the panes cannot use.
+    const mediaQuery = window.matchMedia(`(max-width: ${767 + sideInsets}px)`);
     setIsMobile(mediaQuery.matches);
     const handleChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
     mediaQuery.addEventListener('change', handleChange);
     return () => {
       mediaQuery.removeEventListener('change', handleChange);
     };
-  }, []);
+  }, [sideInsets]);
 
+  // The panes run to the edges of the window; their content keeps clear of the status bar and,
+  // where a pane has nothing to spare in the top left corner, of the window controls.
   if (isMobile) {
     return (
       <SplitLayoutContext.Provider value={{ switchToRight, selectedTab }}>
@@ -205,7 +210,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
               }`}
               aria-hidden={selectedTab !== 'left'}
             >
-              <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
+              <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface pt-[var(--page-inset-top)] pl-[var(--page-inset-left)] pr-[var(--page-inset-right)]">
                 {leftContent}
               </div>
             </div>
@@ -215,7 +220,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
               }`}
               aria-hidden={selectedTab !== 'right'}
             >
-              <div className="h-full overflow-auto bg-background">
+              <div className="h-full overflow-auto bg-background pt-[max(var(--page-inset-top),var(--window-corner-height))] pl-[var(--page-inset-left)] pr-[var(--page-inset-right)]">
                 {rightContent}
               </div>
             </div>
@@ -226,14 +231,14 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
                 }`}
                 aria-hidden={selectedTab !== 'extra'}
               >
-                <div className="h-full overflow-auto bg-surface">
+                <div className="h-full overflow-auto bg-surface pt-[max(var(--page-inset-top),var(--window-corner-height))] pl-[var(--page-inset-left)] pr-[var(--page-inset-right)]">
                   {extraContent}
                 </div>
               </div>
             )}
           </div>
 
-          <div className="app-safe-area-pb shrink-0 border-t border-separator bg-surface-secondary">
+          <div className="pb-[max(var(--page-inset-bottom),var(--page-corner-gap))] shrink-0 border-t border-separator bg-surface-secondary pl-[max(var(--page-inset-left),var(--page-corner-gap))] pr-[max(var(--page-inset-right),var(--page-corner-gap))]">
             {/* Navigation only: the panes above stay mounted, so no Tabs.Panel is rendered here. */}
             <Tabs
               selectedKey={selectedTab}
@@ -288,7 +293,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
             className="shrink-0 overflow-hidden"
             style={{ width: `${leftWidth}%` }}
           >
-            <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
+            <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface pt-[var(--page-inset-top)] pl-[var(--page-inset-left)]">
               {leftContent}
             </div>
           </div>
@@ -296,7 +301,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           <Divider isDragging={dragTarget === 'left'} onMouseDown={handleMouseDown('left')} />
 
           <div className="flex-1 overflow-hidden">
-            <div className="h-full overflow-auto bg-background">
+            <div className="h-full overflow-auto bg-background pt-[var(--page-inset-top)] pr-[var(--page-inset-right)]">
               {rightContent}
             </div>
           </div>
@@ -318,7 +323,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           className="shrink-0 overflow-hidden"
           style={{ width: `${leftWidth}%` }}
         >
-          <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface">
+          <div className="h-full overflow-auto bg-surface-secondary dark:bg-surface pt-[var(--page-inset-top)] pl-[var(--page-inset-left)]">
             {leftContent}
           </div>
         </div>
@@ -329,7 +334,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           className="min-w-0 flex-1 overflow-hidden"
           style={{ width: `${Math.max(100 - leftWidth - extraWidth, MIN_CENTER_WIDTH)}%` }}
         >
-          <div className="h-full overflow-auto bg-background">
+          <div className="h-full overflow-auto bg-background pt-[var(--page-inset-top)]">
             {rightContent}
           </div>
         </div>
@@ -340,7 +345,7 @@ export const SplitLayout: React.FC<SplitLayoutProps> = ({
           className="shrink-0 overflow-hidden"
           style={{ width: `${extraWidth}%` }}
         >
-          <div className="h-full overflow-auto bg-surface">
+          <div className="h-full overflow-auto bg-surface pt-[var(--page-inset-top)] pr-[var(--page-inset-right)]">
             {extraContent}
           </div>
         </div>

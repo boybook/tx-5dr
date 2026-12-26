@@ -285,25 +285,75 @@ type RadioConnectionState = ReturnType<typeof useRadioConnectionState>;
 const AudioSidecarIndicator: React.FC<{
   sidecar: AudioSidecarStatusPayload;
   radioService: ConnectionState['radioService'];
-  canOperate: boolean;
-}> = ({ sidecar, radioService, canOperate }) => {
+  canRetryAudio: boolean;
+}> = ({ sidecar, radioService, canRetryAudio }) => {
   const { t, i18n } = useTranslation('radio');
   const isRetrying = sidecar.status === AudioSidecarStatus.RETRYING;
   const isDisabled = sidecar.status === AudioSidecarStatus.DISABLED;
   const isConnecting = sidecar.status === AudioSidecarStatus.CONNECTING;
-  const color: 'warning' | 'danger' = isDisabled ? 'danger' : 'warning';
-  const deviceLabel = sidecar.affectedDeviceName || sidecar.deviceName || t('audioSidecar.deviceUnknown');
+  const openwebrx = sidecar.openwebrx ?? null;
+  const isOpenWebRXConnected = Boolean(openwebrx && openwebrx.phase === 'connected' && sidecar.isConnected);
+  const isOpenWebRXBusy = Boolean(openwebrx && (openwebrx.phase === 'connecting' || openwebrx.phase === 'reconnecting'));
+  const isOpenWebRXDanger = Boolean(
+    isDisabled
+    || sidecar.classification === 'ip-banned'
+    || sidecar.classification === 'station-missing'
+    || openwebrx?.phase === 'banned'
+    || openwebrx?.phase === 'error',
+  );
+  const color: 'success' | 'warning' | 'danger' = isOpenWebRXConnected
+    ? 'success'
+    : isOpenWebRXDanger
+      ? 'danger'
+      : 'warning';
+  const deviceLabel = openwebrx?.stationName || sidecar.affectedDeviceName || sidecar.deviceName || t('audioSidecar.deviceUnknown');
   const fallback = sidecar.fallback;
+  const [cooldownNowMs, setCooldownNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const target = openwebrx?.cooldownUntilMs;
+    const now = Date.now();
+    setCooldownNowMs(now);
+    if (!target || target <= now) {
+      return;
+    }
+    const timer = setInterval(() => {
+      const tickNow = Date.now();
+      setCooldownNowMs(tickNow);
+      if (tickNow >= target) {
+        clearInterval(timer);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [openwebrx?.cooldownUntilMs]);
+  const effectiveNowMs = Math.max(cooldownNowMs, Date.now());
+  const cooldownRemainingSec = openwebrx?.cooldownUntilMs && openwebrx.cooldownUntilMs > effectiveNowMs
+    ? Math.ceil((openwebrx.cooldownUntilMs - effectiveNowMs) / 1000)
+    : 0;
 
   const statusLabel = React.useMemo(() => {
+    if (sidecar.classification === 'ip-banned' || openwebrx?.phase === 'banned') return t('audioSidecar.statusIpBanned');
+    if (sidecar.classification === 'station-missing') return t('audioSidecar.statusStationMissing');
     if (isDisabled) return t('audioSidecar.statusDisabled');
+    if (sidecar.classification === 'stream-stalled') return t('audioSidecar.statusStreamStalled');
+    if (sidecar.classification === 'server-backoff') return t('audioSidecar.statusServerBackoff');
+    if (sidecar.classification === 'network-disconnected') {
+      return openwebrx ? t('audioSidecar.statusNetworkDisconnected') : t('audioSidecar.statusRuntimeLoss');
+    }
     if (sidecar.classification === 'sample-rate-fallback') return t('audioSidecar.statusFallback');
     if (sidecar.classification === 'sample-rate-fallback-failed') return t('audioSidecar.statusFallbackFailed');
     if (sidecar.classification === 'runtime-loss') return t('audioSidecar.statusRuntimeLoss');
+    if (openwebrx) {
+      if (openwebrx.phase === 'waiting-profile') return t('audioSidecar.openwebrxPhaseWaitingProfile');
+      if (openwebrx.phase === 'cooldown') return t('audioSidecar.openwebrxPhaseCooldown');
+      if (openwebrx.phase === 'connected' && sidecar.isConnected) return t('audioSidecar.openwebrxPhaseConnected');
+      if (openwebrx.phase === 'reconnecting') return t('audioSidecar.openwebrxPhaseReconnecting');
+      if (openwebrx.phase === 'connecting') return t('audioSidecar.openwebrxPhaseConnecting');
+      if (openwebrx.phase === 'error') return t('audioSidecar.openwebrxPhaseError');
+    }
     if (sidecar.longRunning) return t('audioSidecar.statusRetryingLong');
     if (isRetrying) return t('audioSidecar.statusRetrying');
     return t('audioSidecar.statusConnecting');
-  }, [isDisabled, isRetrying, sidecar.classification, sidecar.longRunning, t]);
+  }, [isDisabled, isRetrying, openwebrx, sidecar.classification, sidecar.isConnected, sidecar.longRunning, t]);
 
   const retryLine = React.useMemo(() => {
     if (!isRetrying) return null;
@@ -346,13 +396,21 @@ const AudioSidecarIndicator: React.FC<{
     return null;
   }, [fallback, sidecar.classification, t]);
   const reasonText = React.useMemo(() => {
-    if (sidecar.retryReason) return sidecar.retryReason;
+    if (sidecar.classification === 'ip-banned') return t('audioSidecar.reasonIpBanned');
+    if (sidecar.classification === 'station-missing') return t('audioSidecar.reasonStationMissing');
+    if (sidecar.classification === 'stream-stalled') return t('audioSidecar.reasonStreamStalled');
+    if (sidecar.classification === 'server-backoff') return t('audioSidecar.reasonServerBackoff');
+    if (sidecar.classification === 'network-disconnected') {
+      return openwebrx ? t('audioSidecar.reasonNetworkDisconnected') : t('audioSidecar.reasonRuntimeLoss');
+    }
     if (sidecar.classification === 'device-unavailable') return t('audioSidecar.reasonDeviceUnavailable');
     if (sidecar.classification === 'runtime-loss') return t('audioSidecar.reasonRuntimeLoss');
     if (sidecar.classification === 'sample-rate-fallback') return t('audioSidecar.reasonFallback');
     if (sidecar.classification === 'sample-rate-fallback-failed') return t('audioSidecar.reasonFallbackFailed');
+    if (sidecar.retryReason) return sidecar.retryReason;
     return null;
-  }, [sidecar.classification, sidecar.retryReason, t]);
+  }, [openwebrx, sidecar.classification, sidecar.retryReason, t]);
+  const popoverTitle = openwebrx ? t('audioSidecar.openwebrxTitle') : t('audioSidecar.popoverTitle');
   const stopPopoverPropagation = React.useCallback((event: React.SyntheticEvent) => {
     event.stopPropagation();
   }, []);
@@ -367,10 +425,15 @@ const AudioSidecarIndicator: React.FC<{
           e.stopPropagation();
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="flex items-center justify-center -ml-1 h-5 w-5 rounded-full hover:bg-default-hover"
+        className="flex items-center justify-center h-5 min-w-5 px-1 rounded-full hover:bg-default-hover"
       >
-        {isConnecting ? (
-          <Spinner size="sm" color={color} />
+        {isOpenWebRXConnected ? (
+          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-success">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
+            SDR
+          </span>
+        ) : isConnecting || isOpenWebRXBusy ? (
+          <Spinner size="sm" color={color === 'success' ? 'accent' : color} />
         ) : (
           <FontAwesomeIcon icon={faTriangleExclamation} className={color === 'danger' ? 'text-danger text-xs' : 'text-warning text-xs'} />
         )}
@@ -383,14 +446,37 @@ const AudioSidecarIndicator: React.FC<{
         onPointerUp={stopPopoverPropagation}
       >
         <Popover.Dialog
-          aria-label={t('audioSidecar.popoverTitle')}
+          aria-label={popoverTitle}
           className="px-3 py-2 max-w-xs space-y-1"
         >
-        <div className="text-xs font-medium text-foreground">{t('audioSidecar.popoverTitle')}</div>
+        <div className="text-xs font-medium text-foreground">{popoverTitle}</div>
         <div className="text-xs text-muted">
           {statusLabel} · {deviceLabel}
         </div>
-        {typeof sidecar.sampleRate === 'number' && (
+        {openwebrx?.currentProfileName && (
+          <div className="text-xs text-muted">
+            {t('audioSidecar.openwebrxProfileLine', {
+              profile: openwebrx.currentProfileName,
+              bandwidth: openwebrx.sampleRate ? `${Math.round(openwebrx.sampleRate / 1000)} kHz` : '—',
+            })}
+          </div>
+        )}
+        {openwebrx && openwebrx.connected && openwebrx.clientCount > 0 && (
+          <div className="text-xs text-muted">
+            {t('audioSidecar.openwebrxClientsLine', { count: openwebrx.clientCount })}
+          </div>
+        )}
+        {cooldownRemainingSec > 0 && (
+          <div className="text-xs text-warning-soft-foreground">
+            {t('audioSidecar.openwebrxCooldownLine', { seconds: cooldownRemainingSec })}
+          </div>
+        )}
+        {openwebrx && (openwebrx.pendingProfileSelect || openwebrx.frequencyCovered === false) && (
+          <div className="text-xs text-warning-soft-foreground">
+            {t('audioSidecar.openwebrxFrequencyUncovered')}
+          </div>
+        )}
+        {!openwebrx && typeof sidecar.sampleRate === 'number' && (
           <div className="text-xs text-muted">{t('audioSidecar.sampleRateLine', { rate: sidecar.sampleRate })}</div>
         )}
         {fallbackText && (
@@ -402,13 +488,13 @@ const AudioSidecarIndicator: React.FC<{
         {retryLine && (
           <div className="text-xs text-muted">{retryLine}</div>
         )}
-        {errorText && (
+        {errorText && errorText !== reasonText && (
           <div className="text-xs text-danger break-words">{errorText}</div>
         )}
-        {isDisabled && (
+        {isDisabled && sidecar.classification !== 'ip-banned' && sidecar.classification !== 'station-missing' && (
           <div className="text-xs text-muted">{t('audioSidecar.disabledHint')}</div>
         )}
-        {canOperate && (isRetrying || isDisabled) && radioService && (
+        {canRetryAudio && (isRetrying || isDisabled) && radioService && (
           <div className="pt-1">
             <Button
               size="sm"
@@ -427,8 +513,9 @@ const AudioSidecarIndicator: React.FC<{
   );
 };
 
-const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: RadioConnectionSnapshot; profileName?: string | null; onPress?: () => void; canConfigure?: boolean; canOperate?: boolean }> = ({ connection, radioConnection, profileName, onPress, canConfigure = true, canOperate = true }) => {
+const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: RadioConnectionSnapshot; profileName?: string | null; onPress?: () => void; canConfigure?: boolean; canOperate?: boolean; canRetryAudio?: boolean }> = ({ connection, radioConnection, profileName, onPress, canConfigure = true, canOperate = true, canRetryAudio }) => {
   const { t } = useTranslation('radio');
+  const audioSidecar = useAudioSidecarState();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [supportedRigs, setSupportedRigs] = useState<any[]>([]);
 
@@ -465,6 +552,7 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
       return t('status.rigModel', { model: config.serial.rigModel });
     }
     if (config.type === 'network') return 'Network RigCtrl';
+    if (config.type === 'scu-lan10') return `Yaesu ${config.scuLan10?.model ?? 'SCU-LAN10'}`;
     if (config.type === 'icom-wlan') return 'ICOM WLAN';
     if (config.type === 'tci') return 'TCI / SunSDR';
     return t('status.radio');
@@ -476,11 +564,11 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
 
   const status = radioConnection.radioConnectionStatus;
   const label = profileName || getRadioModelText();
-  const audioSidecar = useAudioSidecarState();
+  const isOpenWebRXAudio = audioSidecar?.sourceKind === 'openwebrx';
   const showAudioIndicator = Boolean(
-    audioSidecar &&
-      !audioSidecar.isConnected &&
-      audioSidecar.status !== AudioSidecarStatus.IDLE,
+    audioSidecar
+    && audioSidecar.status !== AudioSidecarStatus.IDLE
+    && (!audioSidecar.isConnected || isOpenWebRXAudio),
   );
 
   const renderStatus = () => {
@@ -503,13 +591,6 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
             <span className="text-sm text-muted">
               {label} {t('connection.connected')}
             </span>
-            {showAudioIndicator && audioSidecar && (
-              <AudioSidecarIndicator
-                sidecar={audioSidecar}
-                radioService={connection.radioService}
-                canOperate={canOperate}
-              />
-            )}
           </div>
         );
 
@@ -573,6 +654,14 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
     }
   };
 
+  const audioIndicator = showAudioIndicator && audioSidecar ? (
+    <AudioSidecarIndicator
+      sidecar={audioSidecar}
+      radioService={connection.radioService}
+      canRetryAudio={canRetryAudio ?? canOperate}
+    />
+  ) : null;
+
   if (canConfigure) {
     return (
       <div
@@ -583,6 +672,7 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPress?.(); } }}
       >
         {renderStatus()}
+        {audioIndicator}
       </div>
     );
   }
@@ -590,6 +680,7 @@ const RadioStatus: React.FC<{ connection: ConnectionState; radioConnection: Radi
   return (
     <div className="flex items-center gap-2 px-2 -mx-2 py-1 -my-1">
       {renderStatus()}
+      {audioIndicator}
     </div>
   );
 };
@@ -1942,6 +2033,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
             onPress={radioConnection.radioConnected ? openControlPanel : (isAdmin ? onOpenRadioSettings : undefined)}
             canConfigure={isAdmin}
             canOperate={isOperator}
+            canRetryAudio={canStartStopEngine}
           />
           <div className="flex items-center gap-0">
             {canOpenRadioControl && (
@@ -2706,8 +2798,8 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         onClose={() => setIsControlPanelOpen(false)}
       />
 
-      {/* 主控制区域 */}
-      <div className="flex items-center">
+      {/* 主控制区域：放不下时先收起开关的文字，保住频率 */}
+      <div className="@container flex items-center">
         {/* 左侧选择器 */}
         <div className="flex gap-1 flex-1 min-w-0 -ml-3">
           {canSetFrequency ? (
@@ -2813,7 +2905,7 @@ export const RadioControl: React.FC<RadioControlProps> = ({ onOpenRadioSettings,
         {/* 右侧开关 */}
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted hidden sm:inline">
+            <span className="text-sm text-muted hidden sm:@min-[20.5rem]:inline">
               {t('monitor.listen')}
             </span>
             <Switch

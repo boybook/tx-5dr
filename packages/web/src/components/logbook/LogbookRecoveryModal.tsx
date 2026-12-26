@@ -134,8 +134,8 @@ const LogbookRecoveryModal: React.FC<LogbookRecoveryModalProps> = ({
       isKeyboardDismissDisabled={busy}
     >
       <Modal.Container placement="center" size="lg" scroll="inside" className="p-0 sm:p-4">
-        <Modal.Dialog className="h-[100dvh] max-h-[100dvh] max-w-4xl rounded-none sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl">
-        {!busy && <Modal.CloseTrigger />}
+        <Modal.Dialog className="h-[100dvh] max-h-[100dvh] max-w-4xl rounded-none pt-[max(1.5rem,var(--page-inset-top))] pb-[max(1.5rem,var(--page-inset-bottom))] pl-[max(1.5rem,var(--page-inset-left))] pr-[max(1.5rem,var(--page-inset-right))] sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl sm:p-6">
+        {!busy && <Modal.CloseTrigger className="top-[calc(var(--page-inset-top)+1rem)] sm:top-4" />}
         <Modal.Header className="flex flex-col items-start gap-1 border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-2">
             <Modal.Heading>{t('recovery.title')}</Modal.Heading>

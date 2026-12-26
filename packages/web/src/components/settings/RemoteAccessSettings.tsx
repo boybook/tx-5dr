@@ -23,6 +23,7 @@ import type {
   RemoteAccessSecurityStatus,
 } from '@tx5dr/contracts';
 import { createLogger } from '../../utils/logger';
+import { hasDesktopCapability } from '../../utils/desktopBridge';
 import { RemoteAccessSettingsCard } from './RemoteAccessSettingsCard';
 import { applyRemoteAccessPreset, normalizeRemoteAccessOrigins, validateRemoteAccessDraft } from './remoteAccessDraft';
 import { SettingsAdvancedDisclosure } from './SettingsAdvancedDisclosure';
@@ -30,7 +31,6 @@ import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './Set
 import { useSettingsDraft } from './settingsDraft';
 import {
   areStringArraysEqual,
-  isElectronRuntime,
   SETTINGS_MUTED_CLASS,
   SETTINGS_PANEL_CLASS,
   SETTINGS_SUBDESC_CLASS,
@@ -89,7 +89,8 @@ interface RemoteAccessSettingsProps {
 /** Settings page: who can reach this station from other devices, plus the desktop app's browser HTTPS entry. */
 export const RemoteAccessSettings: React.FC<RemoteAccessSettingsProps> = ({ initialRemoteAccessPreset }) => {
   const { t } = useTranslation();
-  const isElectron = isElectronRuntime();
+  // HTTPS here belongs to the shell's own embedded station; other windows have no access to it.
+  const isElectron = hasDesktopCapability('desktopHttps');
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
 

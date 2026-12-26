@@ -3,6 +3,7 @@ import type { EventEmitter } from 'node:events';
 import Bonjour from 'bonjour-service';
 import type { PluginDistribution, RemoteAccessPreset } from '@tx5dr/contracts';
 import { createLogger } from '../utils/logger.js';
+import { readGatewayDiscoveryPorts, type GatewayDiscoveryPorts } from '../utils/network-access.js';
 
 const logger = createLogger('StationDiscovery');
 
@@ -39,6 +40,8 @@ export interface DiscoveryDecisionInput {
   distribution: PluginDistribution;
   preset: RemoteAccessPreset;
   instanceId: string;
+  /** Live ports reported by a supervised local Web gateway (e.g. desktop client-tools). */
+  gatewayPorts?: Partial<GatewayDiscoveryPorts> | null;
 }
 
 function parseFlag(value: string | undefined): boolean | null {
@@ -49,7 +52,8 @@ function parseFlag(value: string | undefined): boolean | null {
   return null;
 }
 
-function parsePort(value: string | undefined): number | null {
+function parsePort(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
   const port = Number(value);
   return Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
 }
@@ -68,8 +72,10 @@ export function resolveStationAdvertisement(input: DiscoveryDecisionInput): Stat
   const enabled = flag ?? (input.preset === 'lan' && DEFAULT_ON.has(input.distribution));
   if (!enabled) return null;
 
-  const httpsPort = parsePort(input.env.TX5DR_DISCOVERY_HTTPS_PORT);
+  const httpsPort = parsePort(input.env.TX5DR_DISCOVERY_HTTPS_PORT)
+    ?? parsePort(input.gatewayPorts?.httpsPort);
   const httpPort = parsePort(input.env.TX5DR_DISCOVERY_PORT)
+    ?? parsePort(input.gatewayPorts?.httpPort)
     ?? parsePort(input.env.WEB_PORT)
     ?? parsePort(input.env.TX5DR_HTTP_PORT);
   const port = httpsPort ?? httpPort;
@@ -132,6 +138,7 @@ export interface StationDiscoveryAdvertiserOptions {
   getDistribution: () => Promise<PluginDistribution>;
   getPreset: () => RemoteAccessPreset;
   getInstanceId: () => Promise<string>;
+  getGatewayPorts?: () => Partial<GatewayDiscoveryPorts> | null;
   createPublisher?: (onSocketError: (error: unknown) => void) => DiscoveryPublisher;
   /** Summary of the machine's addresses; a change republishes the address records. */
   getNetworkFingerprint?: () => string;
@@ -190,11 +197,15 @@ export class StationDiscoveryAdvertiser {
 
   private async apply(): Promise<void> {
     if (this.stopped) return;
+    const env = this.options.env ?? process.env;
     const next = resolveStationAdvertisement({
-      env: this.options.env ?? process.env,
+      env,
       distribution: await this.options.getDistribution(),
       preset: this.options.getPreset(),
       instanceId: await this.options.getInstanceId(),
+      gatewayPorts: this.options.getGatewayPorts
+        ? this.options.getGatewayPorts()
+        : readGatewayDiscoveryPorts(env),
     });
     if (!next) {
       if (this.publisher) logger.info('local network announcement is off');

@@ -149,7 +149,6 @@ export const RadioProvider = ({ children }: { children: ReactNode }) => {
   const prevJwtRef = useRef<string | null>(authState.jwt);
 
   const radioServiceRef = useRef<RadioService | null>(null);
-  const pendingDefaultOpenWebRXDetailProfileRef = useRef<string | null>(null);
   const capabilitiesRef = useRef<SpectrumCapabilities | null>(radioState.spectrumCapabilities);
   const radioStateRef = useRef(radioState);
   const activeProfileIdRef = useRef<string | null>(radioState.activeProfileId);
@@ -188,7 +187,6 @@ export const RadioProvider = ({ children }: { children: ReactNode }) => {
       radioStateRef,
       activeProfileIdRef,
       spectrumAutoPriorityPendingRef,
-      pendingDefaultOpenWebRXDetailProfileRef,
       logger,
     });
 
@@ -274,7 +272,6 @@ export const RadioProvider = ({ children }: { children: ReactNode }) => {
 
   const markSpectrumSelectionManual = useCallback(() => {
     spectrumAutoPriorityPendingRef.current = false;
-    pendingDefaultOpenWebRXDetailProfileRef.current = null;
   }, []);
 
   const setCurrentOperatorId = useCallback((operatorId: string) => {

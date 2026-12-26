@@ -2,6 +2,7 @@ import type { EngineMode } from '@tx5dr/contracts';
 import { EventEmitter } from 'eventemitter3';
 import type {
   SpectrumFrame,
+  SpectrumControlInvocation,
   SpectrumKind,
   SpectrumSessionControl,
   SpectrumSessionPresetMarker,
@@ -212,7 +213,10 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
     this.spectrumCoordinator.on('frame', (frame) => {
       if (frame.kind === 'radio-sdr') {
         const now = Date.now();
-        let shouldMarkDirty = false;
+        // A span change confirms a user command. Do not wait for the
+        // periodic status refresh, even when meter polling occupies CAT.
+        let shouldMarkDirty = this.lastRadioFrame?.meta.spanHz !== frame.meta.spanHz
+          && this.isScuRadioActive();
         this.lastRadioFrame = frame;
         if (this.pendingTargetSpanHz !== null && this.isPendingZoomConfirmed(frame)) {
           this.clearPendingZoom();
@@ -285,9 +289,22 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   async invokeControl(
     kind: SpectrumKind | null,
     id: string,
-    action: 'in' | 'out' | 'toggle',
+    action: SpectrumControlInvocation['action'],
+    value?: SpectrumControlInvocation['value'],
   ): Promise<void> {
     switch (id) {
+      case 'scope-span': {
+        if (kind !== 'radio-sdr' || action !== 'select') return;
+        const source = this.spectrumCoordinator.getActiveRadioSpectrumSource?.();
+        const manager = this.engine.getRadioManager();
+        if (!source?.scope || !source.spanController || source.key !== manager.getActiveConnection()
+            || !manager.isConnected() || manager.isSessionMutationInProgress?.() || manager.isCriticalRadioOperationActive?.()) return;
+        if (value === undefined || !source.scope.spans.includes(value)) {
+          throw new Error('Invalid spectrum selection');
+        }
+        await source.spanController.setSpan(value);
+        break;
+      }
       case 'zoom-step':
         if (kind === 'radio-sdr' && !this.isTciRadioActive() && (action === 'in' || action === 'out')) {
           await this.stepRadioZoom(action);
@@ -322,6 +339,7 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   }
 
   private clearRadioSdrUiStateCache(): void {
+    this.lastRadioFrame = null;
     this.cachedRadioDisplayState = null;
     this.cachedRadioZoomState = null;
     this.cachedDigitalWindowState = null;
@@ -363,7 +381,7 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   }
 
   private async handleFrequencyChanged(data: { frequency?: number; mode?: string; source?: 'program' | 'radio' }): Promise<void> {
-    if (data.source !== 'program') {
+    if (data.source !== 'program' || this.isScuRadioActive()) {
       this.markDirty();
       return;
     }
@@ -596,6 +614,7 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
 
     return {
       kind: 'radio-sdr',
+      scope: this.spectrumCoordinator.getActiveRadioSpectrumSource?.()?.scope,
       sourceMode,
       frequencyRangeMode: isFixed ? 'absolute-fixed' : 'absolute-center',
       displayRange: display.displayRange,
@@ -803,7 +822,9 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   ): Promise<SpectrumSessionState> {
     const adapter = this.engine.getOpenWebRXAudioAdapter();
     const currentFrame = adapter?.getLatestSpectrumFrame() ?? null;
-    const detailEnabled = Boolean(adapter?.isDigitalDetailSpectrumEnabled());
+    const detailEnabled = adapter
+      ? Boolean(adapter.isDigitalDetailSpectrumEnabled())
+      : Boolean((this.engine as { isOpenWebRXDetailSpectrumIntended?: () => boolean }).isOpenWebRXDetailSpectrumIntended?.());
     const sourceMode: SpectrumSessionSourceMode = detailEnabled ? 'detail' : 'full';
     const isVoiceMode = this.engine.getEngineMode() === 'voice';
     const isDigitalMode = this.engine.getEngineMode() === 'digital'
@@ -954,6 +975,15 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
     currentRadioFrequencyOverride?: number | null,
   ): Promise<ResolvedRadioDisplayState> {
     const currentRadioFrequency = normalizeRadioFrequency(currentRadioFrequencyOverride) ?? this.lastKnownRadioFrequency;
+    if (this.isScuRadioActive()) {
+      const displayRange = this.resolveDisplayRange();
+      return {
+        mode: 'center', displayRange, edgeLowHz: null, edgeHighHz: null,
+        centerFrequency: this.resolveCenterFrequency(displayRange, currentRadioFrequency),
+        spanHz: this.resolveSpanHz(displayRange, null),
+        supportsFixedEdges: false, supportsSpanControl: true,
+      };
+    }
     const activeConnection = this.engine.getRadioManager().getActiveConnection();
     const now = Date.now();
     const deferCatReads = this.shouldDeferRadioCatReads();
@@ -1110,7 +1140,7 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   }
 
   private async buildZoomState(display: ResolvedRadioDisplayState): Promise<ZoomState> {
-    if (this.shouldDeferRadioCatReads()) {
+    if (!this.isScuRadioActive() && this.shouldDeferRadioCatReads()) {
       return this.cachedRadioZoomState ?? this.createEmptyZoomState();
     }
 
@@ -1160,7 +1190,7 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   }
 
   private async stepRadioZoom(direction: 'in' | 'out'): Promise<void> {
-    if (this.shouldDeferRadioCatReads()) {
+    if (this.isScuRadioActive() ? this.engine.getRadioManager().isCriticalRadioOperationActive?.() : this.shouldDeferRadioCatReads()) {
       return;
     }
 
@@ -1196,6 +1226,10 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
     this.clearSpectrumDisplayStateCache();
   }
 
+  private isScuRadioActive(): boolean {
+    return this.engine.getRadioManager().getConfig?.().type === 'scu-lan10';
+  }
+
   private isTciRadioActive(): boolean {
     return this.engine.getRadioManager().getConfig?.().type === 'tci';
   }
@@ -1205,6 +1239,7 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
     if (registeredSource?.spanController) {
       return registeredSource.spanController;
     }
+    if (this.isScuRadioActive()) return null;
     const radioManager = this.engine.getRadioManager();
     const activeConnection = radioManager.getActiveConnection();
     if (activeConnection instanceof HamlibConnection && typeof activeConnection.getSpectrumSpans === 'function') {
@@ -1333,7 +1368,7 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
     display: ResolvedRadioDisplayState,
     standardFrequencyHint?: number | null,
   ): Promise<DigitalWindowState> {
-    if (!this.engine.getRadioManager().isConnected() || this.engine.getEngineMode() !== 'digital') {
+    if (this.isScuRadioActive() || !this.engine.getRadioManager().isConnected() || this.engine.getEngineMode() !== 'digital') {
       this.clearPendingDigitalTransition();
       const empty = this.createEmptyDigitalWindowState();
       this.cachedDigitalWindowState = empty;
@@ -1509,6 +1544,8 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   }
 
   private async ensureNonDigitalRadioFollowMode(): Promise<void> {
+    // SCU sets Center when its stream opens and never uses a digital window.
+    if (this.isScuRadioActive()) return;
     const engineMode = this.engine.getEngineMode();
     if (engineMode !== 'voice' && engineMode !== 'cw' && engineMode !== 'rtty') {
       return;
@@ -1815,6 +1852,12 @@ export class SpectrumSessionCoordinator extends EventEmitter<SpectrumSessionCoor
   }
 
   private async toggleOpenWebRXDetail(): Promise<void> {
+    const delegated = (this.engine as { toggleOpenWebRXDetailSpectrum?: () => boolean }).toggleOpenWebRXDetailSpectrum;
+    if (typeof delegated === 'function') {
+      delegated.call(this.engine);
+      return;
+    }
+
     const adapter = this.engine.getOpenWebRXAudioAdapter();
     if (!adapter?.isConnected()) {
       return;

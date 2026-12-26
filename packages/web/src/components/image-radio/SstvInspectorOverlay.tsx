@@ -76,7 +76,7 @@ export function SstvInspectorOverlay({
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Container placement="bottom" size="lg" className="p-0 sm:w-full sm:p-0">
-        <Modal.Dialog aria-label={ariaLabel} className="m-0 w-full max-w-none rounded-b-none p-3">
+        <Modal.Dialog aria-label={ariaLabel} className="m-0 w-full max-w-none rounded-b-none p-3 pb-[max(0.75rem,var(--page-inset-bottom))] pl-[max(0.75rem,var(--page-inset-left))] pr-[max(0.75rem,var(--page-inset-right))]">
           <Modal.CloseTrigger />
           <Modal.Body className={`overflow-y-auto text-foreground ${sheetBodyClassName}`}>{children}</Modal.Body>
         </Modal.Dialog>

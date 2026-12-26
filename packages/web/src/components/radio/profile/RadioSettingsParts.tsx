@@ -16,6 +16,7 @@ const RADIO_TYPES: ReadonlyArray<{ type: RadioType; icon: typeof faPlug; key: st
   { type: 'serial', icon: faPlug, key: 'serial' },
   { type: 'network', icon: faSatelliteDish, key: 'network' },
   { type: 'icom-wlan', icon: faWifi, key: 'icomWlan' },
+  { type: 'scu-lan10', icon: faWifi, key: 'scuLan10' },
   { type: 'tci', icon: faTowerBroadcast, key: 'tci' },
   { type: 'none', icon: faBan, key: 'none' },
 ];

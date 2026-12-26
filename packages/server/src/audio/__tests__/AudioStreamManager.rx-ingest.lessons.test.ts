@@ -42,6 +42,7 @@ vi.mock('../../utils/audioUtils.js', () => ({
 }));
 
 import { AudioStreamManager } from '../AudioStreamManager.js';
+import { ScuLan10Connection } from '../../radio/connections/ScuLan10Connection.js';
 import { clearResamplerCache } from '../../utils/audioUtils.js';
 
 /** Source frames arrive at 48 kHz so every chunk goes through the async resampler into 12 kHz. */
@@ -89,6 +90,79 @@ describe('AudioStreamManager RX ingest timing and generations', () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
+  });
+
+  it('keeps contiguous SCU packets continuous when the resampler emits only every sixth or seventh frame', async () => {
+    let now = 10_000;
+    const manager = new AudioStreamManager({ now: () => now });
+    const radio = new ScuLan10Connection();
+    manager.setScuLan10Connection(radio);
+    await manager.startStream('scu-lan10-input');
+    const blocks: number[] = [];
+    manager.on('audioData', samples => blocks.push(samples.length));
+    for (let seq = 1; seq <= 20; seq++) {
+      now += 10;
+      const length = seq === 7 ? 766 : seq === 13 || seq === 20 ? 768 : 0;
+      mockResampleAudioProfessional.mockResolvedValueOnce(new Float32Array(length).fill(0.25));
+      radio.emit('audioFrame', new Float32Array(160), { seq });
+      await flushAsyncWork();
+    }
+    expect(blocks).toEqual([766, 768, 768]);
+    expect(ringStatus(manager)).toMatchObject({
+      totalSamplesWritten: 2302, lostPackets: 0, resyncCount: 0, lastSeq: null,
+    });
+    const window = manager.getAudioProvider().readByWallClock(10_010, 180);
+    expect(new Float32Array(window.pcm).every(sample => sample === 0.25)).toBe(true);
+    await manager.stopStream();
+  });
+
+  it('fills only missing 10 ms SCU packets before monitoring and decoding, including wraparound', async () => {
+    const manager = new AudioStreamManager();
+    const radio = new ScuLan10Connection();
+    manager.setScuLan10Connection(radio);
+    await manager.startStream('scu-lan10-input');
+    const monitored: Float32Array[] = [];
+    manager.on('nativeAudioInputData', frame => monitored.push(frame.samples));
+    const samples = new Float32Array(160).fill(0.5);
+    for (const seq of [65534, 1, 2, 10000]) {
+      mockResampleAudioProfessional.mockResolvedValueOnce(new Float32Array(0));
+      radio.emit('audioFrame', samples, { seq });
+      await flushAsyncWork();
+    }
+    expect(monitored.map(frame => frame.length)).toEqual([160, 480, 160, 160]);
+    const padded = new Float32Array(480);
+    padded.set(samples, 320);
+    expect(monitored[1]).toEqual(padded);
+    expect(mockResampleAudioProfessional.mock.calls[1][0]).toEqual(padded);
+    await manager.stopStream();
+  });
+
+  it('isolates SCU filter state, sequence and queued results when replacing a connection', async () => {
+    const manager = new AudioStreamManager();
+    const first = new ScuLan10Connection();
+    const next = new ScuLan10Connection();
+    manager.setScuLan10Connection(first);
+    await manager.startStream('scu-lan10-input');
+    const samples = new Float32Array(160);
+    const pending = deferred<Float32Array>();
+    mockResampleAudioProfessional.mockResolvedValueOnce(new Float32Array(120))
+      .mockReturnValueOnce(pending.promise).mockResolvedValueOnce(new Float32Array(120));
+    first.emit('audioFrame', samples, { seq: 1 });
+    first.emit('audioFrame', samples, { seq: 2 });
+    first.emit('audioFrame', samples, { seq: 3 });
+    await flushAsyncWork();
+    expect(ringStatus(manager).totalSamplesWritten).toBe(120);
+    manager.setScuLan10Connection(next);
+    next.emit('audioFrame', samples, { seq: 12 });
+    pending.resolve(new Float32Array(768));
+    await flushAsyncWork();
+    const calls = mockResampleAudioProfessional.mock.calls;
+    expect(calls).toHaveLength(3);
+    expect(calls[2][0]).toBe(samples);
+    expect(calls[2][5]).not.toBe(calls[1][5]);
+    expect(clearResamplerCache).toHaveBeenCalledWith(calls[1][5]);
+    expect(ringStatus(manager).totalSamplesWritten).toBe(120);
+    await manager.stopStream();
   });
 
   it('RX-07: anchors the capture clock at source-chunk ingest time, not at resample completion', async () => {

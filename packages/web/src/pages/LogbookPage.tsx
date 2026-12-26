@@ -88,7 +88,7 @@ const LogbookContent: React.FC = () => {
 
   if (!operatorId && !logBookId) {
     return (
-      <div className="app-viewport-min-height bg-background flex items-center justify-center">
+      <div className="app-viewport-min-height bg-background flex items-center justify-center pt-[var(--page-inset-top)] pb-[var(--page-inset-bottom)] pl-[var(--page-inset-left)] pr-[var(--page-inset-right)]">
         <div className="text-center max-w-md mx-auto p-8">
           {/* 错误图标 */}
           <div className="flex justify-center mb-6">
@@ -169,7 +169,7 @@ const LogbookContent: React.FC = () => {
       )}
 
       <div
-        className="absolute right-4 top-2 z-50 flex items-center"
+        className="absolute right-[max(1rem,var(--page-inset-right))] top-[calc(var(--page-inset-top)+0.5rem)] z-50 flex items-center"
         data-tauri-drag-region={inElectron ? 'false' : undefined}
         style={inElectron ? { WebkitAppRegion: 'no-drag' } as React.CSSProperties & { WebkitAppRegion: string } : {}}
       >
@@ -177,7 +177,7 @@ const LogbookContent: React.FC = () => {
       </div>
 
       {/* 内容区域 */}
-      <div className="flex-1">
+      <div className="flex-1 pb-[var(--page-inset-bottom)]">
         <LogbookViewer
           operatorId={operatorId}
           logBookId={logBookId}
@@ -185,6 +185,12 @@ const LogbookContent: React.FC = () => {
           operatorGrid={operatorGrid}
         />
       </div>
+
+      {/* Keeps the status bar readable over scrolled content (index.css). */}
+      <div
+        aria-hidden="true"
+        className="logbook-top-scrim pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--page-inset-top)] bg-background/80 backdrop-blur-md transition-[opacity,background-color] duration-200"
+      />
     </div>
   );
 };
@@ -216,6 +222,7 @@ const ThemedLogbookWrapper: React.FC = () => {
     let frameId = 0;
 
     const syncThemeColor = () => {
+      document.documentElement.classList.toggle('logbook-scrolled', window.scrollY > 8);
       const globeBanner = document.querySelector<HTMLElement>('[data-logbook-globe-banner="true"]');
       if (!globeBanner) {
         themeColorMeta?.setAttribute('content', fallbackThemeColor);
@@ -277,6 +284,7 @@ const ThemedLogbookWrapper: React.FC = () => {
       syncThemeColor();
     });
     window.addEventListener('resize', syncThemeColor);
+    window.addEventListener('scroll', syncThemeColor, { passive: true });
 
     return () => {
       if (frameId) {
@@ -285,6 +293,8 @@ const ThemedLogbookWrapper: React.FC = () => {
       mutationObserver.disconnect();
       intersectionObserver?.disconnect();
       window.removeEventListener('resize', syncThemeColor);
+      window.removeEventListener('scroll', syncThemeColor);
+      document.documentElement.classList.remove('logbook-scrolled');
 
       document.documentElement.classList.remove('logbook-globe-dominant');
       document.body.classList.remove('logbook-globe-dominant');
@@ -327,7 +337,7 @@ const LogbookPage: React.FC = () => {
 
   return (
     <>
-      <AppToastProvider placement="top" className="top-[60px]" />
+      <AppToastProvider placement="top" className="top-[max(60px,calc(var(--page-inset-top)+0.5rem))]" />
       <AuthProvider>
         <LogbookAuthGate />
       </AuthProvider>

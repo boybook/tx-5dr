@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { radioAudioDeviceName, ScuLan10ConfigSchema } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Input, Spinner, TextArea, TextField } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -58,11 +59,12 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
 
   const handleRadioChange = useCallback((config: HamlibConfig) => {
     setRadioConfig((previous) => {
-      // ICOM WLAN and TCI carry audio over the radio link: preselect it unless the user chose a device.
-      if (previous.type !== config.type && !userChangedAudioRef.current
-        && (config.type === 'icom-wlan' || config.type === 'tci')) {
-        const deviceName = config.type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
+      const deviceName = radioAudioDeviceName(config.type);
+      if (previous.type !== config.type && deviceName && !userChangedAudioRef.current) {
         setAudioConfig({ ...NEW_PROFILE_AUDIO_DEFAULTS, inputDeviceName: deviceName, outputDeviceName: deviceName });
+      } else if (previous.type === 'scu-lan10' && config.type !== previous.type && !deviceName) {
+        setAudioConfig(current => current.inputDeviceName === radioAudioDeviceName(previous.type)
+          && current.outputDeviceName === current.inputDeviceName ? NEW_PROFILE_AUDIO_DEFAULTS : current);
       }
       return config;
     });
@@ -123,6 +125,10 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
       addToast({ title: t('profileModal.nameRequired'), color: 'warning', timeout: 3000 });
       return null;
     }
+    if (radioConfig.type === 'scu-lan10' && !ScuLan10ConfigSchema.safeParse(radioConfig.scuLan10).success) {
+      addToast({ title: tSettings('radio.scuInvalid'), color: 'warning', timeout: 5000 });
+      return null;
+    }
     setIsSaving(true);
     try {
       const body = {
@@ -150,7 +156,7 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
     } finally {
       setIsSaving(false);
     }
-  }, [audioConfig, description, isCreate, name, profile, radioConfig, t]);
+  }, [audioConfig, description, isCreate, name, profile, radioConfig, t, tSettings]);
 
   const handleSave = async () => {
     const savedId = await save();
@@ -166,8 +172,8 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
     },
   });
 
-  const isRadioAudio = radioConfig.type === 'icom-wlan' || radioConfig.type === 'tci';
-  const radioAudioDevice = radioConfig.type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
+  const radioAudioDevice = radioAudioDeviceName(radioConfig.type);
+  const isRadioAudio = Boolean(radioAudioDevice);
 
   return (
     <SettingsPage
@@ -217,7 +223,7 @@ export const RadioProfileEditor: React.FC<RadioProfileEditorProps> = ({ profile,
                 <Alert.Indicator />
                 <Alert.Content className="py-1">
                   <Alert.Description className="text-xs">
-                    {t(radioConfig.type === 'tci' ? 'profileModal.tciDefaultDesc' : 'profileModal.icomDefaultDesc', { device: radioAudioDevice })}
+                    {radioConfig.type === 'scu-lan10' ? tSettings('radio.scuAudio') : t(radioConfig.type === 'tci' ? 'profileModal.tciDefaultDesc' : 'profileModal.icomDefaultDesc', { device: radioAudioDevice })}
                   </Alert.Description>
                 </Alert.Content>
               </Alert>

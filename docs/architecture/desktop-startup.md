@@ -37,8 +37,12 @@ server before launching `client-tools/src/proxy.js` on a dedicated gateway port
 as soon as the supervisor is built, so the supervisor's build must not depend on the
 server build: it only reads the server build identity at runtime, which
 `dev-runtime.js` mirrors from the canonical source file. Packaged `TX-5DR` owns both child
-processes using the bundled portable Node runtime. Backend identity and negotiated
-ports remain governed by `backendPortNegotiation.ts` and the ready files.
+processes using the bundled portable Node runtime. `dev-runtime.js` also gives the
+external backend and the supervisor a shared gateway ready-file path
+(`TX5DR_NETWORK_ACCESS_FILE`) and internal control token, so the attached backend
+resolves its browser entrypoint from the gateway's live ports and the supervisor can
+refresh station discovery when the gateway starts or restarts. Backend identity and
+negotiated ports remain governed by `backendPortNegotiation.ts` and the ready files.
 
 Turbo's prerequisite builds may restore workspace outputs before the TypeScript watchers
 start. Workspace watch tasks use `scripts/tsc-watch.mjs` to skip byte-identical writes,

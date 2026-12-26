@@ -1,5 +1,5 @@
 import type { RadioProfile, CreateProfileRequest, UpdateProfileRequest } from '@tx5dr/contracts';
-import type { AudioDeviceSettings } from '@tx5dr/contracts';
+import { radioAudioDeviceName, type AudioDeviceSettings } from '@tx5dr/contracts';
 import { ConfigManager, normalizeAudioDeviceSettings } from './config-manager.js';
 import { DigitalRadioEngine } from '../DigitalRadioEngine.js';
 import { createLogger } from '../utils/logger.js';
@@ -33,15 +33,15 @@ export class ProfileManager {
     const now = Date.now();
 
     // Radio-audio modes default to their virtual audio device when the user has not specified one.
-    const audioLockedToRadio = data.radio.type === 'icom-wlan' || data.radio.type === 'tci';
-    const radioAudioDeviceName = data.radio.type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
+    const deviceName = radioAudioDeviceName(data.radio.type);
+    const audioLockedToRadio = Boolean(deviceName);
     let audio: AudioDeviceSettings = normalizeAudioDeviceSettings(data.audio || { inputSampleRate: 48000, outputSampleRate: 48000, inputBufferSize: 1024, outputBufferSize: 1024 });
 
     if (audioLockedToRadio && !audio.inputDeviceName && !audio.outputDeviceName) {
       audio = {
         ...audio,
-        inputDeviceName: radioAudioDeviceName,
-        outputDeviceName: radioAudioDeviceName,
+        inputDeviceName: deviceName,
+        outputDeviceName: deviceName,
       };
     }
 
@@ -73,16 +73,16 @@ export class ProfileManager {
     const existingProfile = configManager.getProfile(id);
 
     // 如果更新了电台类型为 radio-audio 模式，标记锁定但不强制覆盖用户的音频设备选择
-    if (updates.radio?.type === 'icom-wlan' || updates.radio?.type === 'tci') {
+    const deviceName = updates.radio && radioAudioDeviceName(updates.radio.type);
+    if (deviceName) {
       updates.audioLockedToRadio = true;
-      const radioAudioDeviceName = updates.radio.type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
       // 仅在未提供音频配置时默认设置对应虚拟设备
       if (!updates.audio) {
         if (!existingProfile?.audio?.inputDeviceName && !existingProfile?.audio?.outputDeviceName) {
           updates.audio = {
             ...normalizeAudioDeviceSettings(existingProfile?.audio),
-            inputDeviceName: radioAudioDeviceName,
-            outputDeviceName: radioAudioDeviceName,
+            inputDeviceName: deviceName,
+            outputDeviceName: deviceName,
           };
         }
       }

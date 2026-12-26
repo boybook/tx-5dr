@@ -455,6 +455,7 @@ export const FrequencyStateSchema = z.object({
 export const SpectrumControlInvocationSchema = z.object({
   id: SpectrumSessionControlIdSchema,
   action: SpectrumSessionControlActionSchema,
+  value: z.number().int().positive().optional(),
 });
 export type SpectrumControlInvocation = z.infer<typeof SpectrumControlInvocationSchema>;
 
@@ -2423,6 +2424,7 @@ export interface DigitalRadioEngineEvents {
   openwebrxProfileVerifyResult: (data: import('./openwebrx.schema.js').OpenWebRXProfileVerifyResult) => void;
   openwebrxClientCount: (data: { count: number }) => void;
   openwebrxCooldownNotice: (data: { waitMs: number }) => void;
+  openwebrxListenStatus: (data: import('./openwebrx.schema.js').OpenWebRXListenStatus) => void;
   realtimeConnectivityIssue: (data: import('./realtime.schema.js').RealtimeConnectivityIssue) => void;
 
   // 插件系统事件

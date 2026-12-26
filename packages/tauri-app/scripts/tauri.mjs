@@ -51,7 +51,8 @@ if (dev && result.status === 0) {
   run('node', '../../scripts/check-macos-live-activity.mjs', app, '--dev');
   if (!process.env.TX5DR_ACTIVITY_BUILD_ONLY) {
     const keys = ['TX5DR_DEV_NODE_PATH', 'TX5DR_SERVER_READY_FILE', 'TX5DR_APP_GATEWAY_PORT',
-      'TX5DR_WEB_DEV_PORT', 'TX5DR_BACKEND_TARGET', 'WEB_PORT', 'PORT', 'TX5DR_RUNTIME_MANAGEMENT', 'EMBEDDED'];
+      'TX5DR_WEB_DEV_PORT', 'TX5DR_BACKEND_TARGET', 'WEB_PORT', 'PORT', 'TX5DR_RUNTIME_MANAGEMENT', 'EMBEDDED',
+      'TX5DR_NETWORK_ACCESS_FILE', 'TX5DR_INTERNAL_SHUTDOWN_TOKEN'];
     const env = keys.filter(k => process.env[k]).flatMap(k => ['--env', `${k}=${process.env[k]}`]);
     run('open', '-W', '-n', ...env, '--env', `TX5DR_PROJECT_ROOT=${resolve('../..')}`, app);
   }

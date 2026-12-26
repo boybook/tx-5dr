@@ -67,7 +67,7 @@ export function ObservabilityConsentBanner({ enabled }: ObservabilityConsentBann
   return (
     <section
       aria-labelledby="observability-consent-title"
-      className="app-safe-area-pb relative z-20 shrink-0 overflow-hidden border-t border-accent/80 bg-accent-soft dark:border-accent/20 dark:bg-accent-soft/10"
+      className="app-bottom-banner app-safe-area-pb relative pl-[var(--page-inset-left)] pr-[var(--page-inset-right)] z-20 shrink-0 overflow-hidden border-t border-accent/80 bg-accent-soft dark:border-accent/20 dark:bg-accent-soft/10"
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:gap-6">
         <div className="flex min-w-0 flex-1 items-start gap-3">

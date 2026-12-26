@@ -5,6 +5,7 @@ import {
   IncompleteQsoHealthResponseSchema,
   IncompleteQsoCommitResponseSchema, IncompleteQsoDismissResponseSchema,
   IncompleteQsoRetrySyncResponseSchema,
+  SelfShareTokenResponseSchema,
   StationIdentitySchema,
 } from '@tx5dr/contracts';
 
@@ -80,6 +81,7 @@ import type {
   PasswordLoginRequest,
   AuthStatus,
   AuthMeResponse,
+  SelfShareTokenResponse,
   TokenInfo,
   CreateTokenRequest,
   CreateTokenResponse,
@@ -795,6 +797,14 @@ export const api = {
    */
   async getAuthMe(apiBase?: string): Promise<AuthMeResponse> {
     return apiRequest<AuthMeResponse>('/auth/me', undefined, apiBase);
+  },
+
+  /**
+   * 获取当前已登录用户自己的访问令牌（用于扫码快捷登录）
+   */
+  async getSelfShareToken(apiBase?: string): Promise<SelfShareTokenResponse> {
+    const data = await apiRequest<unknown>('/auth/me/share-token', undefined, apiBase);
+    return SelfShareTokenResponseSchema.parse(data);
   },
 
   /**
@@ -2998,6 +3008,7 @@ export const {
   getAuthStatus,
   login,
   getAuthMe,
+  getSelfShareToken,
   getOAuthPending,
   getTokens,
   createToken,

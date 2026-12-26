@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Server入口 - Fastify插件和错误处理需要使用any
 
-import { createServer } from './server.js';
+import { createServer, setStationDiscoveryRefreshHandler } from './server.js';
 import { DigitalRadioEngine } from './DigitalRadioEngine.js';
 import { initializeConsoleLogger, ConsoleLogger } from './utils/console-logger.js';
 import { setGlobalInspector } from './state-machines/inspector.js';
@@ -166,6 +166,7 @@ async function startStationDiscovery(): Promise<void> {
     getInstanceId: () => getStationIdentityService().getInstanceId(),
   });
   stationDiscovery = advertiser;
+  setStationDiscoveryRefreshHandler(() => advertiser.refresh());
   authManager.onRemoteAccessChanged(() => { void advertiser.refresh(); });
   await advertiser.refresh();
 }

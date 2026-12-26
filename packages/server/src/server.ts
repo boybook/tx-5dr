@@ -179,9 +179,16 @@ function isLoopbackHostname(hostname: string): boolean {
     || hostname === '[::1]';
 }
 
+let stationDiscoveryRefreshHandler: (() => Promise<void>) | null = null;
+
+export function setStationDiscoveryRefreshHandler(handler: (() => Promise<void>) | null): void {
+  stationDiscoveryRefreshHandler = handler;
+}
+
 function buildAllowedBrowserOrigins(): Set<string> {
   const webPort = getConfiguredWebPort();
   const accessInfo = getNetworkAccessInfo({ webPort });
+  const ports = new Set([webPort, accessInfo.webPort]);
   const hostnames = new Set([
     'localhost',
     '127.0.0.1',
@@ -194,8 +201,10 @@ function buildAllowedBrowserOrigins(): Set<string> {
 
   for (const hostname of hostnames) {
     const host = hostname === '::1' ? '[::1]' : hostname;
-    origins.add(`http://${host}:${webPort}`);
-    origins.add(`https://${host}:${webPort}`);
+    for (const port of ports) {
+      origins.add(`http://${host}:${port}`);
+      origins.add(`https://${host}:${port}`);
+    }
   }
 
   return origins;
@@ -685,6 +694,20 @@ export async function createServer() {
       return reply.code(202).send(bootstrapCoordinator.getStatus());
     },
   );
+
+  fastify.post('/api/system/internal/refresh-discovery', async (request, reply) => {
+    const expectedToken = process.env.TX5DR_INTERNAL_SHUTDOWN_TOKEN;
+    const providedToken = Array.isArray(request.headers['x-tx5dr-internal-token'])
+      ? request.headers['x-tx5dr-internal-token'][0]
+      : request.headers['x-tx5dr-internal-token'];
+
+    if (!safeTokenEquals(providedToken, expectedToken)) {
+      return reply.code(403).send({ success: false, error: { code: 'FORBIDDEN' } });
+    }
+
+    await stationDiscoveryRefreshHandler?.();
+    return reply.code(200).send({ success: true });
+  });
 
   fastify.post('/api/system/internal/prepare-shutdown', async (request, reply) => {
     const startedAt = Date.now();

@@ -1,22 +1,46 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Popover, Button, Chip, InputGroup, Separator, TextField, Tooltip } from '@heroui/react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Popover, Button, Chip, InputGroup, ListBox, Select, Separator, Spinner, Switch, TextField, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faLink, faCopy, faCheck, faHouseLaptop, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
+import { faLink, faCopy, faCheck, faHouseLaptop, faShieldHalved, faKey } from '@fortawesome/free-solid-svg-icons';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '@tx5dr/core';
-import type { NetworkInfo, RemoteAccessPreset, RemoteAccessSecurityStatus } from '@tx5dr/contracts';
+import { UserRole, type NetworkInfo, type RemoteAccessPreset, type RemoteAccessSecurityStatus, type SelfShareTokenResponse, type TokenInfo } from '@tx5dr/contracts';
 import { useTranslation } from 'react-i18next';
+import { useAuth, useHasMinRole } from '../../store/authStore';
 
 interface RemoteAccessPopoverProps {
   clientCount: number;
 }
 
+type ShareableToken = Pick<SelfShareTokenResponse, 'id' | 'token' | 'label' | 'role'>;
+
+const INITIAL_ADMIN_TOKEN_LABEL = 'Initial admin token';
+
+function formatTokenLabel(label: string, t: (key: string) => string): string {
+  return label === INITIAL_ADMIN_TOKEN_LABEL ? t('auth:token.initialAdminToken') : label;
+}
+
+function isShareableToken(token: TokenInfo, now: number): token is TokenInfo & { token: string } {
+  return !token.revoked
+    && typeof token.token === 'string'
+    && token.token.length > 0
+    && (token.expiresAt === undefined || token.expiresAt > now);
+}
+
 export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ clientCount }) => {
   const { t } = useTranslation();
+  const { state: authState } = useAuth();
+  const isAdmin = useHasMinRole(UserRole.ADMIN);
+  const canIncludeToken = authState.authEnabled && Boolean(authState.jwt) && !authState.isPublicViewer;
   const [networkInfo, setNetworkInfo] = useState<NetworkInfo | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [settings, setSettings] = useState<RemoteAccessSecurityStatus | null>(null);
+  const [includeToken, setIncludeToken] = useState(false);
+  const [shareableTokens, setShareableTokens] = useState<ShareableToken[]>([]);
+  const [selectedTokenId, setSelectedTokenId] = useState<string>('');
+  const [tokensLoading, setTokensLoading] = useState(false);
+  const [tokensError, setTokensError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -24,9 +48,16 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
     return () => { cancelled = true; };
   }, []);
 
-  // 仅在 Popover 打开时加载网络信息
+  // 仅在 Popover 打开时加载网络信息；关闭时自动复位并清除明文令牌，避免长期暴露
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setIncludeToken(false);
+      setShareableTokens([]);
+      setSelectedTokenId('');
+      setTokensLoading(false);
+      setTokensError(false);
+      return;
+    }
     let cancelled = false;
 
     api.getNetworkInfo().then((info) => {
@@ -41,6 +72,50 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
     return () => { cancelled = true; };
   }, [isOpen]);
 
+  // 仅当用户主动打开“附带登录令牌”开关时才按需拉取令牌
+  // 管理员可从所有活动令牌中选择（默认选中自己的令牌），普通登录用户仅获取自己的令牌
+  useEffect(() => {
+    if (!isOpen || !includeToken || !canIncludeToken) return;
+    let cancelled = false;
+    setTokensLoading(true);
+    setTokensError(false);
+
+    const load = isAdmin
+      ? Promise.all([
+          api.getTokens(),
+          api.getAuthMe().catch(() => null),
+        ]).then(([allTokens, me]) => {
+          const now = Date.now();
+          const usable = allTokens.filter((item): item is TokenInfo & { token: string } => isShareableToken(item, now));
+          const preferred = (me?.tokenId ? usable.find(item => item.id === me.tokenId) : undefined)
+            ?? usable.find(item => item.system)
+            ?? usable[0];
+          return {
+            tokens: usable.map(({ id, token, label, role }) => ({ id, token, label, role })),
+            selectedId: preferred?.id ?? '',
+          };
+        })
+      : api.getSelfShareToken().then((selfToken) => ({
+          tokens: [selfToken],
+          selectedId: selfToken.id,
+        }));
+
+    load.then(({ tokens, selectedId }) => {
+      if (cancelled) return;
+      setShareableTokens(tokens);
+      setSelectedTokenId(selectedId);
+    }).catch(() => {
+      if (cancelled) return;
+      setShareableTokens([]);
+      setSelectedTokenId('');
+      setTokensError(true);
+    }).finally(() => {
+      if (!cancelled) setTokensLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [isOpen, includeToken, canIncludeToken, isAdmin]);
+
   const handleCopy = useCallback(async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
@@ -52,6 +127,15 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
   }, []);
 
   const primaryUrl = networkInfo?.addresses?.[0]?.url;
+  const selectedToken = useMemo(
+    () => shareableTokens.find(item => item.id === selectedTokenId) ?? shareableTokens[0] ?? null,
+    [shareableTokens, selectedTokenId],
+  );
+  const qrUrl = useMemo(() => {
+    if (!primaryUrl) return '';
+    if (!includeToken || !selectedToken) return primaryUrl;
+    return `${primaryUrl}?auth_token=${encodeURIComponent(selectedToken.token)}`;
+  }, [primaryUrl, includeToken, selectedToken]);
   const supportedPresets = networkInfo?.supportedPresets ?? ['lan', 'public'];
   // External deployments cannot become loopback-only from this web UI.
   const rawPreset = settings?.preset ?? networkInfo?.exposure;
@@ -176,13 +260,83 @@ export const RemoteAccessPopover: React.FC<RemoteAccessPopoverProps> = ({ client
 
                 {/* QR 码 */}
                 {primaryUrl && (
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div className="bg-white p-2 rounded-xl">
-                      <QRCodeSVG value={primaryUrl} size={120} />
-                    </div>
-                    <span className="text-xs text-muted/75">
-                      {t('common:remoteAccess.scanToAccess')}
-                    </span>
+                  <div className="flex flex-col items-center gap-2">
+                    {canIncludeToken && (
+                      <div className="w-full space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-xs text-muted">
+                            <FontAwesomeIcon icon={faKey} className={includeToken ? 'text-warning text-[11px]' : 'text-muted/75 text-[11px]'} />
+                            <span>{t('common:remoteAccess.includeToken')}</span>
+                          </span>
+                          <Switch
+                            size="sm"
+                            isSelected={includeToken}
+                            onChange={setIncludeToken}
+                            aria-label={t('common:remoteAccess.includeToken')}
+                          >
+                            <Switch.Content>
+                              <Switch.Control>
+                                <Switch.Thumb />
+                              </Switch.Control>
+                            </Switch.Content>
+                          </Switch>
+                        </div>
+                        {includeToken && shareableTokens.length > 1 && (
+                          <Select
+                            fullWidth
+                            variant="secondary"
+                            aria-label={t('common:remoteAccess.selectTokenAria')}
+                            value={selectedToken?.id ?? null}
+                            onChange={(key) => {
+                              if (key != null && !Array.isArray(key)) setSelectedTokenId(String(key));
+                            }}
+                          >
+                            <Select.Trigger className="h-8 min-h-8 text-xs">
+                              <Select.Value className="truncate text-xs" />
+                              <Select.Indicator />
+                            </Select.Trigger>
+                            <Select.Popover>
+                              <ListBox>
+                                {shareableTokens.map((item) => {
+                                  const optionText = `${formatTokenLabel(item.label, t)} (${t(`common:role.${item.role}`)})`;
+                                  return (
+                                    <ListBox.Item key={item.id} id={item.id} textValue={optionText} className="text-xs">
+                                      {optionText}
+                                      <ListBox.ItemIndicator />
+                                    </ListBox.Item>
+                                  );
+                                })}
+                              </ListBox>
+                            </Select.Popover>
+                          </Select>
+                        )}
+                      </div>
+                    )}
+
+                    {includeToken && tokensLoading ? (
+                      <div className="flex h-[156px] w-[156px] items-center justify-center rounded-xl bg-default-soft">
+                        <Spinner size="sm" />
+                      </div>
+                    ) : includeToken && tokensError ? (
+                      <p className="py-4 text-center text-xs text-danger">
+                        {t('common:remoteAccess.tokenLoadFailed')}
+                      </p>
+                    ) : includeToken && !selectedToken ? (
+                      <p className="py-4 text-center text-xs text-muted">
+                        {t('common:remoteAccess.noShareableToken')}
+                      </p>
+                    ) : (
+                      <>
+                        <div className={`bg-white p-2 rounded-xl transition-shadow ${includeToken ? 'ring-2 ring-warning/60' : ''}`}>
+                          <QRCodeSVG value={qrUrl} size={includeToken ? 148 : 120} />
+                        </div>
+                        <span className={`text-center text-xs ${includeToken ? 'text-warning-soft-foreground dark:text-warning' : 'text-muted/75'}`}>
+                          {includeToken && selectedToken
+                            ? t('common:remoteAccess.scanWithTokenHint', { label: formatTokenLabel(selectedToken.label, t) })
+                            : t('common:remoteAccess.scanToAccess')}
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
 

@@ -183,6 +183,42 @@ export const NetworkConfigSchema = z.object({
   port: z.number().int().min(1).max(65535),
 });
 
+export const SCU_LAN10_MODELS = ['FTDX101', 'FTDX10', 'FT-710'] as const;
+export const SCU_LAN10_DEFAULTS = {
+  controlPort: 50000, catPort: 50001, audioPort: 50002, scopePort: 50003,
+  sendBufferMs: 200, redundantAudio: true,
+} as const;
+export const SCU_LAN10_SAMPLE_RATE = 16000;
+
+export const RADIO_AUDIO_DEVICES = {
+  'icom-wlan': 'ICOM WLAN',
+  'scu-lan10': 'Yaesu SCU-LAN10',
+  tci: 'TCI Audio',
+} as const;
+
+export function radioAudioDeviceName(type: HamlibConfig['type']): string | undefined {
+  return type === 'icom-wlan' || type === 'scu-lan10' || type === 'tci' ? RADIO_AUDIO_DEVICES[type] : undefined;
+}
+
+// The unit accepts up to 32 single-byte characters in each login field.
+const scuCredential = z.string().max(32).regex(/^[A-Za-z0-9\x60~!@#$%^&*()_+={}[\]|:;"'.?/-]+$/);
+const scuPort = z.number().int().min(49990).max(50009);
+export const ScuLan10ConfigSchema = z.object({
+  ip: z.ipv4(),
+  userName: scuCredential.min(4),
+  password: scuCredential.min(10),
+  model: z.enum(SCU_LAN10_MODELS),
+  controlPort: scuPort.default(SCU_LAN10_DEFAULTS.controlPort),
+  catPort: scuPort.default(SCU_LAN10_DEFAULTS.catPort),
+  audioPort: scuPort.default(SCU_LAN10_DEFAULTS.audioPort),
+  scopePort: scuPort.default(SCU_LAN10_DEFAULTS.scopePort),
+  sendBufferMs: z.number().int().min(100).max(1000).multipleOf(100).default(SCU_LAN10_DEFAULTS.sendBufferMs),
+  redundantAudio: z.boolean().default(SCU_LAN10_DEFAULTS.redundantAudio),
+}).refine(({ controlPort, catPort, audioPort, scopePort }) => new Set([controlPort, catPort, audioPort, scopePort]).size === 4,
+  'SCU-LAN10 ports must be distinct');
+
+export type ScuLan10Config = z.infer<typeof ScuLan10ConfigSchema>;
+
 /**
  * ICOM WLAN 连接配置Schema
  */
@@ -281,12 +317,12 @@ export type FakeFrequencyConfig = z.infer<typeof FakeFrequencyConfigSchema>;
  *
  * 设计理念：
  * - type: 当前使用的连接类型
- * - network/icomWlan/serial: 各连接类型的独立配置对象
+ * - network/icomWlan/scuLan10/tci/serial: 各连接类型的独立配置对象
  * - 所有配置对象共存，切换连接类型时保留历史配置
  * - 根据 type 字段读取对应的配置对象
  */
 export const HamlibConfigSchema = z.object({
-  type: z.enum(['none', 'network', 'serial', 'icom-wlan', 'tci']),
+  type: z.enum(['none', 'network', 'serial', 'icom-wlan', 'scu-lan10', 'tci']),
   hamlibExecutionMode: z.enum(['process', 'in-process']).optional(),
 
   // 网络模式配置
@@ -294,6 +330,9 @@ export const HamlibConfigSchema = z.object({
 
   // ICOM WLAN 模式配置
   icomWlan: IcomWlanConfigSchema.optional(),
+
+  // Yaesu SCU-LAN10
+  scuLan10: ScuLan10ConfigSchema.optional(),
 
   // TCI / SunSDR 模式配置
   tci: TciConfigSchema.optional(),
@@ -379,7 +418,7 @@ export const RadioInfoSchema = z.object({
   /** Hamlib 电台型号 ID (serial/network 模式使用，icom-wlan 模式可选) */
   rigModel: z.number().optional(),
   /** 连接类型 */
-  connectionType: z.enum(['serial', 'network', 'icom-wlan', 'tci']),
+  connectionType: z.enum(['serial', 'network', 'icom-wlan', 'scu-lan10', 'tci']),
   /** 固件版本 (如果可获取) */
   firmwareVersion: z.string().optional(),
   /** 序列号 (如果可获取) */

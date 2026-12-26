@@ -26,8 +26,35 @@ export interface NetworkAccessInfo {
   maxConnections: number;
 }
 
+export interface GatewayDiscoveryPorts {
+  httpPort: number | null;
+  httpsPort: number | null;
+}
+
+export function readGatewayDiscoveryPorts(envInput?: NodeJS.ProcessEnv): GatewayDiscoveryPorts | null {
+  const env = envInput ?? process.env;
+  const filePath = env.TX5DR_NETWORK_ACCESS_FILE?.trim();
+  if (!filePath) return null;
+
+  try {
+    const parsed = JSON.parse(readFileSync(filePath, 'utf-8')) as {
+      httpPort?: unknown;
+      httpOk?: unknown;
+      webPort?: unknown;
+      httpsPort?: unknown;
+      httpsOk?: unknown;
+    };
+    const httpPort = parsed.httpOk === false ? null : parsePort(parsed.httpPort ?? parsed.webPort);
+    const httpsPort = parsed.httpsOk === true ? parsePort(parsed.httpsPort) : null;
+    return { httpPort, httpsPort };
+  } catch {
+    return null;
+  }
+}
+
 export interface NetworkAccessInfoOptions {
   forwardedPort?: string | string[] | undefined;
+  forwardedProto?: string | string[] | undefined;
   webPort?: number | string | null | undefined;
   env?: NodeJS.ProcessEnv;
   hostname?: string;
@@ -39,6 +66,7 @@ export function getNetworkAccessInfo(options: NetworkAccessInfoOptions = {}): Ne
   const injected = getInjectedNetworkAccessInfo(options, webPort);
   if (injected) return injected;
 
+  const scheme = resolveScheme(options.forwardedProto);
   const interfaces = options.networkInterfaces ?? safeNetworkInterfaces();
   const addresses: NetworkAccessAddress[] = [];
 
@@ -48,7 +76,7 @@ export function getNetworkAccessInfo(options: NetworkAccessInfoOptions = {}): Ne
       if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.')) {
         addresses.push({
           ip: net.address,
-          url: `http://${net.address}:${webPort}`,
+          url: `${scheme}://${net.address}:${webPort}`,
         });
       }
     }
@@ -94,11 +122,16 @@ function getInjectedNetworkAccessInfo(options: NetworkAccessInfoOptions, fallbac
       hostname?: unknown;
       webPort?: unknown;
       httpPort?: unknown;
+      httpsPort?: unknown;
+      httpsOk?: unknown;
       listenHost?: unknown;
       addresses?: Array<{ ip?: unknown }>;
       publicUrls?: unknown;
     };
-    const webPort = parsePort(parsed.webPort ?? parsed.httpPort) ?? fallbackWebPort;
+    const httpPort = parsePort(parsed.webPort ?? parsed.httpPort) ?? fallbackWebPort;
+    const httpsPort = parsed.httpsOk === true ? parsePort(parsed.httpsPort) : null;
+    const webPort = httpsPort ?? httpPort;
+    const scheme = httpsPort ? 'https' : 'http';
     const parsedAddresses = Array.isArray(parsed.addresses)
       ? parsed.addresses
         .map(address => typeof address?.ip === 'string' ? address.ip.trim() : '')
@@ -125,10 +158,10 @@ function getInjectedNetworkAccessInfo(options: NetworkAccessInfoOptions, fallbac
     });
     const addresses = (runtime.exposure === 'local' ? [] : [...new Set([...parsedAddresses, ...publicUrlAddresses, ...enumeratedAddresses])])
       .filter(isUsableIpv4)
-      .map(ip => ({ ip, url: `http://${ip}:${webPort}` }));
+      .map(ip => ({ ip, url: `${scheme}://${ip}:${webPort}` }));
     const hostname = typeof parsed.hostname === 'string' && parsed.hostname.trim()
       ? parsed.hostname.trim()
-      : (options.hostname ?? 'android');
+      : (options.hostname ?? (runtime.runtimeManagement === 'app' ? safeHostname() : 'android'));
     return { addresses, hostname, webPort, ...runtime };
   } catch (error) {
     logger.warn('Failed to read injected network access file', {
@@ -177,6 +210,12 @@ function resolveWebPort(options: NetworkAccessInfoOptions): number {
     ?? parsePort(options.webPort)
     ?? parsePort((options.env ?? process.env).WEB_PORT)
     ?? DEFAULT_WEB_PORT;
+}
+
+function resolveScheme(forwardedProto?: string | string[]): 'http' | 'https' {
+  const raw = Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto;
+  const first = raw?.split(',')[0]?.trim().toLowerCase();
+  return first === 'https' ? 'https' : 'http';
 }
 
 function parsePort(value: unknown): number | null {

@@ -1,4 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginDistribution, RemoteAccessPreset } from '@tx5dr/contracts';
 import {
@@ -55,6 +57,30 @@ describe('resolveStationAdvertisement', () => {
     expect(decide('app', 'lan', { WEB_PORT: '8076', TX5DR_DISCOVERY_HTTPS_PORT: '8443' })).toMatchObject({
       port: 8443,
       txt: { proto: 'https' },
+    });
+  });
+
+  it('prefers supervised gateway HTTPS port over static HTTP env and works without WEB_PORT', () => {
+    expect(resolveStationAdvertisement({
+      distribution: 'app',
+      preset: 'lan',
+      env: { WEB_PORT: '8076' },
+      instanceId: ID,
+      gatewayPorts: { httpPort: 8076, httpsPort: 8443 },
+    })).toMatchObject({
+      port: 8443,
+      txt: { proto: 'https' },
+    });
+
+    expect(resolveStationAdvertisement({
+      distribution: 'app',
+      preset: 'lan',
+      env: {},
+      instanceId: ID,
+      gatewayPorts: { httpPort: 8076, httpsPort: null },
+    })).toMatchObject({
+      port: 8076,
+      txt: { proto: 'http' },
     });
   });
 
@@ -210,6 +236,61 @@ describe('StationDiscoveryAdvertiser', () => {
       await advertiser.stop();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('republishes when the supervised desktop gateway toggles HTTPS port', async () => {
+    const fake = fakePublisher();
+    let gatewayPorts: { httpPort: number | null; httpsPort: number | null } = { httpPort: 8076, httpsPort: null };
+    const advertiser = new StationDiscoveryAdvertiser({
+      env: {},
+      getDistribution: async () => 'app',
+      getPreset: () => 'lan',
+      getInstanceId: async () => ID,
+      getGatewayPorts: () => gatewayPorts,
+      createPublisher: () => fake.publisher,
+    });
+
+    await advertiser.refresh();
+    expect(advertiser.advertisement).toMatchObject({ port: 8076, txt: { proto: 'http' } });
+
+    gatewayPorts = { httpPort: 8076, httpsPort: 8443 };
+    await advertiser.refresh();
+    expect(fake.stopped).toHaveLength(1);
+    expect(advertiser.advertisement).toMatchObject({ port: 8443, txt: { proto: 'https' } });
+
+    gatewayPorts = { httpPort: 8076, httpsPort: null };
+    await advertiser.refresh();
+    expect(fake.stopped).toHaveLength(2);
+    expect(advertiser.advertisement).toMatchObject({ port: 8076, txt: { proto: 'http' } });
+
+    await advertiser.stop();
+  });
+
+  it('reads the gateway HTTPS port from the shared network access file', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'tx5dr-dev-discovery-'));
+    const file = path.join(dir, 'network-access.json');
+    writeFileSync(file, JSON.stringify({
+      httpPort: 8077,
+      httpOk: true,
+      httpsPort: 8443,
+      httpsOk: true,
+    }), 'utf-8');
+    const fake = fakePublisher();
+    const advertiser = new StationDiscoveryAdvertiser({
+      env: { TX5DR_NETWORK_ACCESS_FILE: file, WEB_PORT: '8076' },
+      getDistribution: async () => 'app',
+      getPreset: () => 'lan',
+      getInstanceId: async () => ID,
+      createPublisher: () => fake.publisher,
+    });
+
+    try {
+      await advertiser.refresh();
+      expect(advertiser.advertisement).toMatchObject({ port: 8443, txt: { proto: 'https' } });
+    } finally {
+      await advertiser.stop();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

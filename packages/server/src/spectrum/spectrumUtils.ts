@@ -23,6 +23,15 @@ export const TCI_DBFS_LEVEL: SpectrumLevelDescriptor = {
   max: 0,
 };
 
+export const OPENWEBRX_DBFS_LEVEL: SpectrumLevelDescriptor = {
+  domain: 'dbfs',
+  unit: 'dBFS',
+  reference: 'full-scale',
+  calibrated: true,
+  min: -140,
+  max: 20,
+};
+
 export function resampleBins(input: ArrayLike<number>, targetLength: number): Int16Array {
   if (targetLength <= 0) {
     return new Int16Array(0);
@@ -243,6 +252,7 @@ export function createOpenWebRXSpectrumFrame(
       spanHz,
       profileId,
       radioModel: 'OpenWebRX',
+      level: OPENWEBRX_DBFS_LEVEL,
     },
   });
 }

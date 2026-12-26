@@ -92,7 +92,7 @@ export function LoginPage() {
           style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
         />
       )}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[var(--page-inset-bottom)] pl-[var(--page-inset-left)] pr-[var(--page-inset-right)] pt-[max(var(--page-inset-top),var(--window-corner-height))]">
 
         <main className="flex flex-1 items-center justify-center px-6 py-10">
           <motion.div

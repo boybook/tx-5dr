@@ -6,17 +6,18 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faArrowLeft, faCheck, faWifi, faPlug, faBan, faSatelliteDish, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons';
 import { addToast } from '../../../utils/toast';
 import { api } from '@tx5dr/core';
+import { radioAudioDeviceName, ScuLan10ConfigSchema } from '@tx5dr/contracts';
 import type { HamlibConfig, AudioDeviceSettings as AudioDeviceSettingsType, SupportedRig } from '@tx5dr/contracts';
 import { RadioDeviceSettings, type RadioDeviceSettingsRef } from './RadioDeviceSettings';
 import { AudioDeviceSettings, type AudioDeviceSettingsRef } from './AudioDeviceSettings';
 import { matchAudioDeviceForRig } from './radioAudioDeviceMapping';
-import { DEFAULT_TCI_RADIO_CONFIG, NEW_PROFILE_AUDIO_DEFAULTS, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
+import { buildRadioTypeSelectionPatch, NEW_PROFILE_AUDIO_DEFAULTS, NEW_PROFILE_RADIO_DEFAULTS } from './profileDefaults';
 
 interface ProfileSetupOverlayProps {
   isOpen: boolean;
 }
 
-type RadioType = 'none' | 'network' | 'serial' | 'icom-wlan' | 'tci';
+type RadioType = HamlibConfig['type'];
 
 export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
     { type: 'serial' as RadioType, icon: faPlug, title: t('settings:radioType.serial'), description: t('settings:radioType.serialDesc') },
     { type: 'network' as RadioType, icon: faSatelliteDish, title: t('settings:radioType.network'), description: t('settings:radioType.networkDesc') },
     { type: 'icom-wlan' as RadioType, icon: faWifi, title: t('settings:radioType.icomWlan'), description: t('settings:radioType.icomWlanDesc') },
+    { type: 'scu-lan10' as RadioType, icon: faWifi, title: t('settings:radioType.scuLan10'), description: t('settings:radioType.scuLan10Desc') },
     { type: 'tci' as RadioType, icon: faTowerBroadcast, title: t('settings:radioType.tci'), description: t('settings:radioType.tciDesc') },
   ], [t]);
   const [step, setStep] = useState(0); // 0=选类型, 1=填配置, 2=选音频, 3=命名
@@ -99,8 +101,8 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   const resetAudioForType = (type: RadioType) => {
     autoAudioAppliedRef.current = null;
     userManuallyChangedAudioRef.current = false;
-    if (type === 'icom-wlan' || type === 'tci') {
-      const deviceName = type === 'tci' ? 'TCI Audio' : 'ICOM WLAN';
+    const deviceName = radioAudioDeviceName(type);
+    if (deviceName) {
       setAudioConfig({ ...NEW_PROFILE_AUDIO_DEFAULTS, inputDeviceName: deviceName, outputDeviceName: deviceName });
     } else {
       setAudioConfig(NEW_PROFILE_AUDIO_DEFAULTS);
@@ -112,10 +114,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
     setSelectedType(type);
     setRadioConfig({
       ...NEW_PROFILE_RADIO_DEFAULTS,
-      type,
-      ...(type === 'tci' && {
-        tci: { ...DEFAULT_TCI_RADIO_CONFIG },
-      }),
+      ...buildRadioTypeSelectionPatch(NEW_PROFILE_RADIO_DEFAULTS, type),
     });
     resetAudioForType(type);
     if (type === 'none') {
@@ -189,6 +188,7 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
   const getDefaultName = () => {
     switch (selectedType) {
       case 'icom-wlan': return 'ICOM WLAN';
+      case 'scu-lan10': return `Yaesu ${radioConfig.scuLan10?.model ?? 'SCU-LAN10'}`;
       case 'tci': return 'TCI / SunSDR';
       case 'network': return t('settings:radioType.network');
       case 'serial': return t('settings:radioType.serial');
@@ -310,7 +310,8 @@ export function ProfileSetupOverlay({ isOpen }: ProfileSetupOverlayProps) {
                 </Button>
                 <div className="flex gap-2">
                   {step < 3 ? (
-                    <Button variant="primary" onPress={handleNext}>
+                    <Button variant="primary" onPress={handleNext}
+                      isDisabled={step === 1 && radioConfig.type === 'scu-lan10' && !ScuLan10ConfigSchema.safeParse(radioConfig.scuLan10).success}>
                       {t('settings:profileSetup.next')}
                       <FontAwesomeIcon icon={faArrowRight} />
                     </Button>

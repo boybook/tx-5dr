@@ -81,7 +81,7 @@ export function ServerStatusPage({ isConnecting, connectError, radioService, acc
   if (isOriginDenied) {
     const originExample = browserOrigin || 'https://radio.example.com';
     return (
-      <div className="app-viewport-min-height w-full overflow-y-auto bg-background px-6 py-10">
+      <div className="app-viewport-min-height w-full overflow-y-auto bg-background px-6 pb-10 pt-[max(2.5rem,calc(var(--page-inset-top)+1rem))]">
         <main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
           <div className="flex items-start gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-warning-soft">

@@ -37,6 +37,7 @@ import {
 import { RADIO_IO_SKIPPED, RadioIoQueue, type RadioIoTaskContext, type RadioIoTaskOptions } from '../RadioIoQueue.js';
 import { HamlibNativeMonitor } from './HamlibNativeMonitor.js';
 import { HamlibAndroidLineControl } from './HamlibAndroidLineControl.js';
+import { ScuYaesuControl } from '../scu-lan10/yaesu-control.js';
 import { serializeHamlibError, type HamlibSnapshot } from './hamlib-protocol.js';
 import {
   type ApplyOperatingStateRequest,
@@ -548,6 +549,7 @@ export class HamlibRuntime
    * 当前配置
    */
   private currentConfig: RadioConnectionConfig | null = null;
+  private scuControl?: ScuYaesuControl;
 
   /**
    * 最后成功操作时间（用于健康检查）
@@ -780,6 +782,7 @@ export class HamlibRuntime
       // 创建 HamLib 实例
       const rig = this.nativeMonitor.instrument(await this.nativeMonitor.run('constructor', () => new HamLib(model as any, port as any))) as HamLib;
       this.rig = rig;
+      this.scuControl = options?.scuLan10 ? new ScuYaesuControl(rig, model) : undefined;
       this.spectrumController = new SpectrumController(rig);
 
       // 配置 PTT 类型（必须在 open() 前调用）
@@ -1066,13 +1069,15 @@ export class HamlibRuntime
    */
   async setFrequency(frequency: number): Promise<void> {
     await this.runSerializedTask('setFrequency', async () => {
-      await this.performFrequencyWrite(frequency);
+      await this.performFrequencyWrite(frequency, await this.scuControl?.activeVfo());
     }, { critical: true });
   }
 
   async writeAndReadDial(frequency: number): Promise<number> {
     return this.runSerializedTask('writeAndReadDial', async () => {
-      await this.performFrequencyWrite(frequency);
+      const target = await this.scuControl?.activeVfo();
+      await this.performFrequencyWrite(frequency, target);
+      if (target) return this.rig!.getFrequency(target);
       return this.rig!.getFrequency();
     }, { critical: true });
   }
@@ -1092,7 +1097,9 @@ export class HamlibRuntime
       this.checkConnected();
 
       try {
-        const frequency = (await this.rig!.getFrequency()) as number;
+        const frequency = this.scuControl
+          ? await this.rig!.getFrequency(await this.scuControl.activeVfo())
+          : await this.rig!.getFrequency();
 
         this.lastSuccessfulOperation = Date.now();
         return frequency;
@@ -1112,6 +1119,9 @@ export class HamlibRuntime
     const normalizedVfo = normalizeHamlibVfo(vfo);
     await this.runSerializedTask('setVfo', async () => {
       await this.performVfoWrite(normalizedVfo);
+      if (this.scuControl && await this.scuControl.activeVfo() !== normalizedVfo) {
+        throw new Error('SCU-LAN10 VFO readback mismatch');
+      }
     }, { critical: true });
   }
 
@@ -1203,7 +1213,7 @@ export class HamlibRuntime
     const result = await this.ioQueue.runLowPriority(this.createRadioIoTaskOptions('getPTT'), async (activeSessionId) => {
       this.ensureSession(activeSessionId);
       try {
-        const value = (await this.rig!.getPtt()) as boolean;
+        const value = this.scuControl ? await this.scuControl.getPtt() : await this.rig!.getPtt();
         this.lastSuccessfulOperation = Date.now();
         return value;
       } catch (error) {
@@ -1223,7 +1233,7 @@ export class HamlibRuntime
    */
   async setMode(mode: string, bandwidth?: RadioModeBandwidth, options?: SetRadioModeOptions): Promise<void> {
     await this.runSerializedTask('setMode', async () => {
-      await this.performModeWrite(mode, bandwidth, options);
+      await this.performModeWrite(mode, bandwidth, options, await this.scuControl?.activeVfo());
     }, { critical: true });
   }
 
@@ -1658,6 +1668,7 @@ export class HamlibRuntime
     return this.runSerializedTask('getCurrentSpectrumSpan', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.scopeSpan();
         const currentSpan = await this.getSpectrumRig().getLevel('SPECTRUM_SPAN');
         return typeof currentSpan === 'number' && Number.isFinite(currentSpan) && currentSpan > 0 ? currentSpan : null;
       } catch (error) {
@@ -1670,17 +1681,19 @@ export class HamlibRuntime
     await this.runSerializedTask('setSpectrumSpan', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.configureScope({ spanHz });
         await this.getSpectrumRig().setLevel('SPECTRUM_SPAN', spanHz);
       } catch (error) {
         throw this.convertError(error, 'setSpectrumSpan');
       }
-    });
+    }, this.scuControl ? { id: 'setSpectrumSpan', replacePending: true } : undefined);
   }
 
   async getSpectrumDisplayState(): Promise<RadioSpectrumDisplayState | null> {
     return this.runSerializedTask('getSpectrumDisplayState', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.scopeState();
         const state = await this.getSpectrumController().getSpectrumDisplayState();
         return {
           mode: state?.mode ?? null,
@@ -1710,6 +1723,7 @@ export class HamlibRuntime
     await this.runSerializedTask('configureSpectrumDisplay', async () => {
       this.checkConnected();
       try {
+        if (this.scuControl) return await this.scuControl.configureScope(config);
         await this.getSpectrumController().configureSpectrumDisplay(config);
       } catch (error) {
         throw this.convertError(error, 'configureSpectrumDisplay');
@@ -3238,7 +3252,7 @@ export class HamlibRuntime
 
   private createRadioIoTaskOptions(
     taskName: string,
-    options?: { critical?: boolean; id?: string },
+    options?: Pick<RadioIoTaskOptions, 'critical' | 'id' | 'replacePending'>,
   ): RadioIoTaskOptions {
     const context = this.createRadioIoLogContext();
 
@@ -3246,6 +3260,7 @@ export class HamlibRuntime
       sessionId: this.ioSessionId,
       critical: options?.critical,
       id: options?.id,
+      replacePending: options?.replacePending,
       name: taskName,
       context,
     };
@@ -3273,7 +3288,7 @@ export class HamlibRuntime
   private async runSerializedTask<T>(
     taskName: string,
     task: () => Promise<T>,
-    options?: { critical?: boolean; id?: string },
+    options?: Pick<RadioIoTaskOptions, 'critical' | 'id' | 'replacePending'>,
   ): Promise<T> {
     return this.ioQueue.run(this.createRadioIoTaskOptions(taskName, options), async (activeSessionId) => {
       this.ensureSession(activeSessionId);
@@ -3287,7 +3302,7 @@ export class HamlibRuntime
     this.checkConnected();
 
     try {
-      const vfo = await this.rig!.getVfo();
+      const vfo = this.scuControl ? await this.scuControl.activeVfo() : await this.rig!.getVfo();
       this.lastSuccessfulOperation = Date.now();
       return vfo;
     } catch (error) {
@@ -3308,6 +3323,7 @@ export class HamlibRuntime
   }
 
   private supportsYaesuTargetVfoCorrelation(): boolean {
+    if (this.scuControl) return true;
     if (this.currentConfig?.type !== 'serial') return false;
     if (this.currentConfig.serial?.rigModel === FT891_RIG_MODEL) return false;
     if (this.meterRigMetadata?.mfgName.trim().toLowerCase() !== 'yaesu') return false;
@@ -3317,6 +3333,7 @@ export class HamlibRuntime
   }
 
   private async resolveYaesuTargetVfoForCorrelation(): Promise<VFO | undefined> {
+    if (this.scuControl) return this.scuControl.activeVfo();
     if (!this.supportsYaesuTargetVfoCorrelation()) return undefined;
 
     try {
@@ -3450,6 +3467,7 @@ export class HamlibRuntime
     this.checkConnected();
 
     try {
+      if (this.scuControl) await this.scuControl.activeVfo();
       const modeInfo = (await this.rig!.getMode()) as RadioModeInfo;
 
       this.lastSuccessfulOperation = Date.now();
@@ -3471,7 +3489,9 @@ export class HamlibRuntime
       // The coordinator owns the user-visible timeout. Keep this critical
       // queue fenced until Hamlib's actual command settles so an old PTT-off
       // cannot arrive after a newer PTT-on.
-      if (this.androidLineControl?.drivesPtt) {
+      if (this.scuControl) {
+        await this.scuControl.setPtt(enabled);
+      } else if (this.androidLineControl?.drivesPtt) {
         await this.androidLineControl.setPtt(enabled);
       } else {
         await this.rig!.setPtt(enabled);
@@ -3724,6 +3744,7 @@ export class HamlibRuntime
       }
 
       this.currentConfig = null;
+      this.scuControl = undefined;
       this.pttMethod = 'cat';
       this.backgroundTasksStarted = false;
       this.supportedLevels.clear();

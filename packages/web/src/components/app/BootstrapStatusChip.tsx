@@ -173,7 +173,7 @@ export function BootstrapStatusChip(): JSX.Element | null {
   };
 
   return (
-    <div className="fixed left-1/2 top-2 z-[9000] -translate-x-1/2 pointer-events-auto">
+    <div className="fixed left-1/2 top-[calc(var(--page-inset-top)+0.5rem)] z-[9000] -translate-x-1/2 pointer-events-auto">
       <Popover>
         <Popover.Trigger tabIndex={0} className="outline-hidden" aria-label={t('bootstrapStatus.viewAria', 'View startup status')}>
           <Chip

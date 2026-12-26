@@ -147,6 +147,33 @@ function hasChildExited(proc: ChildProcess): boolean {
   return proc.exitCode !== null || proc.signalCode !== null;
 }
 
+/**
+ * The backend reads the gateway ready file to announce and display the active
+ * browser entrypoint. In external dev mode the dev runner owns the path so the
+ * external backend and the supervisor agree on it; packaged launches keep the
+ * app cache location.
+ */
+export function resolveClientToolsReadyPath(
+  externalDevServer: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const override = externalDevServer ? env.TX5DR_NETWORK_ACCESS_FILE?.trim() : undefined;
+  return override ? path.resolve(override) : path.join(getAppCacheDir(env), 'client-tools-ready.json');
+}
+
+/**
+ * Packaged launches keep a per-launch random token. With an external dev
+ * server the backend and supervisor start from different processes, so the dev
+ * runner provides one shared token for authenticated internal calls.
+ */
+export function resolveInternalControlToken(
+  externalDevServer: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const shared = externalDevServer ? env.TX5DR_INTERNAL_SHUTDOWN_TOKEN?.trim() : undefined;
+  return shared || crypto.randomBytes(32).toString('hex');
+}
+
 export class DesktopSupervisor {
   readonly settingsStore: DesktopSettingsStore;
   readonly startupLogs: StartupLogHub;
@@ -168,7 +195,7 @@ export class DesktopSupervisor {
   private embeddedStartPromise: Promise<void> | null = null;
   private shuttingDown = false;
 
-  private readonly internalShutdownToken = crypto.randomBytes(32).toString('hex');
+  private readonly internalShutdownToken: string;
   private readonly browserLoginAuth: BrowserLoginAuthService;
   private discovery: StationDiscovery | null = null;
   private bonjourInstance: Bonjour | null = null;
@@ -177,6 +204,7 @@ export class DesktopSupervisor {
   private readonly eventListeners = new Set<(event: SupervisorEvent) => void>();
 
   constructor(private readonly options: SupervisorOptions) {
+    this.internalShutdownToken = resolveInternalControlToken(Boolean(options.externalDevServer));
     registerSensitiveLogValue(this.internalShutdownToken);
     this.settingsStore = new DesktopSettingsStore(getAppConfigDir());
     this.startupLogs = new StartupLogHub(getAppLogsDir());
@@ -262,7 +290,7 @@ export class DesktopSupervisor {
   }
 
   private getClientToolsReadyPath(): string {
-    return path.join(getAppCacheDir(), 'client-tools-ready.json');
+    return resolveClientToolsReadyPath(Boolean(this.options.externalDevServer));
   }
 
   private getClientToolsLogPath(): string {
@@ -586,6 +614,7 @@ export class DesktopSupervisor {
         TX5DR_SERVER_PORT_AUTO: '1',
         TX5DR_SERVER_PORT_SCAN_STEPS: String(DEFAULT_PORT_SCAN_STEPS),
         TX5DR_INTERNAL_SHUTDOWN_TOKEN: this.internalShutdownToken,
+        TX5DR_NETWORK_ACCESS_FILE: this.getClientToolsReadyPath(),
         TX5DR_CONFIG_DIR: getAppConfigDir(),
         TX5DR_DATA_DIR: getAppDataDir(),
         TX5DR_CACHE_DIR: getAppCacheDir(),
@@ -667,6 +696,11 @@ export class DesktopSupervisor {
       TX5DR_CLIENT_TOOLS_READY_FILE: this.getClientToolsReadyPath(),
       TX5DR_CLIENT_TOOLS_LOG_FILE: this.getClientToolsLogPath(),
       TX5DR_WEB_LISTEN_HOST: listenHost,
+      // The gateway writes the ready file the backend consumes; it must not
+      // read its own shared path back as an injected network access file.
+      TX5DR_NETWORK_ACCESS_FILE: '',
+      // The gateway never calls the backend's internal endpoints.
+      TX5DR_INTERNAL_SHUTDOWN_TOKEN: '',
     };
 
     if (this.options.externalDevServer) {
@@ -706,6 +740,7 @@ export class DesktopSupervisor {
         }
         this.selectedWebPort = ready.httpPort;
         this.selectedHttpsPort = ready.httpsOk ? ready.httpsPort : null;
+        await this.refreshEmbeddedServerDiscovery();
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -804,6 +839,34 @@ export class DesktopSupervisor {
       } catch {
         escalate();
       }
+    });
+  }
+
+  private async refreshEmbeddedServerDiscovery(): Promise<void> {
+    if (!this.selectedServerPort) return;
+    if (!this.options.externalDevServer && (!this.serverProcess || hasChildExited(this.serverProcess))) return;
+    const port = this.selectedServerPort;
+    await new Promise<void>((resolve) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port,
+        path: '/api/system/internal/refresh-discovery',
+        method: 'POST',
+        timeout: 5_000,
+        headers: {
+          'content-type': 'application/json',
+          'x-tx5dr-internal-token': this.internalShutdownToken,
+        },
+      }, (res) => {
+        res.resume();
+        res.on('end', () => resolve());
+      });
+      req.on('error', () => resolve());
+      req.on('timeout', () => {
+        req.destroy();
+        resolve();
+      });
+      req.end('{}');
     });
   }
 

@@ -3,10 +3,10 @@ import { Accordion, Button, Popover, Switch, Tabs, Tooltip } from '@heroui/react
 import { addToast } from '../../../utils/toast';
 import { ArrowsPointingOutIcon, ChevronDownIcon, ChevronUpIcon, Cog6ToothIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { useTranslation } from 'react-i18next';
-import type { AudioInputSignalType, EngineMode, SpectrumCustomSettings, SpectrumFrame, SpectrumKind, SpectrumLevelDescriptor, SpectrumLevelDomain, SpectrumPreset, SpectrumSessionFrequencyOverlay, SpectrumSessionViewMode, SpectrumViewport, SystemStatus, TciSpectrumSettings } from '@tx5dr/contracts';
-import { UserRole } from '@tx5dr/contracts';
+import type { AudioInputSignalType, AudioSidecarStatusPayload, EngineMode, SpectrumCustomSettings, SpectrumFrame, SpectrumKind, SpectrumLevelDescriptor, SpectrumLevelDomain, SpectrumPreset, SpectrumSessionFrequencyOverlay, SpectrumSessionViewMode, SpectrumSourceAvailability, SpectrumViewport, SystemStatus, TciSpectrumSettings } from '@tx5dr/contracts';
+import { AudioSidecarStatus, UserRole } from '@tx5dr/contracts';
 import { api, getBandFromFrequency } from '@tx5dr/core';
-import { useConnection, useCurrentOperatorId, useOperators, useProfiles, usePTTState, useRadioConnectionState, useRadioModeState, useRadioMeters, useCapabilityState, useCapabilityDescriptor, useSpectrum, useSplitState } from '../../../store/radioStore';
+import { useAudioSidecarState, useConnection, useCurrentOperatorId, useOperators, useProfiles, usePTTState, useRadioConnectionState, useRadioModeState, useRadioMeters, useCapabilityState, useCapabilityDescriptor, useSpectrum, useSplitState } from '../../../store/radioStore';
 import { useAbility, useCan, useHasMinRole } from '../../../store/authStore';
 import { createLogger } from '../../../utils/logger';
 import { openSpectrumWindow } from '../../../utils/windowManager';
@@ -128,8 +128,13 @@ interface SpectrumDisplayProps {
   showMarkers?: boolean;
   topLeftOverlayInset?: {
     top?: number;
-    left?: number;
+    left?: number | string;
   };
+  /**
+   * Height the status bar covers when the spectrum fills the screen. The bottom
+   * counterpart is `--spectrum-inset-bottom`, which only labels need.
+   */
+  insetTop?: number;
 }
 
 export interface ManualRangeSettings {
@@ -151,6 +156,70 @@ interface SpectrumNoFrameRecoveryGateInput {
   isTransmitting: boolean;
   isEngineRunning: boolean | null | undefined;
   engineState: SpectrumEngineState;
+  openWebRXUnavailable?: boolean;
+}
+
+export interface OpenWebRXSpectrumNotice {
+  severity: 'warning' | 'danger';
+  key: string;
+  canRetry: boolean;
+}
+
+export function resolveOpenWebRXSpectrumNotice({
+  isOpenWebRXSdrSelected,
+  openWebRXSource,
+  audioSidecar,
+  engineNotStarted = false,
+}: {
+  isOpenWebRXSdrSelected: boolean;
+  openWebRXSource: Pick<SpectrumSourceAvailability, 'available' | 'reason'> | null;
+  audioSidecar: AudioSidecarStatusPayload | null;
+  engineNotStarted?: boolean;
+}): OpenWebRXSpectrumNotice | null {
+  if (!isOpenWebRXSdrSelected || engineNotStarted || audioSidecar?.status === AudioSidecarStatus.IDLE) {
+    return null;
+  }
+
+  const reason = openWebRXSource?.reason;
+  const classification = audioSidecar?.classification;
+  const openwebrx = audioSidecar?.openwebrx ?? null;
+  const unavailable = (openWebRXSource !== null && !openWebRXSource.available)
+    || Boolean(openwebrx && !openwebrx.connected);
+
+  if (unavailable) {
+    if (reason === 'openwebrx_banned' || classification === 'ip-banned' || openwebrx?.phase === 'banned') {
+      return { severity: 'danger', key: 'spectrum.openwebrxBanned', canRetry: true };
+    }
+    if (reason === 'openwebrx_station_missing' || classification === 'station-missing') {
+      return { severity: 'danger', key: 'spectrum.openwebrxStationMissing', canRetry: true };
+    }
+    if (reason === 'openwebrx_connecting' || openwebrx?.phase === 'connecting') {
+      return { severity: 'warning', key: 'spectrum.openwebrxConnecting', canRetry: false };
+    }
+    if (reason === 'openwebrx_stalled' || classification === 'stream-stalled') {
+      return { severity: 'warning', key: 'spectrum.openwebrxStalled', canRetry: true };
+    }
+    if (reason === 'openwebrx_backoff' || classification === 'server-backoff') {
+      return { severity: 'warning', key: 'spectrum.openwebrxBackoff', canRetry: true };
+    }
+    if (
+      reason === 'openwebrx_reconnecting'
+      || openwebrx?.phase === 'reconnecting'
+      || audioSidecar?.status === AudioSidecarStatus.RETRYING
+    ) {
+      return { severity: 'warning', key: 'spectrum.openwebrxReconnecting', canRetry: true };
+    }
+    return { severity: 'warning', key: 'spectrum.openwebrxDisconnected', canRetry: true };
+  }
+
+  if (openwebrx?.phase === 'waiting-profile') {
+    return { severity: 'warning', key: 'spectrum.openwebrxWaitingProfile', canRetry: false };
+  }
+  if (openwebrx?.phase === 'cooldown') {
+    return { severity: 'warning', key: 'spectrum.openwebrxCooldown', canRetry: false };
+  }
+
+  return null;
 }
 
 export interface SpectrumRecoveryStateSnapshot {
@@ -186,8 +255,13 @@ export function shouldPauseSpectrumNoFrameRecovery({
   isTransmitting,
   isEngineRunning,
   engineState,
+  openWebRXUnavailable = false,
 }: SpectrumNoFrameRecoveryGateInput): boolean {
   if (isSpectrumEngineNotStarted({ connectionReady, isEngineRunning, engineState })) {
+    return true;
+  }
+
+  if (selectedKind === OPENWEBRX_SDR_SOURCE && openWebRXUnavailable) {
     return true;
   }
 
@@ -1045,6 +1119,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   onCollapsedChange,
   showMarkers = true,
   topLeftOverlayInset,
+  insetTop = 0,
 }) => {
   const { t } = useTranslation('common');
   const connection = useConnection();
@@ -1056,6 +1131,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const { splitTxFrequencyWritable } = useSplitState();
   const canSetFrequency = useCan('execute', 'RadioFrequency');
   const canControlRadio = useCan('execute', 'RadioControl');
+  const canStartStopEngine = useCan('execute', 'Engine');
   const tciIqSampleRateState = useCapabilityState('tci_iq_sample_rate');
   const tciIqSampleRateDescriptor = useCapabilityDescriptor('tci_iq_sample_rate');
   const [tciSpectrumSettings, setTciSpectrumSettings] = useState<TciSpectrumSettings | null>(null);
@@ -1081,6 +1157,9 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     canWriteFrequency && canExecuteRadioFrequency(ability, frequency)
   ), [ability, canWriteFrequency]);
   const { capabilities, selectedKind, subscribedKind, sessionState, setSelectedKind, setSubscribedKind } = useSpectrum();
+  const audioSidecar = useAudioSidecarState();
+  const openWebRXSource = capabilities?.sources.find(source => source.kind === OPENWEBRX_SDR_SOURCE) ?? null;
+  const isOpenWebRXSourceAvailable = Boolean(openWebRXSource?.available);
   const controllerRef = useRef<SpectrumStreamController | null>(null);
   if (!controllerRef.current) {
     controllerRef.current = new SpectrumStreamController(getSpectrumHistoryLimits(presentation, height));
@@ -1189,6 +1268,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const renderHistoryRows = resolveSpectrumHistoryRows(effectiveSelectedKind, height);
   const isAudioSpectrumSelected = effectiveSelectedKind === AUDIO_SOURCE;
   const isRadioSdrSelected = effectiveSelectedKind === RADIO_SDR_SOURCE;
+  const scope = isRadioSdrSelected ? sessionState?.scope : undefined;
   const isTciRadioSdr = isRadioSdrSelected && radioConnection.radioConfig?.type === 'tci';
   const isOpenWebRXSdrSelected = effectiveSelectedKind === OPENWEBRX_SDR_SOURCE;
   const canConfigureTciSpectrum = isTciRadioSdr && canControlRadio;
@@ -1216,13 +1296,23 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     isEngineRunning,
     engineState,
   });
-  const radioSdrTransmitPaused = isRadioSdrSelected && isTransmitting;
+  const radioSdrTransmitPaused = isRadioSdrSelected && !scope && isTransmitting;
+  const openWebRXNotice = useMemo(
+    () => resolveOpenWebRXSpectrumNotice({
+      isOpenWebRXSdrSelected: effectiveSelectedKind === OPENWEBRX_SDR_SOURCE,
+      openWebRXSource,
+      audioSidecar,
+      engineNotStarted,
+    }),
+    [audioSidecar, effectiveSelectedKind, engineNotStarted, openWebRXSource],
+  );
   const pauseNoFrameRecovery = shouldPauseSpectrumNoFrameRecovery({
     connectionReady: connection.state.isReady,
     selectedKind: effectiveSelectedKind,
     isTransmitting,
     isEngineRunning,
     engineState,
+    openWebRXUnavailable: effectiveSelectedKind === OPENWEBRX_SDR_SOURCE && !isOpenWebRXSourceAvailable,
   });
   const isVoiceMode = engineMode === 'voice';
   // RTTY tunes like CW: no digital TX/RX markers, fine tuning steps.
@@ -1443,10 +1533,11 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const spectrumLevelUnit = isRadioSdrSelected ? radioSdrLevelUnit : 'dB';
   const topLeftOverlayStyle = topLeftOverlayInset
     ? {
-        top: topLeftOverlayInset.top ?? 4,
+        top: topLeftOverlayInset.top ?? insetTop + 4,
         left: topLeftOverlayInset.left ?? 4,
       }
     : undefined;
+  const topOverlayStyle = insetTop > 0 ? { top: insetTop + 4 } : undefined;
   radioSdrOptimisticContextRef.current = {
     isActive: isRadioSdrSelected && !isFixedSpectrumMode && connection.state.isConnected && !isCollapsed,
     baselineFrequencyHz: sessionState?.currentRadioFrequency ?? currentRadioFrequency ?? null,
@@ -2241,7 +2332,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
 
   useEffect(() => {
     const fullRange = isOpenWebRXSdrSelected ? (streamStatus.fullRange ?? openWebRXStreamRange) : null;
-    if (!isOpenWebRXSdrSelected || isOpenWebRXDetailMode || !fullRange) {
+    if (!isOpenWebRXSdrSelected || isOpenWebRXDetailMode || !fullRange || !isOpenWebRXSourceAvailable) {
       return;
     }
 
@@ -2265,7 +2356,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
 
       return nextViewport;
     });
-  }, [isOpenWebRXDetailMode, isOpenWebRXSdrSelected, openWebRXStreamRange, streamStatus.fullRange]);
+  }, [isOpenWebRXDetailMode, isOpenWebRXSdrSelected, isOpenWebRXSourceAvailable, openWebRXStreamRange, streamStatus.fullRange]);
 
   useEffect(() => {
     if (selectedKind !== RADIO_SDR_SOURCE) {
@@ -2293,10 +2384,17 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     }));
   }, [selectedKind]);
 
-  const availableSources = capabilities?.sources.filter(source => source.available) ?? [];
-  const shouldShowSourceTabs = availableSources.length > 1;
+  const visibleSources = capabilities?.sources.filter(
+    source => source.available || (source.kind === OPENWEBRX_SDR_SOURCE && source.supported),
+  ) ?? [];
+  const shouldShowSourceTabs = visibleSources.length > 1;
   const sourceTabOrder: SpectrumKind[] = [OPENWEBRX_SDR_SOURCE, RADIO_SDR_SOURCE, AUDIO_SOURCE];
-  const visibleSourceTabs = sourceTabOrder.filter(kind => availableSources.some(source => source.kind === kind));
+  const visibleSourceTabs = sourceTabOrder.filter(kind => visibleSources.some(source => source.kind === kind));
+  const openWebRXTabStatusDotClass = !engineNotStarted && !isOpenWebRXSourceAvailable
+    ? (openWebRXSource?.reason === 'openwebrx_banned' || openWebRXSource?.reason === 'openwebrx_station_missing'
+        ? 'bg-danger'
+        : 'bg-warning')
+    : null;
   const displaySpectrumMarkers = React.useMemo(() => resolveSpectrumMarkerFrequencies({
     isOpenWebRXSdrSelected,
     isOpenWebRXDetailMode,
@@ -2661,6 +2759,27 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     setRadioSdrViewport(nextRange);
   }, [effectiveRadioSdrFrequency, isWideRadioSdr, radioSdrViewport, radioSdrViewportBounds, viewportInteraction.canZoom]);
 
+  const [requestedSpan, setRequestedSpan] = useState<number | null>(null);
+  const hasScope = Boolean(scope);
+  const confirmedSpan = scope ? sessionState?.spanHz : null;
+  const selectedSpan = requestedSpan ?? confirmedSpan;
+  const scopeDisabled = !canControlRadio || isTransmitting;
+  const spanIndex = scope?.spans.indexOf(selectedSpan ?? 0) ?? -1;
+  useEffect(() => {
+    if (requestedSpan === null) return;
+    if (!hasScope || requestedSpan === confirmedSpan) {
+      setRequestedSpan(null);
+      return;
+    }
+    const timer = setTimeout(() => setRequestedSpan(null), 2000);
+    return () => clearTimeout(timer);
+  }, [requestedSpan, confirmedSpan, hasScope]);
+  useEffect(() => setRequestedSpan(null), [activeProfileId, connection.state.radioService]);
+  const selectSpan = (hz: number) => {
+    if (scopeDisabled || !scope?.spans.includes(hz)) return;
+    setRequestedSpan(hz);
+    connection.state.radioService?.invokeSpectrumControl('scope-span', 'select', hz);
+  };
   const controls = sessionState?.controls ?? [];
   const spectrumZoomOutControl = controls.find(control => control.id === 'zoom-step' && control.action === 'out' && control.visible);
   const spectrumZoomInControl = controls.find(control => control.id === 'zoom-step' && control.action === 'in' && control.visible);
@@ -2683,6 +2802,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
   const renderBottomRightControls = () => {
     if (
       !shouldShowZoomControls
+      && !scope
       && !shouldShowDigitalSpectrumWindowControl
       && !shouldShowOpenWebRXDetailControl
       && !effectiveShowOpenWebRXZoomControls
@@ -2691,7 +2811,20 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
     }
 
     return (
-      <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5 rounded-xl bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
+      <div className="absolute bottom-[calc(0.25rem+var(--spectrum-inset-bottom,0px))] right-1 z-20 flex items-center gap-0.5 rounded-xl bg-black/35 px-0.5 py-0.5 backdrop-blur-xs">
+        {scope && (
+          <select
+            aria-label={t('spectrum.scopeSpan')} title={t('spectrum.scopeSpan')}
+            className="h-6 rounded-md bg-zinc-900/90 px-1 text-[11px] text-white disabled:opacity-60"
+            disabled={scopeDisabled}
+            value={selectedSpan ?? ''}
+            aria-busy={requestedSpan !== null}
+            onChange={event => selectSpan(Number(event.target.value))}
+          >
+            <option disabled value="">—</option>
+            {scope.spans.map(hz => <option key={hz} value={hz}>{hz / 1000} kHz</option>)}
+          </select>
+        )}
         {shouldShowDigitalSpectrumWindowControl && (
           <Tooltip delay={0}>
             <Button
@@ -2751,8 +2884,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               size="sm"
               variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
-              onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('out') : handleInvokeSpectrumControl('zoom-step', 'out')}
-              isDisabled={isWideRadioSdr ? !canTciViewportZoomOut : !spectrumZoomOutControl?.enabled}
+              onPress={() => scope ? selectSpan(scope.spans[spanIndex + 1]) : isWideRadioSdr ? handleStepTciViewportZoom('out') : handleInvokeSpectrumControl('zoom-step', 'out')}
+              isDisabled={scope ? scopeDisabled || spanIndex < 0 || spanIndex >= scope.spans.length - 1 : isWideRadioSdr ? !canTciViewportZoomOut : !spectrumZoomOutControl?.enabled}
               render={(props) => <button {...props} title={t('spectrum.zoomOut')} />}
               aria-label={t('spectrum.zoomOut')}
             >
@@ -2763,8 +2896,8 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               size="sm"
               variant="ghost"
               className="min-w-5 w-5 h-5 px-0 text-white/90 disabled:text-muted"
-              onPress={() => isWideRadioSdr ? handleStepTciViewportZoom('in') : handleInvokeSpectrumControl('zoom-step', 'in')}
-              isDisabled={isWideRadioSdr ? !canTciViewportZoomIn : !spectrumZoomInControl?.enabled}
+              onPress={() => scope ? selectSpan(scope.spans[spanIndex - 1]) : isWideRadioSdr ? handleStepTciViewportZoom('in') : handleInvokeSpectrumControl('zoom-step', 'in')}
+              isDisabled={scope ? scopeDisabled || spanIndex <= 0 : isWideRadioSdr ? !canTciViewportZoomIn : !spectrumZoomInControl?.enabled}
               render={(props) => <button {...props} title={t('spectrum.zoomIn')} />}
               aria-label={t('spectrum.zoomIn')}
             >
@@ -2837,6 +2970,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
       variant="ghost"
       onPress={handleCollapseSpectrum}
       className={`absolute top-1 ${rightClassName} z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background`}
+      style={topOverlayStyle}
       aria-label="Collapse spectrum"
     >
       <ChevronDownIcon className="h-3.5 w-3.5" />
@@ -2885,6 +3019,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               ? 'bg-accent/25 text-accent-soft-foreground hover:bg-accent/35 dark:text-accent'
               : 'text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background'
           }`}
+          style={topOverlayStyle}
           aria-label={isIfInputSignal ? t('spectrum.inputSignalIfTooltip') : t('spectrum.inputSignalAfTooltip')}
         >
           {isIfInputSignal ? t('spectrum.inputSignalIfLabel') : t('spectrum.inputSignalAfLabel')}
@@ -2930,21 +3065,41 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
       radioSdrTransmitPaused,
       recoveryState: spectrumRecoveryState,
     });
-    const waitingText = emptyStatusKey === 'engineNotStarted'
-      ? t('spectrum.engineNotStarted')
-      : emptyStatusKey === 'transmittingPaused'
-        ? t('spectrum.transmittingPaused')
-        : emptyStatusKey === 'noData'
-          ? t('spectrum.noData')
-          : emptyStatusKey === 'retrying'
-            ? t('spectrum.retrying', {
-                count: spectrumRecoveryState.retryCount,
-                max: SPECTRUM_NO_FRAME_MAX_RETRIES,
-              })
-            : t('spectrum.waiting');
+    const waitingText = !engineNotStarted && openWebRXNotice
+      ? t(openWebRXNotice.key)
+      : emptyStatusKey === 'engineNotStarted'
+        ? t('spectrum.engineNotStarted')
+        : emptyStatusKey === 'transmittingPaused'
+          ? t('spectrum.transmittingPaused')
+          : emptyStatusKey === 'noData'
+            ? t('spectrum.noData')
+            : emptyStatusKey === 'retrying'
+              ? t('spectrum.retrying', {
+                  count: spectrumRecoveryState.retryCount,
+                  max: SPECTRUM_NO_FRAME_MAX_RETRIES,
+                })
+              : t('spectrum.waiting');
     return (
       <div className={`relative flex items-center justify-center ${className}`} style={{ height }}>
-        <div className="text-muted/75">{waitingText}</div>
+        <div className="flex items-center gap-2 px-4 text-center text-sm">
+          <span className={
+            !engineNotStarted && openWebRXNotice
+              ? (openWebRXNotice.severity === 'danger' ? 'text-danger' : 'text-warning')
+              : 'text-muted/75'
+          }>
+            {waitingText}
+          </span>
+          {!engineNotStarted && openWebRXNotice?.canRetry && canStartStopEngine && (
+            <Button
+              size="sm"
+              variant={openWebRXNotice.severity === 'danger' ? 'danger-soft' : 'tertiary'}
+              className="h-6 px-2 text-xs"
+              onPress={() => connection.state.radioService?.retryAudioNow()}
+            >
+              {t('spectrum.openwebrxRetryNow')}
+            </Button>
+          )}
+        </div>
         {shouldShowSourceTabs && selectedKind && (
           <div className="absolute top-1 left-1 z-20" style={topLeftOverlayStyle}>
             {/* Navigation only: the source tabs have no panels. */}
@@ -2952,15 +3107,20 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
               selectedKey={selectedKind}
               onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
             >
-              <Tabs.ListContainer>
-                <Tabs.List className="min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs">
+              <Tabs.ListContainer className="rounded-full bg-black/30 backdrop-blur-xs">
+                <Tabs.List className="min-h-0 gap-0.5 p-0.5">
                   {visibleSourceTabs.map(kind => (
                     <Tabs.Tab key={kind} id={kind} className="min-h-0 h-6 px-2 text-[11px] leading-none">
-                      {kind === RADIO_SDR_SOURCE
-                        ? t('spectrum.radioSdrSource')
-                        : kind === OPENWEBRX_SDR_SOURCE
-                          ? t('spectrum.openwebrxSdrSource')
-                          : t('spectrum.audioSource')}
+                      <span className="inline-flex items-center gap-1">
+                        {kind === OPENWEBRX_SDR_SOURCE && openWebRXTabStatusDotClass && (
+                          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${openWebRXTabStatusDotClass}`} />
+                        )}
+                        {kind === RADIO_SDR_SOURCE
+                          ? t('spectrum.radioSdrSource')
+                          : kind === OPENWEBRX_SDR_SOURCE
+                            ? t('spectrum.openwebrxSdrSource')
+                            : t('spectrum.audioSource')}
+                      </span>
                       <Tabs.Indicator />
                     </Tabs.Tab>
                   ))}
@@ -2979,6 +3139,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             variant="ghost"
             onPress={handlePopOut}
             className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
+            style={topOverlayStyle}
             aria-label={t('spectrum.popOut')}
           >
             <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
@@ -3002,6 +3163,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
         key={waterfallViewKey}
         presentation={presentation}
         height={height}
+        insetTop={insetTop}
         className="bg-transparent"
         waterfallProps={{
           controller: streamController,
@@ -3061,8 +3223,41 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
           className: 'bg-transparent',
         }}
       />
-      {spectrumRecoveryState.isStale && !pauseNoFrameRecovery && (
-        <div className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[11px] text-white/85 backdrop-blur-xs">
+      {openWebRXNotice ? (
+        <div
+          data-no-openwebrx-pan="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`absolute left-1/2 z-30 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-full bg-black/75 px-3 py-1 text-[11px] text-white backdrop-blur-xs ${
+            presentation === 'trace-waterfall'
+              ? ''
+              : shouldShowSourceTabs
+                ? 'top-8 sm:top-2'
+                : 'top-2'
+          }`}
+          style={
+            presentation === 'trace-waterfall'
+              ? { top: (insetTop > 0 ? insetTop : 0) + 34 }
+              : topOverlayStyle
+          }
+        >
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${openWebRXNotice.severity === 'danger' ? 'bg-danger' : 'bg-warning'}`}
+          />
+          <span className="truncate">{t(openWebRXNotice.key)}</span>
+          {openWebRXNotice.canRetry && canStartStopEngine && (
+            <Button
+              size="sm"
+              variant={openWebRXNotice.severity === 'danger' ? 'danger-soft' : 'tertiary'}
+              className="h-5 min-w-0 shrink-0 px-2 text-[10px]"
+              onPress={() => connection.state.radioService?.retryAudioNow()}
+            >
+              {t('spectrum.openwebrxRetryNow')}
+            </Button>
+          )}
+        </div>
+      ) : spectrumRecoveryState.isStale && !pauseNoFrameRecovery && (
+        <div className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[11px] text-white/85 backdrop-blur-xs" style={topOverlayStyle}>
           {spectrumRecoveryState.exhausted
             ? t('spectrum.noData')
             : t('spectrum.retrying', {
@@ -3079,15 +3274,20 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             selectedKey={selectedKind}
             onSelectionChange={(key) => handleSpectrumKindChange(key as SpectrumKind)}
           >
-            <Tabs.ListContainer>
-              <Tabs.List className="min-h-0 gap-0.5 bg-black/30 p-0.5 backdrop-blur-xs">
+            <Tabs.ListContainer className="rounded-full bg-black/30 backdrop-blur-xs">
+              <Tabs.List className="min-h-0 gap-0.5 p-0.5">
                 {visibleSourceTabs.map(kind => (
                   <Tabs.Tab key={kind} id={kind} className="min-h-0 h-6 px-2 text-[11px] leading-none">
-                    {kind === RADIO_SDR_SOURCE
-                      ? t('spectrum.radioSdrSource')
-                      : kind === OPENWEBRX_SDR_SOURCE
-                        ? t('spectrum.openwebrxSdrSource')
-                        : t('spectrum.audioSource')}
+                    <span className="inline-flex items-center gap-1">
+                      {kind === OPENWEBRX_SDR_SOURCE && openWebRXTabStatusDotClass && (
+                        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${openWebRXTabStatusDotClass}`} />
+                      )}
+                      {kind === RADIO_SDR_SOURCE
+                        ? t('spectrum.radioSdrSource')
+                        : kind === OPENWEBRX_SDR_SOURCE
+                          ? t('spectrum.openwebrxSdrSource')
+                          : t('spectrum.audioSource')}
+                    </span>
                     <Tabs.Indicator />
                   </Tabs.Tab>
                 ))}
@@ -3110,6 +3310,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
           variant="ghost"
           onPress={handlePopOut}
           className="absolute top-1 right-[3.75rem] z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
+          style={topOverlayStyle}
           aria-label={t('spectrum.popOut')}
         >
           <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
@@ -3122,6 +3323,7 @@ export const SpectrumDisplay: React.FC<SpectrumDisplayProps> = ({
             size="sm"
             variant="ghost"
             className="absolute top-1 right-8 z-30 h-6 min-w-6 w-6 px-0 text-muted hover:bg-black/30 hover:text-foreground dark:text-muted/50 dark:hover:bg-white/15 dark:hover:text-background"
+            style={topOverlayStyle}
             aria-label={t('spectrum.rangeSettings')}
           >
             <Cog6ToothIcon className="h-3.5 w-3.5" />

@@ -289,7 +289,7 @@ async function startTransmission(kind, { driver, session, jwt }) {
 }
 
 async function selectMobilePane(page, pane) {
-  const tabs = page.locator('.app-safe-area-pb [role="tab"]');
+  const tabs = page.getByRole('tablist', { name: '页面切换' }).getByRole('tab');
   await tabs.nth(pane === 'left' ? 0 : 1).click();
   await pause(400);
 }

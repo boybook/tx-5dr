@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { IcomScopeFrame } from 'icom-wlan-node';
 import type { SpectrumLine } from 'hamlib/spectrum';
 import {
+  OPENWEBRX_DBFS_LEVEL,
   createHamlibRadioSpectrumFrame,
+  createOpenWebRXSpectrumFrame,
   createRadioSpectrumFrame,
 } from '../spectrumUtils.js';
 
@@ -87,5 +89,24 @@ describe('spectrum level normalization', () => {
 
     expect(frame.meta.level?.domain).toBe('raw');
     expect(frame.binaryData.format.scale).toBe(1);
+  });
+
+  it('attaches dBFS level metadata to OpenWebRX spectrum frames', () => {
+    const frame = createOpenWebRXSpectrumFrame({
+      bins: new Float32Array([-110, -80, -50]),
+      centerFreq: 14_100_000,
+      sampleRate: 200_000,
+      timestamp: 42,
+      isSecondary: false,
+    } as any, 'profile-owrx');
+
+    expect(frame?.kind).toBe('openwebrx-sdr');
+    expect(frame?.meta.level).toEqual(OPENWEBRX_DBFS_LEVEL);
+    expect(frame?.meta.level).toMatchObject({
+      domain: 'dbfs',
+      unit: 'dBFS',
+      min: -140,
+      max: 20,
+    });
   });
 });
