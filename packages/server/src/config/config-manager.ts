@@ -28,6 +28,10 @@ import {
   TciIqSampleRateSchema,
   TciSpectrumSettingsSchema,
   type TciSpectrumSettings,
+  CallsignAiConfigSchema,
+  DEFAULT_CALLSIGN_AI_CONFIG,
+  type CallsignAiConfig,
+  type UpdateCallsignAiSettingsRequest,
   SpectrumPresetSchema,
   UpdateNtpServerListRequestSchema,
   sanitizeCallsignInput,
@@ -198,6 +202,8 @@ export interface AppConfig {
     enabled: boolean;
     noticeVersion: number;
   };
+  /** Optional AI callsign plausibility checker configuration. */
+  callsignAi?: CallsignAiConfig;
 }
 
 // 音频处理配置接口
@@ -375,6 +381,7 @@ export function validateAppConfigCandidate(value: unknown): Record<string, unkno
   assertOptionalObject(value, 'spectrum');
   assertOptionalObject(value, 'ntp');
   assertOptionalObject(value, 'observability');
+  assertOptionalObject(value, 'callsignAi');
   assertOptionalObjectOrNull(value, 'lastSelectedFrequency');
   assertOptionalObjectOrNull(value, 'lastVoiceFrequency');
   assertOptionalObjectOrNull(value, 'lastCWFrequency');
@@ -414,6 +421,9 @@ export function validateAppConfigCandidate(value: unknown): Record<string, unkno
     ) {
       throw new Error('config.observability.noticeVersion must be a non-negative integer');
     }
+  }
+  if (value.callsignAi !== undefined) {
+    value.callsignAi = CallsignAiConfigSchema.parse(value.callsignAi);
   }
 
   if (isPlainObject(value.ft8)) {
@@ -1184,6 +1194,68 @@ export class ConfigManager {
    */
   getConfig(): AppConfig {
     return { ...this.config };
+  }
+
+  getCallsignAiConfig(): CallsignAiConfig {
+    if (this.config.callsignAi) return { ...this.config.callsignAi };
+
+    // Keep the existing environment-variable configuration working until the
+    // administrator saves settings in the UI.
+    const endpoint = process.env.TX5DR_CALLSIGN_AI_URL?.trim();
+    const model = process.env.TX5DR_CALLSIGN_AI_MODEL?.trim();
+    const apiKey = process.env.TX5DR_CALLSIGN_AI_KEY?.trim() ?? '';
+    if (!endpoint || !model) return { ...DEFAULT_CALLSIGN_AI_CONFIG };
+
+    let provider: CallsignAiConfig['provider'] = 'api';
+    try {
+      const url = new URL(endpoint);
+      if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) provider = 'local';
+    } catch {
+      return { ...DEFAULT_CALLSIGN_AI_CONFIG };
+    }
+
+    return { enabled: true, provider, endpoint, model, apiKey };
+  }
+
+  private buildCallsignAiConfig(update: UpdateCallsignAiSettingsRequest): CallsignAiConfig {
+    if (update.provider === 'builtin') return CallsignAiConfigSchema.parse(update);
+
+    const current = this.getCallsignAiConfig();
+    const sameEndpoint = current.provider === update.provider && current.endpoint === update.endpoint;
+    const savedKey = sameEndpoint ? current.apiKey : '';
+    const apiKey = update.clearApiKey ? '' : update.apiKey?.trim() || savedKey;
+    const next = CallsignAiConfigSchema.parse({
+      enabled: update.enabled,
+      provider: update.provider,
+      model: update.model,
+      endpoint: update.endpoint,
+      apiKey,
+    });
+    const url = new URL(next.endpoint);
+    if (url.username || url.password || url.search || url.hash) {
+      throw new Error('Callsign AI endpoint cannot contain credentials, a query, or a fragment');
+    }
+    const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (next.provider === 'local' && (!localHost || !['http:', 'https:'].includes(url.protocol))) {
+      throw new Error('Local callsign AI endpoints must use HTTP(S) on the local machine');
+    }
+    if (next.provider === 'api' && (url.protocol !== 'https:' || (next.enabled && !next.apiKey))) {
+      throw new Error('API callsign AI requires an HTTPS endpoint and an API key');
+    }
+    return next;
+  }
+
+  async updateCallsignAiConfig(update: UpdateCallsignAiSettingsRequest): Promise<CallsignAiConfig> {
+    const previous = this.config.callsignAi;
+    const next = this.buildCallsignAiConfig(update);
+    this.config.callsignAi = next;
+    try {
+      await this.saveConfig();
+    } catch (error) {
+      if (this.config.callsignAi === next) this.config.callsignAi = previous;
+      throw error;
+    }
+    return { ...next };
   }
 
   async updateLogLevel(level: NonNullable<AppConfig['logLevel']>): Promise<void> {

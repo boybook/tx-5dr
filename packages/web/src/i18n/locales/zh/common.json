@@ -152,6 +152,20 @@
     "messageCount": "{{count}}条"
   },
   "callsignPopover": {
+    "ai": {
+      "open": "AI 呼号检测",
+      "disclosure": "将向 {{provider}} 发送呼号 {{callsign}}，可能计费。仅评估异常，不核实牌照。",
+      "send": "确认发送并检测",
+      "loading": "处理中…",
+      "disabled": "服务器未配置 AI 检测。",
+      "access": "无法获取配置，请检查连接和管理员权限。",
+      "failed": "检测失败，请稍后重试。",
+      "busy": "请求过多，请稍后再试。",
+      "plausible": "AI：结构常见，未发现明显异常。",
+      "unusual": "AI：前缀或结构异常，建议复核。",
+      "typo": "AI：可能有字符误解码，请对照原报文。",
+      "uncertain": "AI：证据不足，无法判断。"
+    },
     "grid": "网格",
     "gridLocation": "网格位置",
     "gridLocationCurrent": "本报文",
@@ -177,7 +191,14 @@
     "avg": "平均",
     "last": "最新",
     "seenTimes": "出现 {{count}} 次",
-    "noGrid": "未知网格"
+    "noGrid": "未知网格",
+    "verification": {
+      "label": "呼号离线核验",
+      "format-invalid": "格式无效",
+      "prefix-unknown": "格式通过，前缀未知",
+      "prefix-known": "格式通过，前缀已识别",
+      "localOnly": "仅基于本地数据，非牌照验证"
+    }
   },
   "myFrames": {
     "noRecords": "暂无相关通联记录",

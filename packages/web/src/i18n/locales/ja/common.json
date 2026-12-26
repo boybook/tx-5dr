@@ -152,6 +152,20 @@
     "messageCount": "{{count}}件"
   },
   "callsignPopover": {
+    "ai": {
+      "open": "AI コールサイン確認",
+      "disclosure": "{{callsign}} を {{provider}} に送信します。料金が発生する場合があります。異常検出のみで免許確認ではありません。",
+      "send": "確認して送信",
+      "loading": "処理中…",
+      "disabled": "サーバーで AI が未設定です。",
+      "access": "接続と管理者権限を確認してください。",
+      "failed": "失敗しました。後で再試行してください。",
+      "busy": "リクエストが多すぎます。後で再試行してください。",
+      "plausible": "AI：形式に明らかな異常はありません。",
+      "unusual": "AI：プレフィックスまたは形式を再確認してください。",
+      "typo": "AI：誤復号の可能性があります。原文と照合してください。",
+      "uncertain": "AI：判断材料が不足しています。"
+    },
     "grid": "グリッド",
     "gridLocation": "グリッドの位置",
     "gridLocationCurrent": "このメッセージ",
@@ -177,7 +191,14 @@
     "avg": "平均的な",
     "last": "最新の",
     "seenTimes": "{{count}} 回登場",
-    "noGrid": "未知のグリッド"
+    "noGrid": "未知のグリッド",
+    "verification": {
+      "label": "オフラインのコールサイン確認",
+      "format-invalid": "形式が無効です",
+      "prefix-unknown": "形式は有効、プレフィックスは不明",
+      "prefix-known": "形式は有効、プレフィックスを認識",
+      "localOnly": "ローカルデータのみ（免許確認ではありません）"
+    }
   },
   "myFrames": {
     "noRecords": "現在該当する交信記録はありません",

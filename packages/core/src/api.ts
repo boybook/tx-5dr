@@ -7,6 +7,7 @@ import {
   IncompleteQsoRetrySyncResponseSchema,
   SelfShareTokenResponseSchema,
   StationIdentitySchema,
+  CallsignAiProviderInfoSchema, CallsignAiResultSchema, CallsignAiSettingsSchema,
 } from '@tx5dr/contracts';
 
 const logger = createLogger('API');
@@ -70,6 +71,8 @@ import type {
   PSKReporterConfig,
   PSKReporterReceptionConfig,
   PSKReporterStatus,
+  CallsignAiSettings,
+  UpdateCallsignAiSettingsRequest,
   ProfileListResponse,
   ProfileActionResponse,
   ActivateProfileResponse,
@@ -2473,6 +2476,26 @@ export const api = {
   },
 
   // ===== 呼号追踪 =====
+
+  async getCallsignAiProvider() {
+    return CallsignAiProviderInfoSchema.parse(await apiRequest('/callsigns/ai'));
+  },
+
+  async checkCallsignAi(callsign: string, expectedProvider?: string | null) {
+    const response = await apiRequest('/callsigns/ai', {
+      method: 'POST', body: JSON.stringify({ callsign, expectedProvider }),
+    });
+    return CallsignAiResultSchema.parse(response);
+  },
+
+  async getCallsignAiSettings(): Promise<CallsignAiSettings> {
+    return CallsignAiSettingsSchema.parse(await apiRequest('/callsigns/ai/settings'));
+  },
+
+  async updateCallsignAiSettings(settings: UpdateCallsignAiSettingsRequest): Promise<CallsignAiSettings> {
+    const response = await apiRequest('/callsigns/ai/settings', { method: 'PUT', body: JSON.stringify(settings) });
+    return CallsignAiSettingsSchema.parse(response);
+  },
 
   async getCallsignTracking(callsign: string, apiBase?: string): Promise<{
     success: boolean;
