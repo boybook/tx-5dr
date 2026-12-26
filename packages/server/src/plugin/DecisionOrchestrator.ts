@@ -23,13 +23,13 @@ import {
   type StrategyDecisionSource,
   type StrategyTransmission,
 } from '@tx5dr/plugin-api';
-import type { AutoCallProposalResult } from './PluginHookDispatcher.js';
+import { chooseAutoCall, canAcquire, candidateKey } from './AutoCallCandidates.js';
 import { evaluateAutomaticTargetEligibility } from './AutoTargetEligibility.js';
-import type { DecisionOrchestratorDeps, OperatorDecisionState } from './types.js';
+import type { ConfirmedCandidates, DecisionOrchestratorDeps, OperatorDecisionState } from './types.js';
 import { createLogger } from '../utils/logger.js';
 import { LogManager } from '../log/LogManager.js';
 import { snapshotPluginData } from './plugin-data-boundary.js';
-import { FT8MessageParser, CycleUtils, isUndecodedCallsignPlaceholder } from '@tx5dr/core';
+import { FT8MessageParser, CycleUtils } from '@tx5dr/core';
 import type { OperatorCommandToken } from '../transmission/OperatorIntentCoordinator.js';
 
 const logger = createLogger('DecisionOrchestrator');
@@ -66,16 +66,8 @@ function getParsedMessageGrid(message: ParsedFT8Message['message']): string | un
     : undefined;
 }
 
-function getParsedMessageKey(message: ParsedFT8Message): string {
-  return `${message.slotId}|${message.rawMessage}|${message.df}|${message.dt}`;
-}
-
-function getScoredCandidateScore(message: ParsedFT8Message | undefined): number | undefined {
-  const score = (message as { score?: unknown } | undefined)?.score;
-  return typeof score === 'number' && Number.isFinite(score) ? score : undefined;
-}
-
 export class DecisionOrchestrator {
+  private readonly slotStarts = new Map<string, Promise<unknown>>();
   private decisionStates = new Map<string, OperatorDecisionState>();
   private silentDirectedCallGates = new Map<string, SilentDirectedCallGate>();
 
@@ -85,11 +77,17 @@ export class DecisionOrchestrator {
 
   async handleSlotStart(slotInfo: SlotInfo, slotPack: SlotPack | null): Promise<void> {
     await Promise.all(this.deps.getOperators().map(async (operator) => {
-      await this.deps.intentCoordinator.submit(
-        operator.config.id,
-        this.deps.hasTargetQueue?.(operator.config.id) === true ? 'assisted-queue' : 'slot-auto',
-        (token, signal) => this.handleOperatorSlotStart(operator.config.id, slotInfo, slotPack, token, signal),
+      const id = operator.config.id;
+      const work = this.deps.intentCoordinator.submit(
+        id, this.deps.hasTargetQueue?.(id) ? 'assisted-queue' : 'slot-auto',
+        (token, signal) => this.handleOperatorSlotStart(id, slotInfo, slotPack, token, signal),
       );
+      this.slotStarts.set(id, work);
+      try {
+        await work;
+      } finally {
+        if (this.slotStarts.get(id) === work) this.slotStarts.delete(id);
+      }
     }));
   }
 
@@ -102,12 +100,15 @@ export class DecisionOrchestrator {
   ): Promise<void> {
       const operator = this.deps.getOperatorById(operatorId);
       if (!operator) return;
+      const decisionState = this.getOrCreateDecisionState(operatorId);
+      decisionState.standbyWindow = this.isOperatorPureStandby(operatorId) && !this.deps.hasTargetQueue?.(operatorId)
+        ? { slot: slotInfo, epoch: token.epoch } : undefined;
       const parsedMessages = slotPack
         ? await this.parseSlotPackMessages(slotPack, operatorId)
         : [];
       if (!this.isCommandCurrent(token, signal)) return;
       // 决策分水岭：部分解码消息仅供广播/监控观察，绝不进入任何自动决策路径
-      const actionableMessages = parsedMessages.filter((message) => !message.isPartialDecode);
+      const actionableMessages = this.actionableMessages(operatorId, parsedMessages);
       const hasTargetQueue = this.deps.hasTargetQueue?.(operatorId) === true;
       const observationSlotInfo = slotPack
         ? this.buildSlotInfoFromSlotPack(slotPack)
@@ -155,18 +156,10 @@ export class DecisionOrchestrator {
       );
 
       if (!hasTargetQueue && !operator.isTransmitting
-          && await this.tryWakeFromSilentDirectedCallGate(operatorId, actionableMessages, slotInfo, slotPack, token, signal)) {
-        return;
-      }
+          && await this.tryWakeDirected(operatorId, actionableMessages, slotInfo, slotPack, token, signal)) return;
       if (!this.isCommandCurrent(token, signal)) return;
 
-      if (!hasTargetQueue && !operator.isTransmitting
-          && await this.tryWakeFromStoppedDirectCallAutoReply(operatorId, actionableMessages, slotInfo, slotPack, token, signal)) {
-        return;
-      }
-      if (!this.isCommandCurrent(token, signal)) return;
-
-      let automaticTargetMessages: ParsedFT8Message[] | undefined;
+      let automaticTargetMessages: ScoredCandidate[] | undefined;
       if (!hasTargetQueue && this.isOperatorPureStandby(operatorId)) {
         automaticTargetMessages = await this.getScoredAutomaticTargetMessages(
           operatorId,
@@ -174,14 +167,7 @@ export class DecisionOrchestrator {
         );
         if (!this.isCommandCurrent(token, signal)) return;
 
-        const autoCallProposals = await this.deps.dispatcher.dispatchAutoCallCandidates(
-          operatorId,
-          slotInfo,
-          automaticTargetMessages,
-          (instance) => this.deps.getCtxForInstance(instance),
-        );
-        if (!this.isCommandCurrent(token, signal)) return;
-        await this.applyAutoCallProposal(operatorId, slotInfo, automaticTargetMessages, autoCallProposals, token);
+        await this.runAutoCall(operatorId, slotInfo, automaticTargetMessages, token, signal);
       }
 
       if (!operator.isTransmitting || !this.isCommandCurrent(token, signal)) return;
@@ -197,7 +183,7 @@ export class DecisionOrchestrator {
 
       const decision = await this.invokeStrategyDecision(
         operatorId,
-        automaticTargetMessages,
+        [...automaticTargetMessages, ...actionableMessages.filter(m => !canAcquire(m))],
         { isReDecision: false },
         token,
         signal,
@@ -284,11 +270,30 @@ export class DecisionOrchestrator {
     }
   }
 
-  async reDecideOperator(operatorId: string, slotPack: SlotPack): Promise<boolean> {
+  async reDecideOperator(operatorId: string, slotPack: SlotPack, confirmed?: ConfirmedCandidates): Promise<boolean> {
+    // Final evidence is not another decode. Let the slot decision finish
+    // instead of revoking its command epoch while a plugin is awaiting I/O.
+    if (confirmed) {
+      const initial = this.slotStarts.get(operatorId);
+      if (initial) await initial;
+      if (!confirmed.isOpen()) return false;
+    }
+    let standby: SlotInfo | undefined;
+    if (confirmed && this.isOperatorPureStandby(operatorId) && !this.deps.hasTargetQueue?.(operatorId)) {
+      const state = this.getOrCreateDecisionState(operatorId);
+      const window = state.standbyWindow;
+      if (!window || window.slot.startMs !== slotPack.endMs || !confirmed.isOpen()
+        || this.deps.intentCoordinator.getCurrentEpoch(operatorId) !== window.epoch) return false;
+      slotPack = { ...slotPack, frames: slotPack.frames.filter(f =>
+        f.ft8 && confirmed.ids.includes(f.ft8.observationId) && f.reliability?.status === 'normal') };
+      if (!slotPack.frames.length) return false;
+      state.standbyWindow = undefined;
+      standby = window.slot;
+    }
     const outcome = await this.deps.intentCoordinator.submit(
       operatorId,
       'late-decode',
-      (token, signal) => this.reDecideOperatorInLane(operatorId, slotPack, token, signal),
+      (token, signal) => this.reDecideOperatorInLane(operatorId, slotPack, token, signal, standby, confirmed),
     );
     return outcome.status === 'completed' ? outcome.value : false;
   }
@@ -355,6 +360,8 @@ export class DecisionOrchestrator {
     slotPack: SlotPack,
     token: OperatorCommandToken,
     signal: AbortSignal,
+    standby?: SlotInfo,
+    confirmed?: ConfirmedCandidates,
   ): Promise<boolean> {
     const operator = this.deps.getOperatorById(operatorId);
     if (!operator) {
@@ -365,7 +372,7 @@ export class DecisionOrchestrator {
       const slotInfo = this.buildSlotInfoFromSlotPack(slotPack);
       const parsedMessages = await this.parseSlotPackMessages(slotPack, operatorId);
       if (!this.isCommandCurrent(token, signal)) return false;
-      const actionableMessages = parsedMessages.filter((message) => !message.isPartialDecode);
+      const actionableMessages = this.actionableMessages(operatorId, parsedMessages);
       const observationChanged = this.deps.observeStrategyMessages?.(
         operatorId,
         actionableMessages,
@@ -387,24 +394,13 @@ export class DecisionOrchestrator {
         }
         return false;
       }
-      if (await this.tryWakeFromSilentDirectedCallGate(
-        operatorId,
-        actionableMessages,
-        slotInfo,
-        slotPack,
-        token,
-        signal,
-      )) {
-        return true;
-      }
-      return this.tryWakeFromStoppedDirectCallAutoReply(
-        operatorId,
-        actionableMessages,
-        slotInfo,
-        slotPack,
-        token,
-        signal,
-      );
+      if (await this.tryWakeDirected(
+        operatorId, actionableMessages, slotInfo, slotPack, token, signal, confirmed?.isOpen,
+      )) return true;
+      if (!standby || !confirmed?.isOpen() || !this.isCommandCurrent(token, signal)) return false;
+      const candidates = await this.getScoredAutomaticTargetMessages(operatorId, actionableMessages);
+      await this.runAutoCall(operatorId, standby, candidates, token, signal, confirmed.isOpen);
+      return operator.isTransmitting;
     }
 
     const session = this.getOrCreateDecisionState(operatorId);
@@ -418,7 +414,7 @@ export class DecisionOrchestrator {
 
     const parsedMessages = await this.parseSlotPackMessages(slotPack, operatorId);
     if (!this.isCommandCurrent(token, signal)) return false;
-    const actionableMessages = parsedMessages.filter((message) => !message.isPartialDecode);
+    const actionableMessages = this.actionableMessages(operatorId, parsedMessages);
     this.deps.observeStrategyMessages?.(
       operatorId,
       actionableMessages,
@@ -436,7 +432,7 @@ export class DecisionOrchestrator {
 
     const decision = await this.invokeStrategyDecision(
       operatorId,
-      automaticTargetMessages,
+      [...automaticTargetMessages, ...actionableMessages.filter(m => !canAcquire(m))],
       { isReDecision: true },
       token,
       signal,
@@ -602,7 +598,8 @@ export class DecisionOrchestrator {
     }
     const myCallsign = this.deps.getOperatorById(operatorId)?.config.myCallsign.trim().toUpperCase() ?? '';
     return slotPack.frames.some((frame) =>
-      this.isInboundDirectedProtocolMessage(this.parseFrame(frame, slotPack), myCallsign)
+      canAcquire(frame)
+      && this.isInboundDirectedProtocolMessage(this.parseFrame(frame, slotPack), myCallsign)
     );
   }
 
@@ -621,6 +618,7 @@ export class DecisionOrchestrator {
       slotId: slotPack.slotId,
       timestamp: slotPack.startMs,
       isPartialDecode: FT8MessageParser.rawContainsUndecodedCallsign(frame.message),
+      ...(frame.reliability && { reliability: frame.reliability }),
       logbookAnalysis: frame.logbookAnalysis,
     };
   }
@@ -692,13 +690,38 @@ export class DecisionOrchestrator {
     }
   }
 
+  // Passive observers get the original pack. Only the strategy can admit
+  // withheld replies from a live exchange, never a candidate plugin.
+  private actionableMessages(operatorId: string, messages: ParsedFT8Message[]): ParsedFT8Message[] {
+    const complete = messages.filter(m => !m.isPartialDecode);
+    const withheld = complete.filter(m => !canAcquire(m));
+    if (!withheld.length) return complete;
+    const active = this.deps.getOperatorById(operatorId)?.isTransmitting === true;
+    const queued = this.deps.hasTargetQueue?.(operatorId) === true;
+    if (!active && !queued) return complete.filter(canAcquire);
+    const accepted = this.deps.invokeStrategyRuntimeSync(operatorId, 'classify-continuations', runtime => {
+      if (runtime.acceptsContinuation) {
+        return snapshotPluginData(withheld, 'structured').map(m => runtime.acceptsContinuation!(m) === true);
+      }
+      // Existing strategies expose their current contacts through the snapshot.
+      const snapshot = runtime.getSnapshot();
+      return withheld.map(m => {
+        const sender = getParsedMessageSenderCallsign(m.message);
+        return active && (snapshot.streams?.some(stream => callsignMatches(sender, stream.targetCallsign))
+          || callsignMatches(sender, snapshot.context?.targetCallsign));
+      });
+    });
+    const replies = new Set(withheld.filter((_, index) => accepted?.[index]));
+    return complete.filter(m => canAcquire(m) || replies.has(m));
+  }
+
   // ===== Private: Decision pipeline =====
 
   private async getFilteredAutomaticTargetMessages(
     operatorId: string,
     messages: ParsedFT8Message[],
   ): Promise<ParsedFT8Message[]> {
-    const automaticTargetMessages = this.filterAutomaticTargetMessages(operatorId, messages);
+    const automaticTargetMessages = this.filterAutomaticTargetMessages(operatorId, messages.filter(canAcquire));
     const filteredMessages = await this.deps.dispatcher.dispatchFilterCandidates(
       operatorId,
       automaticTargetMessages,
@@ -717,13 +740,8 @@ export class DecisionOrchestrator {
       filteredMessages.map((message) => ({ ...message, score: 0 })),
       (instance) => this.deps.getCtxForInstance(instance),
     );
-    return scored.sort((left, right) => {
-      if (left.score !== right.score) {
-        return right.score - left.score;
-      }
-      return messages.findIndex((message) => getParsedMessageKey(message) === getParsedMessageKey(left))
-        - messages.findIndex((message) => getParsedMessageKey(message) === getParsedMessageKey(right));
-    });
+    const order = new Map(messages.map((message, index) => [candidateKey(message), index]));
+    return scored.sort((a, b) => b.score - a.score || order.get(candidateKey(a))! - order.get(candidateKey(b))!);
   }
 
   private filterAutomaticTargetMessages(
@@ -731,9 +749,7 @@ export class DecisionOrchestrator {
     messages: ParsedFT8Message[],
   ): ParsedFT8Message[] {
     const operator = this.deps.getOperatorById(operatorId);
-    if (!operator) {
-      return messages;
-    }
+    if (!operator) return [];
 
     return messages.filter((message) => {
       // 部分解码消息不可作为自动目标候选
@@ -771,13 +787,13 @@ export class DecisionOrchestrator {
       return filteredMessages;
     }
 
-    const filteredKeys = new Set(filteredMessages.map(getParsedMessageKey));
+    const filteredKeys = new Set(filteredMessages.map(candidateKey));
     const preservedMessages = sourceMessages.filter((message) => {
       // 部分解码消息（如 Fox `<...>` 哈希）不可作为进行中 QSO 的协议消息被抢救
       if (message.isPartialDecode) {
         return false;
       }
-      if (filteredKeys.has(getParsedMessageKey(message))) {
+      if (filteredKeys.has(candidateKey(message))) {
         return false;
       }
       if (this.isInboundDirectedProtocolMessage(message, myCallsign)) {
@@ -878,7 +894,7 @@ export class DecisionOrchestrator {
   private async invokeStrategyDecision(
     operatorId: string,
     messages: ParsedFT8Message[],
-    meta: { isReDecision: boolean },
+    meta: { isReDecision: boolean; isOpen?: () => boolean },
     token: OperatorCommandToken,
     signal: AbortSignal,
     options: {
@@ -919,7 +935,7 @@ export class DecisionOrchestrator {
           { signal },
         );
         if (!result) return null;
-        if (!this.isCommandCurrent(token, signal)) {
+        if (!this.isCommandCurrent(token, signal) || meta.isOpen?.() === false) {
           this.restoreDecisionCheckpoint(operatorId, checkpoint, token, 'superseded-decision');
           return null;
         }
@@ -1282,146 +1298,55 @@ export class DecisionOrchestrator {
     return gate;
   }
 
-  private async tryWakeFromSilentDirectedCallGate(
+  /** Silent-listen handoff has priority over the general stopped-operator preference. */
+  private async tryWakeDirected(
     operatorId: string,
-    parsedMessages: ParsedFT8Message[],
+    messages: ParsedFT8Message[],
     slotInfo: SlotInfo,
     slotPack: SlotPack | null,
     token: OperatorCommandToken,
     signal: AbortSignal,
+    isOpen: () => boolean = () => true,
   ): Promise<boolean> {
     const operator = this.deps.getOperatorById(operatorId);
     const gate = this.getActiveSilentDirectedCallGate(operatorId, slotPack?.startMs);
-    if (!operator || operator.isTransmitting || !gate) {
-      return false;
-    }
+    const autoReply = this.canWakeFromStoppedDirectCallAutoReply(operatorId);
+    if (!operator || operator.isTransmitting || (!gate && !autoReply) || !isOpen()) return false;
 
-    const myCallsign = operator.config.myCallsign.trim().toUpperCase();
-    const scoredMessages = await this.getScoredAutomaticTargetMessages(operatorId, parsedMessages);
-    const directedMessages = scoredMessages.filter((message) => {
+    const mine = operator.config.myCallsign.trim().toUpperCase();
+    const scored = await this.getScoredAutomaticTargetMessages(operatorId, messages);
+    const silent = gate && scored.filter(message => {
       const sender = getParsedMessageSenderCallsign(message.message);
-      return this.isInboundDirectCallMessage(message, myCallsign)
-        && (!sender || !gate.excludeCallsigns.has(sender));
+      return this.isInboundDirectCallMessage(message, mine) && (!sender || !gate.excludeCallsigns.has(sender));
     });
-    if (directedMessages.length === 0) {
-      return false;
-    }
+    const directed = silent?.length ? silent
+      : autoReply ? scored.filter(message => this.isInboundDirectedProtocolMessage(message, mine)) : [];
+    if (!directed.length || !this.isCommandCurrent(token, signal) || !isOpen()) return false;
 
     const before = this.deps.getOperatorAutomationSnapshot(operatorId);
-    const decision = await this.invokeStrategyDecision(
-      operatorId,
-      directedMessages,
-      { isReDecision: true },
-      token,
-      signal,
-    );
-    if (!this.isCommandCurrent(token, signal)) return false;
+    const decision = await this.invokeStrategyDecision(operatorId, directed, { isReDecision: true, isOpen }, token, signal);
+    if (!decision || !this.isCommandCurrent(token, signal)) return false;
     await this.notifyQSOFailIfPresent(operatorId, decision);
-    if (decision?.stop) {
-      this.updateSilentDirectedCallGate(operatorId, decision, slotInfo, slotPack);
+    if (decision.stop) {
+      if (silent?.length) this.updateSilentDirectedCallGate(operatorId, decision, slotInfo, slotPack);
       return false;
     }
-
     const after = this.deps.getOperatorAutomationSnapshot(operatorId);
-    const beforeState = before?.currentState ?? 'TX6';
-    const afterState = after?.currentState ?? 'TX6';
-    const targetCallsign = after?.context?.targetCallsign?.trim().toUpperCase();
-    if (!targetCallsign || (beforeState === afterState && before?.context?.targetCallsign === after?.context?.targetCallsign)) {
-      return false;
-    }
+    const target = after?.context?.targetCallsign?.trim().toUpperCase();
+    const state = after?.currentState ?? 'TX6';
+    if (!target || (!silent?.length && !['TX2', 'TX3', 'TX4', 'TX5'].includes(state))
+        || (before?.currentState === state && before.context?.targetCallsign?.trim().toUpperCase() === target)) return false;
 
-    const sourceMessage = directedMessages.find((message) =>
-      getParsedMessageSenderCallsign(message.message) === targetCallsign
-    ) ?? directedMessages[0];
-    const sourceSlotInfo = this.buildSourceSlotInfoFromParsedMessage(operatorId, sourceMessage, slotInfo);
-
-    this.silentDirectedCallGates.delete(operatorId);
+    const source = directed.find(m => callsignMatches(getParsedMessageSenderCallsign(m.message), target));
+    if (!source || !this.isCommandCurrent(token, signal) || !isOpen()) return false;
+    const rx = this.buildSourceSlotInfoFromParsedMessage(source);
+    if (silent?.length) this.silentDirectedCallGates.delete(operatorId);
     operator.start();
-    operator.setTransmitCycles((sourceSlotInfo.cycleNumber + 1) % 2, {
-      commandEpoch: token.epoch,
-      source: 'late-decode',
-      reason: 'silent directed call selected transmit cycle',
+    operator.setTransmitCycles((rx.cycleNumber + 1) % 2, {
+      commandEpoch: token.epoch, source: 'late-decode', reason: 'directed reply selected transmit cycle',
     });
-
-    logger.info('Silent directed-call gate woke stopped operator', {
-      operatorId,
-      targetCallsign,
-      fromState: beforeState,
-      toState: afterState,
-      rawMessage: sourceMessage.rawMessage,
-    });
-
-    return true;
-  }
-
-  private async tryWakeFromStoppedDirectCallAutoReply(
-    operatorId: string,
-    parsedMessages: ParsedFT8Message[],
-    slotInfo: SlotInfo,
-    slotPack: SlotPack | null,
-    token: OperatorCommandToken,
-    signal: AbortSignal,
-  ): Promise<boolean> {
-    const operator = this.deps.getOperatorById(operatorId);
-    if (!operator || !this.canWakeFromStoppedDirectCallAutoReply(operatorId)) {
-      return false;
-    }
-
-    const myCallsign = operator.config.myCallsign.trim().toUpperCase();
-    const scoredMessages = await this.getScoredAutomaticTargetMessages(operatorId, parsedMessages);
-    const directedMessages = scoredMessages.filter((message) =>
-      this.isInboundDirectedProtocolMessage(message, myCallsign)
-    );
-    if (directedMessages.length === 0) {
-      return false;
-    }
-
-    const before = this.deps.getOperatorAutomationSnapshot(operatorId);
-    const decision = await this.invokeStrategyDecision(
-      operatorId,
-      directedMessages,
-      { isReDecision: true },
-      token,
-      signal,
-    );
-    if (!this.isCommandCurrent(token, signal)) return false;
-    await this.notifyQSOFailIfPresent(operatorId, decision);
-    if (decision?.stop) {
-      return false;
-    }
-
-    const after = this.deps.getOperatorAutomationSnapshot(operatorId);
-    const beforeTarget = before?.context?.targetCallsign?.trim().toUpperCase();
-    const afterTarget = after?.context?.targetCallsign?.trim().toUpperCase();
-    const afterState = after?.currentState ?? 'TX6';
-    // The strategy selects the reply stage for both initial calls and follow-up exchanges.
-    if (!afterTarget
-        || (afterState !== 'TX2' && afterState !== 'TX3' && afterState !== 'TX4' && afterState !== 'TX5')
-        || (before?.currentState === afterState && beforeTarget === afterTarget)) {
-      return false;
-    }
-
-    const sourceMessage = directedMessages.find((message) =>
-      getParsedMessageSenderCallsign(message.message) === afterTarget
-    ) ?? directedMessages[0];
-    const sourceSlotInfo = this.buildSourceSlotInfoFromParsedMessage(operatorId, sourceMessage, slotInfo);
-
-    operator.start();
-    operator.setTransmitCycles((sourceSlotInfo.cycleNumber + 1) % 2, {
-      commandEpoch: token.epoch,
-      source: 'late-decode',
-      reason: 'stopped direct call selected transmit cycle',
-    });
-
-    logger.info('Stopped direct-call auto-reply woke operator', {
-      operatorId,
-      targetCallsign: afterTarget,
-      fromState: before?.currentState ?? 'TX6',
-      toState: afterState,
-      rawMessage: sourceMessage.rawMessage,
-      sourceSlotId: sourceSlotInfo.id,
-    });
-
+    this.rememberWakeDecision(operatorId, slotPack);
+    logger.info('Directed reply woke stopped operator', { operatorId, target, state, sourceSlotId: rx.id });
     return true;
   }
 
@@ -1460,236 +1385,45 @@ export class DecisionOrchestrator {
 
   // ===== Private: Auto-call arbitration =====
 
-  private async applyAutoCallProposal(
+  private async runAutoCall(
     operatorId: string,
     slotInfo: SlotInfo,
-    messages: ParsedFT8Message[],
-    proposals: AutoCallProposalResult[],
+    messages: ScoredCandidate[],
     token: OperatorCommandToken,
+    signal: AbortSignal,
+    isOpen: () => boolean = () => true,
   ): Promise<void> {
-    if (proposals.length === 0 || !this.isOperatorPureStandby(operatorId)) {
-      return;
-    }
-
-    const snrPriorityEnabled = this.deps.isSnrPriorityEnabled?.(operatorId) === true;
-    const ranked = proposals
-      .filter((entry) =>
-        !isUndecodedCallsignPlaceholder(entry.proposal.callsign)
-        && this.isAutoCallProposalEligible(operatorId, entry, messages))
-      .map((entry) => this.normalizeAutoCallProposal(operatorId, slotInfo, messages, entry))
-      .map((entry) => ({
-        ...entry,
-        priority: typeof entry.proposal.priority === 'number' ? entry.proposal.priority : 0,
-        messageOrder: this.resolveProposalMessageOrder(entry.proposal, messages),
-        sourceScore: this.resolveProposalSourceScore(entry.proposal, messages),
-      }))
-      .sort((left, right) => {
-        if (snrPriorityEnabled && left.sourceScore !== right.sourceScore) {
-          return right.sourceScore - left.sourceScore;
-        }
-        if (left.priority !== right.priority) {
-          return right.priority - left.priority;
-        }
-        if (left.messageOrder !== right.messageOrder) {
-          return left.messageOrder - right.messageOrder;
-        }
-        return left.pluginName.localeCompare(right.pluginName);
-      });
-
-    const winner = ranked[0];
-    if (!winner) {
-      return;
-    }
-
-    if (ranked.length > 1) {
-      logger.info('Auto call proposals arbitrated', {
-        operatorId,
-        selectedPlugin: winner.pluginName,
-        selectedCallsign: winner.proposal.callsign,
-        candidateCount: ranked.length,
-      });
-    }
-
-    logger.info('Auto call proposal accepted', {
-      operatorId,
-      pluginName: winner.pluginName,
-      callsign: winner.proposal.callsign,
-      priority: winner.priority,
-    });
-
-    const request: AutoCallExecutionRequest = {
-      sourcePluginName: winner.pluginName,
-      callsign: winner.proposal.callsign,
-      slotInfo,
-      sourceSlotInfo: winner.proposal.lastMessage?.slotInfo,
-      lastMessage: winner.proposal.lastMessage,
+    const current = () => this.isCommandCurrent(token, signal) && isOpen() && this.isOperatorPureStandby(operatorId);
+    if (!messages.length || !current()) return;
+    const proposals = await this.deps.dispatcher.dispatchAutoCallCandidates(
+      operatorId, slotInfo, messages, instance => this.deps.getCtxForInstance(instance),
+    );
+    const winner = chooseAutoCall(messages, proposals, slotInfo, this.deps.isSnrPriorityEnabled?.(operatorId) === true);
+    if (!winner) return;
+    const { source, pluginName, callsign } = winner;
+    const rx = this.buildSourceSlotInfoFromParsedMessage(source);
+    const sourceCurrent = () => {
+      if (!current()) return false;
+      if (!this.deps.getSourcePack) return true;
+      const pack = this.deps.getSourcePack(source.slotId);
+      return pack?.endMs === slotInfo.startMs && pack.frames.some(frame => canAcquire(frame)
+        && frame.snr !== -999 && frame.message === source.rawMessage && frame.freq === source.df && frame.dt === source.dt);
     };
-    const executionPlan = await this.resolveAutoCallExecutionPlan(operatorId, request);
-    await this.applyAutoCallExecutionPlan(operatorId, request, executionPlan, token);
-    await this.deps.requestCall(operatorId, request.callsign, request.lastMessage, { commandToken: token });
-  }
-
-  private isAutoCallProposalEligible(
-    operatorId: string,
-    entry: AutoCallProposalResult,
-    messages: ParsedFT8Message[],
-  ): boolean {
-    const operator = this.deps.getOperatorById(operatorId);
-    if (!operator) {
-      return false;
-    }
-
-    // 占位符呼号（`<...>`/`...`）的提案一律拒绝，即使找不到源消息（findProposalSourceMessage 兜底放行）
-    if (isUndecodedCallsignPlaceholder(entry.proposal.callsign)) {
-      logger.info('Auto call proposal rejected by undecoded placeholder callsign', {
-        operatorId,
-        pluginName: entry.pluginName,
-        callsign: entry.proposal.callsign,
-      });
-      return false;
-    }
-
-    const sourceMessage = this.findProposalSourceMessage(entry.proposal, messages);
-    if (!sourceMessage) {
-      logger.debug('Auto call proposal could not be validated against a source message, keeping proposal for compatibility', {
-        operatorId,
-        pluginName: entry.pluginName,
-        callsign: entry.proposal.callsign,
-      });
-      return true;
-    }
-
-    const decision = evaluateAutomaticTargetEligibility(operator.config.myCallsign, sourceMessage);
-    if (decision.eligible) {
-      if (!this.deps.isSnrPriorityEnabled?.(operatorId)) {
-        return true;
-      }
-
-      const sourceScore = getScoredCandidateScore(sourceMessage);
-      const topScore = this.resolveTopMessageScore(messages);
-      if (sourceScore === undefined || topScore === undefined || sourceScore >= topScore) {
-        return true;
-      }
-
-      logger.info('Auto call proposal rejected by SNR-priority', {
-        operatorId,
-        pluginName: entry.pluginName,
-        callsign: entry.proposal.callsign,
-        sourceScore,
-        topScore,
-        rawMessage: sourceMessage.rawMessage,
-      });
-      return false;
-    }
-
-    logger.info('Auto call proposal rejected by CQ modifier eligibility', {
-      operatorId,
-      pluginName: entry.pluginName,
-      callsign: entry.proposal.callsign,
-      modifier: decision.modifier,
-      reason: decision.reason,
-      rawMessage: sourceMessage.rawMessage,
-    });
-    return false;
-  }
-
-  private findMatchedParsedMessage(
-    lastMessage: { message: FrameMessage; slotInfo: SlotInfo } | undefined,
-    messages: ParsedFT8Message[],
-  ): ParsedFT8Message | undefined {
-    if (!lastMessage) {
-      return undefined;
-    }
-
-    return messages.find((message) => (
-      message.rawMessage === lastMessage.message.message
-      && message.df === lastMessage.message.freq
-      && message.dt === lastMessage.message.dt
-    )) ?? messages.find((message) => (
-      message.rawMessage === lastMessage.message.message
-    ));
-  }
-
-  private findProposalSourceMessage(
-    proposal: AutoCallProposalResult['proposal'],
-    messages: ParsedFT8Message[],
-  ): ParsedFT8Message | undefined {
-    const exactMatch = this.findMatchedParsedMessage(proposal.lastMessage, messages);
-    if (exactMatch) {
-      return exactMatch;
-    }
-
-    const proposalCallsign = proposal.callsign.trim().toUpperCase();
-    return messages.find((message) => getParsedMessageSenderCallsign(message.message) === proposalCallsign);
-  }
-
-  private normalizeAutoCallProposal(
-    operatorId: string,
-    currentSlotInfo: SlotInfo,
-    messages: ParsedFT8Message[],
-    entry: AutoCallProposalResult,
-  ): AutoCallProposalResult {
-    const matchedMessage = this.findMatchedParsedMessage(entry.proposal.lastMessage, messages);
-    if (!matchedMessage || !entry.proposal.lastMessage) {
-      return entry;
-    }
-
-    return {
-      ...entry,
-      proposal: {
-        ...entry.proposal,
-        lastMessage: {
-          ...entry.proposal.lastMessage,
-          slotInfo: this.buildSourceSlotInfoFromParsedMessage(operatorId, matchedMessage, currentSlotInfo),
-        },
+    if (!sourceCurrent()) return;
+    const lastMessage = {
+      message: {
+        message: source.rawMessage, snr: source.snr, freq: source.df, dt: source.dt,
+        reliability: source.reliability, logbookAnalysis: source.logbookAnalysis,
       },
+      slotInfo: rx,
     };
-  }
-
-  private resolveProposalMessageOrder(
-    proposal: AutoCallProposalResult['proposal'],
-    messages: ParsedFT8Message[],
-  ): number {
-    const lastMessage = proposal.lastMessage;
-    if (!lastMessage) {
-      return Number.MAX_SAFE_INTEGER;
-    }
-
-    const exactIndex = messages.findIndex((message) => (
-      message.rawMessage === lastMessage.message.message
-      && message.df === lastMessage.message.freq
-      && message.dt === lastMessage.message.dt
-    ));
-    if (exactIndex >= 0) {
-      return exactIndex;
-    }
-
-    const rawIndex = messages.findIndex((message) => (
-      message.rawMessage === lastMessage.message.message
-    ));
-    return rawIndex >= 0 ? rawIndex : Number.MAX_SAFE_INTEGER;
-  }
-
-  private resolveProposalSourceScore(
-    proposal: AutoCallProposalResult['proposal'],
-    messages: ParsedFT8Message[],
-  ): number {
-    const sourceMessage = this.findProposalSourceMessage(proposal, messages);
-    return getScoredCandidateScore(sourceMessage) ?? Number.NEGATIVE_INFINITY;
-  }
-
-  private resolveTopMessageScore(messages: ParsedFT8Message[]): number | undefined {
-    let topScore: number | undefined;
-    for (const message of messages) {
-      const score = getScoredCandidateScore(message);
-      if (score === undefined) {
-        continue;
-      }
-      if (topScore === undefined || score > topScore) {
-        topScore = score;
-      }
-    }
-    return topScore;
+    const request = { sourcePluginName: pluginName, callsign, slotInfo, sourceSlotInfo: rx, lastMessage };
+    const plan = await this.resolveAutoCallExecutionPlan(operatorId, request);
+    if (!sourceCurrent()) return;
+    await this.applyAutoCallExecutionPlan(operatorId, request, plan, token);
+    if (!sourceCurrent()) return;
+    logger.info('Auto call proposal accepted', { operatorId, pluginName, callsign });
+    await this.deps.requestCall(operatorId, callsign, lastMessage, { commandToken: token });
   }
 
   private async resolveAutoCallExecutionPlan(
@@ -1738,9 +1472,7 @@ export class DecisionOrchestrator {
   }
 
   private buildSourceSlotInfoFromParsedMessage(
-    _operatorId: string,
     parsedMessage: ParsedFT8Message,
-    _fallbackSlotInfo: SlotInfo,
   ): SlotInfo {
     // 用引擎当前模式（理由同 handleEncodeStart）
     const currentMode = this.deps.getCurrentMode();
@@ -1787,11 +1519,25 @@ export class DecisionOrchestrator {
     return state;
   }
 
+  // Both wake paths return before the normal slot decision records its inputs.
+  // A subsequent N50 snapshot must not consume the same reply a second time.
+  private rememberWakeDecision(operatorId: string, pack: SlotPack | null): void {
+    if (!pack) return;
+    const state = this.getOrCreateDecisionState(operatorId);
+    state.lastDecisionMessageSet = this.buildDecisionMessageSet(pack, operatorId);
+    state.lastDecisionTransmission = this.getTransmissionSetSignature(this.readCurrentTransmissions(operatorId));
+  }
+
   private buildDecisionMessageSet(slotPack: SlotPack, operatorId: string): Set<string> {
-    return new Set(
-      slotPack.frames
-        .filter((frame) => !(frame.snr === -999 && frame.operatorId === operatorId))
-        .map((frame) => frame.message),
-    );
+    const visible = slotPack.frames.filter(frame => !(frame.snr === -999 && frame.operatorId === operatorId));
+    const restricted = visible.filter(frame => !canAcquire(frame));
+    const keys = new Set(visible.filter(canAcquire)
+      .map(frame => frame.message));
+    if (restricted.length) {
+      for (const m of this.actionableMessages(operatorId, restricted.map(frame => this.parseFrame(frame, slotPack)))) {
+        keys.add(m.rawMessage);
+      }
+    }
+    return keys;
   }
 }

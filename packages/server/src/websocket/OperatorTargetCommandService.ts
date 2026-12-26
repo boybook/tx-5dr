@@ -46,7 +46,6 @@ export class OperatorTargetCommandService {
         snr: selectedFrame.snr,
         dt: selectedFrame.dt,
         freq: selectedFrame.freq,
-        confidence: 1,
       } as FrameMessage,
       slotInfo: {
         id: `manual-${selectedFrame.slotStartMs}`,

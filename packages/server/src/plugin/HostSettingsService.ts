@@ -40,6 +40,7 @@ export class HostSettingsService {
   getDecodeWindows(): DecodeWindowSettings {
     const configured = this.configManager.getDecodeWindowSettings();
     return DecodeWindowSettingsSchema.parse({
+      ft8Protection: configured?.ft8Protection,
       ft8Decoder: configured?.ft8Decoder,
       decodeDepth: configured?.decodeDepth ?? DEFAULT_DECODE_WINDOW_SETTINGS.decodeDepth,
       ft8: configured?.ft8 ?? DEFAULT_DECODE_WINDOW_SETTINGS.ft8,
@@ -54,6 +55,7 @@ export class HostSettingsService {
     // global depth (or either mode block). Keep those values stable while
     // still validating the complete value that is written to disk.
     const merged = DecodeWindowSettingsSchema.parse({
+      ft8Protection: parsed.ft8Protection ?? current.ft8Protection,
       ft8Decoder: parsed.ft8Decoder ?? current.ft8Decoder,
       decodeDepth: parsed.decodeDepth ?? current.decodeDepth ?? DEFAULT_DECODE_WINDOW_SETTINGS.decodeDepth,
       ft8: parsed.ft8 ?? current.ft8 ?? DEFAULT_DECODE_WINDOW_SETTINGS.ft8,

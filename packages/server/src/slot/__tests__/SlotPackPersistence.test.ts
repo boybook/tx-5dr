@@ -92,7 +92,9 @@ describe('SlotPackPersistence', () => {
 
     const { SlotPackPersistence } = await import('../SlotPackPersistence.js');
     const persistence = new SlotPackPersistence();
-    await expect(persistence.readLatestRecords('2026-06-01')).resolves.toMatchObject([
+    const latest = await persistence.readLatestRecords('2026-06-01');
+    expect(latest[0].slotPack.frames[0].confidence).toBeUndefined();
+    expect(latest).toMatchObject([
       { slotPack: { slotId: 'slot-a', frames: [{ message: 'new' }] } },
     ]);
     await persistence.cleanup();

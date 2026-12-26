@@ -79,7 +79,12 @@ export class ClockCoordinator {
       await getTransmissionPipeline().onSlotStart(slotInfo);
 
       // 时隙边界清理：取消重决策 debounce + 清空编码请求ID映射
-      engineEmitter.emit('slotStart', slotInfo, latestSlotPack);
+      // N50 may have finished while the pipeline drained. Refresh only
+      // the captured RX slot, never replace it with a new TX echo.
+      const received = latestSlotPack?.frames.some(frame => frame.reliability?.status === 'pending')
+        ? slotPackManager.getSlotPack(latestSlotPack.slotId)
+        : latestSlotPack;
+      engineEmitter.emit('slotStart', slotInfo, received);
 
       // 广播所有操作员的状态更新
       operatorManager.broadcastAllOperatorStatusUpdates();
@@ -196,6 +201,10 @@ export class ClockCoordinator {
     // standard-qso，污染 QSO 上下文——见 2026-04-19 BG5DRB 事故）。
     this.lm.listen(slotPackManager, 'slotPackDecodeUpdated', (slotPack: SlotPack) => {
       operatorManager.reDecideOnLateDecodes(slotPack);
+    });
+
+    this.lm.listen(slotPackManager, 'slotPackCandidateConfirmed', (slotPack: SlotPack, ids: string[]) => {
+      operatorManager.reDecideOnLateDecodes(slotPack, ids);
     });
 
     this.lm.listen(slotPackManager, 'slotPackReviewUpdated', (slotPack: SlotPack) => {

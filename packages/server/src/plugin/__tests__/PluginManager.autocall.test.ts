@@ -89,6 +89,7 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
   });
 
   async function createHarness(options?: {
+    getSourcePack?: (id: string) => SlotPack | null;
     startOperator?: boolean;
     autoReplyToCQ?: boolean;
     operatorFrequency?: number;
@@ -146,6 +147,7 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
       setRadioFrequency: () => {},
       getRadioBand: () => '40m',
       getRadioConnected: () => true,
+      getSourcePack: options?.getSourcePack,
       getLatestSlotPack: () => null,
       findBestTransmitFrequency: options?.findBestTransmitFrequency,
       getIdleFrequencyRange: id => id === operator.config.id ? options?.idleFrequencyRange : undefined,
@@ -333,6 +335,50 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
 
     return { eventEmitter, operators, pluginManager };
   }
+
+  it.each(['confirmed', 'expired', 'removed', 'wrong-id', 'wrong-slot'] as const)(
+    're-evaluates a newly confirmed standby CQ once (%s)', async scenario => {
+      const pack = createSlotPack(createSlotInfo(15000), [{ message: 'CQ JA1AAA PM95' }]);
+      pack.frames[0].ft8 = { observationId: 'session:0' };
+      pack.frames[0].reliability = { status: 'pending' };
+      const { operator, pluginManager } = await createHarness({
+        getSourcePack: () => scenario === 'removed' ? null : pack,
+        pluginConfigs: { 'watched-callsign-autocall': { enabled: true, settings: {} } },
+        operatorPluginSettings: {
+          'watched-callsign-autocall': { watchList: ['JA1AAA'], triggerMode: 'cq', workedCallsignSkipDays: 0 },
+        },
+      });
+      await (pluginManager as any).handleSlotStart(createSlotInfo(scenario === 'wrong-slot' ? 60000 : 30000), pack);
+      expect(operator.isTransmitting).toBe(false);
+      pack.frames[0].reliability = { status: 'normal' };
+      const confirmation = { ids: [scenario === 'wrong-id' ? 'other:0' : 'session:0'], isOpen: () => scenario !== 'expired' };
+      const dispatch = vi.spyOn(pluginManager.getHookDispatcher(), 'dispatchAutoCallCandidates');
+      await pluginManager.reDecideOperator(operator.config.id, pack, confirmation);
+      expect(operator.isTransmitting).toBe(scenario === 'confirmed');
+      await pluginManager.reDecideOperator(operator.config.id, pack, confirmation);
+      expect(dispatch.mock.calls.length).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it.each(['normal', 'wsjtx-lib'] as const)('filters flagged calls and keeps %s eligible for autocall', async allowed => {
+    const { operator, pluginManager } = await createHarness({
+      pluginConfigs: { 'watched-callsign-autocall': { enabled: true, settings: {} } },
+      operatorPluginSettings: {
+        'watched-callsign-autocall': { watchList: ['JA1AAA'], triggerMode: 'cq', workedCallsignSkipDays: 0 },
+      },
+    });
+    const pack = createSlotPack(createSlotInfo(15_000), [{ message: 'CQ JA1AAA PM95' }]);
+    for (const status of ['suspect', 'pending', 'unverified', allowed] as const) {
+      if (status === 'wsjtx-lib') {
+        delete pack.frames[0].reliability;
+        delete pack.frames[0].confidence;
+      } else {
+        pack.frames[0].reliability = status === 'suspect' ? { status, reason: 'correction' } : { status };
+      }
+      await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), pack);
+      expect(operator.isTransmitting).toBe(status === allowed);
+    }
+  });
 
   it('prefers the higher-priority autocall plugin when multiple plugins match the same slot', async () => {
     const { eventEmitter, operator, pluginManager } = await createHarness({

@@ -2732,8 +2732,8 @@ export class WSServer extends WSMessageHandler {
       connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
     } catch (error) {
       logger.error(`failed to customize SlotPack for connection ${connection.getId()}`, error);
-      // 发送原始数据作为后备
-      connection.send(WSMessageType.SLOT_PACK_UPDATED, slotPack);
+      // Never fall back to an unprojected pack (includes private analysis
+      // and native decoder evidence). The next update is a full snapshot.
     }
   }
 
@@ -2742,8 +2742,16 @@ export class WSServer extends WSMessageHandler {
    */
   private async customizeSlotPackForClient(connection: WSConnection, slotPack: SlotPack): Promise<SlotPack> {
     const selectedOperatorId = connection.getSelectedOperatorId();
+    // Temporary inspector. Keep bulky native evidence out of routine live
+    // and history traffic without altering retained frames or plugin snapshots.
+    const inspect = process.env.NODE_ENV === 'development'
+      && process.env.TX5DR_FT8_DEBUG !== '0'
+      && connection.hasMinRole(UserRole.ADMIN);
     const projectedSlotPack = await this.slotPackProjectionService.projectSlotPack(
-      slotPack,
+      inspect ? slotPack : {
+        ...slotPack,
+        frames: slotPack.frames.map(({ ft8: _diagnostics, ...frame }) => frame),
+      },
       selectedOperatorId,
     );
     if (connection.isPublicViewer()) {

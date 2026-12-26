@@ -250,6 +250,38 @@ describe('DecisionOrchestrator FT8 lessons (characterization)', () => {
     pluginManager.setOperatorRuntimeState(operatorId, state);
   }
 
+  it.each(['normal', 'suspect', 'pending', 'unverified'] as const)(
+    'continues standard QSO on a %s R-report from the active target', async status => {
+      const { operator, pluginManager } = await createHarness();
+      putInActiveQso(pluginManager, operator.config.id, 'TX2');
+      const pack = createSlotPack(15_000, ['BG4IAJ JA1AAA R-12']);
+      pack.frames[0].reliability = status === 'suspect' ? { status, reason: 'assisted' } : { status };
+      await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), pack);
+      expect(pluginManager.getCurrentTransmission(operator.config.id)).toBe('JA1AAA BG4IAJ RR73');
+      expect(pluginManager.getOperatorRuntimeStatus(operator.config.id).currentSlot).toBe('TX4');
+    },
+  );
+
+  it('accepts a pending RR73 from the current target even on late re-decision', async () => {
+    const { operator, pluginManager } = await createHarness();
+    putInActiveQso(pluginManager, operator.config.id, 'TX3');
+    const pack = createSlotPack(15_000, ['BG4IAJ JA1AAA RR73']);
+    pack.frames[0].reliability = { status: 'pending' };
+    await pluginManager.reDecideOperator(operator.config.id, pack);
+    expect(pluginManager.getCurrentTransmission(operator.config.id)).toBe('JA1AAA BG4IAJ 73');
+    pack.frames[0].reliability = { status: 'normal' };
+    expect(await pluginManager.reDecideOperator(operator.config.id, pack)).toBe(false);
+  });
+
+  it('does not acquire a new directed caller on a suspect report', async () => {
+    const { operator, pluginManager } = await createHarness();
+    const pack = createSlotPack(15_000, ['BG4IAJ JA1AAA PM95']);
+    pack.frames[0].reliability = { status: 'suspect', reason: 'assisted' };
+    await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), pack);
+    expect(pluginManager.getOperatorRuntimeStatus(operator.config.id).currentSlot).toBe('TX6');
+    expect(pluginManager.getOperatorRuntimeStatus(operator.config.id).context?.targetCallsign).not.toBe('JA1AAA');
+  });
+
   describe('DCN-06 slot-start decision races the encode start', () => {
     async function runRacedSlot(decidedText: string) {
       const triggerReEncode = vi.fn();

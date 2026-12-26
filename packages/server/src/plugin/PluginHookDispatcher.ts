@@ -9,6 +9,7 @@ import type {
   ScoredCandidate,
 } from '@tx5dr/plugin-api';
 import type { PluginInstance } from './types.js';
+import { projectCandidates } from './AutoCallCandidates.js';
 import { PluginErrorTracker } from './PluginErrorTracker.js';
 import { createLogger } from '../utils/logger.js';
 import { PluginInvocationExpiredError, PluginInvocationGuard } from './PluginInvocationGuard.js';
@@ -194,7 +195,9 @@ export class PluginHookDispatcher {
           this.errorTracker.resetErrors(instance, 'onFilterCandidates');
           continue;
         }
-        result = output;
+        result = projectCandidates(result, output, (original, returned) => ({
+          ...original, logbookAnalysis: returned.logbookAnalysis,
+        }));
         this.errorTracker.resetErrors(instance, 'onFilterCandidates');
       } catch (err) {
         this.errorTracker.recordError(instance, 'onFilterCandidates', err);
@@ -224,7 +227,10 @@ export class PluginHookDispatcher {
           { timeoutMs: DECISION_HOOK_TIMEOUT_MS },
         );
         if (Array.isArray(output)) {
-          result = output;
+          result = projectCandidates(result, output, (original, returned) =>
+            Number.isFinite(returned.score)
+              ? { ...original, logbookAnalysis: returned.logbookAnalysis, score: returned.score }
+              : original);
         }
         this.errorTracker.resetErrors(instance, 'onScoreCandidates');
       } catch (err) {

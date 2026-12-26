@@ -30,6 +30,13 @@ entry. Ordinary CQ and partial decodes cannot automatically create targets.
 Observations continue with main TX off, refreshing existing entries without
 starting the operator or producing transmit text.
 
+With FT8 reliability protection, a withheld frame can continue a correlated
+active lane, satisfy a live final-73 lease, or update a directed reply to a
+manually selected waiting target. It cannot create a new entry, reactivate
+a paused or unanswered target, promote a waiting target, or infer that an
+active peer is busy from a third-party exchange. Admission is rechecked
+after stale entries expire and before filling lanes.
+
 Fresh direct opportunities may be promoted ahead of ordinary waiting targets;
 active bindings are not draggable. Pending evidence expires after six mode
 slots; after twelve slots without evidence, a paused entry becomes inactive.

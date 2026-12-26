@@ -110,7 +110,14 @@ describe('WSJT-X UDP session', () => {
     }
   });
 
-  it('broadcasts decodes with raw frame confidence and replays them as old decodes', async () => {
+  it.each([
+    { confidence: 0.5, reliability: undefined, low: true },
+    { confidence: undefined, reliability: undefined, low: false },
+    { confidence: undefined, reliability: { status: 'suspect', reason: 'conflict' } as const, low: true },
+    { confidence: undefined, reliability: { status: 'pending' } as const, low: true },
+    { confidence: undefined, reliability: { status: 'unverified' } as const, low: true },
+    { confidence: undefined, reliability: { status: 'normal' } as const, low: false },
+  ])('preserves the low-confidence bit during broadcast and replay (%j)', async ({ confidence, reliability, low }) => {
     const network = createMockNetworkControl();
     const ctx = createMockContext({ permissions: ['network', 'operator:transmit-control'], network });
     const session = new WsjtUdpSession(ctx, settings());
@@ -120,7 +127,7 @@ describe('WSJT-X UDP session', () => {
     await session.onSlotActivity({
       slotInfo: createMockSlotInfo({ startMs: 30_000 }),
       slotPack: null,
-      frames: [{ snr: -12, dt: 0.2, freq: 1400, message: 'CQ TEST W1AW FN31', confidence: 0.5 }],
+      frames: [{ snr: -12, dt: 0.2, freq: 1400, message: 'CQ TEST W1AW FN31', confidence, reliability }],
       messages: [createMockParsedMessage({ snr: -12, dt: 0.2, df: 1400, rawMessage: 'CQ TEST W1AW FN31' })],
       source: 'live',
     });
@@ -129,7 +136,7 @@ describe('WSJT-X UDP session', () => {
     expect(liveDecode.kind).toBe('decode');
     if (liveDecode.kind === 'decode') {
       expect(liveDecode.isNew).toBe(true);
-      expect(liveDecode.lowConfidence).toBe(true);
+      expect(liveDecode.lowConfidence).toBe(low);
     }
 
     network._sockets[0]._sent.length = 0;
@@ -137,7 +144,7 @@ describe('WSJT-X UDP session', () => {
 
     const replayDecode = decodeWsjtMessage(sentBuffer(network, 0));
     expect(replayDecode.kind).toBe('decode');
-    if (replayDecode.kind === 'decode') expect(replayDecode.isNew).toBe(false);
+    expect(replayDecode).toMatchObject({ isNew: false, lowConfidence: low });
     expect(decodeWsjtMessage(sentBuffer(network, 1)).kind).toBe('status');
   });
 

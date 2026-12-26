@@ -64,6 +64,7 @@ function createSlotPack(
     snr: number;
     freq: number;
     operatorId?: string;
+    reliability?: ParsedFT8Message['reliability'];
     logbookAnalysis?: ParsedFT8Message['logbookAnalysis'];
   }>,
 ): SlotPack {
@@ -78,6 +79,7 @@ function createSlotPack(
       freq: frame.freq,
       confidence: 0.9,
       operatorId: frame.operatorId,
+      reliability: frame.reliability,
       logbookAnalysis: frame.logbookAnalysis,
     })),
     stats: {
@@ -1359,6 +1361,28 @@ describe('PluginManager standard-qso late re-decision', () => {
     await pluginManager.shutdown();
   });
 
+  it('blocks weak direct calls while idle, then admits the confirmed reception only once', async () => {
+    const { operator, pluginManager } = await createRuntimeHarness({
+      startOperator: false, myCallsign: 'BG7XTV', myGrid: 'OL32',
+      autoReplyToDirectCallWhenStopped: true, replyToWorkedStations: true,
+    });
+    const id = operator.config.id;
+    const pack = createSlotPack(createSlotInfo(15_000), [{ message: 'BG7XTV JA1AAA R-05', snr: -22, freq: 1300 }]);
+    pack.frames[0].reliability = { status: 'pending' };
+    await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), pack);
+    expect(operator.isTransmitting).toBe(false);
+    expect(pluginManager.shouldProcessStoppedOperatorReDecision(id, pack)).toBe(false);
+    pack.frames[0].reliability = { status: 'suspect', reason: 'correction' };
+    expect(await pluginManager.reDecideOperator(id, pack)).toBe(false);
+    expect(operator.isTransmitting).toBe(false);
+    pack.frames[0].reliability = { status: 'normal' };
+    expect(pluginManager.shouldProcessStoppedOperatorReDecision(id, pack)).toBe(true);
+    expect(await pluginManager.reDecideOperator(id, pack)).toBe(true);
+    expect(getCurrentTransmission(pluginManager, id)).toBe('JA1AAA BG7XTV RR73');
+    expect(await pluginManager.reDecideOperator(id, pack)).toBe(false);
+    await pluginManager.shutdown();
+  });
+
   it('re-decides late R-report and advances the standard-qso runtime', async () => {
     const { operator, pluginManager } = await createRuntimeHarness({
       targetCallsign: 'BG5DRB',
@@ -2008,7 +2032,8 @@ describe('PluginManager standard-qso late re-decision', () => {
     await pluginManager.shutdown();
   });
 
-  it('only retries 73 after returning to CQ when the same target sends RR73 again', async () => {
+  it.each([undefined, { status: 'suspect', reason: 'assisted' } as const])(
+    'only retries 73 for the previous peer after resuming CQ (%j)', async reliability => {
     const { operator, pluginManager } = await createRuntimeHarness({
       myCallsign: 'BG7XTV',
       myGrid: 'OL32',
@@ -2056,6 +2081,7 @@ describe('PluginManager standard-qso late re-decision', () => {
     expect(cqTransmission).toBe('CQ BG7XTV OL32');
 
     await (pluginManager as any).handleSlotStart(createSlotInfo(105_000), createSlotPack(createSlotInfo(90_000), [{
+      reliability,
       message: FT8MessageParser.generateMessage({
         type: FT8MessageType.RRR,
         senderCallsign: 'BG5DRB',
@@ -3749,6 +3775,24 @@ describe('PluginManager standard-qso late re-decision', () => {
     expect(pluginManager.getOperatorRuntimeStatus(operator.config.id).currentSlot).toBe('TX5');
     expect(getCurrentTransmission(pluginManager, operator.config.id)).toBe('JA4RSI BD7PWV 73');
 
+    await pluginManager.shutdown();
+  });
+
+  it.each([
+    ['TX1', 'JA1AAA RR73; BD4XYR <4> +04', 'TX3'],
+    ['TX3', 'BD4XYR RR73; JA1AAA <4>', 'TX5'],
+  ] as const)('allows a short Fox hash to continue %s without acquiring the next Hound', async (state, message, next) => {
+    const { operator, pluginManager } = await createRuntimeHarness({
+      myCallsign: 'BD4XYR', myGrid: 'OM89', targetCallsign: 'EX8ABR',
+    });
+    patchRuntimeContext(pluginManager, operator.config.id, { targetCallsign: 'EX8ABR', reportSent: -20 });
+    setRuntimeState(pluginManager, operator.config.id, state);
+    await (pluginManager as any).handleSlotStart(createSlotInfo(60_000), createSlotPack(createSlotInfo(45_000), [{
+      message, snr: -22, freq: 970, reliability: { status: 'pending' },
+    }]));
+    expect(pluginManager.getOperatorRuntimeStatus(operator.config.id)).toMatchObject({
+      currentSlot: next, context: { targetCallsign: 'EX8ABR' },
+    });
     await pluginManager.shutdown();
   });
 

@@ -95,7 +95,9 @@ export function parsedMessageToWsjtDecode(message: import('@tx5dr/plugin-api').P
     deltaFrequency: Math.max(0, Math.trunc(message.df)),
     mode: typeof message.rawMessage === 'string' ? inferModeFromSlot(message.slotId) : 'FT8',
     message: message.rawMessage,
-    lowConfidence: typeof confidence === 'number' ? confidence < lowConfidenceThreshold : false,
+    lowConfidence: message.reliability
+      ? message.reliability.status !== 'normal'
+      : confidence !== undefined && confidence < lowConfidenceThreshold,
     offAir: false,
   };
 }

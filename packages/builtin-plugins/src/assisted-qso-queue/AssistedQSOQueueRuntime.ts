@@ -141,6 +141,16 @@ export class AssistedQSOQueueRuntime implements QueuedStrategyRuntime {
     this.lastQueueFullWarningAt = state.lastQueueFullWarningAt ?? Number.NEGATIVE_INFINITY;
   }
 
+  acceptsContinuation(message: ParsedFT8Message): boolean {
+    if (message.isPartialDecode) return false;
+    if (this.lanes.some(lane => lane.acceptsContinuation(message))) return true;
+    const sender = senderOf(message);
+    if (!sender || !isDirectedTo(message, this.operator.config.myCallsign)) return false;
+    const entry = this.coordinator.findEntryByTargetKey(normalized(sender));
+    return entry?.data.source === 'manual' && entry.data.state === 'queued'
+      && (message.message.type === FT8MessageType.CALL || message.message.type === FT8MessageType.SIGNAL_REPORT);
+  }
+
   observeDecodedMessages(messages: ParsedFT8Message[], meta: QueuedStrategyObservationMeta): boolean {
     if (meta.signal.aborted) return false;
     const before = this.queueProjectionFingerprint();
@@ -150,8 +160,10 @@ export class AssistedQSOQueueRuntime implements QueuedStrategyRuntime {
     const mode = this.operator.config.mode;
     const fallback = this.fallbackSlot();
 
-    for (const message of messages) {
-      if (message.isPartialDecode) continue;
+    const admitted = messages.filter(message => !message.isPartialDecode && (
+      !message.reliability || message.reliability.status === 'normal' || this.acceptsContinuation(message)
+    ));
+    for (const message of admitted) {
       const sender = senderOf(message);
       if (!sender || !isValidCallsign(sender) || isUndecodedCallsignPlaceholder(sender)) continue;
       if (callsignMatches(sender, this.operator.config.myCallsign)) continue;
@@ -159,6 +171,9 @@ export class AssistedQSOQueueRuntime implements QueuedStrategyRuntime {
       const direct = isDirectedTo(message, this.operator.config.myCallsign);
       let entry = this.coordinator.findEntryByTargetKey(key);
 
+      // A final-73 lease can outlive its entry. It can only notify its lane.
+      const withheld = message.reliability && message.reliability.status !== 'normal';
+      if (withheld && (!entry || entry.data.state === 'paused' || entry.data.state === 'no-response')) continue;
       if (!entry && direct && (
         message.message.type === FT8MessageType.CALL
         || message.message.type === FT8MessageType.SIGNAL_REPORT
@@ -237,7 +252,7 @@ export class AssistedQSOQueueRuntime implements QueuedStrategyRuntime {
         );
         entry = this.coordinator.getEntry(entry.entryId)!;
       }
-      if ((!wasPriority || changed) && this.isPriorityInboundEntry(entry)) {
+      if (!withheld && (!wasPriority || changed) && this.isPriorityInboundEntry(entry)) {
         this.promotePriorityInbound(entry.entryId);
       }
 
@@ -266,7 +281,7 @@ export class AssistedQSOQueueRuntime implements QueuedStrategyRuntime {
       }
     }
     this.refreshActiveLanes();
-    this.coordinator.observe(messages, meta);
+    this.coordinator.observe(admitted, meta);
     this.syncLaneEntryData();
     const changed = this.queueProjectionFingerprint() !== before;
     if (changed && this.coordinator.getQueueSnapshot().version === beforeVersion) {
@@ -421,9 +436,11 @@ export class AssistedQSOQueueRuntime implements QueuedStrategyRuntime {
     this.updatePauseStates(Date.now());
     if (!this.isTransmitting()) return this.resultSnapshot([]);
 
+    // Evaluate before filling: a newly activated lane did not receive this reply.
+    const admitted = messages.filter(m => !m.reliability || m.reliability.status === 'normal' || this.acceptsContinuation(m));
     const firstFill = await this.prepareLanes();
     this.refreshActiveLanes();
-    const aggregate = await this.coordinator.decide(messages, meta);
+    const aggregate = await this.coordinator.decide(admitted, meta);
     this.syncLaneEntryData();
     for (const released of aggregate.releasedEntries) {
       if (released.disposition === 'retain-entry') this.moveToEnd(released.entryId);

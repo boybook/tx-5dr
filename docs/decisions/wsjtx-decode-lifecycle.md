@@ -9,7 +9,7 @@ captures the receiver, profile, DX target and dial context for the whole slot.
 Changing only decoder settings does not restart the clock. FT4, explicit legacy
 retry/EME operations, message preflight and encoding keep using wsjtx-lib.
 
-The server loads ft8rs 0.1.2 on demand, with one dedicated Rust lane. WSJT-X,
+The server loads ft8rs on demand, with one dedicated Rust lane. WSJT-X,
 WSJT-X+ and Hybrid support N41/N47. JTDX and DX emit only at N50. JTDX paths
 use their own sensitivity policy. A nonfinal N49 reuses N47, and the last
 window always requests N50. The first full N50 can run at 14.4 s. Repeated
@@ -40,8 +40,107 @@ In-process telemetry reports no child RSS or PIDs; server RSS already includes
 the lane. Progress updates SlotPack and late-decision consumers
 without ending the window. The final result supplies timing and counts without
 replaying streamed frames. Cancelled jobs drain; only rows delivered before
-cancellation can be persisted. `decodeSource` is the native source tag, not a
-confidence estimate; ft8rs supplies no score, represented by zero.
+cancellation can be persisted. `decodeSource` identifies the native path.
+An empty native stage is still a streaming completion. It advances timing
+without emitting a new decode. A newly confirmed candidate can separately
+request a deadline-checked re-evaluation.
+
+## FT8 observations and final evidence
+
+The native callback assigns a session-local message ID. The server prefixes it
+with a fresh per-session UUID to make `frame.ft8.observationId`. The N50 Hybrid
+completion carries `ft8Updates` for all stages, even when no new rows arrive.
+SlotPackManager patches only retained observations with matching IDs, before
+persistence and the next sequenced SlotPack snapshot. A replacement chosen by
+deduplication never inherits the discarded observation's evidence. Earlier
+snapshots and plugin calls are immutable in time and are not replayed.
+
+`ft8.quality` is JTDX's filter metric on the emitting observation. Other
+observations may carry their own quality in `ft8.consensus.evidence`.
+`ft8.consensus.confidence` is a categorical Hybrid result. The source list
+includes dependent observations, so its length cannot determine the tier.
+No consensus means unavailable, including early, cancelled and unmatched rows.
+A missing numeric `frame.confidence` is never inferred from either field.
+Deduplication compares numeric confidence only when both rows have a score.
+On read, FT8/FT4 v1.0.0 slot records lose the historical constant 0 and 1
+values in memory. New records use v1.1.0.
+
+Only type 0 has an `n3` subtype. The 77 payload bits and 79 tones refer to
+the decoder's candidate, which can be assisted and may precede hash resolution
+or splitting a special message. `sync` is specific to `syncSource`. `dmin`
+is present only for OSD measurements. Unmeasured fields are absent.
+
+## FT8 reliability and target acquisition
+
+Each ft8rs session snapshots `decodeWindowSettings.ft8Protection` when it
+opens. Defaults live in `DEFAULT_FT8_PROTECTION`. With protection disabled
+the receiver omits the assessment and keeps all measurements available.
+With protection enabled it attaches a compact `reliability` to each RX frame.
+The same status survives projection to the Web table and parsed plugin
+messages. The Server owns the assessment and never uses a weak SNR alone
+as grounds for exclusion. The transport may omit detailed `ft8` metadata.
+FT4, local TX echoes and older records with no assessment keep their existing
+semantics. The default wsjtx-lib backend omits the assessment, so its
+messages retain normal automatic selection and carry no warning. Only
+an explicit `unverified` assessment withholds a row for missing evidence.
+
+An unmasked BP or OSD result needs payload bits and measured correction
+data. A measured JTDX quality at or below `lowQualityAt` counts as high
+correction cost. Without it, `highErrorsAt` is the inclusive hard-error
+limit. The thresholds are heuristics for acquisition. Both are configurable
+and neither expresses an error probability.
+AP, template, context and experimental results require independent support.
+TX-5DR owns the policy. Each backend adapter maps native observations to
+payloads, independent family identities and comparable correction metrics.
+Any disagreement between known payloads takes precedence. Two independent
+families supporting the emitted 77 bits override single-observation warnings.
+For ft8rs this requires the Hybrid `confirmed-multi` tier. AP or deep evidence
+can contribute, while imported memory and cross-cancellation cannot. JTDX
+and its AGC variant count once. A single adequate regular observation can
+also verify an assisted result in its matching Hybrid evidence group.
+
+TX-5DR keeps a 60-second CQ history per receiver lane. Only an emitted
+`regular` CQ with an unmasked, independently passing FEC measurement and a
+normal final assessment can enter history. A successful N50 commits these
+observations, including those emitted earlier. Incomplete sessions contribute
+nothing. A `jtdx-deep` CQ withheld solely for assistance can pass if the same
+text and 77 bits appeared 30 or 60 seconds earlier, within 5 Hz and 0.3 s DT.
+Deep observations never extend this window. AP and non-CQ traffic cannot
+use the exception. Changing the frequency-bound stream, profile or protection
+settings, losing stream identity or moving the slot clock backwards resets
+the history. This state is local to the decoder and is never restored from
+persisted slot packs.
+
+Hybrid rows remain `pending` for acquisition through N50, including the
+first regular observation. An active strategy may consume protocol replies
+immediately. Failure or cancellation leaves pending rows `unverified`.
+The Rust ledger and evidence store share frequency, DT and native tone
+matching for hash expansion. SlotPackManager retains distinct ft8rs signals
+even for equal text, keeping pending IDs until their own update arrives.
+For a single signal it prefers a normal reception before comparing SNR.
+
+The Host separates new candidates from protocol continuations. Only
+candidates enter filter and score hooks. A strategy's synchronous
+`acceptsContinuation` may admit a withheld reply for an existing exchange,
+including standard Fox/Hound and the bounded post-73 retry. Passive observers
+retain the full snapshot. Unresolved placeholder calls remain excluded.
+
+A confirmation event names the newly eligible observations. For an idle
+operator, one re-evaluation is allowed for the preceding RX slot while the
+original operator epoch still owns the decision and the next encoding has
+not started. This uses the calibrated encode boundary, separately from the
+earlier decode performance deadline and the longer frame replacement window.
+It does not replay passive hooks. The Host rechecks the actual RX pack
+before applying a plugin execution plan and calling. An already consumed
+protocol reply cannot advance the exchange twice.
+
+The reliability popover reuses sequenced SlotPack updates. Only admin
+connections on development servers receive the optional `ft8` object via
+the main WebSocket, including restored history. `TX5DR_FT8_DEBUG=0` disables
+this projection. Production Web builds omit the detailed diagnostics. An open popover
+resolves the original observation ID against current history, so receiving
+evidence never requires another request or mutating a frozen display row.
+This projection does not change plugin, REST or persisted data.
 
 The decode-window preset remains the owner of receive timing and window count.
 It is not duplicated by the native library. FT8 windows derive the native stage

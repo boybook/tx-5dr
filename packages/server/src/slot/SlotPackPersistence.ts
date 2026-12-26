@@ -39,7 +39,7 @@ export class SlotPackPersistence {
   /** Latest snapshot per slot, used by QSO history reconstruction. */
   private readonly latestRecordsCache = new Map<string, Map<string, SlotPackStorageRecord>>();
   private readonly maxRetries = 3;
-  private readonly version = '1.0.0';
+  private readonly version = '1.1.0';
   private unregisterPersistence: (() => void) | null = null;
 
   constructor() {
@@ -306,6 +306,13 @@ export class SlotPackPersistence {
         if (line.trim()) {
           try {
             const record = JSON.parse(line) as SlotPackStorageRecord;
+            // The original FT8 receivers wrote constants at both endpoints.
+            // Do not expose them as measurements when replaying older slots.
+            if (record.version === '1.0.0' && (!record.mode || record.mode === 'FT8' || record.mode === 'FT4')) {
+              for (const frame of record.slotPack.frames) {
+                if (frame.confidence === 0 || frame.confidence === 1) delete frame.confidence;
+              }
+            }
             records.push(record);
           } catch (error) {
             logger.warn(`Skipping corrupted line: ${line.substring(0, 100)}...`);

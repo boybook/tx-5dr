@@ -96,7 +96,14 @@ export interface PluginSystemRuntimeState {
 /**
  * 操作员决策状态 — 由 DecisionOrchestrator 管理
  */
+export interface ConfirmedCandidates {
+  ids: readonly string[];
+  isOpen: () => boolean;
+}
+
 export interface OperatorDecisionState {
+  standbyWindow?: { slot: import('@tx5dr/contracts').SlotInfo; epoch: number };
+
   lastDecisionTransmission: string | null;
   lastDecisionMessageSet: Set<string> | null;
   /**
@@ -130,6 +137,7 @@ export interface DecisionOrchestratorDeps {
    * 而更新，FT8↔FT4 切换后会带来错误的 slotMs，导致周期判断按错误的时隙长度进行）。
    */
   getCurrentMode: () => import('@tx5dr/contracts').ModeDescriptor;
+  getSourcePack?: (slotId: string) => import('@tx5dr/contracts').SlotPack | null;
   getOperatorAutomationSnapshot: (id: string) => import('@tx5dr/plugin-api').StrategyRuntimeSnapshot | null;
   interruptOperatorTransmission: (operatorId: string) => Promise<void>;
   requestOperatorStrategyStop?: (operatorId: string, reason: string) => void;
@@ -215,6 +223,7 @@ export interface PluginManagerDeps {
   preflightDigitalMessage?: (
     request: import('@tx5dr/plugin-api').DigitalMessagePreflightRequest,
   ) => Promise<import('@tx5dr/plugin-api').DigitalMessagePreflightResult>;
+  getSourcePack?: (slotId: string) => import('@tx5dr/contracts').SlotPack | null;
   getOperatorAutomationSnapshot: (id: string) => import('@tx5dr/plugin-api').StrategyRuntimeSnapshot | null;
   requestOperatorCall: (
     operatorId: string,

@@ -159,6 +159,18 @@ describe('PluginContextFactory host settings access', () => {
     expect(configManager.updateFT8Config).toHaveBeenCalledWith({ maxSameTransmissionCount: 999 });
   });
 
+  it('preserves FT8 protection when an older settings client writes only the preset', async () => {
+    const config = mockConfigManager();
+    const ft8Protection = { enabled: false, lowQualityAt: 0.14, highErrorsAt: 35 };
+    config.getDecodeWindowSettings.mockReturnValue({ ...DEFAULT_DECODE_WINDOW_SETTINGS, ft8Protection });
+    const ctx = await createContext(createPlugin(['settings:decode-windows']));
+    const settings = ctx.settings!.decodeWindows!;
+    await settings.update({ ft8: { preset: 'balanced' } });
+    expect(config.updateDecodeWindowSettings).toHaveBeenCalledWith(expect.objectContaining({ ft8Protection }));
+    await expect(settings.update({ ft8Protection: { ...ft8Protection, highErrorsAt: 0 } })).rejects.toThrow();
+    expect(config.updateDecodeWindowSettings).toHaveBeenCalledOnce();
+  });
+
   it('validates decode window and NTP updates through host schemas', async () => {
     mockConfigManager();
     const ctx = await createContext(createPlugin(['settings:decode-windows', 'settings:ntp']));

@@ -16,6 +16,8 @@ const EMPTY_SLOT_PACK_RETENTION_LIMIT = 4;
 export interface SlotPackManagerEvents {
   'slotPackUpdated': (slotPack: SlotPack) => void;
   'slotPackReviewUpdated': (slotPack: SlotPack) => void;
+  /** A previously withheld reception may now start a new contact. */
+  'slotPackCandidateConfirmed': (slotPack: SlotPack, ids: string[]) => void;
   /**
    * 仅在 RX 解码结果写入（processDecodeResult）时触发，不在 TX echo
    * (addTransmissionFrame) 写入时触发。晚到解码重决策应订阅此事件，避免把
@@ -188,7 +190,6 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
         snr: -999, // 使用特殊SNR值标识发射(-999表示TX)
         dt: 0.0, // 发射消息时间偏移设为0
         freq: frequency, // 使用操作员配置的频率
-        confidence: 1.0, // 发射消息置信度为1.0
         operatorId, // 存储操作员ID，用于多操作员覆盖识别
         streamId,
         // 不设置logbookAnalysis，发射消息不需要分析
@@ -362,6 +363,23 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
     
     // 合并和去重帧数据。DT 使用解码器返回的原始值，不根据多窗口 offset 二次修正。
     if (delivery === 'batch') slotPack.frames = this.deduplicateAndOptimizeFrames([...slotPack.frames, ...filteredFrames]);
+    // N50 may have no new messages. Only patch the retained observation,
+    // never a different reception of the same text or an earlier session.
+    const promoted = new Set<string>();
+    if (result.ft8Updates?.length) {
+      const updates = new Map(result.ft8Updates.map(update => [update.observationId, update]));
+      slotPack.frames = slotPack.frames.map(frame => {
+        if (!frame.ft8) return frame;
+        const update = updates.get(frame.ft8.observationId);
+        if (!update) return frame;
+        if (frame.reliability?.status === 'pending' && update.reliability?.status === 'normal') {
+          promoted.add(update.observationId);
+        }
+        return { ...frame, ft8: { ...frame.ft8, consensus: update.consensus }, reliability: update.reliability };
+      });
+      slotPack.frames = this.deduplicateAndOptimizeFrames(slotPack.frames);
+    }
+    const confirmed = slotPack.frames.flatMap(f => f.ft8 && promoted.has(f.ft8.observationId) ? [f.ft8.observationId] : []);
     slotPack.stats.totalFramesAfterDedup = slotPack.frames.length;
     this.bumpUpdateSeq(slotPack);
     const removedSlotIds = this.trimSlotPackHistory();
@@ -381,6 +399,7 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
     // 额外发出 decode-only 事件，专供「晚到解码重决策」订阅，
     // 区别于 addTransmissionFrame 仅更新 TX echo 时的 slotPackUpdated
     if (delivery === 'batch') this.emit('slotPackDecodeUpdated', this.snapshotSlotPack(slotPack));
+    else if (confirmed.length) this.emit('slotPackCandidateConfirmed', this.snapshotSlotPack(slotPack), confirmed);
 
     return snapshot;
   }
@@ -460,6 +479,13 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
       return;
     }
 
+    // Failure or cancellation can leave early Hybrid rows without N50.
+    if (slotPack.frames.some(frame => frame.reliability?.status === 'pending')) {
+      slotPack.frames = slotPack.frames.map(frame => frame.reliability?.status === 'pending'
+        ? { ...frame, reliability: { status: 'unverified' } } : frame);
+      this.bumpUpdateSeq(slotPack);
+      this.emit('slotPackUpdated', this.snapshotSlotPack(slotPack));
+    }
     state.persistedFinal = true;
     const snapshot = this.snapshotSlotPack(slotPack);
     this.emit('slotPackReviewUpdated', snapshot);
@@ -533,7 +559,7 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
   private snapshotSlotPack(slotPack: SlotPack): SlotPack {
     return {
       ...slotPack,
-      frames: slotPack.frames.map(frame => ({ ...frame })),
+      frames: slotPack.frames.map(frame => frame.ft8 ? structuredClone(frame) : { ...frame }),
       stats: { ...slotPack.stats },
       decodeHistory: slotPack.decodeHistory.map(entry => ({ ...entry })),
       ...(slotPack.frequencyContext && { frequencyContext: { ...slotPack.frequencyContext } }),
@@ -580,37 +606,36 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
   private deduplicateReceivedFrames(frames: FrameMessage[]): FrameMessage[] {
     if (frames.length === 0) return [];
     
-    // 按消息内容分组，同时记录每个消息第一次出现的位置
-    const messageGroups = new Map<string, { frames: FrameMessage[], firstIndex: number }>();
-    
-    for (let i = 0; i < frames.length; i++) {
-      const frame = frames[i];
-      if (!frame) continue; // 跳过 undefined 帧
-
-      const message = frame.message.trim();
-
-      if (!messageGroups.has(message)) {
-        messageGroups.set(message, { frames: [], firstIndex: i });
+    // Distinct ft8rs signals may share text. Preserve pending observations
+    // until their own N50 update, then select a representative per signal.
+    const groups: FrameMessage[][] = [];
+    const byText = new Map<string, FrameMessage[][]>();
+    for (const frame of frames) {
+      const text = frame.message.trim();
+      const candidates = byText.get(text) ?? [];
+      const group = candidates.find(([first]) => {
+        if (!first.ft8 && !frame.ft8) return true;
+        if (!first.ft8 || !frame.ft8) return false;
+        if (first.ft8.observationId === frame.ft8.observationId) return true;
+        return first.reliability?.status !== 'pending' && frame.reliability?.status !== 'pending'
+          && Math.abs(first.freq - frame.freq) <= 5 && Math.abs(first.dt - frame.dt) <= 0.300001
+          && (!text.includes('<...>') || (!!first.ft8.payloadBits && first.ft8.payloadBits === frame.ft8.payloadBits));
+      });
+      if (group) {
+        group.push(frame);
+      } else {
+        const next = [frame];
+        groups.push(next);
+        candidates.push(next);
+        byText.set(text, candidates);
       }
-      messageGroups.get(message)!.frames.push(frame);
     }
-    
-    const optimizedFrames: { frame: FrameMessage, firstIndex: number }[] = [];
-    
-    // 对每个消息组选择最优帧，并记录其首次出现位置
-    for (const [_message, groupData] of messageGroups) {
-      const bestFrame = this.selectBestFrame(groupData.frames);
-      if (bestFrame) {
-        optimizedFrames.push({ frame: bestFrame, firstIndex: groupData.firstIndex });
-      }
-    }
-    
-    // 按照首次出现的顺序排序（保持添加顺序）
-    optimizedFrames.sort((a, b) => a.firstIndex - b.firstIndex);
-    
-    return optimizedFrames.map(item => item.frame);
+    return groups.map(group => {
+      const reliable = group.filter(frame => frame.reliability?.status === 'normal');
+      return this.selectBestFrame(reliable.length ? reliable : group)!;
+    });
   }
-  
+
   /**
    * 从同一消息的多个帧中选择最优的一个
    */
@@ -640,13 +665,15 @@ export class SlotPackManager extends EventEmitter<SlotPackManagerEvents> {
       
       // SNR 相近，比较置信度
       if (Math.abs(current.snr - bestFrame.snr) <= 3) {
-        if (current.confidence - bestFrame.confidence > 0.1) {
+        const difference = current.confidence !== undefined && bestFrame.confidence !== undefined
+          ? current.confidence - bestFrame.confidence : undefined;
+        if (difference !== undefined && difference > 0.1) {
           bestFrame = current;
           continue;
         }
         
         // 置信度也相近，比较 dt 绝对值（选择时间偏移更准确的）
-        if (Math.abs(current.confidence - bestFrame.confidence) <= 0.1) {
+        if (difference === undefined || Math.abs(difference) <= 0.1) {
           const currentDtAbs = Math.abs(current.dt);
           const bestDtAbs = Math.abs(bestFrame.dt);
           

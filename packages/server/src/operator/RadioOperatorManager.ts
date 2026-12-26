@@ -2205,7 +2205,7 @@ export class RadioOperatorManager {
    * 立即评估是否需要重决策（依赖 messageSet 过滤防止无效触发）。
    * @param slotPack 更新后的 SlotPack
    */
-  reDecideOnLateDecodes(slotPack: SlotPack): void {
+  reDecideOnLateDecodes(slotPack: SlotPack, confirmedIds?: string[]): void {
     if (!this.isRunning) return;
 
     const now = this.clockSource.now();
@@ -2229,7 +2229,7 @@ export class RadioOperatorManager {
     }
 
     // 立即执行重决策；operator command epoch 会丢弃晚到的旧决策结果。
-    this.executeReDecision(slotPack);
+    this.executeReDecision(slotPack, confirmedIds);
   }
 
   /**
@@ -2387,7 +2387,7 @@ export class RadioOperatorManager {
   /**
    * 执行晚到解码重决策
    */
-  private async executeReDecision(slotPack: SlotPack): Promise<void> {
+  private async executeReDecision(slotPack: SlotPack, confirmedIds?: string[]): Promise<void> {
     if (!this.isRunning) return;
 
     const now = this.clockSource.now();
@@ -2397,18 +2397,26 @@ export class RadioOperatorManager {
 
     if (now - currentSlotStartMs > this.getRedecideDeadlineMs()) return;
 
+    // A new call must still fit before encoding. Never borrow the longer
+    // replacement window used for an already running protocol exchange.
+    const cutoff = currentSlotStartMs + mode.transmitTiming - mode.encodeAdvance;
+    const confirmed = confirmedIds && {
+      ids: confirmedIds,
+      isOpen: () => this.isRunning && this.getCurrentMode().name === mode.name
+        && this.clockSource.now() < cutoff,
+    };
     for (const [operatorId, operator] of this.operators) {
-      const canWakeStoppedOperator = !operator.isTransmitting
-        && this._pluginManager?.shouldProcessStoppedOperatorReDecision(operatorId, slotPack) === true;
-      if (!operator.isTransmitting && !canWakeStoppedOperator) continue;
-
-      const isTransmitCycle = CycleUtils.isOperatorTransmitCycleFromMs(
-        operator.getTransmitCycles(), currentSlotStartMs, slotMs
-      );
-      if (!isTransmitCycle && !canWakeStoppedOperator) continue;
+      if (confirmed && !confirmed.isOpen()) return;
+      if (operator.isTransmitting) {
+        if (!CycleUtils.isOperatorTransmitCycleFromMs(operator.getTransmitCycles(), currentSlotStartMs, slotMs)) continue;
+      } else if (!confirmed && !this._pluginManager?.shouldProcessStoppedOperatorReDecision(operatorId, slotPack)) {
+        continue;
+      }
 
       try {
-        const changed = await this._pluginManager?.reDecideOperator(operatorId, slotPack);
+        const changed = confirmed
+          ? await this._pluginManager?.reDecideOperator(operatorId, slotPack, confirmed)
+          : await this._pluginManager?.reDecideOperator(operatorId, slotPack);
         if (changed) {
           logger.info(`Late decode re-decision triggered re-encode for operator ${operatorId}`);
           this.checkAndTriggerTransmission(operatorId, { replaceExisting: true });

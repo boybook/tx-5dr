@@ -141,7 +141,6 @@ export function lastMessageFromParsed(
       snr: message.snr,
       dt: message.dt,
       freq: message.df,
-      confidence: 1,
     } as FrameMessage,
     slotInfo: slotInfoFromMessage(message, modeName, slotMs),
   };
@@ -658,14 +657,21 @@ export class StandardQSOProtocolLane implements ProtocolLane<AssistedQueueEntryD
     };
   }
 
+  acceptsContinuation(message: ParsedFT8Message): boolean {
+    return this.isCorrelatedMessage(message) || this.matchesFinal73Retry(message, message.timestamp);
+  }
+
+  private matchesFinal73Retry(message: ParsedFT8Message, startMs: number): boolean {
+    const lease = this.final73Lease;
+    return !!lease && !lease.scheduled && message.message.type === FT8MessageType.RRR
+      && callsignMatches(senderOf(message), lease.callsign)
+      && callsignMatches(targetOf(message), this.operator.config.myCallsign)
+      && startMs <= lease.expiresAtSlotStartMs;
+  }
+
   private observeFinal73Retry(message: ParsedFT8Message, slotInfo: SlotInfo): void {
     const lease = this.final73Lease;
-    if (!lease
-        || lease.scheduled
-        || message.message.type !== FT8MessageType.RRR
-        || !callsignMatches(senderOf(message), lease.callsign)
-        || !callsignMatches(targetOf(message), this.operator.config.myCallsign)
-        || slotInfo.startMs > lease.expiresAtSlotStartMs) return;
+    if (!lease || !this.matchesFinal73Retry(message, slotInfo.startMs)) return;
     const lastMessage = lastMessageFromParsed(
       message,
       this.operator.config.mode.name,

@@ -268,7 +268,11 @@ describe('AssistedQSOQueueRuntime queue capability', () => {
     })));
 
     const replyAt = BASE_TIME + MODES.FT8.slotMs;
-    const reply = parsed('BG5DRB JA1AAA -05', replyAt, { snr: -7 });
+    const reply = parsed('BG5DRB JA1AAA -05', replyAt, { snr: -7, reliability: { status: 'pending' } });
+    runtime.observeDecodedMessages([parsed('JA9ZZZ JA1AAA -08', replyAt, {
+      reliability: { status: 'suspect', reason: 'correction' },
+    })], observation(replyAt));
+    expect(runtime.getQueueSnapshot().activeEntryIds).toHaveLength(3);
     runtime.observeDecodedMessages([reply], observation(replyAt));
     const advanced = await runtime.decide([reply], decision(2));
 
@@ -378,6 +382,16 @@ describe('AssistedQSOQueueRuntime queue capability', () => {
     expect(resumed.requestedTransmitCycle).toBe((slotInfo(report.timestamp).cycleNumber + 1) % 2);
   });
 
+  it('excludes suspect callers from acquisition but updates an existing target', () => {
+    const { runtime } = createRuntime();
+    const weak = parsed('BG5DRB JA2BBB -17', BASE_TIME, { reliability: { status: 'suspect', reason: 'assisted' }, snr: -24 });
+    runtime.observeDecodedMessages([weak], observation());
+    expect(runtime.getQueueSnapshot().rows).toHaveLength(0);
+    runtime.enqueueTarget({ callsign: 'JA2BBB' });
+    runtime.observeDecodedMessages([weak], observation());
+    expect(runtime.getQueueSnapshot().rows).toMatchObject([{ callsign: 'JA2BBB', lastSnr: -24 }]);
+  });
+
   it('automatically enqueues reliable direct callers and ignores partial decodes', () => {
     const { runtime } = createRuntime();
     const partial = parsed('BG5DRB <...> PM95', BASE_TIME, { isPartialDecode: true });
@@ -469,6 +483,10 @@ describe('AssistedQSOQueueRuntime queue capability', () => {
       icon: 'pause',
     });
 
+    runtime.observeDecodedMessages([parsed('CQ JA1AAA PM95', expiredAt, {
+      reliability: { status: 'suspect', reason: 'correction' },
+    })], observation(expiredAt));
+    expect(runtime.getQueueSnapshot().rows[0].displayState).toBe('paused');
     const pausedVersion = runtime.getQueueSnapshot().version;
     const nextCycle = expiredAt + MODES.FT8.slotMs;
     runtime.observeDecodedMessages([], observation(nextCycle));

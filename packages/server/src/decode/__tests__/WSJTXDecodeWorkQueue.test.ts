@@ -201,6 +201,7 @@ describe('WSJTXDecodeWorkerCore mode selection', () => {
       }),
     }]);
     expect(result.frames[0]?.freq).toBe(1000);
+    expect(result.frames[0]).not.toHaveProperty('reliability');
   });
 
   it('passes the configured depth and stage through one worker session', async () => {
@@ -226,6 +227,7 @@ describe('WSJTXDecodeWorkerCore mode selection', () => {
       { sessionId: 'FT8-staged-0', mode: 0, depth: 2, stage: 41 },
     ]);
     expect(result.frames).toEqual([expect.objectContaining({ message: 'CQ DX STAGED OM88' })]);
+    expect(result.frames[0]).not.toHaveProperty('reliability');
     expect(decodeCalls).toHaveLength(0);
   });
 

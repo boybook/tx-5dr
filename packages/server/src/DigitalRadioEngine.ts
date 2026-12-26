@@ -361,6 +361,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       getReceiver: () => ({
         mode: this.currentMode.name === 'FT4' ? 'FT4' : 'FT8',
         ft8Decoder: ConfigManager.getInstance().getDecodeWindowSettings()?.ft8Decoder,
+        ft8Protection: ConfigManager.getInstance().getDecodeWindowSettings()?.ft8Protection,
       }),
     });
     const decodeWorkerEvents = this as unknown as DecodeWorkerEngineEmitter;
@@ -528,6 +529,7 @@ export class DigitalRadioEngine extends EventEmitter<DigitalRadioEngineEvents> {
       ),
       getRadioPowerState: (profileId) => this.getLatestRadioPowerState(profileId),
       setRadioPower: (state, options) => this.setPluginRadioPower(state, options),
+      getSourcePack: id => this.slotPackManager.getSlotPack(id),
       getLatestSlotPack: () => this.slotPackManager.getLatestSlotPack(),
       getIdleFrequencyRange: id => ConfigManager.getInstance().getOperatorConfig(id)?.idleFrequencyRange,
       findBestTransmitFrequency: (slotId, minFreq, maxFreq, guardBandwidth, additionalOccupiedFrequenciesHz) => (

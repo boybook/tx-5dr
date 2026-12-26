@@ -611,6 +611,36 @@ describe('WSServer security filtering', () => {
     }));
   });
 
+  it('sends FT8 diagnostics only to development admins and preserves original frames', async () => {
+    const { connection, sent } = createTestConnection('ft8-debug');
+    const server = Object.create(WSServer.prototype) as any;
+    server.slotPackProjectionService = { projectSlotPack: async (pack: SlotPack) => pack };
+    const pack = createSlotPack(1);
+    pack.frames[0]!.ft8 = { observationId: 'session:0', hardErrors: 0 };
+    const project = async () => (await server.customizeSlotPackForClient(connection, pack)).frames[0].ft8;
+    try {
+      vi.stubEnv('NODE_ENV', 'development');
+      vi.stubEnv('TX5DR_FT8_DEBUG', '1');
+      connection.setPublicViewer();
+      expect(await project()).toBeUndefined();
+      connection.setAuthenticated(UserRole.OPERATOR, [], 'operator');
+      expect(await project()).toBeUndefined();
+      connection.setAdminBypass();
+      expect(await project()).toEqual({ observationId: 'session:0', hardErrors: 0 });
+      vi.stubEnv('TX5DR_FT8_DEBUG', '0');
+      expect(await project()).toBeUndefined();
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('TX5DR_FT8_DEBUG', '1');
+      expect(await project()).toBeUndefined();
+      expect(pack.frames[0]!.ft8?.hardErrors).toBe(0);
+      server.slotPackProjectionService.projectSlotPack = async () => { throw new Error('projection failed'); };
+      await server.sendLiveSlotPack(connection, pack);
+      expect(sent).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('filters partial echoes of the selected operator but keeps messages addressed to it', async () => {
     const { connection } = createTestConnection('conn-echo');
     connection.setSelectedOperatorId('op-a');

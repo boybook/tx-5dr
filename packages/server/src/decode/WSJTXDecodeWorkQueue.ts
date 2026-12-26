@@ -7,7 +7,7 @@ import {
   DecodeSessionCancelledError,
   isDecodeSessionCancelled,
 } from '@tx5dr/core';
-import type { DecodeWorkerTelemetrySnapshot } from '@tx5dr/contracts';
+import type { DecodeWorkerTelemetrySnapshot, Ft8Protection } from '@tx5dr/contracts';
 import { createLogger } from '../utils/logger.js';
 import { WSJTXDecodeProcessPool, type DecodeWorkerPoolHealthSnapshot } from './WSJTXDecodeProcessPool.js';
 import { Ft8rsDecoder } from './Ft8rsDecoder.js';
@@ -15,7 +15,7 @@ import { Ft8rsDecoder } from './Ft8rsDecoder.js';
 const logger = createLogger('DecodeWorkQueue');
 
 type DecodeWorkQueueLifecycleState = 'stopped' | 'starting' | 'running' | 'stopping' | 'destroyed';
-type Receiver = Pick<DecodeRequest, 'mode' | 'ft8Decoder'>;
+type Receiver = Pick<DecodeRequest, 'mode' | 'ft8Decoder'> & { ft8Protection?: Ft8Protection };
 type Backend = 'ft8rs' | 'wsjtx-lib';
 type DirectDecoder = Pick<Ft8rsDecoder, 'decode' | 'size' | 'cancelSession' | 'destroy'>;
 
@@ -81,6 +81,10 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
     });
   }
 
+  private ensureDirect(): DirectDecoder {
+    return this.direct ??= new Ft8rsDecoder(() => this.getReceiver?.().ft8Protection);
+  }
+
   private ensurePool(): WSJTXDecodeProcessPool {
     if (this.pool) return this.pool;
     const pool = this.poolFactory(this.maxConcurrency);
@@ -130,7 +134,7 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
       for (const id of this.reserved.keys()) this.cancelSession(id, 'scheduler-reset');
     }
     if (this.preferred === 'wsjtx-lib') this.ensurePool();
-    else this.direct ??= new Ft8rsDecoder();
+    else this.ensureDirect();
     this.releaseUnused();
   }
 
@@ -229,7 +233,7 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
     const generation = this.generation;
     const native = backendFor(request) === 'ft8rs' && !request.lateRetry && !request.nagain && !request.emeDelayMs;
     const backend = native ? 'ft8rs' : 'wsjtx-lib';
-    const direct = native ? (this.direct ??= new Ft8rsDecoder()) : null;
+    const direct = native ? this.ensureDirect() : null;
     const pool = direct ? null : this.ensurePool();
     if (pool) this.legacyRequests++;
     const staged = sessionId && request.decodeStage !== undefined && !request.lateRetry;
@@ -243,12 +247,13 @@ export class WSJTXDecodeWorkQueue extends EventEmitter<DecodeWorkQueueEvents> im
       this.deliveries.set(sessionId, delivery);
     }
     try {
-      let streamed = false;
+      // Delivery is a property of the backend. Empty N47/N50 stages can
+      // finish a window or revise evidence without publishing a decode.
+      const streamed = Boolean(direct);
       const stale = () => generation !== this.generation || (direct ? this.direct !== direct : this.pool !== pool)
         || this.lifecycleState !== 'running' || delivery?.cancelReason;
       const result = direct ? await direct.decode(request, frame => {
         if (stale()) return;
-        streamed = true;
         this.emit('decodeProgress', {
           slotId: request.slotId, windowIdx: request.windowIdx, frames: [frame],
           timestamp: request.timestamp, windowOffsetMs: request.windowOffsetMs,

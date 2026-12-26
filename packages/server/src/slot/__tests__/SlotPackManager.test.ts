@@ -45,6 +45,56 @@ function createPersistenceMock() {
 }
 
 describe('SlotPackManager event routing', () => {
+  it('ends pending observations on cancellation without promoting them', () => {
+    const manager = new SlotPackManager();
+    manager.setPersistenceEnabled(false);
+    const confirmed = vi.fn();
+    manager.on('slotPackCandidateConfirmed', confirmed);
+    const pack = buildDecodeResult(45_000, [], { frames: [{
+      message: 'CQ K1ABC FN42', snr: -12, dt: 0.2, freq: 1500,
+      ft8: { observationId: 'session:0' }, reliability: { status: 'pending' },
+    }] });
+    manager.processDecodeResult(pack, 'progress');
+    manager.markDecodeSessionCancelled(pack.slotId);
+    expect(manager.getSlotPack(pack.slotId)?.frames[0].reliability?.status).toBe('unverified');
+    expect(confirmed).not.toHaveBeenCalled();
+  });
+
+  it('keeps independent same-text signals and ranks reliable evidence before SNR at one frequency', () => {
+    const manager = new SlotPackManager();
+    manager.setPersistenceEnabled(false);
+    const message = 'CQ JA1AAA PM95';
+    const pack = manager.processDecodeResult(buildDecodeResult(45_000, [], { frames: [
+      { message, snr: -23, dt: 0.1, freq: 1200, ft8: { observationId: 'a' }, reliability: { status: 'normal' } },
+      { message, snr: -5, dt: 0.2, freq: 1202, ft8: { observationId: 'b' }, reliability: { status: 'suspect', reason: 'correction' } },
+      { message, snr: -9, dt: 0.1, freq: 1450, ft8: { observationId: 'c' }, reliability: { status: 'pending' } },
+    ] }));
+    expect(pack?.frames.map(frame => frame.ft8?.observationId)).toEqual(['a', 'c']);
+  });
+
+  it('does not transfer stale Hybrid evidence to another observation with identical text', () => {
+    const manager = new SlotPackManager();
+    manager.setPersistenceEnabled(false);
+    const frame = { message: 'CQ K1ABC FN42', snr: -10, dt: 0.4, freq: 1500 };
+    const early = buildDecodeResult(45_000, [], {
+      frames: [{ ...frame, confidence: 1, ft8: { observationId: 'old:0' } }],
+    });
+    manager.processDecodeResult(early, 'progress');
+    const replacement = { ...frame, dt: 0.1, ft8: { observationId: 'new:0', quality: 0 } };
+    manager.processDecodeResult({ ...early, frames: [replacement] }, 'progress');
+    const pack = manager.processDecodeResult({
+      ...early, frames: [], ft8Updates: [{
+        observationId: 'old:0',
+        consensus: {
+          confidence: 'confirmed-regular', sources: ['wsjtx'], importEligible: true,
+          evidence: [{ text: frame.message, source: 'wsjtx', provenance: 'regular',
+            deltaTime: frame.dt, deltaFrequency: frame.freq, snrDb: frame.snr }],
+        },
+      }],
+    }, 'streamed');
+    expect(pack?.frames).toEqual([replacement]);
+  });
+
   it('emits review evidence only after final decode and for later decode updates', () => {
     const manager = new SlotPackManager();
     manager.setPersistenceEnabled(false);

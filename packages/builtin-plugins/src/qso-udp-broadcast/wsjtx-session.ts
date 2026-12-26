@@ -108,10 +108,8 @@ export class WsjtUdpSession {
     const sourceSlotInfo = event.slotPack ? slotInfoFromSlotPack(event.slotInfo, event.slotPack) : event.slotInfo;
     const frameByMessage = new Map(event.frames.map((frame) => [frameKey(frame.message, frame.freq, frame.dt), frame]));
     const messages = event.messages.map((message) => {
-      const frame = frameByMessage.get(frameKey(message.rawMessage, message.df, message.dt))
-        ?? frameByMessage.get(frameKey(message.rawMessage, message.df, undefined))
-        ?? event.frames.find((candidate) => candidate.message === message.rawMessage);
-      return frame ? ({ ...message, confidence: frame.confidence } as ParsedFT8Message & { confidence: number }) : message;
+      const frame = frameByMessage.get(frameKey(message.rawMessage, message.df, message.dt));
+      return frame ? { ...message, reliability: frame.reliability ?? message.reliability, confidence: frame.confidence } : message;
     });
     await this.onSlotStart(sourceSlotInfo, messages);
   }
@@ -298,7 +296,7 @@ export class WsjtUdpSession {
         type: 'reply-to-decode',
         callsign,
         lastMessage: {
-          message: { snr: match.wsjt.snr, dt: match.wsjt.deltaTime, freq: match.wsjt.deltaFrequency, message: match.wsjt.message, confidence: match.wsjt.lowConfidence ? 0.5 : 1 },
+          message: { snr: match.wsjt.snr, dt: match.wsjt.deltaTime, freq: match.wsjt.deltaFrequency, message: match.wsjt.message },
           slotInfo: match.slotInfo,
         },
         modifiers: message.modifiers,

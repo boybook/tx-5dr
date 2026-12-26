@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DecodeRequest } from '@tx5dr/contracts';
+import { FrameMessageSchema, MODES, type DecodeRequest } from '@tx5dr/contracts';
 import { WSJTXDecodeProcessPool, type DecodeWorkerProcess } from '../WSJTXDecodeProcessPool.js';
+import { SlotPackManager } from '../../slot/SlotPackManager.js';
 import { WSJTXDecodeWorkQueue } from '../WSJTXDecodeWorkQueue.js';
 
 const native = vi.hoisted(() => ({
@@ -30,7 +31,7 @@ class Worker extends EventEmitter implements DecodeWorkerProcess {
   kill() { this.killed = true; this.emit('exit', 0, null); return true; }
 }
 
-type Route = Pick<DecodeRequest, 'mode' | 'ft8Decoder'>;
+type Route = Pick<DecodeRequest, 'mode' | 'ft8Decoder'> & { ft8Protection?: import('@tx5dr/contracts').Ft8Protection };
 const rust: Route = { mode: 'FT8', ft8Decoder: { backend: 'ft8rs', profile: 'hybrid' } };
 const legacy: Route = { mode: 'FT8', ft8Decoder: { backend: 'wsjtx-lib' } };
 const ft4: Route = { ...rust, mode: 'FT4' };
@@ -99,7 +100,7 @@ describe('in-process FT8 scheduling', () => {
     const samples = [13.23626708984375, -8.316587448120117, -14.522851943969727, -7.87877082824707, -16.5, -0.2];
     const expected = [13, -8, -15, -8, -17, 0];
     session.decodeStage.mockImplementationOnce(async (_audio, _stage, emit) => {
-      for (const snr of samples) emit({ text: '9N1KM JA3FYC -16', snr, deltaTime: 0.2, deltaFrequency: 1166, provenance: 'regular' });
+      for (const [messageId, snr] of samples.entries()) emit({ messageId, text: '9N1KM JA3FYC -16', snr, deltaTime: 0.2, deltaFrequency: 1166, provenance: 'regular' });
       return { processingTimeMs: 5 };
     });
     const streamed: number[] = [];
@@ -112,6 +113,109 @@ describe('in-process FT8 scheduling', () => {
     await queue.push(request('snr', rust));
     expect(streamed).toEqual(expected);
     expect(completed).toEqual(expected);
+  });
+
+  it('freezes protection for all stages and drops assessment entirely when disabled', async () => {
+    const policy = { enabled: true, lowQualityAt: 0.2, highErrorsAt: 30 };
+    const { session } = await setup({ ...rust, ft8Protection: policy });
+    const completed: import('@tx5dr/contracts').DecodeResult[] = [];
+    queue.on('decodeComplete', result => completed.push(result));
+    session.decodeStage.mockImplementation(async (_audio, stage, emit) => {
+      if (stage === 41) emit({
+        messageId: 0, text: 'CQ JA1AAA PM95', snr: -18, deltaFrequency: 1400, deltaTime: 0.1,
+        payloadBits: '0'.repeat(76) + '1', i3: 1, freeText: false, provenance: 'regular',
+        fecMethod: 'bp', hardErrors: 31, apBitCount: 0,
+      });
+      return { processingTimeMs: 1, confidenceUpdates: [] };
+    });
+    await queue.push(request('first', rust, 41));
+    policy.enabled = false;
+    await queue.push(request('first', rust, 50));
+    await queue.push(request('second', rust, 41));
+    await queue.push(request('second', rust, 50));
+    expect(completed[0].frames[0].reliability?.status).toBe('pending');
+    expect(completed[1].ft8Updates?.[0].reliability).toEqual({ status: 'suspect', reason: 'correction' });
+    expect(completed[2].frames[0].reliability).toBeUndefined();
+    expect(completed[3].ft8Updates?.[0].reliability).toBeUndefined();
+  });
+
+  it.each(['hybrid', 'jtdx'] as const)('applies %s history only after a completed regular slot', async profile => {
+    const route: Route = { mode: 'FT8', ft8Decoder: { backend: 'ft8rs', profile } };
+    const { session } = await setup(route);
+    const progress: string[] = [];
+    const final: string[] = [];
+    queue.on('decodeProgress', result => progress.push(result.frames[0].reliability!.status));
+    queue.on('decodeComplete', result => {
+      for (const update of result.ft8Updates ?? []) final.push(update.reliability!.status);
+    });
+    for (const utc of [120, 150, 180, 210]) {
+      const regular = utc === 120;
+      const observation = { messageId: 0, text: 'CQ JA1AAA PM95', snr: -18, deltaFrequency: 1400, deltaTime: 0.1,
+        payloadBits: '0'.repeat(76) + '1', i3: 1, freeText: false,
+        ...(regular ? { provenance: 'regular', fecMethod: 'bp', apBitCount: 0, hardErrors: 12 }
+          : { provenance: 'jtdx-deep' }) };
+      session.decodeStage.mockImplementationOnce(async (_audio, _stage, emit) => {
+        emit(observation);
+        return { processingTimeMs: 1 };
+      }).mockResolvedValueOnce({ processingTimeMs: 1, confidenceUpdates: [{
+        messageId: 0, confidence: regular ? 'confirmed-regular' : 'assisted', sources: ['jtdx'],
+        evidence: [{ ...observation, source: 'jtdx', snrDb: -18 }], importEligible: regular,
+      }] });
+      for (const stage of [41, 50] as const) {
+        await queue.push({ ...request(String(utc), route, stage), slotUtcSeconds: utc, decodeStreamId: 'FT8:14074000' });
+      }
+    }
+    const expected = ['normal', 'normal', 'normal', 'suspect'];
+    expect(progress).toEqual(profile === 'hybrid' ? Array(4).fill('pending') : expected);
+    expect(final).toEqual(profile === 'hybrid' ? expected : []);
+  });
+
+  it('patches N41 evidence on empty N50 without replaying a decode or inventing a score', async () => {
+    const { session } = await setup();
+    const manager = new SlotPackManager();
+    manager.setPersistenceEnabled(false);
+    manager.setMode({ ...MODES.FT8, windowTiming: [0, 1, 2] });
+    const confirmed = vi.fn();
+    manager.on('slotPackCandidateConfirmed', confirmed);
+    const decoded = vi.fn();
+    const updated = vi.fn();
+    manager.on('slotPackDecodeUpdated', decoded);
+    manager.on('slotPackUpdated', updated);
+    queue.on('decodeProgress', result => manager.processDecodeResult(result, 'progress'));
+    queue.on('decodeComplete', (result, streamed) => manager.processDecodeResult(result, streamed ? 'streamed' : 'batch'));
+    const row = { messageId: 0, text: 'CQ K1ABC FN42', snr: -10, deltaFrequency: 1500,
+      deltaTime: 0.1, provenance: 'regular', fecMethod: 'bp', apBitCount: 0, hardErrors: 36, payloadBits: '0'.repeat(76) + '1', i3: 1, freeText: false };
+    session.decodeStage.mockImplementationOnce(async (_audio, _stage, emit) => {
+      emit(row);
+      return { processingTimeMs: 1 };
+    }).mockResolvedValueOnce({ processingTimeMs: 1 }).mockResolvedValueOnce({ processingTimeMs: 2, confidenceUpdates: [{
+      messageId: 0, confidence: 'confirmed-multi', sources: ['wsjtx', 'jtdx'], importEligible: true,
+      evidence: ['wsjtx', 'jtdx'].map(source => ({ source, text: row.text, payloadBits: row.payloadBits,
+        snrDb: -10, deltaFrequency: 1500, deltaTime: 0.1,
+        ...(source === 'jtdx' ? { provenance: 'jtdx-deep', quality: 0.08 }
+          : { provenance: 'regular', fecMethod: 'bp', apBitCount: 0, hardErrors: 36 }) })),
+    }] });
+    const slot = 'slot-45000';
+    await queue.push({ ...request(slot, rust, 41), timestamp: 59000 });
+    await queue.push({ ...request(slot, rust, 47), timestamp: 59200, windowIdx: 1 });
+    await queue.push({ ...request(slot, rust, 50), timestamp: 59500, windowIdx: 2 });
+    expect(decoded).toHaveBeenCalledOnce();
+    expect(decoded.mock.calls[0][0].frames[0].reliability.status).toBe('pending');
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect(confirmed.mock.calls[0][0].frames[0].reliability.status).toBe('normal');
+    expect(decoded.mock.calls[0][0].frames[0].ft8.consensus).toBeUndefined();
+    const pack = updated.mock.calls.at(-1)![0];
+    expect(pack.frames).toHaveLength(1);
+    expect(pack.stats.totalFramesBeforeDedup).toBe(1);
+    const frame = FrameMessageSchema.parse(pack.frames[0]);
+    expect(frame.confidence).toBeUndefined();
+    expect(frame.ft8?.quality).toBeUndefined();
+    expect(frame.ft8?.consensus?.confidence).toBe('confirmed-multi');
+    expect(frame.ft8?.consensus?.evidence[1].quality).toBe(0.08);
+    expect(frame.ft8?.hardErrors).toBe(36);
+    expect(frame.ft8?.n3).toBeUndefined();
+    expect(FrameMessageSchema.safeParse({ ...frame, ft8: { ...frame.ft8, n3: 0 } }).success).toBe(false);
+    expect(FrameMessageSchema.safeParse({ ...frame, ft8: { ...frame.ft8, itone: Array(79).fill(0) } }).success).toBe(false);
   });
 
   it('serializes windows and retains one session without starting any child', async () => {
@@ -136,7 +240,7 @@ describe('in-process FT8 scheduling', () => {
     }));
     const old = Promise.allSettled([queue.push(request('old', rust, 41)), queue.push(request('old', rust, 47))]);
     await vi.waitFor(() => expect(session.decodeStage).toHaveBeenCalledOnce());
-    const row = { text: 'CQ K1ABC FN42', snr: -12, deltaFrequency: 1500, deltaTime: 0.2, provenance: 'regular' };
+    const row = { messageId: 0, text: 'CQ K1ABC FN42', snr: -12, deltaFrequency: 1500, deltaTime: 0.2, provenance: 'regular' };
     emit(row);
     select(ft4);
     expect(session.cancel).toHaveBeenCalledOnce();

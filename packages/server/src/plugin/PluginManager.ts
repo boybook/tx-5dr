@@ -271,6 +271,7 @@ export class PluginManager {
       getOperators: deps.getOperators,
       getOperatorById: deps.getOperatorById,
       getCurrentMode: deps.getCurrentMode,
+      getSourcePack: deps.getSourcePack,
       getOperatorAutomationSnapshot: deps.getOperatorAutomationSnapshot,
       getStrategyPluginName: (operatorId) => this.getResolvedStrategyName(operatorId),
       interruptOperatorTransmission: deps.interruptOperatorTransmission,
@@ -2156,8 +2157,8 @@ export class PluginManager {
     );
   }
 
-  async reDecideOperator(operatorId: string, slotPack: SlotPack): Promise<boolean> {
-    return this.orchestrator.reDecideOperator(operatorId, slotPack);
+  async reDecideOperator(operatorId: string, slotPack: SlotPack, confirmed?: import('./types.js').ConfirmedCandidates): Promise<boolean> {
+    return this.orchestrator.reDecideOperator(operatorId, slotPack, confirmed);
   }
 
   suspendQueueExecution(operatorId: string): void {

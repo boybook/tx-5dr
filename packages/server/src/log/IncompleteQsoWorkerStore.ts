@@ -10,7 +10,7 @@ export interface ReviewRxSlot {
   mode: 'FT8' | 'FT4';
   startMs: number;
   frequency: number;
-  frames: Array<{ message: string; snr: number; freq: number; confidence: number }>;
+  frames: Array<{ message: string; snr: number; freq: number; confidence?: number }>;
 }
 
 export interface ReviewTxFact {

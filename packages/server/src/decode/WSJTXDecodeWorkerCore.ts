@@ -221,12 +221,12 @@ export class WSJTXDecodeWorkerCore {
       decodeStats = result.stats;
     }
 
+    // wsjtx-lib has no reliability assessment. Omit it to retain standard candidate selection.
     const frames = (messages || []).map((msg: any) => ({
       message: msg.text,
       snr: msg.snr,
       dt: msg.deltaTime,
       freq: msg.deltaFrequency || 0,
-      confidence: 1.0,
     }));
 
     const processingTimeMs = performance.now() - startTime;

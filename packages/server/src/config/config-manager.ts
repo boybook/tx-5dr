@@ -13,6 +13,7 @@ import {
   type PSKReporterReceptionConfig,
   DEFAULT_DECODE_WINDOW_SETTINGS,
   Ft8DecoderSchema,
+  Ft8ProtectionSchema,
   DEFAULT_RIGCTLD_BRIDGE_CONFIG,
   CWDecoderConfigSchema,
   cwTargetMaxHz,
@@ -423,6 +424,9 @@ export function validateAppConfigCandidate(value: unknown): Record<string, unkno
     assertOptionalFiniteNumber(value.ft8, 'maxSameTransmissionCount');
   }
   if (isPlainObject(value.decodeWindowSettings)) {
+    if (value.decodeWindowSettings.ft8Protection !== undefined) {
+      value.decodeWindowSettings.ft8Protection = Ft8ProtectionSchema.parse(value.decodeWindowSettings.ft8Protection);
+    }
     if (value.decodeWindowSettings.ft8Decoder !== undefined) {
       value.decodeWindowSettings.ft8Decoder = Ft8DecoderSchema.parse(value.decodeWindowSettings.ft8Decoder);
     }

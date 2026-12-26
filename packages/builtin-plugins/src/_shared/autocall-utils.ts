@@ -107,7 +107,6 @@ export function toFrameMessage(parsedMessage: ParsedFT8Message): FrameMessage {
     freq: parsedMessage.df,
     dt: parsedMessage.dt,
     message: parsedMessage.rawMessage,
-    confidence: 1,
     logbookAnalysis: parsedMessage.logbookAnalysis,
   };
 }
