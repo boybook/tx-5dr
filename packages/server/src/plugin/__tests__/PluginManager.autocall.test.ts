@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'eventemitter3';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import type { DigitalRadioEngineEvents, LogbookAnalysis, SlotInfo, SlotPack } from '@tx5dr/contracts';
 import { MODES } from '@tx5dr/contracts';
@@ -91,6 +93,7 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
   });
 
   async function createHarness(options?: {
+    manualStrategy?: boolean;
     getSourcePack?: (id: string) => SlotPack | null;
     startOperator?: boolean;
     autoReplyToCQ?: boolean;
@@ -134,6 +137,18 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
 
     const dataDir = await mkdtemp(join(tmpdir(), 'tx5dr-plugin-autocall-'));
     tempDirs.push(dataDir);
+    const strategy = options?.manualStrategy ? 'manual-test' : 'standard-qso';
+    if (options?.manualStrategy) {
+      const dir = join(dataDir, 'plugins', strategy);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'index.mjs'), `
+        import { createStandardQSOPluginRuntime, standardQSOSettings } from '${pathToFileURL(createRequire(import.meta.url).resolve('@tx5dr/plugin-api/ft8')).href}';
+        export default {
+          apiVersion: 2, version: '1.0.0', name: 'manual-test', type: 'strategy',
+          permissions: [], strategyFeatures: { manualInitiation: 1 }, settings: standardQSOSettings,
+          createStrategyRuntime: createStandardQSOPluginRuntime,
+        };`);
+    }
 
     let pluginManager!: PluginManager;
     pluginManager = new PluginManager({
@@ -169,13 +184,13 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
     managers.push(pluginManager);
 
     pluginManager.loadConfig({
-      configs: options?.pluginConfigs ?? {},
+      configs: { ...options?.pluginConfigs, ...(options?.manualStrategy && { [strategy]: { enabled: true, settings: {} } }) },
       operatorStrategies: {
-        [operator.config.id]: 'standard-qso',
+        [operator.config.id]: strategy,
       },
       operatorSettings: {
         [operator.config.id]: {
-          'standard-qso': {
+          [strategy]: {
             autoReplyToCQ: options?.autoReplyToCQ ?? false,
             autoResumeCQAfterFail: false,
             autoResumeCQAfterSuccess: false,
@@ -344,6 +359,97 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
       'watched-callsign-autocall': { watchList: ['JA1AAA'], triggerMode: 'cq', workedCallsignSkipDays: 0 },
     },
   };
+
+  it.each(['watch', 'confirmed', 'active'] as const)(
+    'requires explicit initiation for a manual strategy (%s) but still advances its chosen peer', async scenario => {
+      const pack = createSlotPack(createSlotInfo(15_000), [{ message: 'CQ JA1AAA PM95' }]);
+      pack.frames[0].ft8 = { observationId: 'rx:0' };
+      pack.frames[0].reliability = { status: scenario === 'confirmed' ? 'pending' : 'normal' };
+      const { operator, pluginManager } = await createHarness({
+        ...watchJa1aaa, manualStrategy: true, startOperator: scenario === 'active',
+        autoReplyToCQ: true, getSourcePack: () => pack,
+      });
+      const id = operator.config.id;
+      expect(pluginManager.getOperatorRuntimeStatus(id).strategyName).toBe('manual-test');
+      const scoring = vi.spyOn(pluginManager.getHookDispatcher(), 'dispatchScoreCandidates');
+      const proposals = vi.spyOn(pluginManager.getHookDispatcher(), 'dispatchAutoCallCandidates');
+      await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), pack);
+      if (scenario === 'confirmed') {
+        pack.frames[0].reliability = { status: 'normal' };
+        await pluginManager.reDecideOperator(id, pack, { ids: ['rx:0'], isOpen: () => true });
+      }
+      expect(proposals).not.toHaveBeenCalled();
+      expect(operator.isTransmitting).toBe(scenario === 'active');
+      expect(pluginManager.getOperatorRuntimeStatus(id).currentSlot).toBe('TX6');
+      await pluginManager.requestCall(id, 'JA2BBB');
+      const reply = createSlotPack(createSlotInfo(45_000), [
+        { message: 'BG4IAJ JA1AAA PM95' }, { message: 'BG4IAJ JA2BBB -10' },
+      ]);
+      if (scenario !== 'active') reply.frames[1].reliability = { status: 'suspect', reason: 'assisted' };
+      await (pluginManager as any).handleSlotStart(createSlotInfo(60_000), reply);
+      expect(scoring).not.toHaveBeenCalled();
+      expect(pluginManager.getOperatorRuntimeStatus(id)).toMatchObject({
+        currentSlot: 'TX3', context: { targetCallsign: 'JA2BBB' },
+      });
+    },
+  );
+
+  it.each(['open', 'analysis', 'scoring', 'decision'] as const)(
+    'checks the N50 acquisition deadline in active TX6 (%s)', async expire => {
+      let open = true;
+      const { operator, pluginManager } = await createHarness({
+        startOperator: true, autoReplyToCQ: true,
+        analyzeCallsign: async () => { if (expire === 'analysis') open = false; return null; },
+      });
+      const id = operator.config.id;
+      await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), createSlotPack(createSlotInfo(15_000), []));
+      const pack = createSlotPack(createSlotInfo(15_000), [{ message: 'CQ JA1AAA PM95' }]);
+      pack.frames[0].ft8 = { observationId: 'rx:0' };
+      pack.frames[0].reliability = { status: 'normal' };
+      if (expire === 'scoring') {
+        vi.spyOn(pluginManager.getHookDispatcher(), 'dispatchScoreCandidates').mockImplementationOnce(async (_, rows) => {
+          open = false;
+          return rows;
+        });
+      }
+      if (expire === 'decision') {
+        const runtime = (pluginManager as any).getStrategyRuntime(id);
+        const decide = runtime.decide.bind(runtime);
+        vi.spyOn(runtime, 'decide').mockImplementationOnce(async (...args) => {
+          const result = await decide(...args);
+          open = false;
+          return result;
+        });
+      }
+      const changed = await pluginManager.reDecideOperator(id, pack, { ids: ['rx:0'], isOpen: () => open });
+      expect(changed).toBe(expire === 'open');
+      expect(pluginManager.getOperatorRuntimeStatus(id).currentSlot).toBe(expire === 'open' ? 'TX1' : 'TX6');
+    },
+  );
+
+  it('retains only a live protocol reply if scoring crosses the N50 cutoff', async () => {
+    const { operator, pluginManager } = await createHarness({ startOperator: true, autoReplyToCQ: true });
+    const id = operator.config.id;
+    await pluginManager.requestCall(id, 'JA1AAA');
+    const pack = createSlotPack(createSlotInfo(15_000), [
+      { message: 'BG4IAJ JA1AAA -12' }, { message: 'CQ JA2BBB PM95' },
+    ]);
+    pack.frames.forEach((frame, index) => {
+      frame.ft8 = { observationId: 'rx:' + index };
+      frame.reliability = { status: 'normal' };
+    });
+    let open = true;
+    vi.spyOn(pluginManager.getHookDispatcher(), 'dispatchScoreCandidates').mockImplementationOnce(async (_, rows) => {
+      open = false;
+      return rows;
+    });
+    expect(await pluginManager.reDecideOperator(id, pack, {
+      ids: ['rx:0', 'rx:1'], isOpen: () => open,
+    })).toBe(true);
+    expect(pluginManager.getOperatorRuntimeStatus(id)).toMatchObject({
+      currentSlot: 'TX3', context: { targetCallsign: 'JA1AAA' },
+    });
+  });
 
   it.each(['missing', 'empty', 'pending', 'cleared', 'suspect', 'cancelled', 'teardown'] as const)(
     'hands Hybrid updates during slot opening to the initial decision only (%s)', async initial => {

@@ -161,6 +161,7 @@ export interface DecisionOrchestratorDeps {
   ) => Promise<void>;
   isSnrPriorityEnabled?: (operatorId: string) => boolean;
   isStoppedDirectCallAutoReplyEnabled?: (operatorId: string) => boolean;
+  requiresManualInitiation?: (operatorId: string) => boolean;
   hasTargetQueue?: (operatorId: string) => boolean;
   observeStrategyMessages?: (
     operatorId: string,

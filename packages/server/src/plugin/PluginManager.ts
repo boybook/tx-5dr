@@ -307,6 +307,7 @@ export class PluginManager {
         { commandToken: options?.commandToken },
       ),
       notifyQSOFail: (operatorId, info) => this.notifyQSOFail(operatorId, info),
+      requiresManualInitiation: (operatorId) => this.requiresManualInitiation(operatorId),
       hasTargetQueue: (operatorId) => this.hasTargetQueue(operatorId),
       observeStrategyMessages: (operatorId, messages, slotInfo, source, token, signal) =>
         this.observeStrategyMessages(operatorId, messages, slotInfo, source, token, signal),
@@ -797,6 +798,10 @@ export class PluginManager {
     const degraded = this.strategySessionEffectDegradedOperators.get(operatorId);
     if (degraded) return { allowed: false, reason: degraded.reason };
     return this.getOperatorAutomationSnapshot(operatorId)?.transmitGate;
+  }
+
+  private requiresManualInitiation(operatorId: string): boolean {
+    return this.getStrategyInstance(operatorId)?.plugin.definition.strategyFeatures?.manualInitiation === 1;
   }
 
   hasTargetQueue(operatorId: string): boolean {
@@ -1845,9 +1850,7 @@ export class PluginManager {
         const operator = this.deps.getOperatorById(operatorId);
         if (!operator) throw new Error(`Operator not found: ${operatorId}`);
 
-        const manualInitiation = this.getStrategyInstance(operatorId)
-          ?.plugin.definition.strategyFeatures?.manualInitiation === 1;
-        if (manualInitiation && (
+        if (this.requiresManualInitiation(operatorId) && (
           command.type === 'start-automation'
           || command.type === 'request-call'
           || command.type === 'reply-to-decode'

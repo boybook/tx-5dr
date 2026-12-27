@@ -146,7 +146,11 @@ export interface PluginDefinition<
     parallelTargetQueue?: 1;
     /** Controls whether enqueueing may start a stopped operator. */
     queueActivation?: 'immediate' | 'operator-toggle';
-    /** Blocks unscoped plugin commands; the strategy may consume its own audited operator authorization. */
+    /**
+     * Blocks unscoped commands, automatic calls and directed wake-up.
+     * Single-target runtimes receive only continuations. Queue runtimes
+     * must enforce their own bounded operator authorization for new targets.
+     */
     manualInitiation?: 1;
     /** Strategy-specific cap applied in addition to the operator cap. */
     maxConcurrentStreams?: number;

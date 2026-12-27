@@ -141,6 +141,12 @@ It does not replay passive hooks. The Host rechecks the actual RX pack
 before applying a plugin execution plan and calling. An already consumed
 protocol reply cannot advance the exchange twice.
 
+The same encode boundary governs new acquisitions by an active strategy.
+Recheck it after analysis and scoring, and before reserving targets. Queue
+observation and strategy execution share a rollback checkpoint. If they
+overrun, only previously unconsumed continuations may be reconsidered in
+the remaining frame replacement window.
+
 The reliability popover reuses sequenced SlotPack updates. Only admin
 connections on development servers receive the optional `ft8` object via
 the main WebSocket, including restored history. `TX5DR_FT8_DEBUG=0` disables

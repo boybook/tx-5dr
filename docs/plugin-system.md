@@ -1231,7 +1231,12 @@ Older unassessed data does not establish positive evidence.
 
 A strategy can implement `acceptsContinuation(message)` to recognize a
 reply against live protocol state. This synchronous predicate must be pure.
-It grants no new target eligibility. The Host still enforces partial-call,
+It grants no new target eligibility. With `strategyFeatures.manualInitiation: 1`,
+the Host suppresses automatic calls and directed wake-up. A single-target
+strategy receives only continuations, even for reliable signals. A queue
+strategy must enforce its own bounded operator intent (for example, replies
+to an explicitly started CQ) before activating any new target.
+The Host still enforces partial-call,
 operator, timing and reservation guards. Candidate filters may return a
 subset and scoring hooks can set finite scores. The Host retains each
 message's identity, measurements and assessment.

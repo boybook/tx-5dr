@@ -588,7 +588,8 @@ export interface StrategyDecisionResult extends StrategyDecision {
  */
 export interface StrategyRuntime {
   /**
-   * Pure synchronous classification of a complete but withheld decode.
+   * Pure synchronous classification of a complete withheld decode.
+   * Manual single-target strategies also classify reliable messages here.
    * Accept only replies belonging to existing protocol state (including a
    * bounded final acknowledgement retry). Never acquire or revive a target.
    * Accepted replies bypass candidate ranking and reach only this runtime.

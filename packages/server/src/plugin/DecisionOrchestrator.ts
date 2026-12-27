@@ -101,7 +101,7 @@ export class DecisionOrchestrator {
       const operator = this.deps.getOperatorById(operatorId);
       if (!operator) return;
       const decisionState = this.getOrCreateDecisionState(operatorId);
-      decisionState.standbyWindow = this.isOperatorPureStandby(operatorId) && !this.deps.hasTargetQueue?.(operatorId)
+      decisionState.standbyWindow = this.canAutoCall(operatorId)
         ? { slot: slotInfo, epoch: token.epoch } : undefined;
       const parsedMessages = slotPack
         ? await this.parseSlotPackMessages(slotPack, operatorId)
@@ -160,7 +160,7 @@ export class DecisionOrchestrator {
       if (!this.isCommandCurrent(token, signal)) return;
 
       let automaticTargetMessages: ScoredCandidate[] | undefined;
-      if (!hasTargetQueue && this.isOperatorPureStandby(operatorId)) {
+      if (this.canAutoCall(operatorId)) {
         automaticTargetMessages = await this.getScoredAutomaticTargetMessages(
           operatorId,
           actionableMessages,
@@ -175,15 +175,12 @@ export class DecisionOrchestrator {
       const session = this.getOrCreateDecisionState(operatorId);
       session.lastDecisionTransmission = null;
       session.lastDecisionMessageSet = null;
-      automaticTargetMessages ??= await this.getScoredAutomaticTargetMessages(
-        operatorId,
-        actionableMessages,
-      );
+      const decisionMessages = await this.prepareDecisionMessages(operatorId, actionableMessages, automaticTargetMessages);
       if (!this.isCommandCurrent(token, signal)) return;
 
       const decision = await this.invokeStrategyDecision(
         operatorId,
-        [...automaticTargetMessages, ...actionableMessages.filter(m => !canAcquire(m))],
+        decisionMessages,
         { isReDecision: false },
         token,
         signal,
@@ -279,7 +276,7 @@ export class DecisionOrchestrator {
       if (!confirmed.isOpen()) return false;
     }
     let standby: SlotInfo | undefined;
-    if (confirmed && this.isOperatorPureStandby(operatorId) && !this.deps.hasTargetQueue?.(operatorId)) {
+    if (confirmed && this.canAutoCall(operatorId)) {
       const state = this.getOrCreateDecisionState(operatorId);
       const window = state.standbyWindow;
       if (!window || window.slot.startMs !== slotPack.endMs || !confirmed.isOpen()
@@ -371,7 +368,7 @@ export class DecisionOrchestrator {
     if (!operator.isTransmitting) {
       const slotInfo = this.buildSlotInfoFromSlotPack(slotPack);
       const parsedMessages = await this.parseSlotPackMessages(slotPack, operatorId);
-      if (!this.isCommandCurrent(token, signal)) return false;
+      if (!this.isCommandCurrent(token, signal) || confirmed?.isOpen() === false) return false;
       const actionableMessages = this.actionableMessages(operatorId, parsedMessages);
       const observationChanged = this.deps.observeStrategyMessages?.(
         operatorId,
@@ -415,29 +412,40 @@ export class DecisionOrchestrator {
     const parsedMessages = await this.parseSlotPackMessages(slotPack, operatorId);
     if (!this.isCommandCurrent(token, signal)) return false;
     const actionableMessages = this.actionableMessages(operatorId, parsedMessages);
-    this.deps.observeStrategyMessages?.(
-      operatorId,
-      actionableMessages,
-      this.buildSlotInfoFromSlotPack(slotPack),
-      'late-decode',
-      token,
-      signal,
+    const slotInfo = this.buildSlotInfoFromSlotPack(slotPack);
+    const observe = (rows: ParsedFT8Message[]) => this.deps.observeStrategyMessages?.(
+      operatorId, rows, slotInfo, 'late-decode', token, signal,
     );
+    // An N50 queue observation can itself authorize new work. Keep it inside
+    // the decision checkpoint until the encode deadline has been rechecked.
+    if (!confirmed) observe(actionableMessages);
     if (!this.isCommandCurrent(token, signal)) return false;
-    const automaticTargetMessages = await this.getScoredAutomaticTargetMessages(
-      operatorId,
-      actionableMessages,
+    const decisionMessages = confirmed?.isOpen() === false ? [] : await this.prepareDecisionMessages(
+      operatorId, actionableMessages,
     );
     if (!this.isCommandCurrent(token, signal)) return false;
 
-    const decision = await this.invokeStrategyDecision(
-      operatorId,
-      [...automaticTargetMessages, ...actionableMessages.filter(m => !canAcquire(m))],
-      { isReDecision: true },
-      token,
-      signal,
-    );
+    let decision: StrategyDecisionResult | null = null;
+    if (!confirmed || confirmed.isOpen()) {
+      decision = await this.invokeStrategyDecision(
+        operatorId,
+        decisionMessages,
+        { isReDecision: true, isOpen: confirmed?.isOpen },
+        token, signal,
+        confirmed ? { observe: () => observe(actionableMessages) } : {},
+      );
+    }
     if (!this.isCommandCurrent(token, signal)) return false;
+    if (!decision && confirmed && !confirmed.isOpen()) {
+      // A late reply to a live contact still has the normal replacement
+      // window. Never replay a reply already consumed by the slot decision.
+      const replies = this.actionableMessages(operatorId, parsedMessages, true)
+        .filter(m => !session.lastDecisionMessageSet?.has(m.rawMessage));
+      if (!replies.length) return false;
+      observe(replies);
+      decision = await this.invokeStrategyDecision(operatorId, replies, { isReDecision: true }, token, signal);
+    }
+    if (!decision || !this.isCommandCurrent(token, signal)) return false;
 
     await this.notifyQSOFailIfPresent(operatorId, decision);
     this.updateSilentDirectedCallGate(operatorId, decision, this.buildSlotInfoFromSlotPack(slotPack), slotPack);
@@ -692,13 +700,18 @@ export class DecisionOrchestrator {
 
   // Passive observers get the original pack. Only the strategy can admit
   // withheld replies from a live exchange, never a candidate plugin.
-  private actionableMessages(operatorId: string, messages: ParsedFT8Message[]): ParsedFT8Message[] {
+  private actionableMessages(
+    operatorId: string, messages: ParsedFT8Message[], continuationsOnly = false,
+  ): ParsedFT8Message[] {
     const complete = messages.filter(m => !m.isPartialDecode);
-    const withheld = complete.filter(m => !canAcquire(m));
+    // Queue strategies own bounded operator authorizations. For a manual
+    // single-target strategy even a reliable CQ needs a pre-existing contact.
+    const queued = this.deps.hasTargetQueue?.(operatorId) === true;
+    const onlyReplies = continuationsOnly || (!queued && this.deps.requiresManualInitiation?.(operatorId));
+    const withheld = onlyReplies ? complete : complete.filter(m => !canAcquire(m));
     if (!withheld.length) return complete;
     const active = this.deps.getOperatorById(operatorId)?.isTransmitting === true;
-    const queued = this.deps.hasTargetQueue?.(operatorId) === true;
-    if (!active && !queued) return complete.filter(canAcquire);
+    if (!active && !queued) return onlyReplies ? [] : complete.filter(canAcquire);
     const accepted = this.deps.invokeStrategyRuntimeSync(operatorId, 'classify-continuations', runtime => {
       if (runtime.acceptsContinuation) {
         return snapshotPluginData(withheld, 'structured').map(m => runtime.acceptsContinuation!(m) === true);
@@ -712,10 +725,19 @@ export class DecisionOrchestrator {
       });
     });
     const replies = new Set(withheld.filter((_, index) => accepted?.[index]));
-    return complete.filter(m => canAcquire(m) || replies.has(m));
+    return complete.filter(m => replies.has(m) || (!onlyReplies && canAcquire(m)));
   }
 
   // ===== Private: Decision pipeline =====
+
+  private async prepareDecisionMessages(
+    operatorId: string, messages: ParsedFT8Message[], ranked?: ScoredCandidate[],
+  ): Promise<ParsedFT8Message[]> {
+    // Every admitted message here is already a continuation for manual single-target strategies.
+    if (this.deps.requiresManualInitiation?.(operatorId) && !this.deps.hasTargetQueue?.(operatorId)) return messages;
+    const candidates = ranked ?? await this.getScoredAutomaticTargetMessages(operatorId, messages);
+    return [...candidates, ...messages.filter(m => !canAcquire(m))];
+  }
 
   private async getFilteredAutomaticTargetMessages(
     operatorId: string,
@@ -898,6 +920,7 @@ export class DecisionOrchestrator {
     token: OperatorCommandToken,
     signal: AbortSignal,
     options: {
+      observe?: () => void;
       commitQsoCompletions?: boolean;
       applyLogbookSessionEffects?: boolean;
     } = {},
@@ -923,6 +946,8 @@ export class DecisionOrchestrator {
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       try {
+        if (meta.isOpen?.() === false) return null;
+        options.observe?.();
         const result = await this.deps.invokeStrategyRuntime(
           operatorId,
           `decide:${source}`,
@@ -1309,6 +1334,7 @@ export class DecisionOrchestrator {
     isOpen: () => boolean = () => true,
   ): Promise<boolean> {
     const operator = this.deps.getOperatorById(operatorId);
+    if (this.deps.requiresManualInitiation?.(operatorId)) return false;
     const gate = this.getActiveSilentDirectedCallGate(operatorId, slotPack?.startMs);
     const autoReply = this.canWakeFromStoppedDirectCallAutoReply(operatorId);
     if (!operator || operator.isTransmitting || (!gate && !autoReply) || !isOpen()) return false;
@@ -1352,7 +1378,7 @@ export class DecisionOrchestrator {
 
   /** Stopped, idle (TX6 without a target) and opted in to stopped direct-call auto-reply. */
   private canWakeFromStoppedDirectCallAutoReply(operatorId: string): boolean {
-    return this.isOperatorPureStandby(operatorId)
+    return this.canAutoCall(operatorId)
       && this.deps.isStoppedDirectCallAutoReplyEnabled?.(operatorId) === true;
   }
 
@@ -1364,6 +1390,11 @@ export class DecisionOrchestrator {
 
     operator.stop();
     this.deps.requestOperatorStrategyStop?.(operatorId, 'strategy stop');
+  }
+
+  private canAutoCall(operatorId: string): boolean {
+    return !this.deps.requiresManualInitiation?.(operatorId)
+      && !this.deps.hasTargetQueue?.(operatorId) && this.isOperatorPureStandby(operatorId);
   }
 
   private isOperatorPureStandby(operatorId: string): boolean {
@@ -1393,7 +1424,7 @@ export class DecisionOrchestrator {
     signal: AbortSignal,
     isOpen: () => boolean = () => true,
   ): Promise<void> {
-    const current = () => this.isCommandCurrent(token, signal) && isOpen() && this.isOperatorPureStandby(operatorId);
+    const current = () => this.isCommandCurrent(token, signal) && isOpen() && this.canAutoCall(operatorId);
     if (!messages.length || !current()) return;
     const proposals = await this.deps.dispatcher.dispatchAutoCallCandidates(
       operatorId, slotInfo, messages, instance => this.deps.getCtxForInstance(instance),
@@ -1530,6 +1561,9 @@ export class DecisionOrchestrator {
 
   private buildDecisionMessageSet(slotPack: SlotPack, operatorId: string): Set<string> {
     const visible = slotPack.frames.filter(frame => !(frame.snr === -999 && frame.operatorId === operatorId));
+    if (this.deps.requiresManualInitiation?.(operatorId)) {
+      return new Set(this.actionableMessages(operatorId, visible.map(f => this.parseFrame(f, slotPack))).map(m => m.rawMessage));
+    }
     const restricted = visible.filter(frame => !canAcquire(frame));
     const keys = new Set(visible.filter(canAcquire)
       .map(frame => frame.message));
