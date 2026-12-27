@@ -115,8 +115,11 @@ export class PeerSession {
     const result = new Float32Array(count);
     if (!this.channelMatches()) return result;
     for (const audio of this.scheduledAudio) {
+      // Convert UTC to a device sample index once. Adding fractional sample
+      // times to epoch milliseconds introduces periodic jitter and false tones.
+      const firstSample = Math.round((startMs - audio.startMs) * sampleRate / 1000);
       for (let i = 0; i < count; i++) {
-        const position = (startMs + i / sampleRate * 1000 - audio.startMs) * SAMPLE_RATE / 1000;
+        const position = (firstSample + i) * SAMPLE_RATE / sampleRate;
         if (position < 0 || position >= audio.samples.length) continue;
         const j = Math.floor(position), fraction = position - j;
         result[i] = Math.max(-1, Math.min(1, result[i]! + audio.samples[j]! * (1 - fraction) + (audio.samples[j + 1] ?? 0) * fraction));

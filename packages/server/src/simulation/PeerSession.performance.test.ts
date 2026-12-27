@@ -68,6 +68,11 @@ describe('audio peer real codec', () => {
         const replySlot = slot + descriptor.slotMs;
         const pcm = session.render(replySlot, 12000, descriptor.slotMs * 12);
         expect(pcm.some(s => s !== 0)).toBe(true);
+        // Device blocks must sample the same waveform as the native clock.
+        // 1024 samples at 48 kHz is a fractional number of milliseconds.
+        const offset = 25 * 1024;
+        const block = session.render(replySlot + offset * 1000 / 48000, 48000, 1024);
+        expect(block.filter((_, index) => index % 4 === 0)).toEqual(pcm.slice(offset / 4, (offset + 1024) / 4));
         const result = await decoder.decode({ slotId: 'verify', mode, windowIdx: 0, pcm: pcm.buffer, sampleRate: 12000, timestamp: replySlot, windowOffsetMs: 0 });
         expect(result.frames.map(f => f.message)).toEqual(expect.arrayContaining(peers.map(p => count === 5 ? `BG5DRB ${p.callsign} ${p.grid}` : `BG5DRB ${p.callsign} R ${p.grid}`)));
         frequency = 7074000;
