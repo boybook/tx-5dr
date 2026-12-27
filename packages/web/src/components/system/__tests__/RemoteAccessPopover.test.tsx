@@ -103,6 +103,7 @@ describe('RemoteAccessPopover', () => {
       label: 'Admin',
       operatorIds: [],
       tokenId: 'admin-sys',
+      loginCredential: { configured: true, username: 'admin', allowSelfService: false },
     });
 
     render(<RemoteAccessPopover clientCount={1} />);

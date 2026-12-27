@@ -44,6 +44,7 @@ beforeEach(() => {
   mockState.split = undefined;
   mockState.descriptor = {
     id: 'split_enabled',
+    hasSurfaceControl: false,
     category: 'operation',
     valueType: 'boolean',
     readable: true,

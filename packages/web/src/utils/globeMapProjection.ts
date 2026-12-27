@@ -448,6 +448,7 @@ export function needsSidePasses(morph: number, halfWidth: number): boolean {
 }
 
 type SceneNode = {
+  __globeObjType?: string;
   isMesh?: boolean;
   isLine?: boolean;
   isPoints?: boolean;

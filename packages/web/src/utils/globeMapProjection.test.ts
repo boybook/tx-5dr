@@ -237,14 +237,14 @@ describe('patching materials', () => {
     const events: string[] = [];
     const originalTraverse = group.traverse.bind(group);
     let traverseCount = 0;
-    group.traverse = (callback) => {
+    group.traverse = (callback: Parameters<typeof originalTraverse>[0]) => {
       traverseCount += 1;
       originalTraverse(callback);
     };
 
     const sync = createGlobeMapSceneSync(createGlobeMapProjection(), (node) => {
       events.push(node === group ? 'group' : 'child');
-      if ((node as { __globeObjType?: string }).__globeObjType === 'arc') {
+      if (node.__globeObjType === 'arc') {
         material.depthWrite = false;
       }
     });

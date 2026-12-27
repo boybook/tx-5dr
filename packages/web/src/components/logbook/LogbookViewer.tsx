@@ -729,14 +729,14 @@ const LogbookViewer: React.FC<LogbookViewerProps> = ({ operatorId, logBookId, op
         type: pendingExportFormat === 'adif' ? 'text/plain' : 'text/csv'
       });
       const fileName = `logbook_${operatorId}_${new Date().toISOString().split('T')[0]}.${EXPORT_FILE_EXTENSIONS[pendingExportFormat]}`;
-      const filters = pendingExportFormat === 'adif'
+      const fileFilters = pendingExportFormat === 'adif'
         ? [{ name: 'ADIF', extensions: ['adi', 'adif'] }]
         : [{ name: 'CSV', extensions: ['csv'] }];
       const result = await saveBlobFile({
         blob,
         fileName,
         title: t('export.modalTitle', { format: pendingExportFormatLabel }),
-        filters,
+        filters: fileFilters,
       });
 
       if (!result.canceled) {
