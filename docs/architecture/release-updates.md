@@ -14,6 +14,15 @@ dependency order. Publication waits for each exact dependency version and its
 tarball to become available before continuing. The wait is bounded; a registry
 failure stops the train and leaves any already published versions immutable.
 
+For an SDK major transition, publish the SDK and its matching source tag
+first, then the marketplace bundles, then Host products. Keep older
+archives available for supported Hosts. Before publishing a Host, including
+a retry, use the product checkout's SDK version to select the newest
+compatible non-yanked archive for each active plugin targeting this or an
+earlier SDK. Verify its download and SHA-256. A legacy loader warning does
+not make a version installable. Future-only and withdrawn entries do not
+count towards coverage, and an empty selection blocks publication.
+
 A main-branch publication derives `X.Y.Z-nightly.<UTC commit timestamp>+g<short SHA>`.
 The complete SHA remains in the manifest. The current publisher keeps immutable
 `build-<nightly version>` GitHub Releases as well as fixed `nightly-<product>`
