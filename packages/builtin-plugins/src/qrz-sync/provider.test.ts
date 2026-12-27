@@ -108,7 +108,7 @@ function qrzDownloadResponse(records: Array<{
   stationCallsign?: string;
   status?: string;
   qslDate?: string;
-}>): Response {
+}>, matchingCount = records.length): Response {
   const adif = records.map((record) => {
     const freq = record.freq ?? '14.074000';
     const mode = record.mode ?? 'FT8';
@@ -126,7 +126,7 @@ function qrzDownloadResponse(records: Array<{
     if (record.qslDate) fields.push(`<app_qrzlog_qsldate:${record.qslDate.length}>${record.qslDate}`);
     return `${fields.join('')}<eor>`;
   }).join('\n');
-  return okResponse(`RESULT=OK&COUNT=${records.length}&ADIF=${adif}`);
+  return okResponse(`RESULT=OK&COUNT=${matchingCount}&ADIF=${adif}`);
 }
 
 describe('QRZSyncProvider', () => {
@@ -467,6 +467,76 @@ describe('QRZSyncProvider', () => {
     expect(fetch).toHaveBeenCalledOnce();
     expect(readQsoSnapshot).toHaveBeenCalledTimes(2);
     expect(applyQsoBatch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['RESULT=OK&COUNT=0', 'RESULT=OK&COUNT=0&ADIF=<eoh>'])(
+    'accepts a genuinely empty QRZ result (%s)',
+    async (response) => {
+      const { ctx, applyQsoBatch, notifyUpdated } = createContext(async () => okResponse(response));
+      const provider = new QRZSyncProvider(ctx);
+      provider.setConfig('BG5DRB', { apiKey: 'api-key', autoUploadQSO: true });
+
+      expect(await provider.download('BG5DRB')).toMatchObject({
+        downloaded: 0, matched: 0, updated: 0, imported: 0, failures: undefined,
+      });
+      expect(applyQsoBatch).not.toHaveBeenCalled();
+      expect(notifyUpdated).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    'RESULT=OK&COUNT=3',
+    'RESULT=OK&COUNT=3&ADIF=   ',
+    'RESULT=OK&COUNT=3&ADIF=<eoh>',
+  ])('reports a QRZ download failure when a positive count has no ADIF records (%s)', async (response) => {
+    const { ctx, readQsoSnapshot, applyQsoBatch, notifyUpdated } = createContext(async () => okResponse(response));
+    const provider = new QRZSyncProvider(ctx);
+    provider.setConfig('BG5DRB', { apiKey: 'api-key', autoUploadQSO: true });
+
+    const result = await provider.download('BG5DRB');
+
+    expect(result).toMatchObject({ downloaded: 0, matched: 0, updated: 0 });
+    expect(result.failures).toEqual([expect.objectContaining({
+      code: 'qrz_download_failed', source: 'remote', message: expect.stringContaining('no ADIF records'),
+    })]);
+    expect(readQsoSnapshot).not.toHaveBeenCalled();
+    expect(applyQsoBatch).not.toHaveBeenCalled();
+    expect(notifyUpdated).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 3])('handles an empty second QRZ page with matching count %i', async (remaining) => {
+    const firstPage = Array.from({ length: 250 }, (_, index) => ({
+      logId: index + 1,
+      call: `JA${String(index + 1).padStart(3, '0')}A`,
+      qsoDate: '20260820',
+      timeOn: '120000',
+      status: 'N',
+    }));
+    let request = 0;
+    const { ctx, fetch, readQsoSnapshot, applyQsoBatch, notifyUpdated } = createContext(async () => {
+      request += 1;
+      return request === 1
+        ? qrzDownloadResponse(firstPage, firstPage.length + remaining)
+        : okResponse(`RESULT=OK&COUNT=${remaining}`);
+    });
+    const provider = new QRZSyncProvider(ctx);
+    provider.setConfig('BG5DRB', { apiKey: 'api-key', autoUploadQSO: true });
+
+    const result = await provider.download('BG5DRB');
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    if (remaining === 0) {
+      expect(result).toMatchObject({ downloaded: 250, imported: 250, failures: undefined });
+      expect(applyQsoBatch).toHaveBeenCalledOnce();
+    } else {
+      expect(result).toMatchObject({ downloaded: 0, matched: 0, updated: 0 });
+      expect(result.failures).toEqual([expect.objectContaining({
+        code: 'qrz_download_failed', source: 'remote', message: expect.stringContaining('no ADIF records'),
+      })]);
+      expect(readQsoSnapshot).not.toHaveBeenCalled();
+      expect(applyQsoBatch).not.toHaveBeenCalled();
+      expect(notifyUpdated).not.toHaveBeenCalled();
+    }
   });
 
   it('continues QRZ paging at highest log id plus one without skipping a record', async () => {

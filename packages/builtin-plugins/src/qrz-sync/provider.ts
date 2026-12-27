@@ -612,21 +612,23 @@ export class QRZSyncProvider implements LogbookSyncProvider {
         throw new Error(`Unknown QRZ response: ${this.sanitizeResponseText(responseText, [apiKey])}`);
       }
 
-      const adifData = parsed.ADIF || '';
-      if (!adifData || adifData.trim().length === 0) {
-        this.ctx.log.debug('No QSO data returned for current page', {
-          afterLogId,
-          totalCount: parsed.COUNT ? Number.parseInt(parsed.COUNT, 10) : undefined,
-        });
+      const totalCount = parsed.COUNT ? Number.parseInt(parsed.COUNT, 10) : undefined;
+      const page = this.parseFetchAdifPage(parsed.ADIF || '');
+      if (page.count === 0) {
+        // FETCH requests ADIF with a positive MAX, so a positive matching
+        // count must include records even on a later page.
+        if (totalCount !== undefined && totalCount > 0) {
+          throw new Error(`QRZ reported ${totalCount} matching QSOs but returned no ADIF records`);
+        }
+        this.ctx.log.debug('No QSO data returned for current page', { afterLogId, totalCount });
         break;
       }
 
-      const page = this.parseFetchAdifPage(adifData);
       records.push(...page.records);
 
       this.ctx.log.info('Downloaded QRZ page', {
         pageCount: page.count,
-        totalCount: parsed.COUNT ? Number.parseInt(parsed.COUNT, 10) : undefined,
+        totalCount,
         nextAfterLogId: page.nextAfterLogId,
       });
 
