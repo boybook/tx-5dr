@@ -125,6 +125,13 @@ candidates enter filter and score hooks. A strategy's synchronous
 including standard Fox/Hound and the bounded post-73 retry. Passive observers
 retain the full snapshot. Unresolved placeholder calls remain excluded.
 
+While the transmission pipeline opens a slot, ClockCoordinator folds decode
+and confirmation events for the immediately preceding RX slot into the
+initial decision snapshot. This includes a first reception that arrives
+during the handoff. TX echoes cannot replace that snapshot. A history clear
+discards it, and teardown or a newer slot invalidates the pending handoff.
+Once slot start is dispatched, further receptions use the late-decision path.
+
 A confirmation event names the newly eligible observations. For an idle
 operator, one re-evaluation is allowed for the preceding RX slot while the
 original operator epoch still owns the decision and the next encoding has

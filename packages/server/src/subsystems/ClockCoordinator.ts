@@ -40,6 +40,7 @@ export interface ClockCoordinatorDeps {
 export class ClockCoordinator {
   private lm = new ListenerManager();
   private pskreporterService: PSKReporterService | null = null;
+  private openingSlot?: { startMs: number; received: SlotPack | null };
   private hasSeenFirstSlot = false;
   private decodeTimingWarningEmitted = false;
 
@@ -70,20 +71,25 @@ export class ClockCoordinator {
     this.lm.listen(slotClock, 'slotStart', async (slotInfo: SlotInfo) => {
       logger.debug(`slot start id=${slotInfo.id} start=${new Date(slotInfo.startMs).toISOString()} phase=${slotInfo.phaseMs}ms drift=${slotInfo.driftMs}ms`);
 
-      // 在 await 让出控制权之前同步捕获 SlotPack，防止 encodeStart
-      // 处理器在 await 间隙通过 addTransmissionFrame 覆盖 lastSlotPack
-      const latestSlotPack = slotPackManager.getLatestSlotPack();
-
-      // A physical lease may still be starting or draining at the boundary.
-      // The pipeline only clears a terminal/idle slot; it never truncates RF.
-      await getTransmissionPipeline().onSlotStart(slotInfo);
-
-      // 时隙边界清理：取消重决策 debounce + 清空编码请求ID映射
-      // N50 may have finished while the pipeline drained. Refresh only
-      // the captured RX slot, never replace it with a new TX echo.
-      const received = latestSlotPack?.frames.some(frame => frame.reliability?.status === 'pending')
-        ? slotPackManager.getSlotPack(latestSlotPack.slotId)
-        : latestSlotPack;
+      // Until slotStart is dispatched there is no decision window to wake.
+      // N50 can create the first RX row during the handoff. Never fetch
+      // "latest" after yielding: the new TX echo may already be there.
+      const latest = slotPackManager.getLatestSlotPack();
+      const opening = {
+        startMs: slotInfo.startMs,
+        received: latest?.endMs === slotInfo.startMs ? latest : null,
+      };
+      this.openingSlot = opening;
+      try {
+        await getTransmissionPipeline().onSlotStart(slotInfo);
+        if (this.openingSlot !== opening) return;
+      } finally {
+        if (this.openingSlot === opening) this.openingSlot = undefined;
+      }
+      // Non-promoting completions (suspect, cancelled) send no candidate event.
+      const received = opening.received?.frames.some(f => f.reliability?.status === 'pending')
+        ? slotPackManager.getSlotPack(opening.received.slotId)
+        : opening.received;
       engineEmitter.emit('slotStart', slotInfo, received);
 
       // 广播所有操作员的状态更新
@@ -192,20 +198,22 @@ export class ClockCoordinator {
     // reset protocol, so every client drops its copy at the same moment the
     // server does. Clients never infer a clear from other events.
     this.lm.listen(slotPackManager, 'slotPacksCleared', () => {
+      if (this.openingSlot) this.openingSlot.received = null;
       engineEmitter.emit('slotPacksReset', { phase: 'start' });
       engineEmitter.emit('slotPacksReset', { phase: 'complete' });
     });
 
-    // 晚到解码重决策订阅 decode-only 事件，避免被 addTransmissionFrame 的 TX echo
-    // slotPackUpdated 错误触发（会把当前 TX 槽的 slotPack 当成上一 RX 槽喂给
-    // standard-qso，污染 QSO 上下文——见 2026-04-19 BG5DRB 事故）。
-    this.lm.listen(slotPackManager, 'slotPackDecodeUpdated', (slotPack: SlotPack) => {
-      operatorManager.reDecideOnLateDecodes(slotPack);
-    });
-
-    this.lm.listen(slotPackManager, 'slotPackCandidateConfirmed', (slotPack: SlotPack, ids: string[]) => {
-      operatorManager.reDecideOnLateDecodes(slotPack, ids);
-    });
+    // A decode belongs either to the opening snapshot or to late decision,
+    // never both. Only RX events can change the selected pack.
+    const onReception = (pack: SlotPack, confirmedIds?: string[]) => {
+      if (this.openingSlot?.startMs === pack.endMs) {
+        this.openingSlot.received = pack;
+        return;
+      }
+      operatorManager.reDecideOnLateDecodes(pack, confirmedIds);
+    };
+    this.lm.listen(slotPackManager, 'slotPackDecodeUpdated', onReception);
+    this.lm.listen(slotPackManager, 'slotPackCandidateConfirmed', onReception);
 
     this.lm.listen(slotPackManager, 'slotPackReviewUpdated', (slotPack: SlotPack) => {
       const mode = slotPack.frequencyContext?.mode;
@@ -275,6 +283,7 @@ export class ClockCoordinator {
    * 清理监听器（doStop 时调用）
    */
   teardown(): void {
+    this.openingSlot = undefined;
     this.lm.disposeAll();
     this.hasSeenFirstSlot = false;
     this.decodeTimingWarningEmitted = false;

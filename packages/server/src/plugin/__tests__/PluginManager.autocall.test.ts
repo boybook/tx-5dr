@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import type { DigitalRadioEngineEvents, LogbookAnalysis, SlotInfo, SlotPack } from '@tx5dr/contracts';
 import { MODES } from '@tx5dr/contracts';
 import { RadioOperator } from '@tx5dr/core';
+import { SlotPackManager } from '../../slot/SlotPackManager.js';
+import { ClockCoordinator } from '../../subsystems/ClockCoordinator.js';
 import { PluginManager } from '../PluginManager.js';
 import { LogManager } from '../../log/LogManager.js';
 
@@ -336,6 +338,112 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
     return { eventEmitter, operators, pluginManager };
   }
 
+  const watchJa1aaa = {
+    pluginConfigs: { 'watched-callsign-autocall': { enabled: true, settings: {} } },
+    operatorPluginSettings: {
+      'watched-callsign-autocall': { watchList: ['JA1AAA'], triggerMode: 'cq', workedCallsignSkipDays: 0 },
+    },
+  };
+
+  it.each(['missing', 'empty', 'pending', 'cleared', 'suspect', 'cancelled', 'teardown'] as const)(
+    'hands Hybrid updates during slot opening to the initial decision only (%s)', async initial => {
+      const packs = new SlotPackManager();
+      packs.setPersistenceEnabled(false);
+      packs.setMode({ ...MODES.FT8, windowTiming: [-3200, 0] });
+      const { operator, pluginManager, eventEmitter } = await createHarness({
+        getSourcePack: id => packs.getSlotPack(id),
+        ...watchJa1aaa,
+      });
+      const slotClock = new EventEmitter();
+      const decodeQueue = new EventEmitter();
+      const late = vi.fn();
+      let release!: () => void;
+      const drain = new Promise<void>(resolve => { release = resolve; });
+      const coordinator = new ClockCoordinator({
+        engineEmitter: eventEmitter, slotClock: slotClock as never, decodeQueue: decodeQueue as never,
+        slotPackManager: packs, spectrumScheduler: new EventEmitter() as never,
+        operatorManager: { reDecideOnLateDecodes: late, broadcastAllOperatorStatusUpdates: vi.fn() } as never,
+        callsignTracker: { updateFromSlotPack: vi.fn() } as never,
+        getTransmissionPipeline: () => ({ onSlotStart: () => drain }) as never,
+        getRadioBridge: () => ({} as never), getCurrentMode: () => MODES.FT8,
+      });
+      const rx = { slotId: 'FT8-1-15000', timestamp: 29_900, processingTimeMs: 1, windowIdx: 0, windowOffsetMs: 0, frames: [] };
+      const frame = { message: 'CQ JA1AAA PM95', snr: -18, freq: 1500, dt: 0.1,
+        ft8: { observationId: 'rx:0' }, reliability: { status: 'pending' as const } };
+      if (initial === 'pending') packs.processDecodeResult({ ...rx, frames: [frame] }, 'progress');
+      if (initial !== 'missing') packs.processDecodeResult(rx, 'streamed');
+      const opened = vi.fn();
+      eventEmitter.on('slotStart', opened);
+      const proposals = vi.spyOn(pluginManager.getHookDispatcher(), 'dispatchAutoCallCandidates');
+      coordinator.setup();
+      try {
+        slotClock.emit('slotStart', createSlotInfo(30_000));
+        if (initial !== 'pending') decodeQueue.emit('decodeProgress', { ...rx, windowIdx: 1, frames: [frame] });
+        // A new TX echo must not displace the previous RX even when it was empty.
+        packs.addTransmissionFrame('slot-30000', 'other', 'CQ JA2BBB PM95', 1800, 30_000);
+        const reliability = initial === 'suspect'
+          ? { status: 'suspect', reason: 'assisted' }
+          : { status: 'normal' };
+        if (initial === 'cancelled') decodeQueue.emit('decodeSessionCancelled', rx.slotId);
+        else decodeQueue.emit('decodeComplete', {
+          ...rx, windowIdx: 1, decodeStage: 50, ft8Updates: [{ observationId: 'rx:0', reliability }],
+        }, true);
+        if (initial === 'teardown') coordinator.teardown();
+        if (initial === 'cleared') packs.clearInMemory();
+        release();
+        await flushAsyncWork();
+        expect(late).not.toHaveBeenCalled();
+        const eligible = ['missing', 'empty', 'pending'].includes(initial);
+        expect(operator.isTransmitting).toBe(eligible);
+        expect(proposals).toHaveBeenCalledTimes(eligible ? 1 : 0);
+        if (initial === 'teardown') {
+          expect(opened).not.toHaveBeenCalled();
+          return;
+        }
+        expect(opened).toHaveBeenCalledOnce();
+        const received = opened.mock.calls[0][1] as SlotPack | null;
+        if (initial === 'cleared') expect(received).toBeNull();
+        else expect(received).toMatchObject({
+          slotId: rx.slotId,
+          frames: [{ message: frame.message, reliability: initial === 'cancelled' ? { status: 'unverified' } : reliability }],
+        });
+      } finally {
+        release();
+        coordinator.teardown();
+      }
+    },
+  );
+
+  it('waits for the in-flight slot decision and consumes a repeated N50 notification once', async () => {
+    const pack = createSlotPack(createSlotInfo(15_000), [{ message: 'CQ JA1AAA PM95' }]);
+    pack.frames[0].ft8 = { observationId: 'rx:0' };
+    pack.frames[0].reliability = { status: 'pending' };
+    const confirmed = structuredClone(pack);
+    confirmed.frames[0].reliability = { status: 'normal' };
+    let release!: () => void;
+    const analysis = new Promise<null>(resolve => { release = () => resolve(null); });
+    const { operator, pluginManager } = await createHarness({
+      getSourcePack: () => confirmed,
+      analyzeCallsign: () => analysis,
+      ...watchJa1aaa,
+    });
+    const hooks = pluginManager.getHookDispatcher();
+    const proposals = vi.spyOn(hooks, 'dispatchAutoCallCandidates');
+    const broadcast = vi.spyOn(hooks, 'dispatchBroadcast');
+    const opening = (pluginManager as any).handleSlotStart(createSlotInfo(30_000), pack);
+    const confirm = () => pluginManager.reDecideOperator(operator.config.id, confirmed, {
+      ids: ['rx:0'], isOpen: () => true,
+    });
+    const first = confirm();
+    const second = confirm();
+    expect(proposals).not.toHaveBeenCalled();
+    release();
+    await Promise.all([opening, first, second]);
+    expect(operator.isTransmitting).toBe(true);
+    expect(proposals).toHaveBeenCalledOnce();
+    expect(broadcast.mock.calls.filter(([, hook]) => hook === 'onSlotActivity')).toHaveLength(1);
+  });
+
   it.each(['confirmed', 'expired', 'removed', 'wrong-id', 'wrong-slot'] as const)(
     're-evaluates a newly confirmed standby CQ once (%s)', async scenario => {
       const pack = createSlotPack(createSlotInfo(15000), [{ message: 'CQ JA1AAA PM95' }]);
@@ -343,10 +451,7 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
       pack.frames[0].reliability = { status: 'pending' };
       const { operator, pluginManager } = await createHarness({
         getSourcePack: () => scenario === 'removed' ? null : pack,
-        pluginConfigs: { 'watched-callsign-autocall': { enabled: true, settings: {} } },
-        operatorPluginSettings: {
-          'watched-callsign-autocall': { watchList: ['JA1AAA'], triggerMode: 'cq', workedCallsignSkipDays: 0 },
-        },
+        ...watchJa1aaa,
       });
       await (pluginManager as any).handleSlotStart(createSlotInfo(scenario === 'wrong-slot' ? 60000 : 30000), pack);
       expect(operator.isTransmitting).toBe(false);

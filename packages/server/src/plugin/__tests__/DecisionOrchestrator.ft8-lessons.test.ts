@@ -262,6 +262,25 @@ describe('DecisionOrchestrator FT8 lessons (characterization)', () => {
     },
   );
 
+  it('does not replay a pending target report when N50 confirms it during slot start', async () => {
+    const { operator, pluginManager } = await createHarness();
+    const id = operator.config.id;
+    putInActiveQso(pluginManager, id, 'TX2');
+    const pending = createSlotPack(15_000, ['BG4IAJ JA1AAA R-12']);
+    pending.frames[0].ft8 = { observationId: 'rx:0' };
+    pending.frames[0].reliability = { status: 'pending' };
+    const final = structuredClone(pending);
+    final.frames[0].reliability = { status: 'normal' };
+    const decide = vi.spyOn((pluginManager as any).getStrategyRuntime(id), 'decide');
+    const opening = (pluginManager as any).handleSlotStart(createSlotInfo(30_000), pending);
+    const confirmation = pluginManager.reDecideOperator(id, final, { ids: ['rx:0'], isOpen: () => true });
+    await opening;
+    expect(await confirmation).toBe(false);
+    expect(decide).toHaveBeenCalledOnce();
+    expect(pluginManager.getOperatorRuntimeStatus(id).currentSlot).toBe('TX4');
+    expect(pluginManager.getCurrentTransmission(id)).toBe('JA1AAA BG4IAJ RR73');
+  });
+
   it('accepts a pending RR73 from the current target even on late re-decision', async () => {
     const { operator, pluginManager } = await createHarness();
     putInActiveQso(pluginManager, operator.config.id, 'TX3');
