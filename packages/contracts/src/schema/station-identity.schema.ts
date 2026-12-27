@@ -37,10 +37,19 @@ export const DesktopBridgeCapabilitySchema = z.enum([
   'startupLogs',
   /** Open the shell's station manager. */
   'stations',
+  /** Coordinate explicit web sign-out with the host's saved sign-in. */
+  'stationSession',
   /** Manage, probe and switch stations; local shell pages only. */
   'stationManagement',
 ]);
 export type DesktopBridgeCapability = z.infer<typeof DesktopBridgeCapabilitySchema>;
+
+/** Events carry no account information or credentials. */
+export const StationSessionEventSchema = z.enum(['signedIn', 'signedOut', 'invalidated']);
+export type StationSessionEvent = z.infer<typeof StationSessionEventSchema>;
+export const StationSessionReplySchema = z.object({
+  automaticSignIn: z.boolean(),
+}).strict();
 
 /** Whether the shell is showing its own embedded station or a remote one. */
 export const DesktopStationKindSchema = z.enum(['embedded', 'remote']);

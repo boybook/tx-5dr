@@ -1,5 +1,5 @@
 import type { UpdateSelection } from '@tx5dr/contracts';
-import type { DesktopBridgeInfo, DesktopHttpsMode, DesktopHttpsStatus } from '@tx5dr/contracts';
+import type { StationSessionEvent, DesktopBridgeInfo, DesktopHttpsMode, DesktopHttpsStatus } from '@tx5dr/contracts';
 import type { ShortcutConfig, ShortcutActionId, ShortcutToggles } from '../utils/shortcutPreferences';
 import type { VoicePttShortcutPreset } from '../utils/voicePttShortcutPreferences';
 
@@ -260,6 +260,7 @@ interface ElectronAPI {
    */
   stations?: {
     openManager?(): Promise<void>;
+    sessionChanged?(event: StationSessionEvent): Promise<unknown>;
     getCurrent?(): Promise<unknown>;
     getState?(): Promise<unknown>;
     subscribe?(callback: (state: unknown) => void): Promise<() => Promise<void>>;

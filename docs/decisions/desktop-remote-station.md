@@ -55,10 +55,31 @@ state crossing to that page are decoded with `DesktopStationsStateSchema` and th
 related schemas in `@tx5dr/contracts`.
 
 The iOS app (`tx5dr-ios`) shows station pages in a web view and offers the same
-bridge as a remote station window with one capability, `stations`:
-`stations.getCurrent` and `stations.openManager`, which returns to the app's own
-station list. Everything else is absent, so pages must test the capability or
-member they need, never infer it from the presence of `electronAPI`.
+version 1 bridge as a remote station window. Its `stations` capability offers
+`stations.getCurrent` and `stations.openManager`, which returns to the app's
+station list. The station home page may also offer `stationSession`. Test both
+the capability and the member, never just the presence of `electronAPI`.
+
+`stationSession` adds `stations.sessionChanged(event)`. The event is one of the
+following strings. The only reply field is `automaticSignIn` (a boolean). No
+credentials, JWTs or identity data cross this interface. The host validates
+the sending main frame, loopback origin, station home page and live connection.
+
+- `signedIn` means a new web login supersedes any in-flight native renewal.
+  It does not replace the saved credential. The page warns if automatic sign-in
+  will still apply on the next open. Simply restoring a JWT sends no event.
+- `signedOut` follows explicit confirmation and local sign-out. The host stops
+  renewal, retires the injection script and removes the local credential.
+  A failed or malformed acknowledgement, or one still reporting automatic
+  sign-in, prompts the user to finish signing out in the app.
+- `invalidated` reports rejection during session restoration. It ends renewal
+  for this session without deleting the saved credential. Network failures and
+  cross-tab storage notifications do not count as explicit sign-outs.
+
+Older pages and hosts without this capability retain independent web and host
+sign-in. The desktop shell does not advertise it. The server remains the sole
+authority on permissions. A station allowing public viewing says nothing about
+the role of a restored session.
 
 The main page, logbook, live map and spectrum declare `viewport-fit=cover` and place
 their own controls inside the safe area with the `--page-inset-*` variables of

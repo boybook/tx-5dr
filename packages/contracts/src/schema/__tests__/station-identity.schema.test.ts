@@ -39,7 +39,7 @@ describe('DesktopBridgeInfoSchema', () => {
     expect(DesktopBridgeInfoSchema.parse({
       version: DESKTOP_BRIDGE_VERSION,
       kind: 'remote',
-      capabilities: ['windows', 'saveFile'],
+      capabilities: ['windows', 'saveFile', 'stationSession'],
     }).kind).toBe('remote');
   });
 

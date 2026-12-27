@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { createMongoAbility, type MongoAbility, type RawRuleOf } from '@casl/ability';
 import { api, configureAuthToken } from '@tx5dr/core';
-import { buildAbilityRules, type PermissionGrant, type AppAction, type AppSubject } from '@tx5dr/contracts';
+import { hasDesktopCapability } from '../utils/desktopBridge';
+import { StationSessionReplySchema, type StationSessionEvent, buildAbilityRules, type PermissionGrant, type AppAction, type AppSubject } from '@tx5dr/contracts';
 import type { UserRole, AuthStatus, AuthMeResponse, LoginResponse, OAuthPendingInfoResponse, LoginRequest, PasswordLoginRequest } from '@tx5dr/contracts';
 import i18n from '../i18n/index';
 import { addToast } from '../utils/toast';
@@ -140,6 +141,7 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
     case 'RESTORE_SESSION':
       return {
         ...state,
+        loginLoading: false,
         initialized: true,
         sessionResolved: true,
         jwt: action.payload.jwt,
@@ -161,6 +163,7 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
     case 'LOGOUT':
       return {
         ...state,
+        loginLoading: false,
         sessionResolved: true,
         jwt: null,
         role: state.authEnabled ? null : ('admin' as UserRole),
@@ -290,9 +293,32 @@ export function hasSameAuthIdentity(
 
 const JWT_STORAGE_KEY = 'tx5dr_jwt';
 
+// Session synchronization is opt-in. Older shells keep their own sign-in
+// policy, and a storage event in another tab is never a user logout.
+function sessionBridge() {
+  return hasDesktopCapability('stationSession') ? window.electronAPI?.stations?.sessionChanged : undefined;
+}
+
+async function notifySession(event: StationSessionEvent): Promise<void> {
+  const notify = sessionBridge();
+  if (!notify) return;
+  try {
+    const reply = StationSessionReplySchema.parse(await notify(event));
+    if (event === 'signedOut' && reply.automaticSignIn) throw new Error('Sign-out incomplete');
+    if (event === 'signedIn' && reply.automaticSignIn) {
+      addToast({ title: i18n.t('common:auth.savedSignInUnchanged'), color: 'warning' });
+    }
+  } catch {
+    if (event === 'signedOut') {
+      addToast({ title: i18n.t('common:auth.hostSignOutFailed'), color: 'danger' });
+    }
+  }
+}
+
 function saveJwt(jwt: string): void {
   try {
     localStorage.setItem(JWT_STORAGE_KEY, jwt);
+    void notifySession('signedIn');
   } catch {
     // localStorage 不可用时静默失败
   }
@@ -342,6 +368,8 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [state, dispatch] = useReducer(authReducer, initialAuthState);
+  // A logout or a different login supersedes an outstanding credential request.
+  const loginGeneration = useRef(0);
 
   const getAuthErrorMessage = useCallback((err: unknown): string => {
     if (typeof err === 'object' && err !== null && 'userMessage' in err && typeof err.userMessage === 'string') {
@@ -484,7 +512,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           try {
             configureAuthToken(savedJwt);
             const me: AuthMeResponse = await api.getAuthMe();
-            if (!cancelled) {
+            if (!cancelled && savedJwt === loadJwt()) {
               dispatch({
                 type: 'RESTORE_SESSION',
                 payload: {
@@ -498,9 +526,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
               });
             }
             return;
-          } catch {
-            // JWT 无效或过期 — 清除
-            clearJwt();
+          } catch (error) {
+            if (cancelled || savedJwt !== loadJwt()) return;
+            // A transport failure doesn't revoke a persisted session.
+            const status = (error as { httpStatus?: number } | null)?.httpStatus;
+            if (status === 401 || status === 403) {
+              clearJwt();
+              void notifySession('invalidated');
+            }
             configureAuthToken(null);
           }
         }
@@ -522,14 +555,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
 
     initialize();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; loginGeneration.current += 1; };
   }, []);
 
-  // 登录方法
-  const login = useCallback(async (token: string): Promise<boolean> => {
+  const signIn = useCallback(async (request: () => Promise<LoginResponse>, binding = false): Promise<boolean> => {
+    const generation = ++loginGeneration.current;
     dispatch({ type: 'LOGIN_START' });
     try {
-      const resp = await api.login(token);
+      const resp = await request();
+      if (generation !== loginGeneration.current) return false;
       saveJwt(resp.jwt);
       configureAuthToken(resp.jwt);
       dispatch({
@@ -545,59 +579,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       });
       return true;
     } catch (err: unknown) {
-      const message = getAuthErrorMessage(err);
-      dispatch({ type: 'LOGIN_FAIL', payload: message });
-      return false;
-    }
-  }, [getAuthErrorMessage]);
-
-  const loginWithPassword = useCallback(async (username: string, password: string): Promise<boolean> => {
-    dispatch({ type: 'LOGIN_START' });
-    try {
-      const resp = await api.loginWithPassword({ username, password });
-      saveJwt(resp.jwt);
-      configureAuthToken(resp.jwt);
-      dispatch({
-        type: 'LOGIN_SUCCESS',
-        payload: {
-          jwt: resp.jwt,
-          role: resp.role,
-          label: resp.label,
-          operatorIds: resp.operatorIds,
-          maxOperators: resp.maxOperators,
-          permissionGrants: resp.permissionGrants,
-        },
-      });
-      return true;
-    } catch (err: unknown) {
-      const message = getAuthErrorMessage(err);
-      dispatch({ type: 'LOGIN_FAIL', payload: message });
-      return false;
-    }
-  }, [getAuthErrorMessage]);
-
-  const bindPendingOAuth = useCallback(async (credential: LoginRequest | PasswordLoginRequest): Promise<boolean> => {
-    const pending = state.oauthPending;
-    if (!pending) return false;
-    dispatch({ type: 'LOGIN_START' });
-    try {
-      const resp = await api.bindOAuthLogin({ ...credential, pendingId: pending.pendingId });
-      saveJwt(resp.jwt);
-      configureAuthToken(resp.jwt);
-      dispatch({
-        type: 'LOGIN_SUCCESS',
-        payload: {
-          jwt: resp.jwt,
-          role: resp.role,
-          label: resp.label,
-          operatorIds: resp.operatorIds,
-          maxOperators: resp.maxOperators,
-          permissionGrants: resp.permissionGrants,
-        },
-      });
-      return true;
-    } catch (err: unknown) {
-      const code = err && typeof err === 'object' && 'code' in err ? err.code : undefined;
+      if (generation !== loginGeneration.current) return false;
+      const code = binding && err && typeof err === 'object' && 'code' in err ? err.code : undefined;
       if (code === 'OAUTH_PENDING_INVALID') {
         dispatch({ type: 'CLEAR_OAUTH_PENDING' });
         dispatch({ type: 'LOGIN_FAIL', payload: i18n.t('auth:oauth.errors.state_expired') });
@@ -608,7 +591,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
       return false;
     }
-  }, [getAuthErrorMessage, state.oauthPending]);
+  }, [getAuthErrorMessage]);
+
+  const login = useCallback((token: string) => signIn(() => api.login(token)), [signIn]);
+  const loginWithPassword = useCallback((username: string, password: string) =>
+    signIn(() => api.loginWithPassword({ username, password })), [signIn]);
+  const bindPendingOAuth = useCallback(async (credential: LoginRequest | PasswordLoginRequest) => {
+    const pending = state.oauthPending;
+    if (!pending) return false;
+    return signIn(() => api.bindOAuthLogin({ ...credential, pendingId: pending.pendingId }), true);
+  }, [signIn, state.oauthPending]);
 
   const cancelOAuthPending = useCallback(async () => {
     if (!state.oauthPending || state.loginLoading) return;
@@ -626,7 +618,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // 登出方法
   const logout = useCallback(() => {
+    const sync = sessionBridge();
+    if (sync) {
+      const current = loadJwt();
+      if (!window.confirm(i18n.t('common:auth.confirmHostSignOut'))) return;
+      if (current !== loadJwt()) return;
+    }
+    loginGeneration.current += 1;
     clearJwt();
+    if (sync) {
+      if (loadJwt() !== null) {
+        addToast({ title: i18n.t('common:auth.hostSignOutFailed'), color: 'danger' });
+      } else {
+        void notifySession('signedOut');
+      }
+    }
     configureAuthToken(null);
     dispatch({ type: 'LOGOUT' });
 
@@ -650,8 +656,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (!current.initialized || !current.authEnabled) return;
 
       const nextJwt = loadJwt();
-      if (nextJwt === current.jwt) return;
       const syncGeneration = ++generation;
+      if (nextJwt === current.jwt && current.sessionResolved) return;
+      loginGeneration.current += 1;
 
       const endSession = () => {
         configureAuthToken(null);
@@ -673,9 +680,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       void (async () => {
         try {
           const me: AuthMeResponse = await api.getAuthMe();
-          if (syncGeneration !== generation) return;
+          if (syncGeneration !== generation || nextJwt !== loadJwt()) return;
           const latest = stateRef.current;
-          if (latest.jwt && hasSameAuthIdentity(latest, me)) {
+          if (!latest.loginLoading && latest.jwt && hasSameAuthIdentity(latest, me)) {
             // Another page re-authenticated as the same identity (for example an
             // Electron window opened with a browser login code). Keep this
             // page's still-valid session instead of reconnecting it.
@@ -695,7 +702,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             },
           });
         } catch (err) {
-          if (syncGeneration !== generation) return;
+          if (syncGeneration !== generation || nextJwt !== loadJwt()) return;
           logger.warn('Session from another tab is invalid; ending this session', err);
           endSession();
         }

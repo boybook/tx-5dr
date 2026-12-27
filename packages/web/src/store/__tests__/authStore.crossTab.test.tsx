@@ -11,6 +11,7 @@ const coreMocks = vi.hoisted(() => {
     identities,
     getConfiguredJwt: () => configuredJwt,
     configureAuthToken: vi.fn((jwt: string | null) => { configuredJwt = jwt; }),
+    login: vi.fn(),
     getAuthStatus: vi.fn(),
     getAuthMe: vi.fn(async () => {
       const identity = configuredJwt ? identities.get(configuredJwt) : undefined;
@@ -23,11 +24,14 @@ const coreMocks = vi.hoisted(() => {
 vi.mock('@tx5dr/core', () => ({
   configureAuthToken: coreMocks.configureAuthToken,
   api: {
+    login: coreMocks.login,
     getAuthStatus: coreMocks.getAuthStatus,
     getAuthMe: coreMocks.getAuthMe,
   },
 }));
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/toast', () => ({ addToast: toast }));
 vi.mock('../../i18n/index', () => ({ default: { t: (key: string) => key } }));
 
 import { AuthProvider, hasSameAuthIdentity, useAuth } from '../authStore';
@@ -79,6 +83,97 @@ describe('cross-tab session sync', () => {
     vi.unstubAllGlobals();
     latest = null;
     vi.clearAllMocks();
+  });
+
+  function host(enabled = true) {
+    const sessionChanged = vi.fn().mockResolvedValue({ automaticSignIn: false });
+    vi.stubGlobal('electronAPI', {
+      bridge: { version: 1, kind: 'remote', capabilities: enabled ? ['stationSession'] : ['stations'] },
+      stations: { sessionChanged },
+    });
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    return sessionChanged;
+  }
+
+  it('only coordinates an explicit sign-out on a capable host', async () => {
+    const notify = host();
+    await renderRestoredSession(true);
+    expect(notify).not.toHaveBeenCalled();
+    act(() => latest!.logout());
+    expect(notify).toHaveBeenCalledExactlyOnceWith('signedOut');
+    expect(localStorage.getItem(JWT_STORAGE_KEY)).toBeNull();
+    expect(latest?.state.isPublicViewer).toBe(true);
+    act(() => changeStoredJwt(null));
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not restore a late login after explicit logout', async () => {
+    const notify = host();
+    await renderRestoredSession(true);
+    let release!: (response: unknown) => void;
+    coreMocks.login.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    await act(async () => {
+      const pending = latest!.login('sample');
+      latest!.logout();
+      release({ jwt: 'jwt-b', ...coreMocks.identities.get('jwt-b') });
+      expect(await pending).toBe(false);
+    });
+    expect(notify).toHaveBeenCalledExactlyOnceWith('signedOut');
+    expect(localStorage.getItem(JWT_STORAGE_KEY)).toBeNull();
+    expect(latest?.state.loginLoading).toBe(false);
+  });
+
+  it('leaves both sessions untouched when the user cancels', async () => {
+    const notify = host();
+    vi.stubGlobal('confirm', () => false);
+    await renderRestoredSession(false);
+    act(() => latest!.logout());
+    expect(notify).not.toHaveBeenCalled();
+    expect(localStorage.getItem(JWT_STORAGE_KEY)).toBe('jwt-a');
+    expect(latest?.state.jwt).toBe('jwt-a');
+  });
+
+  it('keeps the existing web-only behavior on older hosts', async () => {
+    const notify = host(false);
+    await renderRestoredSession(false);
+    act(() => latest!.logout());
+    expect(notify).not.toHaveBeenCalled();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(latest?.requiresLogin).toBe(true);
+  });
+
+  it('still signs out locally when the host reply is malformed', async () => {
+    const notify = host();
+    notify.mockResolvedValueOnce({ automaticSignIn: 'false' });
+    await renderRestoredSession(false);
+    act(() => latest!.logout());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ color: 'danger' })));
+    expect(latest?.requiresLogin).toBe(true);
+  });
+
+  it('tells the host about a web login without forwarding credentials', async () => {
+    const notify = host();
+    await renderRestoredSession(true);
+    coreMocks.login.mockResolvedValueOnce({ jwt: 'jwt-b', ...coreMocks.identities.get('jwt-b') });
+    await act(async () => { await latest!.login('sample'); });
+    expect(notify).toHaveBeenCalledExactlyOnceWith('signedIn');
+    expect(latest?.state.jwt).toBe('jwt-b');
+  });
+
+  it.each([401, 503])('distinguishes invalidation from network failure (%i)', async (httpStatus) => {
+    const notify = host();
+    coreMocks.getAuthStatus.mockResolvedValue({ enabled: true, allowPublicViewing: true });
+    coreMocks.getAuthMe.mockRejectedValueOnce({ httpStatus });
+    localStorage.setItem(JWT_STORAGE_KEY, 'jwt-a');
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(latest?.state.isPublicViewer).toBe(true));
+    if (httpStatus === 401) {
+      expect(notify).toHaveBeenCalledExactlyOnceWith('invalidated');
+      expect(localStorage.getItem(JWT_STORAGE_KEY)).toBeNull();
+    } else {
+      expect(notify).not.toHaveBeenCalled();
+      expect(localStorage.getItem(JWT_STORAGE_KEY)).toBe('jwt-a');
+    }
   });
 
   it('ends this page session when another tab logs out', async () => {
