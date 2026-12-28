@@ -22,13 +22,12 @@ import {
   saveDisplayNotificationSettings,
   isDefaultSettings,
   isValidColor,
+  isCqHighlightColor,
 } from '../../utils/displayNotificationSettings';
 import { useSettingsDraft } from './settingsDraft';
-import type { PluginStatus } from '@tx5dr/contracts';
-import { resolvePluginName, resolvePluginDescription } from '../../utils/pluginLocales';
 
 /** `children` adds sections after the display ones, e.g. the desktop app's options. */
-export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode; highlightPlugins?: PluginStatus[]; onOpenHighlightPlugin?: (name: string) => void }> = ({ children, highlightPlugins = [], onOpenHighlightPlugin }) => {
+export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const { t } = useTranslation();
   const { languageMode, setLanguageMode } = useLanguage();
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
@@ -116,7 +115,7 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode;
   const renderColorPickerControls = (
     currentColor: string,
     onColorChange: (color: string) => void,
-    options: { showPresets?: boolean } = {},
+    options: { showPresets?: boolean; hideAlpha?: boolean } = {},
   ) => {
     const showPresets = options.showPresets ?? true;
 
@@ -144,6 +143,7 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode;
           <InteractiveColorPicker
             value={currentColor}
             onChange={onColorChange}
+            hideAlpha={options.hideAlpha}
           />
         </div>
 
@@ -377,6 +377,43 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode;
             </Switch>
           )}
         />
+        <SettingsRow
+          label={t('settings:highlight.cq')}
+          description={t('settings:highlight.description.cq')}
+          control={(
+            <Switch
+              size="sm"
+              isSelected={settings.cqHighlight.enabled}
+              isDisabled={!settings.enabled}
+              onChange={(enabled) => setSettings(prev => ({
+                ...prev, cqHighlight: { ...prev.cqHighlight, enabled },
+              }))}
+              aria-label={t('settings:highlight.cq')}
+            >
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
+          )}
+        >
+          {settings.enabled && settings.cqHighlight.enabled && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-semibold" style={{ color: settings.cqHighlight.color }}>
+                  CQ JA1AAA PM95
+                </span>
+                <Chip size="sm" variant="soft"><Chip.Label>CQ</Chip.Label></Chip>
+              </div>
+              {renderColorPickerControls(settings.cqHighlight.color, color => {
+                if (isCqHighlightColor(color)) {
+                  setSettings(prev => ({ ...prev, cqHighlight: { ...prev.cqHighlight, color } }));
+                }
+              }, { hideAlpha: true })}
+            </div>
+          )}
+        </SettingsRow>
         {orderedHighlightTypes.map((type) => renderHighlightRow(type))}
         {settings.enabled && enabledHighlightTypes.length > 0 && (
           <SettingsRow label={t('settings:display.preview')}>
@@ -404,24 +441,6 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode;
           </SettingsRow>
         )}
       </SettingsSection>
-
-      {highlightPlugins.length > 0 && onOpenHighlightPlugin && (
-        <SettingsSection
-          title={t('settings:display.pluginHighlightsTitle')}
-          description={t('settings:display.pluginHighlightsDescription')}
-        >
-          {highlightPlugins.map(plugin => (
-            <SettingsRow
-              key={plugin.name}
-              label={resolvePluginName(plugin.name)}
-              description={resolvePluginDescription(plugin.name, plugin.description)}
-              control={<Button size="sm" variant="secondary" onPress={() => onOpenHighlightPlugin(plugin.name)}>
-                {t('settings:display.openHighlightPlugin')}
-              </Button>}
-            />
-          ))}
-        </SettingsSection>
-      )}
 
       <SettingsSection
         title={t('settings:display.frameTable.title')}

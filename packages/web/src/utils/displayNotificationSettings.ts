@@ -33,6 +33,7 @@ export interface DisplayNotificationSettings {
     newPrefix: HighlightConfig;
     newCallsign: HighlightConfig;
   };
+  cqHighlight: HighlightConfig;
   frameTableCycleBackgrounds: FrameTableCycleBackgrounds;
   frameTableGroupHeaderEnabled: boolean;
   txPowerSmoothing: boolean;
@@ -56,6 +57,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplayNotificationSettings = {
       color: '#fbbf24', // amber-400
     },
   },
+  cqHighlight: { enabled: false, color: '#3b82f6' },
   frameTableCycleBackgrounds: {
     light: {
       even: 'rgba(153, 255, 145, 0.2)',
@@ -137,6 +139,7 @@ function cloneDefaultSettings(): DisplayNotificationSettings {
       newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix },
       newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign },
     },
+    cqHighlight: { ...DEFAULT_DISPLAY_SETTINGS.cqHighlight },
     frameTableCycleBackgrounds: {
       light: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light },
       dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
@@ -167,6 +170,12 @@ function mergeDisplayNotificationSettings(parsed: Partial<DisplayNotificationSet
         enabled: parsed?.highlights?.newCallsign?.enabled ?? DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign.enabled,
         color: parsed?.highlights?.newCallsign?.color ?? DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign.color,
       },
+    },
+    cqHighlight: {
+      enabled: parsed?.cqHighlight?.enabled === true,
+      color: isCqHighlightColor(parsed?.cqHighlight?.color)
+        ? parsed.cqHighlight.color
+        : DEFAULT_DISPLAY_SETTINGS.cqHighlight.color,
     },
     frameTableCycleBackgrounds: {
       light: {
@@ -237,6 +246,10 @@ export function isDefaultSettings(settings: DisplayNotificationSettings): boolea
 /**
  * 验证颜色值是否有效
  */
+export function isCqHighlightColor(color: unknown): color is string {
+  return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+}
+
 export function isValidColor(color: string): boolean {
   const s = new Option().style;
   s.color = color;

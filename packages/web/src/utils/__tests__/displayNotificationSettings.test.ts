@@ -22,6 +22,7 @@ function createSettings(): DisplayNotificationSettings {
       newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix },
       newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign },
     },
+    cqHighlight: { ...DEFAULT_DISPLAY_SETTINGS.cqHighlight },
     frameTableCycleBackgrounds: {
       light: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light },
       dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
@@ -90,11 +91,29 @@ describe('displayNotificationSettings utils', () => {
         newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix },
         newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign },
       },
+      cqHighlight: { ...DEFAULT_DISPLAY_SETTINGS.cqHighlight },
       frameTableCycleBackgrounds: DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds,
       frameTableGroupHeaderEnabled: true,
       txPowerSmoothing: false,
       txPowerSmoothingStrength: 'medium',
     });
+  });
+
+  it('persists an opt-in CQ setting, keeps novelty priorities unchanged, and resets CQ', () => {
+    const settings = createSettings();
+    expect(settings.cqHighlight.enabled).toBe(false);
+    const updated = { ...settings, cqHighlight: { enabled: true, color: '#eab308' } };
+    saveDisplayNotificationSettings(updated);
+    expect(getDisplayNotificationSettings().cqHighlight).toEqual(updated.cqHighlight);
+    expect(resolveHighestPriorityHighlight({ isNewDxccEntity: true }, updated)).toBe(HighlightType.NEW_PREFIX);
+    expect(resetDisplayNotificationSettings().cqHighlight).toEqual(DEFAULT_DISPLAY_SETTINGS.cqHighlight);
+  });
+
+  it('rejects malformed stored CQ preferences', () => {
+    store.set('tx5dr_display_notification_settings', JSON.stringify({
+      cqHighlight: { enabled: 'true', color: 'invalid' },
+    }));
+    expect(getDisplayNotificationSettings().cqHighlight).toEqual(DEFAULT_DISPLAY_SETTINGS.cqHighlight);
   });
 
   it('keeps TX power smoothing independent of highlighting and resets it to off', () => {

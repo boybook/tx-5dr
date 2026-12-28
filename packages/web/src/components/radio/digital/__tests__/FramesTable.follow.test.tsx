@@ -3,6 +3,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FramesTable, formatGroupHeaderLabel, type FrameGroup } from '../FramesTable';
+import { getDefaultDisplayNotificationSettings, saveDisplayNotificationSettings } from '../../../../utils/displayNotificationSettings';
 
 function group(startMs: number, messages: string[]): FrameGroup {
   return {
@@ -62,6 +63,7 @@ function advance(milliseconds: number) {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem('tx5dr_display_notification_settings');
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -80,6 +82,33 @@ it('displays whole dB for cached fractional frames and preserves the TX label', 
   for (const value of ['13', '-15', '0', 'TX']) {
     expect(within(table.scroller).getByText(value)).toBeDefined();
   }
+});
+
+it('updates received CQ text and neutral tags live, without altering TX or novelty badges', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  const table = mountTable();
+  const messages = group(15_000, ['CQ JA1AAA PM95', 'CQ DX K1ABC FN42', 'JA1AAA K1ABC -10', 'CQ BG5DRB PM95']);
+  messages.messages[0].logbookAnalysis = { isNewDxccEntity: true };
+  messages.messages[3].db = 'TX';
+  table.update([messages]);
+  const query = () => table.scroller.querySelectorAll('[data-cq-highlight]');
+  const row = (text: string) => within(table.scroller).getByText(text);
+  const settings = getDefaultDisplayNotificationSettings();
+  expect(query()).toHaveLength(0);
+  const noveltyBefore = row('CQ JA1AAA PM95').closest('.ft8-row')?.getAttribute('data-presentation-badges');
+  expect(noveltyBefore).toBeTruthy();
+  act(() => saveDisplayNotificationSettings({ ...settings, cqHighlight: { enabled: true, color: '#eab308' } }));
+  expect(query()).toHaveLength(2);
+  expect(row('CQ JA1AAA PM95').closest('.ft8-row')?.getAttribute('data-presentation-badges')).toBe(noveltyBefore);
+  expect(row('CQ JA1AAA PM95').style.color).toBe('rgb(234, 179, 8)');
+  expect(row('CQ DX K1ABC FN42').style.color).toBe('rgb(234, 179, 8)');
+  expect(row('JA1AAA K1ABC -10').style.color).toBe('');
+  expect(row('CQ BG5DRB PM95').style.color).toBe('');
+  act(() => saveDisplayNotificationSettings({ ...settings, cqHighlight: { enabled: true, color: '#22c55e' } }));
+  expect(row('CQ JA1AAA PM95').style.color).toBe('rgb(34, 197, 94)');
+  act(() => saveDisplayNotificationSettings({ ...settings, enabled: false, cqHighlight: { enabled: true, color: '#22c55e' } }));
+  expect(query()).toHaveLength(0);
+  expect(row('CQ JA1AAA PM95').style.color).toBe('');
 });
 
 describe('FramesTable automatic following', () => {

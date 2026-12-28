@@ -74,30 +74,6 @@ export const PluginSettingField: React.FC<PluginSettingFieldProps> = ({
     />
   );
 
-  if (descriptor.type === 'string' && descriptor.format === 'color') {
-    const hex = (candidate: unknown): candidate is string =>
-      typeof candidate === 'string' && /^#[0-9a-f]{6}$/i.test(candidate);
-    const color = hex(value) ? value : hex(descriptor.default) ? descriptor.default : '#0ea5e9';
-    const control = (
-      <div className="flex items-center gap-2">
-        <input
-          aria-label={label}
-          type="color"
-          value={color}
-          onChange={event => onChange(event.currentTarget.value)}
-          className="h-8 w-11 cursor-pointer rounded border border-border bg-surface p-0.5"
-        />
-        <span className="font-mono text-xs text-muted">{color.toUpperCase()}</span>
-      </div>
-    );
-    return layout === 'row'
-      ? <SettingsRow label={renderLabelWithHelp(label, description)} control={control} />
-      : <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-surface px-3 py-2">
-          {renderLabelWithHelp(label, description, 'text-sm text-foreground')}
-          {control}
-        </div>;
-  }
-
   if (layout === 'row') {
     if (descriptor.type === 'info') {
       return (

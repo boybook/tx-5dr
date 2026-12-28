@@ -2223,7 +2223,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@tx5dr/plugin-api@npm:^3.2.0, @tx5dr/plugin-api@workspace:*, @tx5dr/plugin-api@workspace:packages/plugin-api":
+"@tx5dr/plugin-api@npm:^3.1.0, @tx5dr/plugin-api@workspace:*, @tx5dr/plugin-api@workspace:packages/plugin-api":
   version: 0.0.0-use.local
   resolution: "@tx5dr/plugin-api@workspace:packages/plugin-api"
   dependencies:
@@ -2350,7 +2350,6 @@ __metadata:
     "@testing-library/user-event": "npm:^14.6.1"
     "@tx5dr/contracts": "workspace:*"
     "@tx5dr/core": "workspace:*"
-    "@tx5dr/plugin-api": "workspace:*"
     "@tx5dr/shared-config": "workspace:*"
     "@types/react": "npm:^19.3.3"
     "@types/react-dom": "npm:^19.3.0"
@@ -3623,7 +3622,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "create-tx5dr-plugin@workspace:packages/create-tx5dr-plugin"
   dependencies:
-    "@tx5dr/plugin-api": "npm:^3.2.0"
+    "@tx5dr/plugin-api": "npm:^3.1.0"
     typescript: "npm:^5.8.3"
   bin:
     create-tx5dr-plugin: ./dist/index.js

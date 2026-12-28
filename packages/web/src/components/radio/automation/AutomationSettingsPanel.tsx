@@ -122,8 +122,7 @@ export function getAvailableAutomationPlugins(
 }
 
 function usesGeneratedSettingEditor(descriptor: PluginSettingDescriptor): boolean {
-  return (descriptor.type === 'string' && descriptor.format === 'color')
-    || descriptor.type === 'object[]'
+  return descriptor.type === 'object[]'
     || descriptor.type === 'keyedStringArrays'
     || descriptor.type === 'keyedObjectArrays'
     || descriptor.type === 'keyedObjects';
@@ -195,7 +194,6 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
           .map(([key, descriptor]) => [
             key,
             descriptor.type,
-            descriptor.format ?? "",
             JSON.stringify(descriptor.default ?? null),
             JSON.stringify(descriptor.options ?? []),
           ].join(':'))

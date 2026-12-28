@@ -65,7 +65,6 @@ import {
 } from '@tx5dr/builtin-plugins';
 import { BUILTIN_MIGRATIONS } from './builtin-migrations/index.js';
 import { toPluginStatus, toPluginSystemSnapshot } from './types.js';
-import { resolveMessageHighlightRules } from './MessageHighlightProjection.js';
 import type { LoadedPlugin, PluginInstance, PluginManagerDeps, PluginSystemRuntimeState, FlushableKVStore } from './types.js';
 import { readPluginSource } from './plugin-source.js';
 import { SERVER_BUILD_INFO } from '../generated/buildInfo.js';
@@ -2784,7 +2783,6 @@ export class PluginManager {
         assignedOperatorIds: plugin.definition.type === 'strategy' ? assignedOperatorIds : undefined,
         autoCallEnabledOperatorIds: this.getAutoCallEnabledOperatorIds(name),
         pausedOperatorIds: this.getPausedOperatorIds(name),
-        messageHighlights: this.getMessageHighlightProjection(name),
       });
     }
     return result;
@@ -3033,24 +3031,6 @@ export class PluginManager {
       'structured',
       () => callback(instance.runtime!),
     );
-  }
-
-  /**
-   * One detached, operator-scoped visual projection. Use the very same active
-   * instance eligibility as other plugin hooks; a disabled, paused, inactive
-   * or quarantined instance contributes nothing.
-   */
-  private getMessageHighlightProjection(pluginName: string): PluginStatus['messageHighlights'] {
-    const definition = this.loadedPlugins.get(pluginName)?.definition;
-    if (!definition?.messageHighlightRules?.length) return undefined;
-    return this.deps.getOperators().flatMap(({ config: { id: operatorId } }) => {
-      const instance = this.getActiveInstances(operatorId)
-        .find(value => value.plugin.definition.name === pluginName);
-      if (!instance) return [];
-      const rules = resolveMessageHighlightRules(definition.messageHighlightRules!,
-        instance.rawCtx.config);
-      return rules.length ? [{ operatorId, rules }] : [];
-    });
   }
 
   private getRepresentativeInstance(pluginName: string): PluginInstance | undefined {
@@ -3639,7 +3619,6 @@ export class PluginManager {
         : undefined,
       autoCallEnabledOperatorIds: this.getAutoCallEnabledOperatorIds(pluginName),
       pausedOperatorIds: this.getPausedOperatorIds(pluginName),
-      messageHighlights: this.getMessageHighlightProjection(pluginName),
     };
     this.deps.eventEmitter.emit('pluginStatusChanged', {
       generation: this.systemState.generation,
@@ -3713,9 +3692,6 @@ export class PluginManager {
     if (!hook) {
       if (this.isCurrentActivation(instance, revision)) {
         instance.lifecycle = 'active';
-        if (instance.plugin.definition.messageHighlightRules?.length) {
-          this.broadcastStatusChanged(instance.plugin.definition.name);
-        }
       }
       return;
     }
@@ -3743,9 +3719,6 @@ export class PluginManager {
         return;
       }
       instance.lifecycle = 'active';
-      if (instance.plugin.definition.messageHighlightRules?.length) {
-        this.broadcastStatusChanged(instance.plugin.definition.name);
-      }
     } catch (err) {
       if (!this.isCurrentActivation(instance, revision)) {
         await this.deactivateInstanceNow(operatorId, instance);

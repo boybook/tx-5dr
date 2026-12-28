@@ -22,7 +22,7 @@ interface PluginAutomationPageProps {
   onOpenMarket?: () => void;
 }
 
-const UTILITY_GROUPS: Array<Exclude<PluginAutomationGroup, 'strategy' | 'community'>> = ['autocall', 'selection', 'display', 'radio'];
+const UTILITY_GROUPS: Array<Exclude<PluginAutomationGroup, 'strategy' | 'community'>> = ['autocall', 'selection', 'radio'];
 
 /**
  * Settings › Plugins › Automation: QSO workflows and every plugin that calls, picks

@@ -68,7 +68,6 @@ export function validatePluginDefinition(def: AnyPluginDefinition): void {
     settings: def.settings,
     quickActions: def.quickActions,
     quickSettings: def.quickSettings,
-    messageHighlightRules: def.messageHighlightRules,
     panels: def.panels,
     storage: def.storage,
     ui: def.ui,
@@ -121,21 +120,6 @@ export function validatePluginDefinition(def: AnyPluginDefinition): void {
     if (typeof def.isTransmitControlEnabled !== 'function'
         && typeof def.isAutoCallEnabled !== 'function') {
       throw new Error('Plugins with permission "operator:transmit-control" must implement isTransmitControlEnabled(ctx) or isAutoCallEnabled(ctx)');
-    }
-  }
-
-  if (manifest.messageHighlightRules?.length && manifest.type !== 'utility') {
-    throw new Error('Message highlight contributions require a utility plugin');
-  }
-  for (const rule of manifest.messageHighlightRules ?? []) {
-    for (const [key, type] of [
-      [rule.enabledSetting, 'boolean'],
-      [rule.colorSetting, 'string'],
-      [rule.effectSetting, 'string'],
-    ] as const) {
-      if (key && manifest.settings?.[key]?.type !== type) {
-        throw new Error(`Message highlight "${rule.id}" setting "${key}" must be a declared ${type} setting`);
-      }
     }
   }
 
@@ -274,7 +258,6 @@ export function canonicalizePluginDefinition(def: AnyPluginDefinition): AnyPlugi
     settings: def.settings,
     quickActions: def.quickActions,
     quickSettings: def.quickSettings,
-    messageHighlightRules: def.messageHighlightRules,
     panels: def.panels,
     storage: def.storage,
     ui: def.ui,

@@ -28,8 +28,6 @@ function createPlugin(
 describe('AutomationSettingsPanel filtering', () => {
   it('keeps all plugins in the default automation panel', () => {
     expect(pluginMatchesAutomationFilter(createPlugin(), 'all')).toBe(true);
-    expect(pluginMatchesAutomationFilter(createPlugin([], ['message_highlight']), 'all')).toBe(true);
-    expect(pluginMatchesAutomationFilter(createPlugin([], ['message_highlight']), 'transmit-control')).toBe(false);
   });
 
   it('keeps only transmit-control plugins in the operator auto-call popover', () => {

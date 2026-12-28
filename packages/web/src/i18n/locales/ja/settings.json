@@ -130,7 +130,7 @@
     },
     "description": {
       "myCall": "これまで交信したことのない新しいコールサイン",
-      "cq": "すべての CQ コールを強調表示する",
+      "cq": "受信した CQ メッセージにタグを付け、選択した色でメッセージ本文を強調します。",
       "dxcc": "まだ交信したことのない新しいDXCCエンティティ",
       "grid": "まだ交信したことのない新しいグリッドロケーター",
       "band": "このバンドの新しいエンティティ"
@@ -139,10 +139,10 @@
   "saveFailed": "設定の保存に失敗しました",
   "display": {
     "title": "表示通知設定",
-    "description": "FT8メッセージの強調表示を設定し、新しいコールサイン、DXCCエンティティ、グリッドを素早く識別します。",
+    "description": "FT8 メッセージの強調表示を設定し、CQ 呼び出し、新しいコールサイン、DXCC エンティティ、グリッドを識別します。",
     "presetColors": "デフォルトの色",
     "enableHighlight": "ハイライトを有効化",
-    "enableHighlightDesc": "有効にすると、ログブック解析に基づいて新しいコールサイン、DXCCエンティティ、グリッドをハイライトします。",
+    "enableHighlightDesc": "CQ メッセージと、ログブックの分析に基づく新しいコールサイン、DXCC エンティティ、グリッドの強調表示を有効にします。",
     "highlightTypeConfig": "ハイライト種別設定",
     "preview": "プレビュー",
     "resetToDefault": "デフォルトにリセットする",
@@ -169,9 +169,6 @@
       "medium": "中",
       "strong": "強"
     },
-    "pluginHighlightsTitle": "プラグインのメッセージ強調",
-    "pluginHighlightsDescription": "自動化プラグインでオペレーターごとに設定します。このブラウザーのログ強調設定とは独立しています。",
-    "openHighlightPlugin": "設定",
     "highlightSection": "メッセージのハイライト"
   },
   "profileSetup": {
@@ -1018,10 +1015,6 @@
         "selection": {
           "title": "局の選択とフィルター",
           "description": "どの局を対象にし、どれを優先するかを決めます。"
-        },
-        "display": {
-          "title": "メッセージの強調",
-          "description": "デコード表示の装飾のみで、自動呼出ルールは変更しません。"
         },
         "radio": {
           "title": "無線機の制御",

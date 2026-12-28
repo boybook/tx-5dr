@@ -297,10 +297,7 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         );
       case 'display':
         return (
-          <DisplayNotificationSettings
-            highlightPlugins={pluginSnapshot.plugins.filter(plugin => plugin.capabilities?.includes('message_highlight'))}
-            onOpenHighlightPlugin={openPluginPage}
-          >
+          <DisplayNotificationSettings>
             <DesktopAppSettings />
           </DisplayNotificationSettings>
         );

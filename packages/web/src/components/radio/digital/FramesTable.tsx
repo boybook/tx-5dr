@@ -20,7 +20,6 @@ import { calculateGridDistance, extractBaseCallsign, FT8MessageParser, type Grid
 import { type FrameMessage, FT8MessageType, type StrategyMessagePresentationBadge, type StrategyMessagePresentationProjection } from '@tx5dr/contracts';
 import { resolvePluginLabel } from '../../../utils/pluginLocales';
 import { resolveFrameCallsign } from './frameCallsign';
-import { matchPluginMessageHighlight, type PluginMessageHighlight } from './pluginMessageHighlights';
 import {
   resolveFrameRowPresentation,
   resolveStrategyPresentationClass,
@@ -129,7 +128,6 @@ interface FramesTableProps {
   queueCallsignOrder?: Readonly<Record<string, number>>; // 服务端队列投影中的呼号顺序
   strategyName?: string;
   strategyMessagePresentation?: StrategyMessagePresentationProjection;
-  pluginMessageHighlights?: readonly PluginMessageHighlight[];
   enableSorting?: boolean;
   distanceOriginGrid?: string;
 }
@@ -347,8 +345,8 @@ interface MessageRowProps {
   queueCallsignOrder: Readonly<Record<string, number>>;
   strategyName?: string;
   strategyMessagePresentation?: StrategyMessagePresentationProjection;
-  pluginMessageHighlights?: readonly PluginMessageHighlight[];
   cycleBackgrounds: FrameTableCycleBackgrounds['light'];
+  cqHighlightColor?: string;
   isZh: boolean;
   highlightTypeLabels: Record<string, string>;
   getHighestPriorityHighlight: (analysis: NonNullable<FrameDisplayMessage['logbookAnalysis']>) => HighlightType | null;
@@ -360,8 +358,8 @@ interface MessageRowProps {
 
 const MessageRow = React.memo<MessageRowProps>(({
   message, group, isFirstInGroup, isLastInGroup, gridCols, isNarrow, myCallsigns, targetCallsigns,
-  showLogbookAnalysisVisuals, showAutoCallImpact, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation, pluginMessageHighlights = EMPTY_PLUGIN_HIGHLIGHTS,
-  cycleBackgrounds, isZh, highlightTypeLabels,
+  showLogbookAnalysisVisuals, showAutoCallImpact, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation,
+  cycleBackgrounds, cqHighlightColor, isZh, highlightTypeLabels,
   getHighestPriorityHighlight, getHighlightColor,
   onDoubleClick, onMouseEnter, onMouseLeave,
 }) => {
@@ -370,6 +368,8 @@ const MessageRow = React.memo<MessageRowProps>(({
     [message.emphasisCallsigns, myCallsigns],
   );
   const hasMyCallsign = containsMyCallsign(message.message, emphasisCallsigns);
+  const showCqHighlight = Boolean(cqHighlightColor && message.db !== 'TX'
+    && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ);
   const presentation = useMemo(() => {
     const highlightType = message.db !== 'TX' && message.logbookAnalysis
       ? getHighestPriorityHighlight(message.logbookAnalysis)
@@ -396,17 +396,6 @@ const MessageRow = React.memo<MessageRowProps>(({
     showLogbookAnalysisVisuals,
     strategyMessagePresentation,
   ]);
-  const pluginHighlight = useMemo(() => matchPluginMessageHighlight(
-    message.message, message.db === 'TX', pluginMessageHighlights,
-  ), [message.message, message.db, pluginMessageHighlights]);
-  const pluginColor = pluginHighlight?.style.color;
-  const pluginBadgeColors = pluginColor ? getBadgeColors(pluginColor, true) : undefined;
-  const pluginLabel = pluginHighlight
-    ? resolvePluginLabel(pluginHighlight.label, pluginHighlight.pluginName)
-    : undefined;
-  // Keep strategy/novelty row treatments authoritative. Plugin cues are additive.
-  const displayColor = presentation.color ?? pluginColor;
-  const displayBackground = presentation.background || Boolean(pluginColor && !presentation.accent);
   const isWorkedCallsign = presentation.textDecoration === 'line-through';
   const isTarget = isTargetRelated(message, targetCallsigns);
   const queuedOrder = useMemo(
@@ -417,24 +406,24 @@ const MessageRow = React.memo<MessageRowProps>(({
   // Hover style
   const hoverStyle = useMemo(() => {
     if (message.db === 'TX') return {};
-    if ((presentation.highlightedHover || (pluginColor && !presentation.accent && !presentation.background)) && displayColor) {
+    if (presentation.highlightedHover && presentation.color) {
       const opacity = group.cycle === 'even' ? 0.3 : 0.35;
-      return { '--hover-bg': hexToRgba(displayColor, opacity) } as React.CSSProperties;
+      return { '--hover-bg': hexToRgba(presentation.color, opacity) } as React.CSSProperties;
     }
     return {
       '--hover-bg': group.cycle === 'even' ? cycleBackgrounds.even : cycleBackgrounds.odd
     } as React.CSSProperties;
-  }, [message.db, presentation.highlightedHover, presentation.accent, presentation.background, pluginColor, displayColor, group.cycle, cycleBackgrounds.even, cycleBackgrounds.odd]);
+  }, [message.db, presentation.highlightedHover, presentation.color, group.cycle, cycleBackgrounds.even, cycleBackgrounds.odd]);
 
   const presentationStyle = useMemo(() => {
-    if (!displayBackground || !displayColor || message.db === 'TX') {
+    if (!presentation.background || !presentation.color || message.db === 'TX') {
       return {};
     }
     const opacity = group.cycle === 'even' ? 0.15 : 0.2;
-    return { backgroundColor: hexToRgba(displayColor, opacity) } as React.CSSProperties;
-  }, [displayBackground, displayColor, group.cycle, message.db]);
+    return { backgroundColor: hexToRgba(presentation.color, opacity) } as React.CSSProperties;
+  }, [presentation.background, presentation.color, group.cycle, message.db]);
 
-  const rightBorderColor = message.db !== 'TX' ? (presentation.accent ? presentation.color : pluginColor) : undefined;
+  const rightBorderColor = message.db !== 'TX' && presentation.accent ? presentation.color : undefined;
 
   const formattedUtc = isNarrow ? message.utc.replace(/:/g, '') : message.utc;
 
@@ -508,7 +497,6 @@ const MessageRow = React.memo<MessageRowProps>(({
   return (
     <div
       data-presentation-source={presentation.source}
-      data-plugin-highlight={pluginHighlight ? `${pluginHighlight.pluginName}:${pluginHighlight.id}` : undefined}
       data-presentation-badges={presentation.badges.map((badge) => badge.label).join(',')}
       className={`
         ft8-row
@@ -571,28 +559,20 @@ const MessageRow = React.memo<MessageRowProps>(({
             />
           )}
           <span
-            className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
+            className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign || showCqHighlight ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
+            style={showCqHighlight && !hasMyCallsign ? { color: cqHighlightColor } : undefined}
           >
             {message.message}
           </span>
+          {showCqHighlight && (
+            <Chip size="sm" variant="soft" className="h-4 font-medium" data-cq-highlight>
+              <Chip.Label>CQ</Chip.Label>
+            </Chip>
+          )}
           {message.db !== 'TX' && message.reliability && message.reliability.status !== 'normal' && (
             <DecodeReliabilityMark key={message.debugObservationId ?? message.message} row={message} value={message.reliability} showAutoCallImpact={showAutoCallImpact} />
           )}
           {badgeNodes}
-          {pluginHighlight && pluginLabel && (
-            <span
-              data-highlight-effect={pluginHighlight.style.effect}
-              className="plugin-message-highlight-badge inline-flex shrink-0 items-center rounded-md border px-1.5 text-[10px] font-semibold leading-[14px]"
-              style={{
-                '--plugin-highlight-color': pluginHighlight.style.color,
-                backgroundColor: pluginBadgeColors?.backgroundColor,
-                color: pluginBadgeColors?.textColor,
-                borderColor: pluginBadgeColors?.borderColor,
-              } as React.CSSProperties}
-            >
-              {pluginLabel}
-            </span>
-          )}
         </span>
       </div>
       <div className={`pl-1 text-xs text-right ${isNarrow ? '' : 'pr-1'}`}>
@@ -604,11 +584,10 @@ const MessageRow = React.memo<MessageRowProps>(({
 MessageRow.displayName = 'MessageRow';
 
 const EMPTY_CALLSIGNS: string[] = [];
-const EMPTY_PLUGIN_HIGHLIGHTS: readonly PluginMessageHighlight[] = [];
 
 // ─── 主组件 ─────────────────────────────────
 
-export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, className = '', onRowDoubleClick, myCallsigns = EMPTY_CALLSIGNS, targetCallsigns = EMPTY_CALLSIGNS, targetCallsign = '', onMessageHover, showLogbookAnalysisVisuals = true, enableCallsignPopover = false, showAutoCallImpact = false, scrollToBottomTrigger, showGroupHeader = false, groupHeaderMessageCount = false, shouldShowGroupHeader: shouldShowGroupHeaderPredicate, groupHeaderBand = null, groupHeaderMode = null, queueCallsignOrder = EMPTY_QUEUE_CALLSIGN_ORDER, strategyName, strategyMessagePresentation, pluginMessageHighlights = EMPTY_PLUGIN_HIGHLIGHTS, enableSorting = false, distanceOriginGrid }) => {
+export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, className = '', onRowDoubleClick, myCallsigns = EMPTY_CALLSIGNS, targetCallsigns = EMPTY_CALLSIGNS, targetCallsign = '', onMessageHover, showLogbookAnalysisVisuals = true, enableCallsignPopover = false, showAutoCallImpact = false, scrollToBottomTrigger, showGroupHeader = false, groupHeaderMessageCount = false, shouldShowGroupHeader: shouldShowGroupHeaderPredicate, groupHeaderBand = null, groupHeaderMode = null, queueCallsignOrder = EMPTY_QUEUE_CALLSIGN_ORDER, strategyName, strategyMessagePresentation, enableSorting = false, distanceOriginGrid }) => {
   const { t, i18n } = useTranslation();
   const isZh = i18n.language === 'zh';
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
@@ -1019,8 +998,8 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                           queueCallsignOrder={queueCallsignOrder}
                           strategyName={strategyName}
                           strategyMessagePresentation={strategyMessagePresentation}
-                          pluginMessageHighlights={pluginMessageHighlights}
                           cycleBackgrounds={cycleBackgrounds}
+                          cqHighlightColor={settings.enabled && settings.cqHighlight.enabled ? settings.cqHighlight.color : undefined}
                           isZh={isZh}
                           highlightTypeLabels={highlightTypeLabels}
                           getHighestPriorityHighlight={getHighestPriorityHighlight}

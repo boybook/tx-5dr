@@ -351,9 +351,6 @@ export function toPluginStatus(plugin: LoadedPlugin, instance?: PluginInstance):
   if (plugin.definition.hooks?.onScoreCandidates) {
     capabilities.push('candidate_scoring');
   }
-  if (plugin.definition.messageHighlightRules?.length) {
-    capabilities.push('message_highlight');
-  }
 
   return {
     name: plugin.definition.name,

@@ -84,15 +84,12 @@ import { readFileSync } from 'node:fs';
 const ui = readFileSync(new URL(import.meta.resolve('@tx5dr/plugin-api/ui.css')), 'utf8');
 if (!ui.includes('.tx5dr-button') || ui.includes('wavelog')) throw new Error('invalid packed shared UI stylesheet');
 import * as toolkit from '@tx5dr/plugin-api/toolkit';
-import { matchesMessageHighlight as browserMatcher } from '@tx5dr/plugin-api/message-highlight';
 import * as contest from '@tx5dr/plugin-api/contest';
 import * as ft8 from '@tx5dr/plugin-api/ft8';
 import * as testing from '@tx5dr/plugin-api/testing';
 
 const required = [
   [root.defineFT8Contest, 'root.defineFT8Contest'],
-  [root.matchesMessageHighlight, 'root.matchesMessageHighlight'],
-  [browserMatcher, 'message-highlight.matchesMessageHighlight'],
   [root.createContestQsoEnvelopeAdapter, 'root.createContestQsoEnvelopeAdapter'],
   [toolkit.buildCabrilloDocument, 'toolkit.buildCabrilloDocument'],
   [contest.composeFT8ContestPlugin, 'contest.composeFT8ContestPlugin'],
@@ -110,10 +107,7 @@ for (const [value, name] of required) {
 `);
   run(process.execPath, ['smoke.mjs'], consumerRoot);
   writeFileSync(join(consumerRoot, 'smoke.ts'), `
-import type { QSOQueryFilter, StrategyRuntime, CapabilityTarget, CapabilityDescriptor, CapabilityValue, MessageHighlightRule } from '@tx5dr/plugin-api';
-import { matchesMessageHighlight } from '@tx5dr/plugin-api';
-const highlight: MessageHighlightRule = { id: 'test', label: 'CQ', match: { messageTypes: ['cq'] }, style: { color: '#0ea5e9' } };
-if (!matchesMessageHighlight(highlight.match, { messageType: 'cq' })) throw new Error('packed highlight matcher failed');
+import type { QSOQueryFilter, StrategyRuntime, CapabilityTarget, CapabilityDescriptor, CapabilityValue } from '@tx5dr/plugin-api';
 const targetedRecords: QSOQueryFilter = { ids: ['one'], mode: 'FT8' };
 void targetedRecords;
 const capabilityTarget: CapabilityTarget = { scope: 'channel', receiver: 0, channel: 0 };

@@ -153,7 +153,6 @@ describe('plugin settings page', () => {
     expect(getPluginSettingsPage(plugin({ type: 'strategy' }))).toBe('plugins_automation');
     expect(getPluginSettingsPage(watchPlugin())).toBe('plugins_automation');
     expect(getPluginSettingsPage(plugin({ capabilities: ['candidate_filter'] }))).toBe('plugins_automation');
-    expect(getPluginSettingsPage(plugin({ capabilities: ['message_highlight'] }))).toBe('plugins_automation');
     expect(getPluginSettingsPage(plugin({ permissions: ['radio:read', 'radio:control'] }))).toBe('plugins_automation');
     // Transmit-control permission alone (e.g. remote control from other software) is not automation.
     expect(getPluginSettingsPage(plugin({ permissions: ['network', 'operator:transmit-control'] }))).toBe('plugins_other');
@@ -164,7 +163,6 @@ describe('plugin settings page', () => {
     expect(getPluginAutomationGroup(watchPlugin())).toBe('autocall');
     expect(getPluginAutomationGroup(switchPlugin())).toBe('autocall');
     expect(getPluginAutomationGroup(plugin({ capabilities: ['candidate_scoring'] }))).toBe('selection');
-    expect(getPluginAutomationGroup(plugin({ capabilities: ['message_highlight'] }))).toBe('display');
     expect(getPluginAutomationGroup(plugin({ permissions: ['radio:control'] }))).toBe('radio');
     expect(getPluginAutomationGroup(watchPlugin({ isBuiltIn: false }))).toBe('community');
     expect(getPluginOtherGroup(plugin({ permissions: ['network', 'logbook:sync'] }))).toBe('logSync');
