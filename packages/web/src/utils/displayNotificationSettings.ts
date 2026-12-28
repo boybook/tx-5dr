@@ -27,9 +27,9 @@ export function isTxPowerSmoothingStrength(value: unknown): value is TxPowerSmoo
 }
 
 export interface DisplayNotificationSettings {
-  /** Row colors (also used for the map's existing novelty lens). */
+  /** Existing tag, row background/accent, and map novelty colors. */
   highlights: Record<DisplayHighlightType, HighlightConfig>;
-  tagHighlights: Record<DisplayHighlightType, HighlightConfig>;
+  textHighlights: Record<DisplayHighlightType, HighlightConfig>;
   frameTableCycleBackgrounds: FrameTableCycleBackgrounds;
   frameTableGroupHeaderEnabled: boolean;
   txPowerSmoothing: boolean;
@@ -44,11 +44,11 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplayNotificationSettings = {
     newPrefix: { enabled: true, color: '#22d3ee' },
     newCallsign: { enabled: true, color: '#fbbf24' },
   },
-  tagHighlights: {
+  textHighlights: {
     cq: { enabled: false, color: '#3b82f6' },
-    newGrid: { enabled: true, color: '#a855f7' },
-    newPrefix: { enabled: true, color: '#22d3ee' },
-    newCallsign: { enabled: true, color: '#fbbf24' },
+    newGrid: { enabled: false, color: '#a855f7' },
+    newPrefix: { enabled: false, color: '#22d3ee' },
+    newCallsign: { enabled: false, color: '#fbbf24' },
   },
   frameTableCycleBackgrounds: {
     light: {
@@ -91,7 +91,7 @@ export enum HighlightType {
 }
 
 export type DisplayHighlightType = HighlightType | 'cq';
-export type HighlightChannel = 'highlights' | 'tagHighlights';
+export type HighlightChannel = 'highlights' | 'textHighlights';
 
 export interface HighlightAnalysis {
   isNewGrid?: boolean;
@@ -129,7 +129,7 @@ const STORAGE_KEY = 'tx5dr_display_notification_settings';
 function cloneDefaultSettings(): DisplayNotificationSettings {
   return {
     highlights: cloneHighlightConfigs(DEFAULT_DISPLAY_SETTINGS.highlights),
-    tagHighlights: cloneHighlightConfigs(DEFAULT_DISPLAY_SETTINGS.tagHighlights),
+    textHighlights: cloneHighlightConfigs(DEFAULT_DISPLAY_SETTINGS.textHighlights),
     frameTableCycleBackgrounds: {
       light: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light },
       dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
@@ -159,15 +159,17 @@ function mergeHighlightConfigs(
   parsed: StoredDisplaySettings | null | undefined,
   channel: HighlightChannel,
 ): Record<DisplayHighlightType, HighlightConfig> {
-  const legacy = !parsed?.tagHighlights;
-  const configs = legacy ? parsed?.highlights : parsed?.[channel];
+  const legacy = !parsed?.textHighlights;
+  const configs = parsed?.[channel];
   const defaults = DEFAULT_DISPLAY_SETTINGS[channel];
   function merge(type: DisplayHighlightType): HighlightConfig {
     const config = configs?.[type];
     return {
-      enabled: legacy && parsed?.enabled === false ? false
+      enabled: channel === 'highlights' && legacy && parsed?.enabled === false ? false
         : typeof config?.enabled === 'boolean' ? config.enabled : defaults[type].enabled,
-      color: typeof config?.color === 'string' && config.color.trim() ? config.color : defaults[type].color,
+      color: (channel === 'textHighlights' ? isTextHighlightColor(config?.color)
+        : typeof config?.color === 'string' && config.color.trim())
+        ? config!.color : defaults[type].color,
     };
   }
   return { cq: merge('cq'), newGrid: merge(HighlightType.NEW_GRID), newPrefix: merge(HighlightType.NEW_PREFIX), newCallsign: merge(HighlightType.NEW_CALLSIGN) };
@@ -176,7 +178,7 @@ function mergeHighlightConfigs(
 function mergeDisplayNotificationSettings(parsed: StoredDisplaySettings | null | undefined): DisplayNotificationSettings {
   return {
     highlights: mergeHighlightConfigs(parsed, 'highlights'),
-    tagHighlights: mergeHighlightConfigs(parsed, 'tagHighlights'),
+    textHighlights: mergeHighlightConfigs(parsed, 'textHighlights'),
     frameTableCycleBackgrounds: {
       light: {
         even: parsed?.frameTableCycleBackgrounds?.light?.even ?? DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light.even,
@@ -246,6 +248,10 @@ export function isDefaultSettings(settings: DisplayNotificationSettings): boolea
 /**
  * 验证颜色值是否有效
  */
+export function isTextHighlightColor(color: unknown): color is string {
+  return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+}
+
 export function isValidColor(color: string): boolean {
   const s = new Option().style;
   s.color = color;

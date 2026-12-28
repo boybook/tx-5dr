@@ -139,14 +139,14 @@
   "saveFailed": "保存设置失败",
   "display": {
     "title": "显示通知设置",
-    "description": "每种类型分别控制行高亮（背景/边条）与 Tag 的显示和颜色。重叠时，行颜色优先新 DXCC、新网格、新呼号、CQ；CQ Tag 可与新实体等标签同时显示。",
+    "description": "Tag 高亮同时控制原有行背景与边条；新增文字高亮仅改变报文文字颜色，默认关闭。两者分别配置颜色；重叠时优先新 DXCC、新网格、新呼号、CQ。",
     "presetColors": "预设颜色",
     "enableHighlight": "启用高亮显示",
     "enableHighlightDesc": "开启后将根据日志本分析结果高亮显示新的呼号、DXCC 实体和网格",
     "highlightTypeConfig": "高亮类型配置",
     "preview": "效果预览",
     "resetToDefault": "重置为默认值",
-    "rowHighlight": "行高亮",
+    "textHighlight": "文字高亮",
     "tagHighlight": "Tag 高亮",
     "frameTable": {
       "title": "FrameTable 周期背景色",

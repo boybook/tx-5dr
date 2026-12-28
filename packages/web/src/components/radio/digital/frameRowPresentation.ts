@@ -18,8 +18,7 @@ export interface FrameRowLogbookPresentation {
   enabled: boolean;
   worked: boolean;
   isSpecialMessage: boolean;
-  rowColor?: string;
-  tag?: { label: string; color: string };
+  highlight?: { label: string; color: string };
 }
 
 export interface FrameRowBadgePresentation extends StrategyMessagePresentationBadge {
@@ -168,17 +167,16 @@ function strategyBadges(
 }
 
 function logbookPresentation(input: FrameRowLogbookPresentation): FrameRowPresentation {
-  const rowColor = input.enabled ? input.rowColor : undefined;
-  const tag = input.enabled ? input.tag : undefined;
+  const highlight = input.enabled ? input.highlight : undefined;
   return {
-    source: rowColor || tag || input.worked ? 'logbook' : 'none',
-    badges: tag && input.isSpecialMessage
-      ? [{ label: tag.label, tone: 'neutral', color: tag.color }]
+    source: highlight || input.worked ? 'logbook' : 'none',
+    badges: highlight && input.isSpecialMessage
+      ? [{ label: highlight.label, tone: 'neutral', color: highlight.color }]
       : [],
-    color: rowColor,
-    background: Boolean(rowColor && input.isSpecialMessage),
-    accent: Boolean(rowColor),
-    highlightedHover: Boolean(rowColor && input.isSpecialMessage),
+    color: highlight?.color,
+    background: Boolean(highlight && input.isSpecialMessage),
+    accent: Boolean(highlight),
+    highlightedHover: Boolean(highlight && input.isSpecialMessage),
     textDecoration: input.enabled && input.worked ? 'line-through' : undefined,
     opacity: input.enabled && input.worked ? 'muted' : undefined,
   };
@@ -223,24 +221,22 @@ function resolveBaseFrameRowPresentation(input: {
   };
 }
 
-/** CQ is independent of logbook novelty. Its tag coexists; its row color is a fallback. */
+/** CQ uses one color for its tag and its fallback row decoration. */
 export function resolveFrameRowPresentation(input: {
   facts: FrameRowMessageFacts;
   strategy?: StrategyMessagePresentationProjection;
   logbook: FrameRowLogbookPresentation;
-  cq?: { rowColor?: string; tagColor?: string };
+  cqColor?: string;
 }): FrameRowPresentation {
   const presentation = resolveBaseFrameRowPresentation(input);
-  const cq = input.facts.isTx ? undefined : input.cq;
-  if (!cq) return presentation;
-  const useCqRow = Boolean(cq.rowColor && !presentation.color && !presentation.accent && !presentation.background);
+  const cqColor = input.facts.isTx ? undefined : input.cqColor;
+  if (!cqColor) return presentation;
+  const useCqRow = !presentation.color && !presentation.accent && !presentation.background;
   return {
     ...presentation,
-    source: presentation.source === 'none' && (useCqRow || cq.tagColor) ? 'cq' : presentation.source,
-    badges: cq.tagColor
-      ? [{ label: 'CQ', tone: 'neutral', color: cq.tagColor }, ...presentation.badges]
-      : presentation.badges,
-    color: useCqRow ? cq.rowColor : presentation.color,
+    source: presentation.source === 'none' ? 'cq' : presentation.source,
+    badges: [{ label: 'CQ', tone: 'neutral', color: cqColor }, ...presentation.badges],
+    color: useCqRow ? cqColor : presentation.color,
     background: useCqRow || presentation.background,
     accent: useCqRow || presentation.accent,
     highlightedHover: useCqRow || presentation.highlightedHover,

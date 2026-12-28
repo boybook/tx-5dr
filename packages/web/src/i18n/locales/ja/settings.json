@@ -139,14 +139,14 @@
   "saveFailed": "設定の保存に失敗しました",
   "display": {
     "title": "表示通知設定",
-    "description": "種類ごとに行の強調表示（背景・アクセント）とタグの表示・色を個別に設定します。行の優先順は新 DXCC、新グリッド、新コールサイン、CQ です。CQ タグは新規性のタグと同時に表示できます。",
+    "description": "タグの強調表示は従来の行背景とアクセントにも適用されます。本文の強調表示は文字色だけを変更し、初期状態ではオフです。色は個別に設定でき、優先順は新 DXCC、新グリッド、新コールサイン、CQ です。",
     "presetColors": "デフォルトの色",
     "enableHighlight": "ハイライトを有効化",
     "enableHighlightDesc": "有効にすると、ログブック解析に基づいて新しいコールサイン、DXCCエンティティ、グリッドをハイライトします。",
     "highlightTypeConfig": "ハイライト種別設定",
     "preview": "プレビュー",
     "resetToDefault": "デフォルトにリセットする",
-    "rowHighlight": "行の強調表示",
+    "textHighlight": "本文の強調表示",
     "tagHighlight": "タグの強調表示",
     "frameTable": {
       "title": "FrameTable サイクル背景色",

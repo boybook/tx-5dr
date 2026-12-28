@@ -139,14 +139,14 @@
   "saveFailed": "Failed to save settings",
   "display": {
     "title": "Display & Notification Settings",
-    "description": "Configure row highlighting (background/accent) and tag display and color independently for each type. Row priority is New DXCC, New Grid, New Call, then CQ. A CQ tag can coexist with a novelty tag.",
+    "description": "Tag highlighting also controls the existing row background and accent. Text highlighting changes only the message text color and is off by default. Colors are independent; overlap priority is New DXCC, New Grid, New Call, then CQ.",
     "presetColors": "Preset Colors",
     "enableHighlight": "Enable Highlighting",
     "enableHighlightDesc": "When enabled, highlights new callsigns, DXCC entities, and grids based on logbook analysis",
     "highlightTypeConfig": "Highlight Type Config",
     "preview": "Preview",
     "resetToDefault": "Reset to Default",
-    "rowHighlight": "Row highlight",
+    "textHighlight": "Text highlight",
     "tagHighlight": "Tag highlight",
     "frameTable": {
       "title": "FrameTable Cycle Backgrounds",

@@ -365,13 +365,20 @@ const MessageRow = React.memo<MessageRowProps>(({
     [message.emphasisCallsigns, myCallsigns],
   );
   const hasMyCallsign = containsMyCallsign(message.message, emphasisCallsigns);
+  const isCq = message.db !== 'TX'
+    && (highlightSettings.highlights.cq.enabled || highlightSettings.textHighlights.cq.enabled)
+    && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ;
+  const textHighlightColor = useMemo(() => {
+    if (message.db === 'TX' || hasMyCallsign) return undefined;
+    const analysis = showLogbookAnalysisVisuals && strategyMessagePresentation?.mode !== 'replace-logbook'
+      ? message.logbookAnalysis : undefined;
+    const type = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings, 'textHighlights') : null;
+    if (type) return highlightSettings.textHighlights[type].color;
+    return isCq && highlightSettings.textHighlights.cq.enabled ? highlightSettings.textHighlights.cq.color : undefined;
+  }, [hasMyCallsign, highlightSettings, isCq, message, showLogbookAnalysisVisuals, strategyMessagePresentation]);
   const presentation = useMemo(() => {
     const analysis = message.db !== 'TX' ? message.logbookAnalysis : undefined;
-    const rowType = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings) : null;
-    const tagType = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings, 'tagHighlights') : null;
-    const isCq = message.db !== 'TX'
-      && (highlightSettings.highlights.cq.enabled || highlightSettings.tagHighlights.cq.enabled)
-      && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ;
+    const type = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings) : null;
     return resolveFrameRowPresentation({
       facts: buildMessageFacts(message, group, strategyMessagePresentation),
       strategy: strategyMessagePresentation,
@@ -379,15 +386,11 @@ const MessageRow = React.memo<MessageRowProps>(({
         enabled: showLogbookAnalysisVisuals,
         worked: message.db !== 'TX' && message.logbookAnalysis?.isNewCallsign === false,
         isSpecialMessage: isSpecialMessageType(message.message),
-        rowColor: rowType ? highlightSettings.highlights[rowType].color : undefined,
-        tag: tagType ? { label: highlightTypeLabels[tagType], color: highlightSettings.tagHighlights[tagType].color } : undefined,
+        highlight: type ? { label: highlightTypeLabels[type], color: highlightSettings.highlights[type].color } : undefined,
       },
-      cq: isCq ? {
-        rowColor: highlightSettings.highlights.cq.enabled ? highlightSettings.highlights.cq.color : undefined,
-        tagColor: highlightSettings.tagHighlights.cq.enabled ? highlightSettings.tagHighlights.cq.color : undefined,
-      } : undefined,
+      cqColor: isCq && highlightSettings.highlights.cq.enabled ? highlightSettings.highlights.cq.color : undefined,
     });
-  }, [group, highlightSettings, highlightTypeLabels, message, showLogbookAnalysisVisuals, strategyMessagePresentation]);
+  }, [group, highlightSettings, highlightTypeLabels, isCq, message, showLogbookAnalysisVisuals, strategyMessagePresentation]);
   const isWorkedCallsign = presentation.textDecoration === 'line-through';
   const isTarget = isTargetRelated(message, targetCallsigns);
   const queuedOrder = useMemo(
@@ -553,6 +556,7 @@ const MessageRow = React.memo<MessageRowProps>(({
           )}
           <span
             className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
+            style={textHighlightColor ? { color: textHighlightColor } : undefined}
           >
             {message.message}
           </span>

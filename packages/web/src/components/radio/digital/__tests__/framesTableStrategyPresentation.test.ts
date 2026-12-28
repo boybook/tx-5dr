@@ -76,7 +76,7 @@ describe('FramesTable strategy message presentation', () => {
         enabled: true,
         worked: false,
         isSpecialMessage: true,
-        rowColor: '#a855f7', tag: { label: 'New DXCC', color: '#22d3ee' },
+        highlight: { label: 'New DXCC', color: '#a855f7' },
       },
     });
     expect(result).toMatchObject({
@@ -94,30 +94,30 @@ describe('FramesTable strategy message presentation', () => {
         enabled: true,
         worked: false,
         isSpecialMessage: true,
-        rowColor: '#a855f7', tag: { label: 'New DXCC', color: '#22d3ee' },
+        highlight: { label: 'New DXCC', color: '#a855f7' },
       },
     });
     expect(result).toMatchObject({
       source: 'logbook', color: '#a855f7', background: true, accent: true,
-      badges: [{ label: 'New DXCC', color: '#22d3ee' }],
+      badges: [{ label: 'New DXCC', color: '#a855f7' }],
     });
   });
 
-  it('independently resolves CQ rows and tags, keeping the novelty row priority', () => {
+  it('couples CQ tag and row color while retaining novelty row priority', () => {
     const facts = { isTx: false, rawText: 'CQ JA1AAA PM95', callsign: 'JA1AAA', grid: 'PM95' };
     const logbook = { enabled: true, worked: false, isSpecialMessage: true };
-    expect(resolveFrameRowPresentation({ facts, logbook, cq: { tagColor: '#ec4899' } })).toMatchObject({
-      color: undefined, accent: false, background: false, badges: [{ label: 'CQ', color: '#ec4899' }],
+    expect(resolveFrameRowPresentation({ facts, logbook, cqColor: '#ec4899' })).toMatchObject({
+      color: '#ec4899', accent: true, background: true, badges: [{ label: 'CQ', color: '#ec4899' }],
     });
-    expect(resolveFrameRowPresentation({ facts, logbook, cq: { rowColor: '#3b82f6' } })).toMatchObject({
-      color: '#3b82f6', accent: true, background: true, badges: [],
+    expect(resolveFrameRowPresentation({ facts, logbook })).toMatchObject({
+      color: undefined, accent: false, background: false, badges: [],
     });
     expect(resolveFrameRowPresentation({
-      facts, logbook: { ...logbook, rowColor: '#22d3ee', tag: { label: 'New DXCC', color: '#a855f7' } },
-      cq: { rowColor: '#3b82f6', tagColor: '#ec4899' },
+      facts, logbook: { ...logbook, highlight: { label: 'New DXCC', color: '#22d3ee' } },
+      cqColor: '#ec4899',
     })).toMatchObject({
       color: '#22d3ee', background: true, badges: [
-        { label: 'CQ', color: '#ec4899' }, { label: 'New DXCC', color: '#a855f7' },
+        { label: 'CQ', color: '#ec4899' }, { label: 'New DXCC', color: '#22d3ee' },
       ],
     });
   });

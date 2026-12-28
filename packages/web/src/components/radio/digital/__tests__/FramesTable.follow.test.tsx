@@ -84,39 +84,57 @@ it('displays whole dB for cached fractional frames and preserves the TX label', 
   }
 });
 
-it('changes CQ row and tag highlighting independently with actual settings updates', () => {
+it('couples CQ tag/row and updates text color independently, including novelty, TX, own-call', () => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
   const table = mountTable();
-  const messages = group(15_000, ['CQ JA1AAA PM95', 'CQ DX K1ABC FN42', 'JA1AAA K1ABC -10', 'CQ BG5DRB PM95']);
+  const messages = group(15_000, ['CQ JA1AAA PM95', 'CQ DX K1ABC FN42', 'JA1AAA K1ABC -10', 'CQ BG5DRB PM95', 'W1AAA K2ABC -05', 'BG5DRB K1CCC -12']);
   messages.messages[0].logbookAnalysis = { isNewDxccEntity: true };
+  messages.messages[2].logbookAnalysis = { isNewGrid: true };
   messages.messages[3].db = 'TX';
+  messages.messages[4].logbookAnalysis = { isNewCallsign: true };
+  messages.messages[5].logbookAnalysis = { isNewCallsign: true };
+  messages.messages[5].emphasisCallsigns = ['BG5DRB'];
   table.update([messages]);
   const query = () => table.scroller.querySelectorAll('[data-cq-highlight]');
-  const row = (text: string) => within(table.scroller).getByText(text).closest<HTMLElement>('.ft8-row')!;
+  const message = (text: string) => within(table.scroller).getByText(text);
+  const row = (text: string) => message(text).closest<HTMLElement>('.ft8-row')!;
   const settings = getDefaultDisplayNotificationSettings();
   expect(query()).toHaveLength(0);
   const noveltyBefore = row('CQ JA1AAA PM95').getAttribute('data-presentation-badges');
   expect(noveltyBefore).toBeTruthy();
-  settings.tagHighlights.cq = { enabled: true, color: '#ec4899' };
-  act(() => saveDisplayNotificationSettings(settings));
-  expect(query()).toHaveLength(2);
-  expect(row('CQ DX K1ABC FN42').style.backgroundColor).toBe('');
+  expect(message('CQ JA1AAA PM95').style.color).toBe('');
   settings.highlights.cq = { enabled: true, color: '#3b82f6' };
   act(() => saveDisplayNotificationSettings(settings));
+  expect(query()).toHaveLength(2);
+  expect(row('CQ DX K1ABC FN42').style.backgroundColor).toBe('rgba(59, 130, 246, 0.15)');
+  expect(message('CQ DX K1ABC FN42').style.color).toBe('');
+  settings.textHighlights.cq = { enabled: true, color: '#eab308' };
+  settings.textHighlights.newPrefix = { enabled: true, color: '#ec4899' };
+  settings.textHighlights.newGrid = { enabled: true, color: '#22c55e' };
+  settings.textHighlights.newCallsign = { enabled: true, color: '#3b82f6' };
+  act(() => saveDisplayNotificationSettings(settings));
+  expect(query()).toHaveLength(2);
   expect(row('CQ DX K1ABC FN42').style.backgroundColor).toBe('rgba(59, 130, 246, 0.15)');
   expect(row('CQ JA1AAA PM95').style.backgroundColor).toBe('rgba(34, 211, 238, 0.15)');
   expect(row('CQ JA1AAA PM95').getAttribute('data-presentation-badges')).toContain(noveltyBefore);
-  expect(row('CQ BG5DRB PM95').querySelector('[data-cq-highlight]')).toBeNull();
-  expect(row('JA1AAA K1ABC -10').style.backgroundColor).toBe('');
+  expect(message('CQ JA1AAA PM95').style.color).toBe('rgb(236, 72, 153)');
+  expect(message('CQ DX K1ABC FN42').style.color).toBe('rgb(234, 179, 8)');
+  expect(message('JA1AAA K1ABC -10').style.color).toBe('rgb(34, 197, 94)');
+  expect(message('W1AAA K2ABC -05').style.color).toBe('rgb(59, 130, 246)');
+  expect(message('CQ BG5DRB PM95').style.color).toBe('');
+  expect(message('BG5DRB K1CCC -12').style.color).toBe('');
+  expect(message('BG5DRB K1CCC -12').classList.contains('text-danger')).toBe(true);
+  settings.highlights.cq.enabled = false;
   settings.highlights.newPrefix.enabled = false;
   act(() => saveDisplayNotificationSettings(settings));
-  expect(row('CQ JA1AAA PM95').style.backgroundColor).toBe('rgba(59, 130, 246, 0.15)');
-  expect(row('CQ JA1AAA PM95').getAttribute('data-presentation-badges')).toContain(noveltyBefore);
-  settings.tagHighlights.cq.enabled = false;
-  act(() => saveDisplayNotificationSettings(settings));
   expect(query()).toHaveLength(0);
-  expect(row('CQ DX K1ABC FN42').style.backgroundColor).toBe('rgba(59, 130, 246, 0.15)');
-  expect(row('CQ JA1AAA PM95').getAttribute('data-presentation-badges')).toBe(noveltyBefore);
+  expect(row('CQ JA1AAA PM95').style.backgroundColor).toBe('');
+  expect(row('CQ JA1AAA PM95').getAttribute('data-presentation-badges')).toBe('');
+  expect(message('CQ JA1AAA PM95').style.color).toBe('rgb(236, 72, 153)');
+  expect(message('CQ DX K1ABC FN42').style.color).toBe('rgb(234, 179, 8)');
+  settings.textHighlights.newPrefix.enabled = false;
+  act(() => saveDisplayNotificationSettings(settings));
+  expect(message('CQ JA1AAA PM95').style.color).toBe('rgb(234, 179, 8)');
 });
 
 describe('FramesTable automatic following', () => {

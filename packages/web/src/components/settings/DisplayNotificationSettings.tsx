@@ -13,6 +13,7 @@ import {
   type HighlightConfig,
   type DisplayHighlightType,
   type HighlightChannel,
+  isTextHighlightColor,
   getHighlightTypeLabels,
   getHighlightTypeDescriptions,
   PRESET_COLORS,
@@ -147,8 +148,8 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
 
   const renderHighlightRow = (type: DisplayHighlightType) => {
     const label = type === 'cq' ? t('settings:highlight.cq') : highlightTypeLabels[type];
-    const row = settings.highlights[type];
-    const tag = settings.tagHighlights[type];
+    const tag = settings.highlights[type];
+    const text = settings.textHighlights[type];
     const tagColors = getBadgeColors(tag.color, true);
     return (
       <SettingsRow
@@ -156,35 +157,41 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
         label={label}
         description={type === 'cq' ? t('settings:highlight.description.cq') : highlightTypeDescriptions[type]}
       >
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(['highlights', 'tagHighlights'] as const).map(channel => {
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {(['highlights', 'textHighlights'] as const).map(channel => {
             const config = settings[channel][type];
-            const channelLabel = t(channel === 'highlights' ? 'settings:display.rowHighlight' : 'settings:display.tagHighlight');
+            const channelLabel = t(channel === 'highlights' ? 'settings:display.tagHighlight' : 'settings:display.textHighlight');
             return (
-              <div key={channel} className="flex min-w-0 flex-col gap-2" data-highlight-channel={channel}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium">{channelLabel}</span>
-                  <Switch
-                    size="sm"
-                    isSelected={config.enabled}
-                    onChange={enabled => updateHighlight(type, channel, { enabled })}
-                    aria-label={`${label} - ${channelLabel}`}
-                  >
-                    <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>
-                  </Switch>
-                </div>
-                {config.enabled && renderColorPickerControls(config.color, color => {
-                  if (isValidColor(color)) updateHighlight(type, channel, { color });
-                }, { showPresets: false })}
+              <div key={channel} className="flex flex-wrap items-center gap-2" data-highlight-channel={channel}>
+                <span className="text-xs font-medium">{channelLabel}</span>
+                <Switch
+                  size="sm"
+                  isSelected={config.enabled}
+                  onChange={enabled => updateHighlight(type, channel, { enabled })}
+                  aria-label={`${label} - ${channelLabel}`}
+                >
+                  <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>
+                </Switch>
+                <InteractiveColorPicker
+                  value={config.color}
+                  label={config.color}
+                  disabled={!config.enabled}
+                  hideAlpha={channel === 'textHighlights'}
+                  onChange={color => {
+                    if (channel === 'textHighlights' ? isTextHighlightColor(color) : isValidColor(color)) {
+                      updateHighlight(type, channel, { color });
+                    }
+                  }}
+                />
               </div>
             );
           })}
         </div>
-        {(row.enabled || tag.enabled) && (
+        {(tag.enabled || text.enabled) && (
           <div className="relative mt-1 flex items-center gap-2 rounded-sm px-3 py-1.5 font-mono text-xs"
-            style={row.enabled ? { backgroundColor: hexToRgba(row.color, 0.2), borderRight: `4px solid ${row.color}` } : undefined}
+            style={tag.enabled ? { backgroundColor: hexToRgba(tag.color, 0.2), borderRight: `4px solid ${tag.color}` } : undefined}
           >
-            <span>{type === 'cq' ? 'CQ JA1AAA PM95' : 'CQ K1ABC FN42'}</span>
+            <span style={text.enabled ? { color: text.color } : undefined}>{type === 'cq' ? 'CQ JA1AAA PM95' : 'CQ K1ABC FN42'}</span>
             {tag.enabled && <Chip size="sm" variant="soft" className="h-4 border font-medium" style={{
               backgroundColor: tagColors.backgroundColor, color: tagColors.textColor, borderColor: tagColors.borderColor,
             }}><Chip.Label>{type === 'cq' ? 'CQ' : label}</Chip.Label></Chip>}
