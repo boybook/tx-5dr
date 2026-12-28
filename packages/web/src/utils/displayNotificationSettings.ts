@@ -33,7 +33,8 @@ export interface DisplayNotificationSettings {
     newPrefix: HighlightConfig;
     newCallsign: HighlightConfig;
   };
-  cqHighlight: HighlightConfig;
+  cqTagEnabled: boolean;
+  messageTextHighlights: Record<MessageTextHighlightType, HighlightConfig>;
   frameTableCycleBackgrounds: FrameTableCycleBackgrounds;
   frameTableGroupHeaderEnabled: boolean;
   txPowerSmoothing: boolean;
@@ -57,7 +58,13 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplayNotificationSettings = {
       color: '#fbbf24', // amber-400
     },
   },
-  cqHighlight: { enabled: false, color: '#3b82f6' },
+  cqTagEnabled: false,
+  messageTextHighlights: {
+    cq: { enabled: false, color: '#3b82f6' },
+    newPrefix: { enabled: false, color: '#22d3ee' },
+    newGrid: { enabled: false, color: '#a855f7' },
+    newCallsign: { enabled: false, color: '#fbbf24' },
+  },
   frameTableCycleBackgrounds: {
     light: {
       even: 'rgba(153, 255, 145, 0.2)',
@@ -97,6 +104,8 @@ export enum HighlightType {
   NEW_PREFIX = 'newPrefix',
   NEW_CALLSIGN = 'newCallsign',
 }
+
+export type MessageTextHighlightType = HighlightType | 'cq';
 
 export interface HighlightAnalysis {
   isNewGrid?: boolean;
@@ -139,7 +148,13 @@ function cloneDefaultSettings(): DisplayNotificationSettings {
       newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix },
       newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign },
     },
-    cqHighlight: { ...DEFAULT_DISPLAY_SETTINGS.cqHighlight },
+    cqTagEnabled: DEFAULT_DISPLAY_SETTINGS.cqTagEnabled,
+    messageTextHighlights: {
+      cq: { ...DEFAULT_DISPLAY_SETTINGS.messageTextHighlights.cq },
+      newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.messageTextHighlights.newPrefix },
+      newGrid: { ...DEFAULT_DISPLAY_SETTINGS.messageTextHighlights.newGrid },
+      newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.messageTextHighlights.newCallsign },
+    },
     frameTableCycleBackgrounds: {
       light: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light },
       dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
@@ -152,6 +167,19 @@ function cloneDefaultSettings(): DisplayNotificationSettings {
 
 export function getDefaultDisplayNotificationSettings(): DisplayNotificationSettings {
   return cloneDefaultSettings();
+}
+
+function mergeMessageTextHighlight(
+  parsed: Partial<DisplayNotificationSettings> | null | undefined,
+  type: MessageTextHighlightType,
+): HighlightConfig {
+  const config = parsed?.messageTextHighlights?.[type];
+  return {
+    enabled: config?.enabled === true,
+    color: isMessageTextHighlightColor(config?.color)
+      ? config.color
+      : DEFAULT_DISPLAY_SETTINGS.messageTextHighlights[type].color,
+  };
 }
 
 function mergeDisplayNotificationSettings(parsed: Partial<DisplayNotificationSettings> | null | undefined): DisplayNotificationSettings {
@@ -171,11 +199,12 @@ function mergeDisplayNotificationSettings(parsed: Partial<DisplayNotificationSet
         color: parsed?.highlights?.newCallsign?.color ?? DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign.color,
       },
     },
-    cqHighlight: {
-      enabled: parsed?.cqHighlight?.enabled === true,
-      color: isCqHighlightColor(parsed?.cqHighlight?.color)
-        ? parsed.cqHighlight.color
-        : DEFAULT_DISPLAY_SETTINGS.cqHighlight.color,
+    cqTagEnabled: parsed?.cqTagEnabled === true,
+    messageTextHighlights: {
+      cq: mergeMessageTextHighlight(parsed, 'cq'),
+      newPrefix: mergeMessageTextHighlight(parsed, HighlightType.NEW_PREFIX),
+      newGrid: mergeMessageTextHighlight(parsed, HighlightType.NEW_GRID),
+      newCallsign: mergeMessageTextHighlight(parsed, HighlightType.NEW_CALLSIGN),
     },
     frameTableCycleBackgrounds: {
       light: {
@@ -246,7 +275,7 @@ export function isDefaultSettings(settings: DisplayNotificationSettings): boolea
 /**
  * 验证颜色值是否有效
  */
-export function isCqHighlightColor(color: unknown): color is string {
+export function isMessageTextHighlightColor(color: unknown): color is string {
   return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
 }
 
@@ -297,4 +326,19 @@ export function resolveHighestPriorityHighlight(
   }
 
   return null;
+}
+
+/** Text colors are independent of legacy logbook/tag settings; the most specific novelty wins. */
+export function resolveMessageTextHighlightColor(
+  analysis: HighlightAnalysis | undefined,
+  isCq: boolean,
+  settings: DisplayNotificationSettings['messageTextHighlights'],
+): string | undefined {
+  if ((analysis?.isNewDxccEntity || analysis?.isNewPrefix) && settings.newPrefix.enabled) {
+    return settings.newPrefix.color;
+  }
+  if (analysis?.isNewGrid && settings.newGrid.enabled) return settings.newGrid.color;
+  if (analysis?.isNewCallsign && settings.newCallsign.enabled) return settings.newCallsign.color;
+  if (isCq && settings.cq.enabled) return settings.cq.color;
+  return undefined;
 }

@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSortAmountDown } from '@fortawesome/free-solid-svg-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useDisplayNotificationSettings } from '../../../hooks/useDisplayNotificationSettings';
-import { type FrameTableCycleBackgrounds, getHighlightTypeLabels, HighlightType } from '../../../utils/displayNotificationSettings';
+import { type FrameTableCycleBackgrounds, type DisplayNotificationSettings, getHighlightTypeLabels, HighlightType, resolveMessageTextHighlightColor } from '../../../utils/displayNotificationSettings';
 import { useTranslation } from 'react-i18next';
 import { formatFrequencyMHz } from '@tx5dr/core';
 import { getBadgeColors, hexToRgba } from '../../../utils/colorUtils';
@@ -346,7 +346,8 @@ interface MessageRowProps {
   strategyName?: string;
   strategyMessagePresentation?: StrategyMessagePresentationProjection;
   cycleBackgrounds: FrameTableCycleBackgrounds['light'];
-  cqHighlightColor?: string;
+  cqTagEnabled: boolean;
+  messageTextHighlights: DisplayNotificationSettings['messageTextHighlights'];
   isZh: boolean;
   highlightTypeLabels: Record<string, string>;
   getHighestPriorityHighlight: (analysis: NonNullable<FrameDisplayMessage['logbookAnalysis']>) => HighlightType | null;
@@ -359,7 +360,7 @@ interface MessageRowProps {
 const MessageRow = React.memo<MessageRowProps>(({
   message, group, isFirstInGroup, isLastInGroup, gridCols, isNarrow, myCallsigns, targetCallsigns,
   showLogbookAnalysisVisuals, showAutoCallImpact, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation,
-  cycleBackgrounds, cqHighlightColor, isZh, highlightTypeLabels,
+  cycleBackgrounds, cqTagEnabled, messageTextHighlights, isZh, highlightTypeLabels,
   getHighestPriorityHighlight, getHighlightColor,
   onDoubleClick, onMouseEnter, onMouseLeave,
 }) => {
@@ -368,8 +369,16 @@ const MessageRow = React.memo<MessageRowProps>(({
     [message.emphasisCallsigns, myCallsigns],
   );
   const hasMyCallsign = containsMyCallsign(message.message, emphasisCallsigns);
-  const showCqHighlight = Boolean(cqHighlightColor && message.db !== 'TX'
-    && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ);
+  const isCq = message.db !== 'TX' && (cqTagEnabled || messageTextHighlights.cq.enabled)
+    && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ;
+  const textHighlightColor = message.db !== 'TX' && !hasMyCallsign
+    ? resolveMessageTextHighlightColor(
+      showLogbookAnalysisVisuals && strategyMessagePresentation?.mode !== 'replace-logbook'
+        ? message.logbookAnalysis : undefined,
+      isCq,
+      messageTextHighlights,
+    )
+    : undefined;
   const presentation = useMemo(() => {
     const highlightType = message.db !== 'TX' && message.logbookAnalysis
       ? getHighestPriorityHighlight(message.logbookAnalysis)
@@ -559,12 +568,12 @@ const MessageRow = React.memo<MessageRowProps>(({
             />
           )}
           <span
-            className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign || showCqHighlight ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
-            style={showCqHighlight && !hasMyCallsign ? { color: cqHighlightColor } : undefined}
+            className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign || textHighlightColor ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
+            style={textHighlightColor ? { color: textHighlightColor } : undefined}
           >
             {message.message}
           </span>
-          {showCqHighlight && (
+          {cqTagEnabled && isCq && (
             <Chip size="sm" variant="soft" className="h-4 font-medium" data-cq-highlight>
               <Chip.Label>CQ</Chip.Label>
             </Chip>
@@ -999,7 +1008,8 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                           strategyName={strategyName}
                           strategyMessagePresentation={strategyMessagePresentation}
                           cycleBackgrounds={cycleBackgrounds}
-                          cqHighlightColor={settings.enabled && settings.cqHighlight.enabled ? settings.cqHighlight.color : undefined}
+                          cqTagEnabled={settings.enabled && settings.cqTagEnabled}
+                          messageTextHighlights={settings.messageTextHighlights}
                           isZh={isZh}
                           highlightTypeLabels={highlightTypeLabels}
                           getHighestPriorityHighlight={getHighestPriorityHighlight}

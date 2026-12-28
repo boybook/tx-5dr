@@ -22,7 +22,8 @@ import {
   saveDisplayNotificationSettings,
   isDefaultSettings,
   isValidColor,
-  isCqHighlightColor,
+  isMessageTextHighlightColor,
+  type MessageTextHighlightType,
 } from '../../utils/displayNotificationSettings';
 import { useSettingsDraft } from './settingsDraft';
 
@@ -378,42 +379,20 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
           )}
         />
         <SettingsRow
-          label={t('settings:highlight.cq')}
-          description={t('settings:highlight.description.cq')}
+          label={t('settings:display.cqTag')}
+          description={t('settings:display.cqTagDesc')}
           control={(
             <Switch
               size="sm"
-              isSelected={settings.cqHighlight.enabled}
+              isSelected={settings.cqTagEnabled}
               isDisabled={!settings.enabled}
-              onChange={(enabled) => setSettings(prev => ({
-                ...prev, cqHighlight: { ...prev.cqHighlight, enabled },
-              }))}
-              aria-label={t('settings:highlight.cq')}
+              onChange={(cqTagEnabled) => setSettings(prev => ({ ...prev, cqTagEnabled }))}
+              aria-label={t('settings:display.cqTag')}
             >
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-              </Switch.Content>
+              <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>
             </Switch>
           )}
-        >
-          {settings.enabled && settings.cqHighlight.enabled && (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold" style={{ color: settings.cqHighlight.color }}>
-                  CQ JA1AAA PM95
-                </span>
-                <Chip size="sm" variant="soft"><Chip.Label>CQ</Chip.Label></Chip>
-              </div>
-              {renderColorPickerControls(settings.cqHighlight.color, color => {
-                if (isCqHighlightColor(color)) {
-                  setSettings(prev => ({ ...prev, cqHighlight: { ...prev.cqHighlight, color } }));
-                }
-              }, { hideAlpha: true })}
-            </div>
-          )}
-        </SettingsRow>
+        />
         {orderedHighlightTypes.map((type) => renderHighlightRow(type))}
         {settings.enabled && enabledHighlightTypes.length > 0 && (
           <SettingsRow label={t('settings:display.preview')}>
@@ -440,6 +419,54 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
             </div>
           </SettingsRow>
         )}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('settings:display.textHighlight.title')}
+        description={t('settings:display.textHighlight.description')}
+      >
+        {(['cq', ...orderedHighlightTypes] as MessageTextHighlightType[]).map(type => {
+          const config = settings.messageTextHighlights[type];
+          const label = type === 'cq' ? t('settings:highlight.cq') : highlightTypeLabels[type];
+          const description = type === 'cq'
+            ? t('settings:display.textHighlight.cqDesc')
+            : highlightTypeDescriptions[type];
+          const update = (patch: Partial<typeof config>) => setSettings(prev => ({
+            ...prev,
+            messageTextHighlights: {
+              ...prev.messageTextHighlights,
+              [type]: { ...prev.messageTextHighlights[type], ...patch },
+            },
+          }));
+          return (
+            <SettingsRow
+              key={type}
+              label={label}
+              description={description}
+              control={(
+                <Switch
+                  size="sm"
+                  isSelected={config.enabled}
+                  onChange={enabled => update({ enabled })}
+                  aria-label={t('settings:display.textHighlight.switchLabel', { type: label })}
+                >
+                  <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>
+                </Switch>
+              )}
+            >
+              {config.enabled && (
+                <div className="flex flex-col gap-2">
+                  <span className="font-mono text-xs font-semibold" style={{ color: config.color }}>
+                    {type === 'cq' ? 'CQ JA1AAA PM95' : 'K1ABC JA1AAA -10'}
+                  </span>
+                  {renderColorPickerControls(config.color, color => {
+                    if (isMessageTextHighlightColor(color)) update({ color });
+                  }, { hideAlpha: true })}
+                </div>
+              )}
+            </SettingsRow>
+          );
+        })}
       </SettingsSection>
 
       <SettingsSection

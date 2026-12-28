@@ -130,7 +130,7 @@
     },
     "description": {
       "myCall": "从未通联过的新呼号",
-      "cq": "为接收到的 CQ 报文添加标签，并以所选颜色强调报文文字。",
+      "cq": "为接收到的 CQ 报文设置文字颜色。",
       "dxcc": "从未通联过的新 DXCC 实体",
       "grid": "从未通联过的新网格方块",
       "band": "该波段的新实体"
@@ -139,13 +139,21 @@
   "saveFailed": "保存设置失败",
   "display": {
     "title": "显示通知设置",
-    "description": "配置 FT8 消息高亮，快速识别 CQ 呼叫、新呼号、DXCC 实体和网格。",
+    "description": "配置 CQ 标签以及新的呼号、DXCC 实体和网格的标签与行高亮。",
     "presetColors": "预设颜色",
-    "enableHighlight": "启用高亮显示",
-    "enableHighlightDesc": "开启后可高亮 CQ 报文，以及根据日志本分析结果高亮新的呼号、DXCC 实体和网格。",
+    "enableHighlight": "启用标签与行高亮",
+    "enableHighlightDesc": "控制 CQ 标签和基于日志本的标签与行高亮，不影响报文文字颜色。",
     "highlightTypeConfig": "高亮类型配置",
     "preview": "效果预览",
     "resetToDefault": "重置为默认值",
+    "cqTag": "CQ 标签",
+    "cqTagDesc": "为接收到的 CQ 报文显示固定样式的 CQ 标签。",
+    "textHighlight": {
+      "title": "报文文字上色",
+      "description": "独立设置报文文字颜色，不改变标签或行背景。重叠时按新 DXCC、新网格、新呼号、CQ 顺序取色；与本站相关的报文保留原来的强调样式。",
+      "cqDesc": "为接收到的 CQ 报文设置文字颜色。",
+      "switchLabel": "{{type}} 文字上色"
+    },
     "frameTable": {
       "title": "FrameTable 周期背景色",
       "description": "分别配置亮色和暗色主题下，偶数/奇数周期在 FrameTable 中的背景色。保存后主界面即时生效。",
@@ -169,7 +177,7 @@
       "medium": "中",
       "strong": "强"
     },
-    "highlightSection": "消息高亮"
+    "highlightSection": "标签与行高亮"
   },
   "profileSetup": {
     "created": "Profile「{{name}}」已创建并激活",
