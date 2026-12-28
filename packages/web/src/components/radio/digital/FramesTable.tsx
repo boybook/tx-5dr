@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSortAmountDown } from '@fortawesome/free-solid-svg-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useDisplayNotificationSettings } from '../../../hooks/useDisplayNotificationSettings';
-import { type FrameTableCycleBackgrounds, type DisplayNotificationSettings, getHighlightTypeLabels, HighlightType, resolveMessageTextHighlightColor } from '../../../utils/displayNotificationSettings';
+import { type FrameTableCycleBackgrounds, type DisplayNotificationSettings, getHighlightTypeLabels, resolveHighestPriorityHighlight } from '../../../utils/displayNotificationSettings';
 import { useTranslation } from 'react-i18next';
 import { formatFrequencyMHz } from '@tx5dr/core';
 import { getBadgeColors, hexToRgba } from '../../../utils/colorUtils';
@@ -346,12 +346,9 @@ interface MessageRowProps {
   strategyName?: string;
   strategyMessagePresentation?: StrategyMessagePresentationProjection;
   cycleBackgrounds: FrameTableCycleBackgrounds['light'];
-  cqTagEnabled: boolean;
-  messageTextHighlights: DisplayNotificationSettings['messageTextHighlights'];
+  highlightSettings: DisplayNotificationSettings;
   isZh: boolean;
   highlightTypeLabels: Record<string, string>;
-  getHighestPriorityHighlight: (analysis: NonNullable<FrameDisplayMessage['logbookAnalysis']>) => HighlightType | null;
-  getHighlightColor: (type: HighlightType) => string;
   onDoubleClick?: (message: FrameDisplayMessage, group: FrameGroup) => void;
   onMouseEnter?: (frequency: number) => void;
   onMouseLeave?: () => void;
@@ -360,8 +357,7 @@ interface MessageRowProps {
 const MessageRow = React.memo<MessageRowProps>(({
   message, group, isFirstInGroup, isLastInGroup, gridCols, isNarrow, myCallsigns, targetCallsigns,
   showLogbookAnalysisVisuals, showAutoCallImpact, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation,
-  cycleBackgrounds, cqTagEnabled, messageTextHighlights, isZh, highlightTypeLabels,
-  getHighestPriorityHighlight, getHighlightColor,
+  cycleBackgrounds, highlightSettings, isZh, highlightTypeLabels,
   onDoubleClick, onMouseEnter, onMouseLeave,
 }) => {
   const emphasisCallsigns = useMemo(
@@ -369,20 +365,13 @@ const MessageRow = React.memo<MessageRowProps>(({
     [message.emphasisCallsigns, myCallsigns],
   );
   const hasMyCallsign = containsMyCallsign(message.message, emphasisCallsigns);
-  const isCq = message.db !== 'TX' && (cqTagEnabled || messageTextHighlights.cq.enabled)
-    && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ;
-  const textHighlightColor = message.db !== 'TX' && !hasMyCallsign
-    ? resolveMessageTextHighlightColor(
-      showLogbookAnalysisVisuals && strategyMessagePresentation?.mode !== 'replace-logbook'
-        ? message.logbookAnalysis : undefined,
-      isCq,
-      messageTextHighlights,
-    )
-    : undefined;
   const presentation = useMemo(() => {
-    const highlightType = message.db !== 'TX' && message.logbookAnalysis
-      ? getHighestPriorityHighlight(message.logbookAnalysis)
-      : null;
+    const analysis = message.db !== 'TX' ? message.logbookAnalysis : undefined;
+    const rowType = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings) : null;
+    const tagType = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings, 'tagHighlights') : null;
+    const isCq = message.db !== 'TX'
+      && (highlightSettings.highlights.cq.enabled || highlightSettings.tagHighlights.cq.enabled)
+      && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ;
     return resolveFrameRowPresentation({
       facts: buildMessageFacts(message, group, strategyMessagePresentation),
       strategy: strategyMessagePresentation,
@@ -390,21 +379,15 @@ const MessageRow = React.memo<MessageRowProps>(({
         enabled: showLogbookAnalysisVisuals,
         worked: message.db !== 'TX' && message.logbookAnalysis?.isNewCallsign === false,
         isSpecialMessage: isSpecialMessageType(message.message),
-        highlight: highlightType ? {
-          label: highlightTypeLabels[highlightType],
-          color: getHighlightColor(highlightType),
-        } : undefined,
+        rowColor: rowType ? highlightSettings.highlights[rowType].color : undefined,
+        tag: tagType ? { label: highlightTypeLabels[tagType], color: highlightSettings.tagHighlights[tagType].color } : undefined,
       },
+      cq: isCq ? {
+        rowColor: highlightSettings.highlights.cq.enabled ? highlightSettings.highlights.cq.color : undefined,
+        tagColor: highlightSettings.tagHighlights.cq.enabled ? highlightSettings.tagHighlights.cq.color : undefined,
+      } : undefined,
     });
-  }, [
-    getHighlightColor,
-    getHighestPriorityHighlight,
-    group,
-    highlightTypeLabels,
-    message,
-    showLogbookAnalysisVisuals,
-    strategyMessagePresentation,
-  ]);
+  }, [group, highlightSettings, highlightTypeLabels, message, showLogbookAnalysisVisuals, strategyMessagePresentation]);
   const isWorkedCallsign = presentation.textDecoration === 'line-through';
   const isTarget = isTargetRelated(message, targetCallsigns);
   const queuedOrder = useMemo(
@@ -484,6 +467,7 @@ const MessageRow = React.memo<MessageRowProps>(({
           size="sm"
           variant="soft"
           className="h-4 font-medium"
+          data-cq-highlight={badge.label === 'CQ' && !badge.strategyLabel ? true : undefined}
           style={{
             backgroundColor: badgeColors.backgroundColor,
             color: badgeColors.textColor,
@@ -568,16 +552,10 @@ const MessageRow = React.memo<MessageRowProps>(({
             />
           )}
           <span
-            className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign || textHighlightColor ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
-            style={textHighlightColor ? { color: textHighlightColor } : undefined}
+            className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
           >
             {message.message}
           </span>
-          {cqTagEnabled && isCq && (
-            <Chip size="sm" variant="soft" className="h-4 font-medium" data-cq-highlight>
-              <Chip.Label>CQ</Chip.Label>
-            </Chip>
-          )}
           {message.db !== 'TX' && message.reliability && message.reliability.status !== 'normal' && (
             <DecodeReliabilityMark key={message.debugObservationId ?? message.message} row={message} value={message.reliability} showAutoCallImpact={showAutoCallImpact} />
           )}
@@ -620,7 +598,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   const [activeTheme, setActiveTheme] = useState<'light' | 'dark'>(() => (
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light'
   ));
-  const { settings, getHighestPriorityHighlight, getHighlightColor, isHighlightEnabled: _isHighlightEnabled } = useDisplayNotificationSettings();
+  const { settings } = useDisplayNotificationSettings();
   const cycleBackgrounds = settings.frameTableCycleBackgrounds[activeTheme];
   const shouldShowGroupHeader = showGroupHeader && settings.frameTableGroupHeaderEnabled;
   const sortedGroups = useMemo(
@@ -1008,12 +986,9 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                           strategyName={strategyName}
                           strategyMessagePresentation={strategyMessagePresentation}
                           cycleBackgrounds={cycleBackgrounds}
-                          cqTagEnabled={settings.enabled && settings.cqTagEnabled}
-                          messageTextHighlights={settings.messageTextHighlights}
+                          highlightSettings={settings}
                           isZh={isZh}
                           highlightTypeLabels={highlightTypeLabels}
-                          getHighestPriorityHighlight={getHighestPriorityHighlight}
-                          getHighlightColor={getHighlightColor}
                           onDoubleClick={onRowDoubleClick}
                           onMouseEnter={message.db !== 'TX' ? handleMessageEnter : undefined}
                           onMouseLeave={message.db !== 'TX' ? handleMessageLeave : undefined}

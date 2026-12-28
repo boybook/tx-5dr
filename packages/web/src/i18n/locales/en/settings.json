@@ -130,7 +130,7 @@
     },
     "description": {
       "myCall": "New callsign never worked before",
-      "cq": "Set the text color of received CQ messages.",
+      "cq": "CQ call messages",
       "dxcc": "New DXCC entity never worked before",
       "grid": "New grid square never worked before",
       "band": "New entity on this band"
@@ -139,21 +139,15 @@
   "saveFailed": "Failed to save settings",
   "display": {
     "title": "Display & Notification Settings",
-    "description": "Configure the CQ tag and logbook-based tags and row highlights for new callsigns, DXCC entities and grids.",
+    "description": "Configure row highlighting (background/accent) and tag display and color independently for each type. Row priority is New DXCC, New Grid, New Call, then CQ. A CQ tag can coexist with a novelty tag.",
     "presetColors": "Preset Colors",
-    "enableHighlight": "Enable tags & row highlights",
-    "enableHighlightDesc": "Controls CQ tags and logbook-based row highlights independently of message text colors.",
+    "enableHighlight": "Enable Highlighting",
+    "enableHighlightDesc": "When enabled, highlights new callsigns, DXCC entities, and grids based on logbook analysis",
     "highlightTypeConfig": "Highlight Type Config",
     "preview": "Preview",
     "resetToDefault": "Reset to Default",
-    "cqTag": "CQ tag",
-    "cqTagDesc": "Show a fixed-style CQ tag on received CQ messages.",
-    "textHighlight": {
-      "title": "Message text colors",
-      "description": "Text colors are independent of tags and row backgrounds. Overlapping rules use New DXCC, New Grid, New Call, then CQ. Messages involving your station retain their existing emphasis.",
-      "cqDesc": "Set the text color of received CQ messages.",
-      "switchLabel": "{{type}} text color"
-    },
+    "rowHighlight": "Row highlight",
+    "tagHighlight": "Tag highlight",
     "frameTable": {
       "title": "FrameTable Cycle Backgrounds",
       "description": "Configure the even/odd cycle backgrounds used by FrameTable in light and dark themes. The main table updates after saving.",
@@ -177,7 +171,7 @@
       "medium": "Medium",
       "strong": "High"
     },
-    "highlightSection": "Tags & row highlights"
+    "highlightSection": "Message highlighting"
   },
   "profileSetup": {
     "created": "Profile \"{{name}}\" created and activated",

@@ -18,7 +18,8 @@ export interface FrameRowLogbookPresentation {
   enabled: boolean;
   worked: boolean;
   isSpecialMessage: boolean;
-  highlight?: { label: string; color: string };
+  rowColor?: string;
+  tag?: { label: string; color: string };
 }
 
 export interface FrameRowBadgePresentation extends StrategyMessagePresentationBadge {
@@ -27,7 +28,7 @@ export interface FrameRowBadgePresentation extends StrategyMessagePresentationBa
 }
 
 export interface FrameRowPresentation {
-  source: 'none' | 'logbook' | 'strategy';
+  source: 'none' | 'logbook' | 'strategy' | 'cq';
   badges: FrameRowBadgePresentation[];
   color?: string;
   background: boolean;
@@ -167,22 +168,23 @@ function strategyBadges(
 }
 
 function logbookPresentation(input: FrameRowLogbookPresentation): FrameRowPresentation {
-  const highlight = input.enabled ? input.highlight : undefined;
+  const rowColor = input.enabled ? input.rowColor : undefined;
+  const tag = input.enabled ? input.tag : undefined;
   return {
-    source: highlight || input.worked ? 'logbook' : 'none',
-    badges: highlight && input.isSpecialMessage
-      ? [{ label: highlight.label, tone: 'neutral', color: highlight.color }]
+    source: rowColor || tag || input.worked ? 'logbook' : 'none',
+    badges: tag && input.isSpecialMessage
+      ? [{ label: tag.label, tone: 'neutral', color: tag.color }]
       : [],
-    color: highlight?.color,
-    background: Boolean(highlight && input.isSpecialMessage),
-    accent: Boolean(highlight),
-    highlightedHover: Boolean(highlight && input.isSpecialMessage),
+    color: rowColor,
+    background: Boolean(rowColor && input.isSpecialMessage),
+    accent: Boolean(rowColor),
+    highlightedHover: Boolean(rowColor && input.isSpecialMessage),
     textDecoration: input.enabled && input.worked ? 'line-through' : undefined,
     opacity: input.enabled && input.worked ? 'muted' : undefined,
   };
 }
 
-export function resolveFrameRowPresentation(input: {
+function resolveBaseFrameRowPresentation(input: {
   facts: FrameRowMessageFacts;
   strategy?: StrategyMessagePresentationProjection;
   logbook: FrameRowLogbookPresentation;
@@ -218,5 +220,29 @@ export function resolveFrameRowPresentation(input: {
     highlightedHover: strategy.highlightedHover || fallback.highlightedHover,
     textDecoration: strategy.textDecoration ?? fallback.textDecoration,
     opacity: strategy.opacity ?? fallback.opacity,
+  };
+}
+
+/** CQ is independent of logbook novelty. Its tag coexists; its row color is a fallback. */
+export function resolveFrameRowPresentation(input: {
+  facts: FrameRowMessageFacts;
+  strategy?: StrategyMessagePresentationProjection;
+  logbook: FrameRowLogbookPresentation;
+  cq?: { rowColor?: string; tagColor?: string };
+}): FrameRowPresentation {
+  const presentation = resolveBaseFrameRowPresentation(input);
+  const cq = input.facts.isTx ? undefined : input.cq;
+  if (!cq) return presentation;
+  const useCqRow = Boolean(cq.rowColor && !presentation.color && !presentation.accent && !presentation.background);
+  return {
+    ...presentation,
+    source: presentation.source === 'none' && (useCqRow || cq.tagColor) ? 'cq' : presentation.source,
+    badges: cq.tagColor
+      ? [{ label: 'CQ', tone: 'neutral', color: cq.tagColor }, ...presentation.badges]
+      : presentation.badges,
+    color: useCqRow ? cq.rowColor : presentation.color,
+    background: useCqRow || presentation.background,
+    accent: useCqRow || presentation.accent,
+    highlightedHover: useCqRow || presentation.highlightedHover,
   };
 }

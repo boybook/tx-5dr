@@ -130,7 +130,7 @@
     },
     "description": {
       "myCall": "これまで交信したことのない新しいコールサイン",
-      "cq": "受信した CQ メッセージの本文色を設定します。",
+      "cq": "CQ 呼び出しメッセージ",
       "dxcc": "まだ交信したことのない新しいDXCCエンティティ",
       "grid": "まだ交信したことのない新しいグリッドロケーター",
       "band": "このバンドの新しいエンティティ"
@@ -139,21 +139,15 @@
   "saveFailed": "設定の保存に失敗しました",
   "display": {
     "title": "表示通知設定",
-    "description": "CQ タグとログブックに基づく新しいコールサイン、DXCC エンティティ、グリッドのタグ・行の強調表示を設定します。",
+    "description": "種類ごとに行の強調表示（背景・アクセント）とタグの表示・色を個別に設定します。行の優先順は新 DXCC、新グリッド、新コールサイン、CQ です。CQ タグは新規性のタグと同時に表示できます。",
     "presetColors": "デフォルトの色",
-    "enableHighlight": "タグと行の強調表示を有効化",
-    "enableHighlightDesc": "CQ タグとログブックに基づく行の強調表示を制御します。メッセージ本文の色には影響しません。",
+    "enableHighlight": "ハイライトを有効化",
+    "enableHighlightDesc": "有効にすると、ログブック解析に基づいて新しいコールサイン、DXCCエンティティ、グリッドをハイライトします。",
     "highlightTypeConfig": "ハイライト種別設定",
     "preview": "プレビュー",
     "resetToDefault": "デフォルトにリセットする",
-    "cqTag": "CQ タグ",
-    "cqTagDesc": "受信した CQ メッセージに固定スタイルの CQ タグを表示します。",
-    "textHighlight": {
-      "title": "メッセージ本文の色",
-      "description": "タグや行の背景とは独立して本文色を設定します。条件が重なる場合は新 DXCC、新グリッド、新コールサイン、CQ の順です。自局関連のメッセージの既存の強調表示は維持します。",
-      "cqDesc": "受信した CQ メッセージの本文色を設定します。",
-      "switchLabel": "{{type}} の本文色"
-    },
+    "rowHighlight": "行の強調表示",
+    "tagHighlight": "タグの強調表示",
     "frameTable": {
       "title": "FrameTable サイクル背景色",
       "description": "FrameTable の偶数/奇数サイクル背景色をライト/ダークテーマ別に設定します。保存後すぐに反映されます。",
@@ -177,7 +171,7 @@
       "medium": "中",
       "strong": "強"
     },
-    "highlightSection": "タグと行の強調表示"
+    "highlightSection": "メッセージの強調表示"
   },
   "profileSetup": {
     "created": "プロファイル「{{name}}」が作成され、アクティブ化されました",
