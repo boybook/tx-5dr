@@ -38,7 +38,8 @@ vi.mock('../../config/config-manager.js', () => ({
   },
 }));
 
-vi.mock('../../utils/audioUtils.js', () => ({
+vi.mock('../../utils/audioUtils.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../utils/audioUtils.js')>(),
   clearResamplerCache: vi.fn(),
   resampleAudioProfessional: mockResampleAudioProfessional,
 }));
@@ -581,6 +582,44 @@ describe('AudioStreamManager ICOM WLAN output pacing', () => {
     expect(adapter.sendAudio).toHaveBeenCalledTimes(24);
     expect(adapter.beginTransmission).toHaveBeenCalledOnce();
     expect(adapter.drainTransmission).toHaveBeenCalledOnce();
+    expect(adapter.endTransmission).toHaveBeenCalledOnce();
+  });
+
+  it('preserves digital audio duration and pitch at the negotiated TCI rate', async () => {
+    const sourceRate = 12_000;
+    const negotiatedRate = 24_000;
+    const toneHz = 1_500;
+    const audio = Float32Array.from({ length: 2_400 }, (_, i) => 0.5 * Math.sin(2 * Math.PI * toneHz * i / sourceRate));
+    const adapter: MockTciAdapter = {
+      sendAudio: vi.fn().mockResolvedValue(undefined),
+      getSampleRate: vi.fn().mockReturnValue(sourceRate),
+      beginTransmission: vi.fn().mockResolvedValue(undefined),
+      drainTransmission: vi.fn().mockResolvedValue(undefined),
+      endTransmission: vi.fn().mockResolvedValue(undefined),
+      getTxAudioSyncSnapshot: vi.fn().mockReturnValue({
+        sampleRate: negotiatedRate, samplesPerFrame: 512, targetLeadMs: 150, recommendedPumpIntervalMs: 8,
+        queuedSamples: 0, queuedAudioMs: 0,
+      }),
+    };
+    const manager = createTciManager(adapter);
+    manager.setVolumeGain(1);
+    const onPlaybackChunk = vi.fn();
+    const monitored = vi.fn();
+    manager.on('txMonitorAudioData', monitored);
+
+    await manager.playAudio(audio, sourceRate, { playbackKind: 'digital', txEnvelopeProfile: 'ft8-ft4', onPlaybackChunk, injectIntoMonitor: true });
+
+    const samples = adapter.sendAudio.mock.calls.flatMap(([chunk]) => Array.from(chunk as Float32Array));
+    expect(samples).toHaveLength(4_800);
+    const middle = samples.slice(1_200, 3_600);
+    const risingCrossings = middle.filter((sample, i) => i > 0 && middle[i - 1]! <= 0 && sample > 0).length;
+    expect(Math.abs(risingCrossings - toneHz / 10)).toBeLessThanOrEqual(1);
+    expect(onPlaybackChunk.mock.calls.map(([chunk, rate]) => [chunk.length, rate])).toEqual(
+      adapter.sendAudio.mock.calls.map(([chunk]) => [chunk.length, negotiatedRate]),
+    );
+    expect(monitored.mock.calls.map(([frame]) => [frame.samples.length, frame.sampleRate])).toEqual(
+      adapter.sendAudio.mock.calls.map(([chunk]) => [chunk.length, negotiatedRate]),
+    );
     expect(adapter.endTransmission).toHaveBeenCalledOnce();
   });
 

@@ -3352,12 +3352,8 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
           if (this.playbackSequence !== playbackId || this.isPlaybackStopRequested(playbackId)
               || playbackStreamGeneration !== this.outputStreamGeneration) throw new Error('playback interrupted');
         }
-        const playbackData = this.prepareTxPlaybackData(audioData, targetSampleRate, options.txEnvelopeProfile);
-        logger.info(
-          `playing audio via ${radioAudioOutput.label} output playbackId=${playbackId} frameId=${diagnosticContext.frameId ?? 'none'} operators=${Array.isArray(diagnosticContext.operatorIds) ? diagnosticContext.operatorIds.join(',') || 'none' : 'unknown'} samples=${playbackData.length} sampleRate=${targetSampleRate} duration=${(playbackData.length / targetSampleRate).toFixed(2)}s volumeGain=${this.volumeGain.toFixed(2)}`,
-        );
         const chunkStartTime = Date.now();
-        const hrStart = performance.now();
+        let hrStart = performance.now();
         let samplesWritten = 0;
         let tciTransmissionStarted = false;
         let chunkSize = scu ? SCU_FRAME_SAMPLES : ICOM_WLAN_TX_CHUNK_SIZE;
@@ -3426,6 +3422,15 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
             await tciRadioAudioAdapter.beginTransmission();
             tciTransmissionStarted = true;
             const txSync = tciRadioAudioAdapter.getTxAudioSyncSnapshot();
+            const tciSampleRate = txSync?.sampleRate ?? tciRadioAudioAdapter.getSampleRate();
+            // Digital frames use the internal 12 kHz rate; the TCI sync queue
+            // consumes samples at the negotiated output rate instead.
+            if (targetSampleRate !== tciSampleRate) {
+              audioData = await resampleTxFrame(audioData, targetSampleRate, tciSampleRate);
+              targetSampleRate = tciSampleRate;
+            }
+            if (this.playbackSequence !== playbackId || this.isPlaybackStopRequested(playbackId)
+                || playbackStreamGeneration !== this.outputStreamGeneration) throw new Error('playback interrupted');
             chunkSize = Math.max(1, txSync?.samplesPerFrame ?? chunkSize);
             targetLeadMs = txSync?.targetLeadMs ?? targetLeadMs;
             waitSliceMs = txSync?.recommendedPumpIntervalMs ?? waitSliceMs;
@@ -3433,6 +3438,11 @@ export class AudioStreamManager extends EventEmitter<AudioStreamEvents> {
               `TCI paced send engaged playbackId=${playbackId} samplesPerFrame=${txSync?.samplesPerFrame ?? chunkSize} targetLeadMs=${targetLeadMs} recommendedPumpIntervalMs=${waitSliceMs} queuedSamples=${txSync?.queuedSamples ?? 0} queuedAudioMs=${(txSync?.queuedAudioMs ?? 0).toFixed(3)} sampleRate=${txSync?.sampleRate ?? targetSampleRate}`,
             );
           }
+          const playbackData = this.prepareTxPlaybackData(audioData, targetSampleRate, options.txEnvelopeProfile);
+          logger.info(
+            `playing audio via ${radioAudioOutput.label} output playbackId=${playbackId} frameId=${diagnosticContext.frameId ?? 'none'} operators=${Array.isArray(diagnosticContext.operatorIds) ? diagnosticContext.operatorIds.join(',') || 'none' : 'unknown'} samples=${playbackData.length} sampleRate=${targetSampleRate} duration=${(playbackData.length / targetSampleRate).toFixed(2)}s volumeGain=${this.volumeGain.toFixed(2)}`,
+          );
+          hrStart = performance.now();
           const totalChunks = Math.ceil(playbackData.length / chunkSize);
           logger.debug(
             `${radioAudioOutput.label} chunked send playbackId=${playbackId} totalChunks=${totalChunks} chunkSize=${chunkSize} targetLeadMs=${targetLeadMs} waitSliceMs=${waitSliceMs}`,
