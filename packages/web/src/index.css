@@ -382,6 +382,28 @@ textarea.font-mono,
   letter-spacing: 0.025em;
 }
 
+/* Align each decode cell to the center of its actual row, including wrapped messages. */
+.ft8-row {
+  align-items: center;
+}
+
+/* A compact badge formerly forced a 16px height around HeroUI's 20px line box.
+   Keep the compact one-line height, but allow long translated badges to wrap
+   and grow rather than pushing text outside the cell. No font or baseline shift. */
+.ft8-row [data-slot="chip"] {
+  height: auto;
+  min-height: 1rem;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.15;
+}
+
+.ft8-row [data-slot="chip-label"] {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
 /* FT8 表格行 hover 效果 */
 .ft8-row:hover {
   background-color: var(--hover-bg) !important;
