@@ -9,27 +9,14 @@ import {
   resetDisplayNotificationSettings,
   saveDisplayNotificationSettings,
   resolveHighestPriorityHighlight,
+  getDefaultDisplayNotificationSettings,
   type DisplayNotificationSettings,
 } from '../displayNotificationSettings';
 
 const store = new Map<string, string>();
 
 function createSettings(): DisplayNotificationSettings {
-  return {
-    enabled: DEFAULT_DISPLAY_SETTINGS.enabled,
-    highlights: {
-      newGrid: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newGrid },
-      newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix },
-      newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign },
-    },
-    frameTableCycleBackgrounds: {
-      light: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light },
-      dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
-    },
-    frameTableGroupHeaderEnabled: DEFAULT_DISPLAY_SETTINGS.frameTableGroupHeaderEnabled,
-    txPowerSmoothing: DEFAULT_DISPLAY_SETTINGS.txPowerSmoothing,
-    txPowerSmoothingStrength: DEFAULT_DISPLAY_SETTINGS.txPowerSmoothingStrength,
-  };
+  return getDefaultDisplayNotificationSettings();
 }
 
 describe('displayNotificationSettings utils', () => {
@@ -83,18 +70,49 @@ describe('displayNotificationSettings utils', () => {
       },
     }));
 
-    expect(getDisplayNotificationSettings()).toEqual({
-      enabled: false,
-      highlights: {
-        newGrid: { enabled: false, color: '#111111' },
-        newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix },
-        newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign },
-      },
-      frameTableCycleBackgrounds: DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds,
-      frameTableGroupHeaderEnabled: true,
-      txPowerSmoothing: false,
-      txPowerSmoothingStrength: 'medium',
-    });
+    const loaded = getDisplayNotificationSettings();
+    expect(loaded.frameTableCycleBackgrounds).toEqual(DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds);
+    expect(loaded).not.toHaveProperty('enabled');
+    expect(loaded.highlights.newGrid).toEqual({ enabled: false, color: '#111111' });
+    expect(loaded.highlights.newPrefix.enabled).toBe(false);
+    expect(loaded.highlights.newCallsign.enabled).toBe(false);
+    expect(loaded.highlights.cq.enabled).toBe(false);
+    expect(loaded.textHighlights).toEqual(DEFAULT_DISPLAY_SETTINGS.textHighlights);
+  });
+
+  it('migrates a legacy customized row/tag preference without changing its color', () => {
+    store.set('tx5dr_display_notification_settings', JSON.stringify({
+      enabled: true, highlights: { newGrid: { enabled: true, color: '#123456' }, newCallsign: { enabled: false, color: '#abcdef' } },
+    }));
+    const loaded = getDisplayNotificationSettings();
+    expect(loaded.highlights.newGrid).toEqual({ enabled: true, color: '#123456' });
+    expect(loaded.highlights.newCallsign).toEqual({ enabled: false, color: '#abcdef' });
+    expect(loaded.textHighlights).toEqual(DEFAULT_DISPLAY_SETTINGS.textHighlights);
+  });
+
+  it('persists separate tag and text options for every type; reset restores text off and legacy tag defaults', () => {
+    const settings = createSettings();
+    expect(settings.highlights.cq.enabled).toBe(false);
+    expect(Object.values(settings.textHighlights).every(config => !config.enabled)).toBe(true);
+    for (const type of ['cq', HighlightType.NEW_PREFIX, HighlightType.NEW_GRID, HighlightType.NEW_CALLSIGN] as const) {
+      settings.highlights[type] = { enabled: false, color: '#eab308' };
+      settings.textHighlights[type] = { enabled: true, color: '#ec4899' };
+    }
+    saveDisplayNotificationSettings(settings);
+    expect(getDisplayNotificationSettings()).toEqual(settings);
+    expect(resetDisplayNotificationSettings()).toEqual(DEFAULT_DISPLAY_SETTINGS);
+  });
+
+  it('resolves tag/row and text novelty priorities independently', () => {
+    const settings = createSettings();
+    settings.highlights.newPrefix.enabled = false;
+    settings.textHighlights.newPrefix.enabled = true;
+    settings.textHighlights.newCallsign.enabled = true;
+    const analysis = { isNewDxccEntity: true, isNewGrid: true, isNewCallsign: true };
+    expect(resolveHighestPriorityHighlight(analysis, settings)).toBe(HighlightType.NEW_GRID);
+    expect(resolveHighestPriorityHighlight(analysis, settings, 'textHighlights')).toBe(HighlightType.NEW_PREFIX);
+    settings.textHighlights.newPrefix.enabled = false;
+    expect(resolveHighestPriorityHighlight(analysis, settings, 'textHighlights')).toBe(HighlightType.NEW_CALLSIGN);
   });
 
   it('keeps TX power smoothing independent of highlighting and resets it to off', () => {
@@ -103,7 +121,6 @@ describe('displayNotificationSettings utils', () => {
       txPowerSmoothing: true,
     }));
     expect(getDisplayNotificationSettings()).toMatchObject({
-      enabled: false,
       txPowerSmoothing: true,
       txPowerSmoothingStrength: 'medium',
     });
@@ -254,19 +271,12 @@ describe('displayNotificationSettings utils', () => {
     ).toBe(HighlightType.NEW_CALLSIGN);
   });
 
-  it('returns null when global highlighting is disabled', () => {
+  it('returns null when tag types are disabled, without disabling text', () => {
     const settings = createSettings();
-    settings.enabled = false;
-
-    expect(
-      resolveHighestPriorityHighlight(
-        {
-          isNewDxccEntity: true,
-          isNewGrid: true,
-          isNewCallsign: true,
-        },
-        settings,
-      ),
-    ).toBeNull();
+    Object.values(settings.highlights).forEach(config => { config.enabled = false; });
+    settings.textHighlights.newPrefix.enabled = true;
+    const analysis = { isNewDxccEntity: true, isNewGrid: true, isNewCallsign: true };
+    expect(resolveHighestPriorityHighlight(analysis, settings)).toBeNull();
+    expect(resolveHighestPriorityHighlight(analysis, settings, 'textHighlights')).toBe(HighlightType.NEW_PREFIX);
   });
 });

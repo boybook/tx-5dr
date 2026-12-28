@@ -10,7 +10,10 @@ import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './Set
 import {
   type DisplayNotificationSettings as DisplaySettings,
   type FrameTableCycleBackgrounds,
-  HighlightType,
+  type HighlightConfig,
+  type DisplayHighlightType,
+  type HighlightChannel,
+  isTextHighlightColor,
   getHighlightTypeLabels,
   getHighlightTypeDescriptions,
   PRESET_COLORS,
@@ -24,6 +27,7 @@ import {
   isValidColor,
 } from '../../utils/displayNotificationSettings';
 import { useSettingsDraft } from './settingsDraft';
+import { getBadgeColors, hexToRgba } from '../../utils/colorUtils';
 
 /** `children` adds sections after the display ones, e.g. the desktop app's options. */
 export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
@@ -44,38 +48,10 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
     discard: () => setSettings(originalSettings),
   });
 
-  // 更新全局开关
-  const handleGlobalToggle = (enabled: boolean) => {
-    setSettings((prev: DisplaySettings) => ({ ...prev, enabled }));
-  };
-
-  // 更新高亮类型的开关
-  const handleHighlightToggle = (type: HighlightType, enabled: boolean) => {
-    setSettings((prev: DisplaySettings) => ({
+  const updateHighlight = (type: DisplayHighlightType, channel: HighlightChannel, patch: Partial<HighlightConfig>) => {
+    setSettings(prev => ({
       ...prev,
-      highlights: {
-        ...prev.highlights,
-        [type]: {
-          ...prev.highlights[type],
-          enabled,
-        },
-      },
-    }));
-  };
-
-  // 更新高亮类型的颜色
-  const handleColorChange = (type: HighlightType, color: string) => {
-    if (!isValidColor(color)) return;
-    
-    setSettings((prev: DisplaySettings) => ({
-      ...prev,
-      highlights: {
-        ...prev.highlights,
-        [type]: {
-          ...prev.highlights[type],
-          color,
-        },
-      },
+      [channel]: { ...prev[channel], [type]: { ...prev[channel][type], ...patch } },
     }));
   };
 
@@ -114,7 +90,7 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
   const renderColorPickerControls = (
     currentColor: string,
     onColorChange: (color: string) => void,
-    options: { showPresets?: boolean } = {},
+    options: { showPresets?: boolean; hideAlpha?: boolean } = {},
   ) => {
     const showPresets = options.showPresets ?? true;
 
@@ -142,6 +118,7 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
           <InteractiveColorPicker
             value={currentColor}
             onChange={onColorChange}
+            hideAlpha={options.hideAlpha}
           />
         </div>
 
@@ -169,41 +146,57 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
     );
   };
 
-  const renderHighlightRow = (type: HighlightType) => {
-    const config = settings.highlights[type];
-    const isEnabled = settings.enabled && config.enabled;
-
+  const renderHighlightRow = (type: DisplayHighlightType) => {
+    const label = type === 'cq' ? t('settings:highlight.cq') : highlightTypeLabels[type];
+    const tag = settings.highlights[type];
+    const text = settings.textHighlights[type];
+    const tagColors = getBadgeColors(tag.color, true);
     return (
       <SettingsRow
         key={type}
-        label={(
-          <span className="flex items-center gap-2">
-            <span
-              className="h-3 w-3 shrink-0 rounded-xs"
-              style={{ backgroundColor: isEnabled ? config.color : '#d4d4d8', opacity: isEnabled ? 1 : 0.5 }}
-            />
-            {highlightTypeLabels[type]}
-          </span>
-        )}
-        description={highlightTypeDescriptions[type]}
-        control={(
-          <Switch
-            isSelected={config.enabled}
-            onChange={(enabled) => handleHighlightToggle(type, enabled)}
-            isDisabled={!settings.enabled}
-            aria-label={highlightTypeLabels[type]}
-          >
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
-        )}
+        label={label}
+        description={type === 'cq' ? t('settings:highlight.description.cq') : highlightTypeDescriptions[type]}
       >
-        {isEnabled
-          ? renderColorPickerControls(config.color, (color) => handleColorChange(type, color))
-          : undefined}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {(['highlights', 'textHighlights'] as const).map(channel => {
+            const config = settings[channel][type];
+            const channelLabel = t(channel === 'highlights' ? 'settings:display.tagHighlight' : 'settings:display.textHighlight');
+            return (
+              <div key={channel} className="flex flex-wrap items-center gap-2" data-highlight-channel={channel}>
+                <span className="text-xs font-medium">{channelLabel}</span>
+                <Switch
+                  size="sm"
+                  isSelected={config.enabled}
+                  onChange={enabled => updateHighlight(type, channel, { enabled })}
+                  aria-label={`${label} - ${channelLabel}`}
+                >
+                  <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>
+                </Switch>
+                <InteractiveColorPicker
+                  value={config.color}
+                  label={config.color}
+                  disabled={!config.enabled}
+                  hideAlpha={channel === 'textHighlights'}
+                  onChange={color => {
+                    if (channel === 'textHighlights' ? isTextHighlightColor(color) : isValidColor(color)) {
+                      updateHighlight(type, channel, { color });
+                    }
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        {(tag.enabled || text.enabled) && (
+          <div className="relative mt-1 flex items-center gap-2 rounded-sm px-3 py-1.5 font-mono text-xs"
+            style={tag.enabled ? { backgroundColor: hexToRgba(tag.color, 0.2), borderRight: `4px solid ${tag.color}` } : undefined}
+          >
+            <span style={text.enabled ? { color: text.color } : undefined}>{type === 'cq' ? 'CQ JA1AAA PM95' : 'CQ K1ABC FN42'}</span>
+            {tag.enabled && <Chip size="sm" variant="soft" className="h-4 border font-medium" style={{
+              backgroundColor: tagColors.backgroundColor, color: tagColors.textColor, borderColor: tagColors.borderColor,
+            }}><Chip.Label>{type === 'cq' ? 'CQ' : label}</Chip.Label></Chip>}
+          </div>
+        )}
       </SettingsRow>
     );
   };
@@ -258,8 +251,6 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
       </div>
     </SettingsRow>
   );
-
-  const enabledHighlightTypes = orderedHighlightTypes.filter((type) => settings.highlights[type].enabled);
 
   return (
     <SettingsPage
@@ -358,49 +349,7 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
         title={t('settings:display.highlightSection')}
         description={t('settings:display.description')}
       >
-        <SettingsRow
-          label={t('settings:display.enableHighlight')}
-          description={t('settings:display.enableHighlightDesc')}
-          control={(
-            <Switch
-              isSelected={settings.enabled}
-              onChange={handleGlobalToggle}
-              aria-label={t('settings:display.enableHighlight')}
-            >
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-              </Switch.Content>
-            </Switch>
-          )}
-        />
-        {orderedHighlightTypes.map((type) => renderHighlightRow(type))}
-        {settings.enabled && enabledHighlightTypes.length > 0 && (
-          <SettingsRow label={t('settings:display.preview')}>
-            <div className="flex flex-col gap-2">
-              {enabledHighlightTypes.map((type) => {
-                const config = settings.highlights[type];
-                return (
-                  <div key={type} className="flex items-center gap-3">
-                    <div className="h-5 w-1 rounded-sm" style={{ backgroundColor: config.color }} />
-                    <span className="text-sm">
-                      {t('settings:highlight.exampleFT8')} - {highlightTypeLabels[type]}
-                    </span>
-                    <Chip
-                      size="sm"
-                      variant="tertiary"
-                      className="border"
-                      style={{ backgroundColor: `${config.color}20`, color: config.color, borderColor: config.color }}
-                    >
-                      <Chip.Label>{highlightTypeLabels[type]}</Chip.Label>
-                    </Chip>
-                  </div>
-                );
-              })}
-            </div>
-          </SettingsRow>
-        )}
+        {(['cq', ...orderedHighlightTypes] as DisplayHighlightType[]).map(renderHighlightRow)}
       </SettingsSection>
 
       <SettingsSection

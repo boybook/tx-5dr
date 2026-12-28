@@ -33,7 +33,7 @@ export function useDisplayNotificationSettings() {
 
   // 检查是否启用了高亮显示
   const isHighlightEnabled = useCallback((type: HighlightType): boolean => {
-    return settings.enabled && settings.highlights[type].enabled;
+    return settings.highlights[type].enabled;
   }, [settings]);
 
   // 获取高亮颜色

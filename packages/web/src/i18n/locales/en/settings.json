@@ -130,7 +130,7 @@
     },
     "description": {
       "myCall": "New callsign never worked before",
-      "cq": "Highlight all CQ calls",
+      "cq": "CQ call messages",
       "dxcc": "New DXCC entity never worked before",
       "grid": "New grid square never worked before",
       "band": "New entity on this band"
@@ -139,13 +139,15 @@
   "saveFailed": "Failed to save settings",
   "display": {
     "title": "Display & Notification Settings",
-    "description": "Configure FT8 highlighting to quickly identify new callsigns, DXCC entities, and grids.",
+    "description": "Tag highlighting also controls the existing row background and accent. Text highlighting changes only the message text color and is off by default. Colors are independent; overlap priority is New DXCC, New Grid, New Call, then CQ.",
     "presetColors": "Preset Colors",
     "enableHighlight": "Enable Highlighting",
     "enableHighlightDesc": "When enabled, highlights new callsigns, DXCC entities, and grids based on logbook analysis",
     "highlightTypeConfig": "Highlight Type Config",
     "preview": "Preview",
     "resetToDefault": "Reset to Default",
+    "textHighlight": "Text highlight",
+    "tagHighlight": "Tag highlight",
     "frameTable": {
       "title": "FrameTable Cycle Backgrounds",
       "description": "Configure the even/odd cycle backgrounds used by FrameTable in light and dark themes. The main table updates after saving.",

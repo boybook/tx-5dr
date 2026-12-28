@@ -130,7 +130,7 @@
     },
     "description": {
       "myCall": "これまで交信したことのない新しいコールサイン",
-      "cq": "すべての CQ コールを強調表示する",
+      "cq": "CQ 呼び出しメッセージ",
       "dxcc": "まだ交信したことのない新しいDXCCエンティティ",
       "grid": "まだ交信したことのない新しいグリッドロケーター",
       "band": "このバンドの新しいエンティティ"
@@ -139,13 +139,15 @@
   "saveFailed": "設定の保存に失敗しました",
   "display": {
     "title": "表示通知設定",
-    "description": "FT8メッセージの強調表示を設定し、新しいコールサイン、DXCCエンティティ、グリッドを素早く識別します。",
+    "description": "タグの強調表示は従来の行背景とアクセントにも適用されます。本文の強調表示は文字色だけを変更し、初期状態ではオフです。色は個別に設定でき、優先順は新 DXCC、新グリッド、新コールサイン、CQ です。",
     "presetColors": "デフォルトの色",
     "enableHighlight": "ハイライトを有効化",
     "enableHighlightDesc": "有効にすると、ログブック解析に基づいて新しいコールサイン、DXCCエンティティ、グリッドをハイライトします。",
     "highlightTypeConfig": "ハイライト種別設定",
     "preview": "プレビュー",
     "resetToDefault": "デフォルトにリセットする",
+    "textHighlight": "本文の強調表示",
+    "tagHighlight": "タグの強調表示",
     "frameTable": {
       "title": "FrameTable サイクル背景色",
       "description": "FrameTable の偶数/奇数サイクル背景色をライト/ダークテーマ別に設定します。保存後すぐに反映されます。",
@@ -169,7 +171,7 @@
       "medium": "中",
       "strong": "強"
     },
-    "highlightSection": "メッセージのハイライト"
+    "highlightSection": "メッセージの強調表示"
   },
   "profileSetup": {
     "created": "プロファイル「{{name}}」が作成され、アクティブ化されました",

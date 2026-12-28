@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSortAmountDown } from '@fortawesome/free-solid-svg-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useDisplayNotificationSettings } from '../../../hooks/useDisplayNotificationSettings';
-import { type FrameTableCycleBackgrounds, getHighlightTypeLabels, HighlightType } from '../../../utils/displayNotificationSettings';
+import { type FrameTableCycleBackgrounds, type DisplayNotificationSettings, getHighlightTypeLabels, resolveHighestPriorityHighlight } from '../../../utils/displayNotificationSettings';
 import { useTranslation } from 'react-i18next';
 import { formatFrequencyMHz } from '@tx5dr/core';
 import { getBadgeColors, hexToRgba } from '../../../utils/colorUtils';
@@ -346,10 +346,9 @@ interface MessageRowProps {
   strategyName?: string;
   strategyMessagePresentation?: StrategyMessagePresentationProjection;
   cycleBackgrounds: FrameTableCycleBackgrounds['light'];
+  highlightSettings: DisplayNotificationSettings;
   isZh: boolean;
   highlightTypeLabels: Record<string, string>;
-  getHighestPriorityHighlight: (analysis: NonNullable<FrameDisplayMessage['logbookAnalysis']>) => HighlightType | null;
-  getHighlightColor: (type: HighlightType) => string;
   onDoubleClick?: (message: FrameDisplayMessage, group: FrameGroup) => void;
   onMouseEnter?: (frequency: number) => void;
   onMouseLeave?: () => void;
@@ -358,8 +357,7 @@ interface MessageRowProps {
 const MessageRow = React.memo<MessageRowProps>(({
   message, group, isFirstInGroup, isLastInGroup, gridCols, isNarrow, myCallsigns, targetCallsigns,
   showLogbookAnalysisVisuals, showAutoCallImpact, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation,
-  cycleBackgrounds, isZh, highlightTypeLabels,
-  getHighestPriorityHighlight, getHighlightColor,
+  cycleBackgrounds, highlightSettings, isZh, highlightTypeLabels,
   onDoubleClick, onMouseEnter, onMouseLeave,
 }) => {
   const emphasisCallsigns = useMemo(
@@ -367,10 +365,20 @@ const MessageRow = React.memo<MessageRowProps>(({
     [message.emphasisCallsigns, myCallsigns],
   );
   const hasMyCallsign = containsMyCallsign(message.message, emphasisCallsigns);
+  const isCq = message.db !== 'TX'
+    && (highlightSettings.highlights.cq.enabled || highlightSettings.textHighlights.cq.enabled)
+    && FT8MessageParser.parseMessage(message.message).type === FT8MessageType.CQ;
+  const textHighlightColor = useMemo(() => {
+    if (message.db === 'TX' || hasMyCallsign) return undefined;
+    const analysis = showLogbookAnalysisVisuals && strategyMessagePresentation?.mode !== 'replace-logbook'
+      ? message.logbookAnalysis : undefined;
+    const type = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings, 'textHighlights') : null;
+    if (type) return highlightSettings.textHighlights[type].color;
+    return isCq && highlightSettings.textHighlights.cq.enabled ? highlightSettings.textHighlights.cq.color : undefined;
+  }, [hasMyCallsign, highlightSettings, isCq, message, showLogbookAnalysisVisuals, strategyMessagePresentation]);
   const presentation = useMemo(() => {
-    const highlightType = message.db !== 'TX' && message.logbookAnalysis
-      ? getHighestPriorityHighlight(message.logbookAnalysis)
-      : null;
+    const analysis = message.db !== 'TX' ? message.logbookAnalysis : undefined;
+    const type = analysis ? resolveHighestPriorityHighlight(analysis, highlightSettings) : null;
     return resolveFrameRowPresentation({
       facts: buildMessageFacts(message, group, strategyMessagePresentation),
       strategy: strategyMessagePresentation,
@@ -378,21 +386,11 @@ const MessageRow = React.memo<MessageRowProps>(({
         enabled: showLogbookAnalysisVisuals,
         worked: message.db !== 'TX' && message.logbookAnalysis?.isNewCallsign === false,
         isSpecialMessage: isSpecialMessageType(message.message),
-        highlight: highlightType ? {
-          label: highlightTypeLabels[highlightType],
-          color: getHighlightColor(highlightType),
-        } : undefined,
+        highlight: type ? { label: highlightTypeLabels[type], color: highlightSettings.highlights[type].color } : undefined,
       },
+      cqColor: isCq && highlightSettings.highlights.cq.enabled ? highlightSettings.highlights.cq.color : undefined,
     });
-  }, [
-    getHighlightColor,
-    getHighestPriorityHighlight,
-    group,
-    highlightTypeLabels,
-    message,
-    showLogbookAnalysisVisuals,
-    strategyMessagePresentation,
-  ]);
+  }, [group, highlightSettings, highlightTypeLabels, isCq, message, showLogbookAnalysisVisuals, strategyMessagePresentation]);
   const isWorkedCallsign = presentation.textDecoration === 'line-through';
   const isTarget = isTargetRelated(message, targetCallsigns);
   const queuedOrder = useMemo(
@@ -472,6 +470,7 @@ const MessageRow = React.memo<MessageRowProps>(({
           size="sm"
           variant="soft"
           className="h-4 font-medium"
+          data-cq-highlight={badge.label === 'CQ' && !badge.strategyLabel ? true : undefined}
           style={{
             backgroundColor: badgeColors.backgroundColor,
             color: badgeColors.textColor,
@@ -557,6 +556,7 @@ const MessageRow = React.memo<MessageRowProps>(({
           )}
           <span
             className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
+            style={textHighlightColor ? { color: textHighlightColor } : undefined}
           >
             {message.message}
           </span>
@@ -602,7 +602,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   const [activeTheme, setActiveTheme] = useState<'light' | 'dark'>(() => (
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light'
   ));
-  const { settings, getHighestPriorityHighlight, getHighlightColor, isHighlightEnabled: _isHighlightEnabled } = useDisplayNotificationSettings();
+  const { settings } = useDisplayNotificationSettings();
   const cycleBackgrounds = settings.frameTableCycleBackgrounds[activeTheme];
   const shouldShowGroupHeader = showGroupHeader && settings.frameTableGroupHeaderEnabled;
   const sortedGroups = useMemo(
@@ -990,10 +990,9 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                           strategyName={strategyName}
                           strategyMessagePresentation={strategyMessagePresentation}
                           cycleBackgrounds={cycleBackgrounds}
+                          highlightSettings={settings}
                           isZh={isZh}
                           highlightTypeLabels={highlightTypeLabels}
-                          getHighestPriorityHighlight={getHighestPriorityHighlight}
-                          getHighlightColor={getHighlightColor}
                           onDoubleClick={onRowDoubleClick}
                           onMouseEnter={message.db !== 'TX' ? handleMessageEnter : undefined}
                           onMouseLeave={message.db !== 'TX' ? handleMessageLeave : undefined}

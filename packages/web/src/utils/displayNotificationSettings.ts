@@ -27,12 +27,9 @@ export function isTxPowerSmoothingStrength(value: unknown): value is TxPowerSmoo
 }
 
 export interface DisplayNotificationSettings {
-  enabled: boolean; // 全局开关
-  highlights: {
-    newGrid: HighlightConfig;
-    newPrefix: HighlightConfig;
-    newCallsign: HighlightConfig;
-  };
+  /** Existing tag, row background/accent, and map novelty colors. */
+  highlights: Record<DisplayHighlightType, HighlightConfig>;
+  textHighlights: Record<DisplayHighlightType, HighlightConfig>;
   frameTableCycleBackgrounds: FrameTableCycleBackgrounds;
   frameTableGroupHeaderEnabled: boolean;
   txPowerSmoothing: boolean;
@@ -41,20 +38,17 @@ export interface DisplayNotificationSettings {
 
 // 默认设置
 export const DEFAULT_DISPLAY_SETTINGS: DisplayNotificationSettings = {
-  enabled: true,
   highlights: {
-    newGrid: {
-      enabled: true,
-      color: '#a855f7', // purple-500
-    },
-    newPrefix: {
-      enabled: true,
-      color: '#22d3ee', // cyan-400
-    },
-    newCallsign: {
-      enabled: true,
-      color: '#fbbf24', // amber-400
-    },
+    cq: { enabled: false, color: '#3b82f6' },
+    newGrid: { enabled: true, color: '#a855f7' },
+    newPrefix: { enabled: true, color: '#22d3ee' },
+    newCallsign: { enabled: true, color: '#fbbf24' },
+  },
+  textHighlights: {
+    cq: { enabled: false, color: '#3b82f6' },
+    newGrid: { enabled: false, color: '#a855f7' },
+    newPrefix: { enabled: false, color: '#22d3ee' },
+    newCallsign: { enabled: false, color: '#fbbf24' },
   },
   frameTableCycleBackgrounds: {
     light: {
@@ -96,6 +90,9 @@ export enum HighlightType {
   NEW_CALLSIGN = 'newCallsign',
 }
 
+export type DisplayHighlightType = HighlightType | 'cq';
+export type HighlightChannel = 'highlights' | 'textHighlights';
+
 export interface HighlightAnalysis {
   isNewGrid?: boolean;
   isNewDxccEntity?: boolean;
@@ -131,12 +128,8 @@ const STORAGE_KEY = 'tx5dr_display_notification_settings';
 
 function cloneDefaultSettings(): DisplayNotificationSettings {
   return {
-    enabled: DEFAULT_DISPLAY_SETTINGS.enabled,
-    highlights: {
-      newGrid: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newGrid },
-      newPrefix: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix },
-      newCallsign: { ...DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign },
-    },
+    highlights: cloneHighlightConfigs(DEFAULT_DISPLAY_SETTINGS.highlights),
+    textHighlights: cloneHighlightConfigs(DEFAULT_DISPLAY_SETTINGS.textHighlights),
     frameTableCycleBackgrounds: {
       light: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light },
       dark: { ...DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.dark },
@@ -151,23 +144,41 @@ export function getDefaultDisplayNotificationSettings(): DisplayNotificationSett
   return cloneDefaultSettings();
 }
 
-function mergeDisplayNotificationSettings(parsed: Partial<DisplayNotificationSettings> | null | undefined): DisplayNotificationSettings {
+function cloneHighlightConfigs(configs: Record<DisplayHighlightType, HighlightConfig>): Record<DisplayHighlightType, HighlightConfig> {
   return {
-    enabled: parsed?.enabled ?? DEFAULT_DISPLAY_SETTINGS.enabled,
-    highlights: {
-      newGrid: {
-        enabled: parsed?.highlights?.newGrid?.enabled ?? DEFAULT_DISPLAY_SETTINGS.highlights.newGrid.enabled,
-        color: parsed?.highlights?.newGrid?.color ?? DEFAULT_DISPLAY_SETTINGS.highlights.newGrid.color,
-      },
-      newPrefix: {
-        enabled: parsed?.highlights?.newPrefix?.enabled ?? DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix.enabled,
-        color: parsed?.highlights?.newPrefix?.color ?? DEFAULT_DISPLAY_SETTINGS.highlights.newPrefix.color,
-      },
-      newCallsign: {
-        enabled: parsed?.highlights?.newCallsign?.enabled ?? DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign.enabled,
-        color: parsed?.highlights?.newCallsign?.color ?? DEFAULT_DISPLAY_SETTINGS.highlights.newCallsign.color,
-      },
-    },
+    cq: { ...configs.cq },
+    newGrid: { ...configs.newGrid },
+    newPrefix: { ...configs.newPrefix },
+    newCallsign: { ...configs.newCallsign },
+  };
+}
+
+type StoredDisplaySettings = Partial<DisplayNotificationSettings> & { enabled?: boolean };
+
+function mergeHighlightConfigs(
+  parsed: StoredDisplaySettings | null | undefined,
+  channel: HighlightChannel,
+): Record<DisplayHighlightType, HighlightConfig> {
+  const legacy = !parsed?.textHighlights;
+  const configs = parsed?.[channel];
+  const defaults = DEFAULT_DISPLAY_SETTINGS[channel];
+  function merge(type: DisplayHighlightType): HighlightConfig {
+    const config = configs?.[type];
+    return {
+      enabled: channel === 'highlights' && legacy && parsed?.enabled === false ? false
+        : typeof config?.enabled === 'boolean' ? config.enabled : defaults[type].enabled,
+      color: (channel === 'textHighlights' ? isTextHighlightColor(config?.color)
+        : typeof config?.color === 'string' && config.color.trim())
+        ? config!.color : defaults[type].color,
+    };
+  }
+  return { cq: merge('cq'), newGrid: merge(HighlightType.NEW_GRID), newPrefix: merge(HighlightType.NEW_PREFIX), newCallsign: merge(HighlightType.NEW_CALLSIGN) };
+}
+
+function mergeDisplayNotificationSettings(parsed: StoredDisplaySettings | null | undefined): DisplayNotificationSettings {
+  return {
+    highlights: mergeHighlightConfigs(parsed, 'highlights'),
+    textHighlights: mergeHighlightConfigs(parsed, 'textHighlights'),
     frameTableCycleBackgrounds: {
       light: {
         even: parsed?.frameTableCycleBackgrounds?.light?.even ?? DEFAULT_DISPLAY_SETTINGS.frameTableCycleBackgrounds.light.even,
@@ -237,6 +248,10 @@ export function isDefaultSettings(settings: DisplayNotificationSettings): boolea
 /**
  * 验证颜色值是否有效
  */
+export function isTextHighlightColor(color: unknown): color is string {
+  return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+}
+
 export function isValidColor(color: string): boolean {
   const s = new Option().style;
   s.color = color;
@@ -266,22 +281,11 @@ export function getOrderedHighlightTypes(): HighlightType[] {
 export function resolveHighestPriorityHighlight(
   analysis: HighlightAnalysis,
   settings: DisplayNotificationSettings,
+  channel: HighlightChannel = 'highlights',
 ): HighlightType | null {
-  if (!settings.enabled) {
-    return null;
-  }
-
-  if ((analysis.isNewDxccEntity || analysis.isNewPrefix) && settings.highlights.newPrefix.enabled) {
-    return HighlightType.NEW_PREFIX;
-  }
-
-  if (analysis.isNewGrid && settings.highlights.newGrid.enabled) {
-    return HighlightType.NEW_GRID;
-  }
-
-  if (analysis.isNewCallsign && settings.highlights.newCallsign.enabled) {
-    return HighlightType.NEW_CALLSIGN;
-  }
-
+  const configs = settings[channel];
+  if ((analysis.isNewDxccEntity || analysis.isNewPrefix) && configs.newPrefix.enabled) return HighlightType.NEW_PREFIX;
+  if (analysis.isNewGrid && configs.newGrid.enabled) return HighlightType.NEW_GRID;
+  if (analysis.isNewCallsign && configs.newCallsign.enabled) return HighlightType.NEW_CALLSIGN;
   return null;
 }

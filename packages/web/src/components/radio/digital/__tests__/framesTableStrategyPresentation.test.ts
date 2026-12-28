@@ -103,6 +103,25 @@ describe('FramesTable strategy message presentation', () => {
     });
   });
 
+  it('couples CQ tag and row color while retaining novelty row priority', () => {
+    const facts = { isTx: false, rawText: 'CQ JA1AAA PM95', callsign: 'JA1AAA', grid: 'PM95' };
+    const logbook = { enabled: true, worked: false, isSpecialMessage: true };
+    expect(resolveFrameRowPresentation({ facts, logbook, cqColor: '#ec4899' })).toMatchObject({
+      color: '#ec4899', accent: true, background: true, badges: [{ label: 'CQ', color: '#ec4899' }],
+    });
+    expect(resolveFrameRowPresentation({ facts, logbook })).toMatchObject({
+      color: undefined, accent: false, background: false, badges: [],
+    });
+    expect(resolveFrameRowPresentation({
+      facts, logbook: { ...logbook, highlight: { label: 'New DXCC', color: '#22d3ee' } },
+      cqColor: '#ec4899',
+    })).toMatchObject({
+      color: '#22d3ee', background: true, badges: [
+        { label: 'CQ', color: '#ec4899' }, { label: 'New DXCC', color: '#22d3ee' },
+      ],
+    });
+  });
+
   it('shows novelty tags only when the station is callable and keeps the accent while busy', () => {
     const cq = resolveFrameRowPresentation({
       facts: { isTx: false, rawText: 'CQ JA2BBB OL32', callsign: 'JA2BBB', grid: 'OL32', partition: '40M' },
