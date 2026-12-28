@@ -53,9 +53,13 @@ try {
         const chipMetrics = Array.from(row.querySelectorAll('[data-slot="chip"]')).map(chip => {
           const box = chip.getBoundingClientRect(), label = chip.querySelector('[data-slot="chip-label"]');
           const content = label.getBoundingClientRect();
+          const labelStyle = getComputedStyle(label), chipStyle = getComputedStyle(chip);
           const cell = chip.closest('.min-w-0.text-xs.font-mono')?.getBoundingClientRect() ?? r;
           return {
             containsLabel: content.top >= box.top - 1 && content.bottom <= box.bottom + 1,
+            centered: Math.abs((content.top + content.bottom - box.top - box.bottom) / 2) <= 1
+              && chipStyle.alignItems === 'center' && chipStyle.justifyContent === 'center',
+            symmetricPadding: labelStyle.paddingTop === labelStyle.paddingBottom,
             horizontalFit: box.left >= cell.left - 1 && box.right <= cell.right + 1,
             wrapped: content.height > parseFloat(getComputedStyle(label).lineHeight) + 1,
             text: label.textContent,
@@ -85,7 +89,7 @@ try {
         assert(row.textCenters.every(delta => delta <= 1.5), `${lang} ${width}px row ${index}: text center mismatch ${row.textCenters}`);
         assert(!row.overflow, `${lang} ${width}px row ${index}: horizontal overflow`);
         for (const chip of row.chipMetrics) {
-          assert(chip.containsLabel && chip.horizontalFit, `${lang} ${width}px: clipped or overflowing badge "${chip.text}"`);
+          assert(chip.containsLabel && chip.horizontalFit && chip.centered && chip.symmetricPadding, `${lang} ${width}px: clipped or overflowing badge "${chip.text}"`);
         }
       }
       if (width < 550) {

@@ -391,6 +391,9 @@ textarea.font-mono,
    Keep the compact minimum height, but allow long translated badges to wrap
    and grow rather than pushing text outside the cell. No global font or baseline shift. */
 .ft8-row [data-slot="chip"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: auto;
   min-height: 1rem;
   min-width: 0;
@@ -399,12 +402,10 @@ textarea.font-mono,
 }
 
 .ft8-row [data-slot="chip-label"] {
+  align-self: center;
   min-width: 0;
   white-space: normal;
   overflow-wrap: break-word;
-  /* Compensate for the slight optical top bias of small mixed-script glyphs.
-     Internal, font-relative space keeps wrapped labels inside the pill. */
-  padding-block-start: 0.125em;
 }
 
 /* FT8 表格行 hover 效果 */
