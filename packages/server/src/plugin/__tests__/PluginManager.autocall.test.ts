@@ -212,6 +212,26 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
     return { eventEmitter, operator, pluginManager };
   }
 
+  it('updates and removes the opt-in message highlight projection through the utility lifecycle', async () => {
+    const { pluginManager, operator } = await createHarness();
+    const id = operator.config.id;
+    const highlighted = () => pluginManager.getPluginStatuses()
+      .find(plugin => plugin.name === 'cq-highlight')?.messageHighlights ?? [];
+    expect(highlighted()).toEqual([]);
+    pluginManager.setOperatorPluginSettings(id, 'cq-highlight', { enabled: true, color: '#fbbf24', effect: 'rainbow' });
+    expect(highlighted()).toMatchObject([{ operatorId: id, rules: [{
+      match: { messageTypes: ['cq'] }, style: { color: '#fbbf24', effect: 'rainbow' },
+    }] }]);
+    pluginManager.setPluginEnabled('cq-highlight', false);
+    expect(highlighted()).toEqual([]);
+    pluginManager.setPluginEnabled('cq-highlight', true);
+    await vi.waitFor(() => expect(highlighted()).toHaveLength(1));
+    await pluginManager.reloadPlugin('cq-highlight');
+    expect(highlighted()).toHaveLength(1);
+    pluginManager.setOperatorPluginSettings(id, 'cq-highlight', { enabled: false });
+    expect(highlighted()).toEqual([]);
+  });
+
   async function createMultiOperatorHarness(options?: {
     findBestTransmitFrequency?: (
       slotId: string,
@@ -352,6 +372,20 @@ describe('PluginManager autocall arbitration and novelty watch', () => {
 
     return { eventEmitter, operators, pluginManager };
   }
+
+  it('keeps highlight settings isolated between operators and out of auto-call capability', async () => {
+    const { pluginManager, operators } = await createMultiOperatorHarness();
+    const [a, b] = operators.map(operator => operator.config.id);
+    pluginManager.setOperatorPluginSettings(a, 'cq-highlight', { enabled: true, color: '#123456', effect: 'solid' });
+    pluginManager.setOperatorPluginSettings(b, 'cq-highlight', { enabled: true, color: '#fedcba', effect: 'pulse' });
+    const status = pluginManager.getPluginStatuses().find(plugin => plugin.name === 'cq-highlight')!;
+    expect(status.capabilities).toEqual(['message_highlight']);
+    expect(status.autoCallEnabledOperatorIds).toBeUndefined();
+    expect(status.messageHighlights?.find(entry => entry.operatorId === a)?.rules[0].style).toEqual({ color: '#123456', effect: 'solid' });
+    expect(status.messageHighlights?.find(entry => entry.operatorId === b)?.rules[0].style).toEqual({ color: '#fedcba', effect: 'pulse' });
+    pluginManager.setOperatorPluginSettings(a, 'cq-highlight', { enabled: false });
+    expect(pluginManager.getPluginStatuses().find(plugin => plugin.name === 'cq-highlight')?.messageHighlights?.map(entry => entry.operatorId)).toEqual([b]);
+  });
 
   const watchJa1aaa = {
     pluginConfigs: { 'watched-callsign-autocall': { enabled: true, settings: {} } },

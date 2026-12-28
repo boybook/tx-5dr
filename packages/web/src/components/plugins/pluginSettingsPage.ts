@@ -13,7 +13,7 @@ import type { PluginCapability, PluginStatus } from '@tx5dr/contracts';
  */
 export type PluginSettingsPage = 'plugins_automation' | 'plugins_other';
 
-export type PluginAutomationGroup = 'strategy' | 'autocall' | 'selection' | 'radio' | 'community';
+export type PluginAutomationGroup = 'strategy' | 'autocall' | 'selection' | 'display' | 'radio' | 'community';
 export type PluginOtherGroup = 'logSync' | 'integration' | 'other';
 
 const AUTO_CALL_CAPABILITIES: PluginCapability[] = ['auto_call_control', 'auto_call_candidate', 'auto_call_execution'];
@@ -31,6 +31,7 @@ export function getPluginSettingsPage(plugin: PluginStatus): PluginSettingsPage 
   if (plugin.type === 'strategy'
     || isAutoCallPlugin(plugin)
     || hasCapability(plugin, SELECTION_CAPABILITIES)
+    || hasCapability(plugin, ['message_highlight'])
     || (plugin.permissions?.includes('radio:control') ?? false)) {
     return 'plugins_automation';
   }
@@ -43,6 +44,7 @@ export function getPluginAutomationGroup(plugin: PluginStatus): PluginAutomation
   if (!plugin.isBuiltIn) return 'community';
   if (isAutoCallPlugin(plugin)) return 'autocall';
   if (hasCapability(plugin, SELECTION_CAPABILITIES)) return 'selection';
+  if (hasCapability(plugin, ['message_highlight'])) return 'display';
   return 'radio';
 }
 

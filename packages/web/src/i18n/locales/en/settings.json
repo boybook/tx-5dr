@@ -169,6 +169,9 @@
       "medium": "Medium",
       "strong": "High"
     },
+    "pluginHighlightsTitle": "Plugin message highlights",
+    "pluginHighlightsDescription": "Configured per operator in Automation Plugins; independent of this browser’s logbook highlight preferences.",
+    "openHighlightPlugin": "Configure",
     "highlightSection": "Message highlighting"
   },
   "profileSetup": {
@@ -1015,6 +1018,10 @@
         "selection": {
           "title": "Station selection and filters",
           "description": "Which stations are considered, and which come first."
+        },
+        "display": {
+          "title": "Message highlights",
+          "description": "Presentation-only cues in the decoded message list; do not change calling rules."
         },
         "radio": {
           "title": "Radio control",

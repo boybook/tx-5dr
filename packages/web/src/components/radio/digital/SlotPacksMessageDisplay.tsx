@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useCallsignFilterRules } from '../../../hooks/useCallsignFilterRules';
 import { hasEnabledAutoCallCandidate } from '../../plugins/pluginUsageState';
 import { usePluginSnapshot } from '../../../hooks/usePluginSnapshot';
+import { getOperatorMessageHighlights } from './pluginMessageHighlights';
 import { resolveOperatorTargetCallsigns } from '../../../utils/operatorTargets';
 import {
   buildQueueCallsignOrder,
@@ -36,6 +37,10 @@ export const SlotPacksMessageDisplay: React.FC<SlotPacksMessageDisplayProps> = R
   const [scrollToBottomTrigger, setScrollToBottomTrigger] = useState(0);
   const callsignFilter = useCallsignFilterRules(currentOperatorId ?? undefined);
   const pluginSnapshot = usePluginSnapshot();
+  const pluginMessageHighlights = useMemo(
+    () => getOperatorMessageHighlights(pluginSnapshot.plugins, currentOperatorId),
+    [pluginSnapshot.plugins, currentOperatorId],
+  );
   const selectedOperator = useMemo(
     () => operators.find((operator) => operator.id === currentOperatorId),
     [currentOperatorId, operators],
@@ -156,6 +161,7 @@ export const SlotPacksMessageDisplay: React.FC<SlotPacksMessageDisplayProps> = R
       queueCallsignOrder={queueCallsignOrder}
       strategyName={selectedOperator?.strategy.name}
       strategyMessagePresentation={selectedOperator?.runtime?.messagePresentation}
+      pluginMessageHighlights={pluginMessageHighlights}
       onRowDoubleClick={handleRowDoubleClick}
       onMessageHover={onMessageHover}
       enableCallsignPopover

@@ -24,9 +24,11 @@ import {
   isValidColor,
 } from '../../utils/displayNotificationSettings';
 import { useSettingsDraft } from './settingsDraft';
+import type { PluginStatus } from '@tx5dr/contracts';
+import { resolvePluginName, resolvePluginDescription } from '../../utils/pluginLocales';
 
 /** `children` adds sections after the display ones, e.g. the desktop app's options. */
-export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
+export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode; highlightPlugins?: PluginStatus[]; onOpenHighlightPlugin?: (name: string) => void }> = ({ children, highlightPlugins = [], onOpenHighlightPlugin }) => {
   const { t } = useTranslation();
   const { languageMode, setLanguageMode } = useLanguage();
   const highlightTypeLabels = useMemo(() => getHighlightTypeLabels(t), [t]);
@@ -402,6 +404,24 @@ export const DisplayNotificationSettings: React.FC<{ children?: React.ReactNode 
           </SettingsRow>
         )}
       </SettingsSection>
+
+      {highlightPlugins.length > 0 && onOpenHighlightPlugin && (
+        <SettingsSection
+          title={t('settings:display.pluginHighlightsTitle')}
+          description={t('settings:display.pluginHighlightsDescription')}
+        >
+          {highlightPlugins.map(plugin => (
+            <SettingsRow
+              key={plugin.name}
+              label={resolvePluginName(plugin.name)}
+              description={resolvePluginDescription(plugin.name, plugin.description)}
+              control={<Button size="sm" variant="secondary" onPress={() => onOpenHighlightPlugin(plugin.name)}>
+                {t('settings:display.openHighlightPlugin')}
+              </Button>}
+            />
+          ))}
+        </SettingsSection>
+      )}
 
       <SettingsSection
         title={t('settings:display.frameTable.title')}

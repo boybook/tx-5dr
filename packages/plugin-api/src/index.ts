@@ -41,6 +41,9 @@ export type {
   PluginContextCapabilityPermission,
 } from './capabilities.js';
 export type { PluginDefinition, AnyPluginDefinition } from './definition.js';
+export type { MessageHighlightRule, MessageHighlightMatch, MessageHighlightStyle, MessageHighlightEffect, ResolvedMessageHighlightRule } from '@tx5dr/contracts';
+export { matchesMessageHighlight } from './message-highlight.js';
+export type { MessageHighlightFacts } from './message-highlight.js';
 export type {
   SimulationMode,
   SimulationPeerIdentity,

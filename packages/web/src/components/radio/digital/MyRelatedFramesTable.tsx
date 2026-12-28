@@ -11,6 +11,7 @@ import {
 } from '../../../store/radioStore';
 import { hasEnabledAutoCallCandidate } from '../../plugins/pluginUsageState';
 import { usePluginSnapshot } from '../../../hooks/usePluginSnapshot';
+import { getOperatorMessageHighlights } from './pluginMessageHighlights';
 import { resolveOperatorTargetCallsigns } from '../../../utils/operatorTargets';
 import {
   buildQueueCallsignOrder,
@@ -50,6 +51,10 @@ export const MyRelatedFramesTable: React.FC<MyRelatedFT8TableProps> = ({ classNa
   const { currentOperatorId } = useCurrentOperatorId();
   const timeline = useMyRelatedTimeline();
   const pluginSnapshot = usePluginSnapshot();
+  const pluginMessageHighlights = useMemo(
+    () => getOperatorMessageHighlights(pluginSnapshot.plugins, currentOperatorId),
+    [pluginSnapshot.plugins, currentOperatorId],
+  );
   const groups = timeline.groups;
   const selectedOperator = useMemo(
     () => operators.find((operator) => operator.id === currentOperatorId),
@@ -143,6 +148,7 @@ export const MyRelatedFramesTable: React.FC<MyRelatedFT8TableProps> = ({ classNa
           queueCallsignOrder={queueCallsignOrder}
           strategyName={selectedOperator?.strategy.name}
           strategyMessagePresentation={selectedOperator?.runtime?.messagePresentation}
+          pluginMessageHighlights={pluginMessageHighlights}
           showLogbookAnalysisVisuals={false}
           onRowDoubleClick={handleRowDoubleClick}
           showGroupHeader

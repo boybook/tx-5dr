@@ -117,6 +117,8 @@ import {
   BUILTIN_QSO_UDP_BROADCAST_PLUGIN_NAME,
 } from './qso-udp-broadcast/index.js';
 
+import { cqHighlightPlugin, cqHighlightLocales } from './cq-highlight/index.js';
+
 // ===== Shared types =====
 
 export interface BuiltinPluginEntry {
@@ -184,6 +186,11 @@ export const BUILTIN_PLUGINS: BuiltinPluginEntry[] = [
     definition: callsignFilterPlugin,
     locales: callsignFilterLocales,
     enabledByDefault: false,
+  },
+  {
+    definition: cqHighlightPlugin,
+    locales: cqHighlightLocales,
+    enabledByDefault: true,
   },
   {
     definition: workedStationBiasPlugin,

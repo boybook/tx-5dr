@@ -1,0 +1,14 @@
+{
+  "pluginName": "CQ 报文高亮",
+  "pluginDescription": "快速识别正在 CQ 的电台，不改变自动呼叫或日志规则。",
+  "enabled": "高亮 CQ 报文",
+  "enabledDesc": "仅装饰收到的 CQ 报文。配置按操作员保存；选择同一操作员的客户端看到相同配置。",
+  "color": "高亮颜色",
+  "colorDesc": "六位十六进制颜色，例如 #0ea5e9。无效颜色将使用默认色。",
+  "effect": "高亮样式",
+  "effectDesc": "静态彩虹或柔和呼吸效果；减少动态效果设置下为静态。",
+  "solid": "纯色",
+  "rainbow": "彩虹渐变",
+  "pulse": "柔和呼吸",
+  "cqBadge": "CQ"
+}

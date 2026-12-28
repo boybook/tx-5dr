@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FT8MessageTypeSchema } from './ft8.schema.js';
 
 // ===== 核心枚举 =====
 
@@ -222,6 +223,8 @@ export const PluginSettingDescriptorSchema = z.object({
   min: z.number().optional(),
   max: z.number().optional(),
   options: z.array(PluginSettingOptionSchema).optional(),
+  /** Optional native color editor for a string containing a six-digit hex value. */
+  format: z.literal('color').optional(),
   /** Field schema used by generated editors for `object[]` settings. */
   itemFields: z.array(PluginObjectArrayFieldSchema).optional(),
   /** Fixed key list used by generated keyed setting editors. */
@@ -279,6 +282,57 @@ export const PluginQuickSettingSchema = z.object({
  */
 export type PluginQuickSetting = z.infer<typeof PluginQuickSettingSchema>;
 
+/**
+ * Pure semantic match for decoded RX messages. All provided constraints must
+ * match; an empty matcher never selects every message.
+ */
+export const MessageHighlightMatchSchema = z.object({
+  messageTypes: z.array(FT8MessageTypeSchema).min(1).max(9).optional(),
+  senderCallsigns: z.array(z.string().trim().regex(/^[A-Z0-9]+(?:\/[A-Z0-9]+)*$/i).max(32)).min(1).max(256).optional(),
+}).refine(value => Boolean(value.messageTypes?.length || value.senderCallsigns?.length), {
+  message: 'A highlight must have a semantic match constraint',
+});
+export type MessageHighlightMatch = z.infer<typeof MessageHighlightMatchSchema>;
+
+/** Host-owned styles; no HTML, CSS, scripts or arbitrary animation are accepted. */
+export const MessageHighlightEffectSchema = z.enum(['solid', 'rainbow', 'pulse']);
+export type MessageHighlightEffect = z.infer<typeof MessageHighlightEffectSchema>;
+export const MessageHighlightColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const MessageHighlightStyleSchema = z.object({
+  color: MessageHighlightColorSchema,
+  effect: MessageHighlightEffectSchema.optional().default('solid'),
+});
+export type MessageHighlightStyle = z.infer<typeof MessageHighlightStyleSchema>;
+
+/** Declarative utility contribution. Bindings reference the plugin's own settings. */
+export const MessageHighlightRuleSchema = z.object({
+  id: z.string().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/),
+  label: z.string().trim().min(1).max(80),
+  match: MessageHighlightMatchSchema,
+  style: MessageHighlightStyleSchema,
+  /** Stable priority for the primary plugin decoration; higher wins. */
+  priority: z.number().int().min(0).max(1000).optional().default(0),
+  enabledSetting: z.string().min(1).max(128).optional(),
+  colorSetting: z.string().min(1).max(128).optional(),
+  effectSetting: z.string().min(1).max(128).optional(),
+});
+export type MessageHighlightRule = z.input<typeof MessageHighlightRuleSchema>;
+export const MessageHighlightRulesSchema = z.array(MessageHighlightRuleSchema).max(32).refine(
+  rules => new Set(rules.map(rule => rule.id)).size === rules.length,
+  { message: 'Duplicate message highlight rule id' },
+);
+
+/** Resolved, detached display-only rule in a Host plugin status snapshot. */
+export const ResolvedMessageHighlightRuleSchema = MessageHighlightRuleSchema.omit({
+  enabledSetting: true, colorSetting: true, effectSetting: true,
+});
+export type ResolvedMessageHighlightRule = z.infer<typeof ResolvedMessageHighlightRuleSchema>;
+export const OperatorMessageHighlightsSchema = z.object({
+  operatorId: z.string(),
+  rules: z.array(ResolvedMessageHighlightRuleSchema).max(32),
+});
+export type OperatorMessageHighlights = z.infer<typeof OperatorMessageHighlightsSchema>;
+
 // ===== 能力标签 =====
 
 /**
@@ -299,6 +353,7 @@ export const PluginCapabilitySchema = z.enum([
   'auto_call_execution',
   'candidate_filter',
   'candidate_scoring',
+  'message_highlight',
 ]);
 
 /**
@@ -562,6 +617,7 @@ export const PluginManifestSchema = z.object({
   settings: z.record(z.string(), PluginSettingDescriptorSchema).optional(),
   quickActions: z.array(PluginQuickActionSchema).optional(),
   quickSettings: z.array(PluginQuickSettingSchema).optional(),
+  messageHighlightRules: MessageHighlightRulesSchema.optional(),
   panels: z.array(PluginPanelDescriptorSchema).optional(),
   storage: PluginStorageConfigSchema.optional(),
   ui: PluginUIConfigSchema.optional(),
@@ -643,6 +699,7 @@ export const PluginStatusSchema = z.object({
   settings: z.record(z.string(), PluginSettingDescriptorSchema).optional(),
   quickActions: z.array(PluginQuickActionSchema).optional(),
   quickSettings: z.array(PluginQuickSettingSchema).optional(),
+  messageHighlights: z.array(OperatorMessageHighlightsSchema).optional(),
   panels: z.array(PluginPanelDescriptorSchema).optional(),
   permissions: z.array(PluginPermissionSchema).optional(),
   capabilities: z.array(PluginCapabilitySchema).optional(),

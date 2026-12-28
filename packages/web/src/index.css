@@ -820,3 +820,19 @@ textarea.font-mono,
   85% { opacity: 1; }
   100% { background-position: 0 0; opacity: 0; }
 }
+
+/* Host-owned bounded effects, isolated to the plugin badge. No flashing rows. */
+.plugin-message-highlight-badge[data-highlight-effect="rainbow"] {
+  background: linear-gradient(105deg, #fde68a, #bbf7d0, #bfdbfe, #e9d5ff, #fecdd3);
+  color: #1f2937 !important;
+  border-color: #94a3b8 !important;
+}
+@keyframes plugin-highlight-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--plugin-highlight-color) 30%, transparent); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plugin-message-highlight-badge[data-highlight-effect="pulse"] {
+    animation: plugin-highlight-breathe 3s ease-in-out 2;
+  }
+}

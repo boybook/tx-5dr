@@ -169,6 +169,9 @@
       "medium": "中",
       "strong": "強"
     },
+    "pluginHighlightsTitle": "プラグインのメッセージ強調",
+    "pluginHighlightsDescription": "自動化プラグインでオペレーターごとに設定します。このブラウザーのログ強調設定とは独立しています。",
+    "openHighlightPlugin": "設定",
     "highlightSection": "メッセージのハイライト"
   },
   "profileSetup": {
@@ -1015,6 +1018,10 @@
         "selection": {
           "title": "局の選択とフィルター",
           "description": "どの局を対象にし、どれを優先するかを決めます。"
+        },
+        "display": {
+          "title": "メッセージの強調",
+          "description": "デコード表示の装飾のみで、自動呼出ルールは変更しません。"
         },
         "radio": {
           "title": "無線機の制御",

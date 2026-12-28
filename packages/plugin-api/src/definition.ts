@@ -7,6 +7,7 @@ import type {
   PluginType,
   PluginInstanceScope,
   PluginUIPageDescriptor,
+  MessageHighlightRule,
 } from '@tx5dr/contracts';
 import type {
   PluginCleanupContext,
@@ -214,6 +215,15 @@ export interface PluginDefinition<
    * during operation, such as a threshold, target list or enable flag.
    */
   quickSettings?: PluginQuickSetting[];
+
+  /**
+   * Additive, display-only decoded message highlights from this utility.
+   * The Host evaluates bounded semantic matches and applies themed styles.
+   * Bindings use the plugin's own settings; they never trigger a transmission,
+   * alter logbook novelty or suppress active strategy/own-station indicators.
+   * Rules are active only while the corresponding plugin instance is active.
+   */
+  messageHighlightRules?: MessageHighlightRule[];
 
   /**
    * Static panel descriptors used to render plugin-owned UI sections.

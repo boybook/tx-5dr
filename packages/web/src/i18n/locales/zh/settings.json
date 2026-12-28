@@ -169,6 +169,9 @@
       "medium": "中",
       "strong": "强"
     },
+    "pluginHighlightsTitle": "插件报文高亮",
+    "pluginHighlightsDescription": "在自动化插件中按操作员配置，与当前浏览器的日志高亮偏好独立。",
+    "openHighlightPlugin": "配置",
     "highlightSection": "消息高亮"
   },
   "profileSetup": {
@@ -1015,6 +1018,10 @@
         "selection": {
           "title": "选台与过滤",
           "description": "决定哪些电台会被考虑，以及谁更优先。"
+        },
+        "display": {
+          "title": "报文高亮",
+          "description": "仅装饰解码报文，不改变自动呼叫规则。"
         },
         "radio": {
           "title": "电台控制",

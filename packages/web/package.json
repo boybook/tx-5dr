@@ -26,6 +26,7 @@
     "@tanstack/react-virtual": "^3.13.23",
     "@tx5dr/contracts": "workspace:*",
     "@tx5dr/core": "workspace:*",
+    "@tx5dr/plugin-api": "workspace:*",
     "flag-icons": "^7.5.0",
     "framer-motion": "^12.15.0",
     "i18next": "^25.9.0",
