@@ -388,8 +388,8 @@ textarea.font-mono,
 }
 
 /* A compact badge formerly forced a 16px height around HeroUI's 20px line box.
-   Keep the compact one-line height, but allow long translated badges to wrap
-   and grow rather than pushing text outside the cell. No font or baseline shift. */
+   Keep the compact minimum height, but allow long translated badges to wrap
+   and grow rather than pushing text outside the cell. No global font or baseline shift. */
 .ft8-row [data-slot="chip"] {
   height: auto;
   min-height: 1rem;
@@ -402,6 +402,9 @@ textarea.font-mono,
   min-width: 0;
   white-space: normal;
   overflow-wrap: break-word;
+  /* Compensate for the slight optical top bias of small mixed-script glyphs.
+     Internal, font-relative space keeps wrapped labels inside the pill. */
+  padding-block-start: 0.125em;
 }
 
 /* FT8 表格行 hover 效果 */
