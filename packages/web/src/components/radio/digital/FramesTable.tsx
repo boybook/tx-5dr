@@ -137,6 +137,28 @@ const EMPTY_QUEUE_CALLSIGN_ORDER: Readonly<Record<string, number>> = {};
 export type FrameSortKey = 'db' | 'distance';
 export type FrameSortState = FrameSortKey | null;
 
+const FRAME_SORT_STORAGE_KEY = 'tx5dr_frame_table_sort';
+
+function readFrameSortPreference(): FrameSortState {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = window.localStorage.getItem(FRAME_SORT_STORAGE_KEY);
+    return stored === 'db' || stored === 'distance' ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveFrameSortPreference(sortKey: FrameSortState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (sortKey === null) window.localStorage.removeItem(FRAME_SORT_STORAGE_KEY);
+    else window.localStorage.setItem(FRAME_SORT_STORAGE_KEY, sortKey);
+  } catch {
+    // Storage may be unavailable; sorting still works in this mounted table.
+  }
+}
+
 export const toggleFrameSort = (current: FrameSortState, key: FrameSortKey): FrameSortState => (
   current === key ? null : key
 );
@@ -594,7 +616,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   const [wasAtBottom, setWasAtBottom] = useState(true);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isNarrow, setIsNarrow] = useState(false);
-  const [sortKey, setSortKey] = useState<FrameSortState>(null);
+  const [sortKey, setSortKey] = useState<FrameSortState>(() => enableSorting ? readFrameSortPreference() : null);
   const activeTargetCallsigns = useMemo(
     () => Array.from(new Set([...targetCallsigns, targetCallsign].map((callsign) => callsign.trim()).filter(Boolean))),
     [targetCallsign, targetCallsigns],
@@ -612,8 +634,11 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
   const bottomGroupSignature = useMemo(() => getBottomGroupSignature(sortedGroups), [sortedGroups]);
 
   const handleSortClick = useCallback((key: FrameSortKey) => {
-    setSortKey((current) => enableSorting ? toggleFrameSort(current, key) : current);
-  }, [enableSorting]);
+    if (!enableSorting) return;
+    const nextSortKey = toggleFrameSort(sortKey, key);
+    setSortKey(nextSortKey);
+    saveFrameSortPreference(nextSortKey);
+  }, [enableSorting, sortKey]);
 
   const getSortHeaderLabel = useCallback((key: FrameSortKey, label: string) => {
     if (sortKey === key) {
