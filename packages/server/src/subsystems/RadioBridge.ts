@@ -30,6 +30,11 @@ const logger = createLogger('RadioBridge');
 /** Backoff for re-releasing a physical TX lease left unknown across a reconnect. */
 const LEASE_RECOVERY_RETRY_MS = [5000, 10000, 20000, 30000, 60000];
 
+interface ConnectionRecoveryToken {
+  revision: number;
+  connectionGeneration: number;
+}
+
 export interface RadioBridgeDeps {
   engineEmitter: EventEmitter<DigitalRadioEngineEvents>;
   radioManager: PhysicalRadioManager;
@@ -86,6 +91,9 @@ export class RadioBridge {
    */
   private decodeHistoryKey: { frequency: number; mode: string } | null = null;
   private recoveryStop: Promise<void> = Promise.resolve();
+  // Invalidate in the event listener, before queued/asynchronous recovery work.
+  // A connected callback can outlive the CAT session that started it.
+  private connectionRecoveryRevision = 0;
   private leaseRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
   private leaseRecoveryAttempt = 0;
   /**
@@ -131,23 +139,33 @@ export class RadioBridge {
    */
   setupListeners(): void {
     const { engineEmitter, radioManager, frequencyManager, slotPackManager } = this.deps;
-    this.lm.listen(engineEmitter, 'profileChanged', () => this.deps.operatorManager.cancelRadioRecovery?.());
+    this.lm.listen(engineEmitter, 'profileChanged', () => {
+      this.invalidateConnectionRecovery();
+      this.deps.operatorManager.cancelRadioRecovery?.();
+    });
     this.lm.listen(engineEmitter, 'modeChanged', () => this.deps.operatorManager.cancelRadioRecovery?.());
 
     // 监听电台连接中
     this.lm.listen(radioManager, 'connecting', () => {
+      this.invalidateConnectionRecovery();
       this.handleRadioConnecting();
     });
 
     // 监听电台连接成功
     this.lm.listen(radioManager, 'connected', () => {
-      void this.handleRadioConnected().catch((error) => {
+      this.invalidateConnectionRecovery();
+      const token: ConnectionRecoveryToken = {
+        revision: this.connectionRecoveryRevision,
+        connectionGeneration: radioManager.getConnectionGeneration(),
+      };
+      void this.handleRadioConnected(token).catch((error) => {
         logger.error('Failed to handle radio connected event:', error);
       });
     });
 
     // 监听电台自动重连中
     this.lm.listen(radioManager, 'reconnecting', (...args: unknown[]) => {
+      this.invalidateConnectionRecovery();
       const attempt = args[0] as number;
       const maxAttempts = args[1] as number;
       const delayMs = args[2] as number | undefined;
@@ -160,6 +178,7 @@ export class RadioBridge {
 
     // 监听电台断开连接
     this.lm.listen(radioManager, 'disconnected', (...args: unknown[]) => {
+      this.invalidateConnectionRecovery();
       const reason = args[0] as string | undefined;
       void this.handleRadioDisconnected(reason).catch((error) => {
         logger.error('Failed to handle radio disconnected event:', error);
@@ -288,12 +307,24 @@ export class RadioBridge {
     }));
   }
 
-  private async handleRadioConnected(): Promise<void> {
-    logger.info('Radio connected');
+  private invalidateConnectionRecovery(): void {
+    this.connectionRecoveryRevision++;
     this.clearLeaseRecoveryRetry();
+  }
+
+  private isCurrentConnectionRecovery(token: ConnectionRecoveryToken): boolean {
+    const { radioManager } = this.deps;
+    return token.revision === this.connectionRecoveryRevision
+      && token.connectionGeneration === radioManager.getConnectionGeneration()
+      && radioManager.isConnected();
+  }
+
+  private async handleRadioConnected(token: ConnectionRecoveryToken): Promise<void> {
+    logger.info('Radio connected');
     this.leaseRecoveryAttempt = 0;
     this.transmissionInterruptionReported = false;
     await this.recoveryStop;
+    if (!this.isCurrentConnectionRecovery(token)) return;
 
     const { engineEmitter, radioManager } = this.deps;
     // A disconnect can happen after the old CAT session has already gone
@@ -303,6 +334,7 @@ export class RadioBridge {
     // `connected`; retry the coordinator's release against this new session
     // now.  Failure deliberately leaves the lease unknown and blocks TX.
     const recovered = await this.deps.physicalTxCoordinator?.retryUnknownStop('radio reconnected');
+    if (!this.isCurrentConnectionRecovery(token)) return;
     const recoverySnapshot = this.deps.physicalTxCoordinator?.getSnapshot?.();
     if (recovered && !recovered.success && recoverySnapshot?.phase !== 'idle') {
       logger.warn('Physical TX lease remains unknown after radio reconnect', {
@@ -311,8 +343,10 @@ export class RadioBridge {
       });
     }
     const radioInfo = await radioManager.getRadioInfo();
+    if (!this.isCurrentConnectionRecovery(token)) return;
     const radioConfig = radioManager.getConfig();
     const tunerCapabilities = await radioManager.getTunerCapabilities();
+    if (!this.isCurrentConnectionRecovery(token)) return;
 
     engineEmitter.emit('radioStatusChanged', buildRadioStatusPayload({
       connected: true,
@@ -328,26 +362,30 @@ export class RadioBridge {
     // but do not restart the engine while the coordinator is still unknown;
     // otherwise it can keep producing deferred TX requests against a radio
     // whose physical lease is not safe to use.
-    if (recoverySnapshot && recoverySnapshot.phase !== 'idle') {
+    if (!this.isCurrentConnectionRecovery(token)) return;
+    const currentRecoverySnapshot = this.deps.physicalTxCoordinator?.getSnapshot?.();
+    if (currentRecoverySnapshot && currentRecoverySnapshot.phase !== 'idle') {
       logger.warn('Radio connected but physical TX recovery is still unknown; retrying release before resuming');
       // The physical TX coordinator keeps blocking keying meanwhile; the
       // running intent and saved automation wait for the lease instead of
       // leaving an unattended station stopped until someone intervenes.
-      this.scheduleLeaseRecoveryRetry();
+      this.scheduleLeaseRecoveryRetry(token);
       return;
     }
 
     this.deps.txFaultMonitor?.reportRadioConnectionRestored?.();
+    if (!this.isCurrentConnectionRecovery(token)) return;
     await this.resumeAutomationAfterReconnect();
   }
 
-  private scheduleLeaseRecoveryRetry(): void {
+  private scheduleLeaseRecoveryRetry(token: ConnectionRecoveryToken): void {
+    if (!this.isCurrentConnectionRecovery(token)) return;
     this.clearLeaseRecoveryRetry();
     const delayMs = LEASE_RECOVERY_RETRY_MS[Math.min(this.leaseRecoveryAttempt, LEASE_RECOVERY_RETRY_MS.length - 1)];
     this.leaseRecoveryAttempt++;
     this.leaseRecoveryTimer = setTimeout(() => {
       this.leaseRecoveryTimer = null;
-      void this.retryLeaseRecovery().catch(error => logger.error('Physical TX lease recovery retry failed:', error));
+      void this.retryLeaseRecovery(token).catch(error => logger.error('Physical TX lease recovery retry failed:', error));
     }, delayMs);
     this.leaseRecoveryTimer.unref?.();
   }
@@ -357,18 +395,20 @@ export class RadioBridge {
     this.leaseRecoveryTimer = null;
   }
 
-  private async retryLeaseRecovery(): Promise<void> {
-    if (!this.deps.radioManager.isConnected()) return;
+  private async retryLeaseRecovery(token: ConnectionRecoveryToken): Promise<void> {
+    if (!this.isCurrentConnectionRecovery(token)) return;
     await this.deps.physicalTxCoordinator?.retryUnknownStop('radio reconnected retry');
+    if (!this.isCurrentConnectionRecovery(token)) return;
     const phase = this.deps.physicalTxCoordinator?.getSnapshot?.()?.phase;
     if (phase && phase !== 'idle') {
       logger.warn('Physical TX lease still not idle; retrying later', { phase, attempt: this.leaseRecoveryAttempt });
-      this.scheduleLeaseRecoveryRetry();
+      this.scheduleLeaseRecoveryRetry(token);
       return;
     }
     logger.info('Physical TX lease recovered after reconnect; resuming');
     this.leaseRecoveryAttempt = 0;
     this.deps.txFaultMonitor?.reportRadioConnectionRestored?.();
+    if (!this.isCurrentConnectionRecovery(token)) return;
     await this.resumeAutomationAfterReconnect();
   }
 
@@ -771,7 +811,7 @@ export class RadioBridge {
    * 清理所有监听器
    */
   teardownListeners(): void {
-    this.clearLeaseRecoveryRetry();
+    this.invalidateConnectionRecovery();
     logger.info(`Removing ${this.lm.count} RadioManager event listeners`);
     this.lm.disposeAll();
   }
