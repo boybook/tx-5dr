@@ -1815,6 +1815,7 @@
       "confirmDone": "無線機は送信を停止しています",
       "unlock": "送信ロックを解除",
       "unlockHint": "確認後に送信を許可します",
+      "unlockWaiting": "無線機の接続と送信状態が安全になるまで待機",
       "unlockBlocked": "先にステップ 1 を完了"
     },
     "action": {

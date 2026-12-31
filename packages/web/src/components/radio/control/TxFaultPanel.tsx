@@ -146,7 +146,8 @@ function TxFaultPanelBody({ pttUnconfirmed, className, onDismiss }: { pttUnconfi
                 pttUnconfirmed={pttUnconfirmed}
                 radioConnected={radioConnected}
                 faultActive={txFault.active}
-                canUnlock={!txFault.signals.includes('radio-connection-lost')}
+                canUnlock={(txFault.acknowledgementReady ?? !txFault.signals.includes('radio-connection-lost'))
+                  && (!txFault.signals.includes('radio-connection-lost') || radioConnected)}
               />
             : <p className="text-muted">{t('txFault.action.noPermission')}</p>}
         </div>
@@ -299,13 +300,14 @@ function ResolutionSteps({ pttUnconfirmed, radioConnected, faultActive, canUnloc
       {faultActive && (
         <Step
           index={2}
-          state={pttUnconfirmed ? 'blocked' : 'current'}
+          state={pttUnconfirmed || !canUnlock ? 'blocked' : 'current'}
           title={t('txFault.steps.unlock')}
-          hint={t(pttUnconfirmed ? 'txFault.steps.unlockBlocked' : 'txFault.steps.unlockHint')}
+          hint={t(pttUnconfirmed ? 'txFault.steps.unlockBlocked'
+            : !canUnlock ? 'txFault.steps.unlockWaiting' : 'txFault.steps.unlockHint')}
           action={(
             <Button
               size="sm"
-              variant={pttUnconfirmed ? 'secondary' : 'primary'}
+              variant={pttUnconfirmed || !canUnlock ? 'secondary' : 'primary'}
               className="h-7"
               isPending={busy === 'ack'}
               isDisabled={pttUnconfirmed || !canUnlock || busy !== null}

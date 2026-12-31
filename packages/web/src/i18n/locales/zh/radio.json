@@ -1815,6 +1815,7 @@
       "confirmDone": "电台已停止发射",
       "unlock": "解除发射锁定",
       "unlockHint": "排查完成后再允许发射",
+      "unlockWaiting": "等待电台连接和发射状态恢复安全",
       "unlockBlocked": "先完成第 1 步"
     },
     "action": {

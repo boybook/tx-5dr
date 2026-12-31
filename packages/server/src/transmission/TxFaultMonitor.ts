@@ -49,6 +49,7 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
   private failedOutputGeneration: number | null = null;
   private radioConnectionLost = false;
   private pttReleaseUnconfirmed = false;
+  private lastPublishedAcknowledgementReady = false;
   private detectedAt: number | null = null;
   private signals: TxFaultSignal[] = [];
   private audioDeviceName: string | null = null;
@@ -78,6 +79,7 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
       signals: [...this.signals],
       recentOccurrences: this.faultHistory.filter(at => now - at <= TX_FAULT_RECENT_WINDOW_MS).length,
       audioDeviceName: this.audioDeviceName,
+      acknowledgementReady: this.acknowledgementReady(),
     };
   }
 
@@ -86,11 +88,13 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     if (!this.active && !this.isWithinTransmitWindow()) return;
     this.radioConnectionLost = true;
     this.addSignal('radio-connection-lost');
+    this.publishEligibilityChange();
   }
 
   reportRadioConnectionRestored(): void {
     this.radioConnectionLost = false;
     this.tryAutoRecover();
+    this.publishEligibilityChange();
   }
 
   /** An audio device needs a restart (device loss or driver failure). */
@@ -124,14 +128,28 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     this.releaseHold('auto-recovered');
   }
 
+  private acknowledgementReady(): boolean {
+    return this.active && !this.pttReleaseUnconfirmed && !this.radioConnectionLost
+      && this.deps.coordinator.getSnapshot().phase === 'idle';
+  }
+
+  private emitChanged(): void {
+    const status = this.getStatus();
+    this.lastPublishedAcknowledgementReady = status.acknowledgementReady === true;
+    this.emit('changed', status);
+  }
+
+  private publishEligibilityChange(): void {
+    if (this.acknowledgementReady() !== this.lastPublishedAcknowledgementReady) this.emitChanged();
+  }
+
   /**
    * Releases the transmit hold. Refused while PTT-off is still unconfirmed:
    * that block has its own resolution and must not be skipped through here.
    */
   acknowledge(): boolean {
     if (!this.active) return false;
-    if (this.pttReleaseUnconfirmed || this.radioConnectionLost
-      || this.deps.coordinator.getSnapshot().phase === 'unknown') {
+    if (!this.acknowledgementReady()) {
       throw new RadioError({
         code: RadioErrorCode.INVALID_STATE,
         message: 'Transmit fault cannot be acknowledged while PTT release is unconfirmed',
@@ -157,7 +175,7 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
     }
     this.deps.coordinator.setTransmitHold(null);
     logger.info('Transmit hold released', { reason });
-    this.emit('changed', this.getStatus());
+    this.emitChanged();
   }
 
   private onPhaseChanged(snapshot: PhysicalTxSnapshot): void {
@@ -166,11 +184,13 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
       this.keyed = false;
       this.pttReleaseUnconfirmed = false;
       this.tryAutoRecover();
+      this.publishEligibilityChange();
       return;
     }
     this.keyed = true;
     this.pttReleaseUnconfirmed = snapshot.phase === 'unknown';
     if (this.pttReleaseUnconfirmed) this.addSignal('ptt-release-unconfirmed');
+    this.publishEligibilityChange();
   }
 
   private isWithinTransmitWindow(): boolean {
@@ -199,7 +219,7 @@ export class TxFaultMonitor extends EventEmitter<TxFaultMonitorEvents> {
       logger.info('Transmit fault signal added', { signal });
     }
     this.signals.push(signal);
-    this.emit('changed', this.getStatus());
+    this.emitChanged();
   }
 
   private stopAutomationForHardFault(signal: TxFaultSignal): void {

@@ -1815,6 +1815,7 @@
       "confirmDone": "Radio has stopped transmitting",
       "unlock": "Unlock TX",
       "unlockHint": "Allow transmitting once you've checked",
+      "unlockWaiting": "Waiting for the radio and transmission to be safe",
       "unlockBlocked": "Finish step 1 first"
     },
     "action": {
