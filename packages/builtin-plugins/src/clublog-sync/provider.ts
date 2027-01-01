@@ -614,7 +614,7 @@ export class ClubLogSyncProvider implements LogbookSyncProvider {
     if (/QSO\s+Modified/i.test(responseText)) {
       return { status: 'modified', message: summary || 'QSO Modified', retryable: false, httpStatus: response.status };
     }
-    if (/QSO\s+OK/i.test(responseText)) {
+    if (/^\s*(?:QSO\s+)?OK\b/i.test(responseText)) {
       return { status: 'ok', message: summary || 'QSO OK', retryable: false, httpStatus: response.status };
     }
     if (/QSO\s+Rejected/i.test(responseText)) {

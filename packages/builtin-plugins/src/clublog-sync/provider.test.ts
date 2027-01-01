@@ -186,6 +186,18 @@ describe('ClubLogSyncProvider', () => {
     expect(body.get('adif')).toContain('<EOR>');
   });
 
+  it('accepts Club Log realtime responses containing only OK', async () => {
+    withApiKey();
+    const { ctx, fetch } = createContext(async () => textResponse('OK'));
+    const provider = new ClubLogSyncProvider(ctx);
+    configure(provider);
+
+    const result = await provider.upload('BG5DRB', { trigger: 'auto', records: [createQso('qso-1')] });
+
+    expect(result).toEqual({ uploaded: 1, skipped: 0, failed: 0, failures: undefined });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('treats duplicate realtime responses as skipped and remembers them', async () => {
     withApiKey();
     const { ctx, fetch } = createContext(async () => textResponse('QSO Duplicate'));
