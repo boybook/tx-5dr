@@ -2223,7 +2223,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@tx5dr/plugin-api@npm:^3.1.0, @tx5dr/plugin-api@workspace:*, @tx5dr/plugin-api@workspace:packages/plugin-api":
+"@tx5dr/plugin-api@npm:^3.5.0, @tx5dr/plugin-api@workspace:*, @tx5dr/plugin-api@workspace:packages/plugin-api":
   version: 0.0.0-use.local
   resolution: "@tx5dr/plugin-api@workspace:packages/plugin-api"
   dependencies:
@@ -3622,7 +3622,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "create-tx5dr-plugin@workspace:packages/create-tx5dr-plugin"
   dependencies:
-    "@tx5dr/plugin-api": "npm:^3.1.0"
+    "@tx5dr/plugin-api": "npm:^3.5.0"
     typescript: "npm:^5.8.3"
   bin:
     create-tx5dr-plugin: ./dist/index.js

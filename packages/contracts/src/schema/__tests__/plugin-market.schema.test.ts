@@ -131,6 +131,17 @@ describe('plugin market schema', () => {
     expect(() => PluginPermissionSchema.parse('operator:transmit')).toThrow();
   });
 
+  it('keeps the optional settings category on both sides of the Host boundary', () => {
+    const metadata = { name: 'probe', version: '1.0.0', type: 'utility' };
+    expect(PluginManifestSchema.parse(metadata).settingsCategory).toBeUndefined();
+    expect(PluginManifestSchema.safeParse({ ...metadata, settingsCategory: 'custom' }).success).toBe(false);
+    for (const settingsCategory of ['assistant', 'automation', 'integration']) {
+      const manifest = PluginManifestSchema.parse({ ...metadata, settingsCategory });
+      expect(PluginStatusSchema.parse({ ...manifest, enabled: true, isBuiltIn: false, errorCount: 0 }).settingsCategory)
+        .toBe(settingsCategory);
+    }
+  });
+
   it('accepts transmit-control permission and auto-call status in plugin snapshots', () => {
     const manifest = PluginManifestSchema.parse({
       name: 'autocall-demo',

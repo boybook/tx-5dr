@@ -1,3 +1,4 @@
+export * from './schema/decode-annotation.schema.js';
 // Schema exports
 export * from './schema/server-message-keys.js';
 export * from './schema/hello.schema.js';

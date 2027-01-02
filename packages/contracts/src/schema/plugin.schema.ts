@@ -12,6 +12,10 @@ import { z } from 'zod';
  */
 export const PluginTypeSchema = z.enum(['strategy', 'utility']);
 
+/** Primary settings page for a utility. Has no effect on permissions or execution. */
+export const PluginSettingsCategorySchema = z.enum(['assistant', 'automation', 'integration']);
+export type PluginSettingsCategory = z.infer<typeof PluginSettingsCategorySchema>;
+
 /**
  * High-level plugin category used by manifests and runtime status objects.
  */
@@ -555,6 +559,7 @@ export const PluginManifestSchema = z.object({
   version: z.string(),
   minPluginApiVersion: SemanticVersionSchema.optional(),
   type: PluginTypeSchema,
+  settingsCategory: PluginSettingsCategorySchema.optional(),
   strategyFeatures: StrategyFeaturesSchema,
   instanceScope: PluginInstanceScopeSchema.optional().default('operator'),
   description: z.string().optional(),
@@ -617,6 +622,11 @@ export const PluginAutoDisableInfoSchema = z.object({
 });
 export type PluginAutoDisableInfo = z.infer<typeof PluginAutoDisableInfoSchema>;
 
+/** Public, localized setup hint. Missing operatorId denotes a global instance. */
+export const PluginSetupRequirementSchema = z.object({
+  messageKey: z.string().max(128).regex(/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/),
+}).strict();
+
 /**
  * Runtime-facing plugin status snapshot exposed to the frontend.
  *
@@ -626,6 +636,7 @@ export type PluginAutoDisableInfo = z.infer<typeof PluginAutoDisableInfoSchema>;
 export const PluginStatusSchema = z.object({
   name: z.string(),
   type: PluginTypeSchema,
+  settingsCategory: PluginSettingsCategorySchema.optional(),
   strategyFeatures: StrategyFeaturesSchema,
   instanceScope: PluginInstanceScopeSchema.optional().default('operator'),
   version: z.string(),
@@ -646,6 +657,7 @@ export const PluginStatusSchema = z.object({
   panels: z.array(PluginPanelDescriptorSchema).optional(),
   permissions: z.array(PluginPermissionSchema).optional(),
   capabilities: z.array(PluginCapabilitySchema).optional(),
+  setupRequirements: z.array(PluginSetupRequirementSchema.extend({ operatorId: z.string().min(1).optional() })).optional(),
   autoCallEnabledOperatorIds: z.array(z.string()).optional(),
   pausedOperatorIds: z.array(z.string()).optional(),
   ui: PluginUIConfigSchema.optional(),

@@ -108,6 +108,22 @@ for (const [value, name] of required) {
   run(process.execPath, ['smoke.mjs'], consumerRoot);
   writeFileSync(join(consumerRoot, 'smoke.ts'), `
 import type { QSOQueryFilter, StrategyRuntime, CapabilityTarget, CapabilityDescriptor, CapabilityValue } from '@tx5dr/plugin-api';
+import type { DecodeAnnotation, PluginHooks } from '@tx5dr/plugin-api';
+const tag: DecodeAnnotation = { callsign: 'K1ABC', label: 'DX', worked: false };
+const hooks: PluginHooks = { onDecodeAnnotations: (_, scope) => scope.band === '20m' ? [tag] : [] };
+void hooks;
+const decorate: PluginHooks = { onDecodeAnnotations: rows => rows.map(({ messageId }) => ({
+  messageId, row: { accentColor: 'secondary' },
+  decorations: [{ target: 'sender', style: { color: 'rainbow', fontWeight: 'bold' } }],
+  tags: [{ text: 'DX', style: { backgroundColor: { light: '#336699', dark: '#eeeeee' } } }],
+})) };
+void decorate;
+const setup: import('@tx5dr/plugin-api').PluginDefinition['getSetupRequirement'] =
+  ({ config }) => config.ready ? null : { messageKey: 'intro.pendingHint' };
+void setup;
+const category: import('@tx5dr/plugin-api').PluginSettingsCategory = 'assistant';
+const placement: Pick<import('@tx5dr/plugin-api').PluginDefinition, 'settingsCategory'> = { settingsCategory: category };
+void placement;
 const targetedRecords: QSOQueryFilter = { ids: ['one'], mode: 'FT8' };
 void targetedRecords;
 const capabilityTarget: CapabilityTarget = { scope: 'channel', receiver: 0, channel: 0 };

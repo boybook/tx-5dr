@@ -1,3 +1,4 @@
+import { DecodeBadgeSchema, DecodeFrameStyleSchema } from './decode-annotation.schema.js';
 import { z } from 'zod';
 import { Ft8DecoderSchema, Ft8DxCallSchema } from './mode.schema.js';
 import { DxccStatusSchema, SubdivisionConfidenceSchema } from './qso.schema.js';
@@ -155,6 +156,8 @@ export const FrameMessageSchema = z.object({
   decodeSource: z.string().max(32).optional(),
   /** 基于日志本的分析结果（可选，仅在客户端定制化数据中提供） */
   logbookAnalysis: LogbookAnalysisSchema.optional(),
+  decodeAnnotations: z.array(DecodeBadgeSchema).max(2).optional(),
+  decodeStyle: DecodeFrameStyleSchema.optional(),
   /** 操作员ID（可选，仅 TX 帧使用，用于多操作员覆盖识别） */
   operatorId: z.string().optional(),
   streamId: z.string().optional(),

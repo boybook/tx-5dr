@@ -1,5 +1,8 @@
-import type { ParsedFT8Message, SlotInfo, SlotPack, QSORecord, FrameMessage, FrequencyState, PluginPermission } from '@tx5dr/contracts';
+import type { DecodeAnnotation, ParsedFT8Message, SlotInfo, SlotPack, QSORecord, FrameMessage, FrequencyState, PluginPermission } from '@tx5dr/contracts';
 import type { PluginContextFor } from './context.js';
+
+/** Projection-only ID. Valid within this invocation only. @since 3.4.0 */
+export type AnnotatableDecode = ParsedFT8Message & { messageId: string };
 
 /**
  * Candidate message plus an accumulated ranking score.
@@ -199,6 +202,19 @@ export type FrequencyChangeState = FrequencyState;
  * live capabilities and may only be invoked before the current Hook settles.
  */
 export interface PluginHooks<Permissions extends readonly PluginPermission[] = readonly []> {
+  /**
+   * Operator utilities may mark received senders in the decode table.
+   * Projection may repeat on history replay. Read cached state synchronously, without side effects.
+   * Return up to 32 entries. The two highest-priority distinct labels per sender win.
+   * The first explicit worked flag overrides visual strike-through independently of tags.
+   * From 3.4, target a sender or one messageId. Only the latter accepts [start,end)
+   * UTF-16 ranges in rawMessage. Semantic fields are resolved from decoded text.
+   * @since 3.2.0
+   */
+  onDecodeAnnotations?(
+    messages: AnnotatableDecode[],
+    scope: { operatorId: string; band: string; mode?: string },
+  ): DecodeAnnotation[];
   /**
    * Proposes an automatic call target while the operator is idle.
    *

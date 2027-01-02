@@ -9,6 +9,7 @@ export const SyncPageParamsSchema = z.record(z.string().max(100), z.string().max
     }
   }
 });
+/** A provider action opens a page or runs one synchronization operation. */
 export const SyncActionSchema = z.object({
   id: z.string().min(1), label: z.string(), description: z.string().optional(),
   icon: z.enum(['download', 'upload', 'sync']).optional(), pageId: z.string().optional(),
@@ -59,14 +60,18 @@ export const SyncStatusSchema = z.object({
 }).strict();
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 
+/** Validates provider support, current availability and optional status. */
 export const SyncStatusProjectionSchema = z.object({
   supported: z.boolean(),
   available: z.boolean(),
   status: SyncStatusSchema.nullable(),
 }).strict();
+/** One provider’s availability and latest synchronization state. */
 export type SyncStatusProjection = z.infer<typeof SyncStatusProjectionSchema>;
 
+/** Validates synchronization state indexed by provider identifier. */
 export const SyncStatusesResponseSchema = z.object({
   providers: z.record(z.string(), SyncStatusProjectionSchema),
 }).strict();
+/** Current synchronization projections for the requested logbook. */
 export type SyncStatusesResponse = z.infer<typeof SyncStatusesResponseSchema>;

@@ -1,7 +1,7 @@
 {
   "channel": "nightly",
   "version": "1.1.1",
-  "pluginApiVersion": "3.1.0",
+  "pluginApiVersion": "3.5.0",
   "commit": "development",
   "commitShort": "development",
   "buildTimestamp": "development",

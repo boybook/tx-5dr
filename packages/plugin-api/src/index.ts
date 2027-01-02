@@ -77,6 +77,7 @@ export type {
   HamlibRotatorCaps,
 } from './host-dependencies.js';
 export type {
+  AnnotatableDecode,
   PluginHooks,
   AutoCallProposal,
   AutoCallExecutionRequest,
@@ -262,6 +263,7 @@ export type {
   DxccStatus,
   TargetSelectionPriorityMode,
   PluginType,
+  PluginSettingsCategory,
   PluginInstanceScope,
   PluginPermission,
   PluginSettingType,
@@ -388,3 +390,8 @@ export {
 
 /** Shared iframe theme source used by the Host and local previews. */
 export { getPluginThemeCss, getPluginThemeTokens } from './ui/theme.js';
+
+export type {
+  DecodeAnnotation, DecodeColor, DecodePaint, DecodeGradient, DecodeStyle,
+  DecodeRowStyle, DecodeInlineStyle, DecodeTag, DecodeDecoration, DecodeTarget,
+} from '@tx5dr/contracts';

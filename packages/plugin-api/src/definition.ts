@@ -5,6 +5,7 @@ import type {
   PluginPanelDescriptor,
   PluginPermission,
   PluginType,
+  PluginSettingsCategory,
   PluginInstanceScope,
   PluginUIPageDescriptor,
 } from '@tx5dr/contracts';
@@ -137,6 +138,14 @@ export interface PluginDefinition<
    *   do not own the core automation state machine.
    */
   type: PluginType;
+
+  /**
+   * Primary settings page for utilities: assistant, automation or integration.
+   * Omit for capability-based placement. Strategies always stay under QSO workflows.
+   * This affects navigation only, never transmit controls, permissions or pause state.
+   * @since 3.5.0
+   */
+  settingsCategory?: PluginSettingsCategory;
 
   /** Optional strategy capabilities advertised to Host UI and routing. */
   strategyFeatures?: {
@@ -311,6 +320,24 @@ export interface PluginDefinition<
    * active strategy participate in decision making.
    */
   hooks?: PluginHooks<Permissions>;
+
+  /**
+   * Optional synchronous setup check for a utility's entire core function.
+   * Return null when usable, including when optional automation is off.
+   * Otherwise return a static key from the plugin locales, never settings or secrets.
+   * Called with a detached configuration snapshot per instance. Keep this pure and cheap.
+   * This hint only affects presentation and never grants or blocks transmission.
+   * @since 3.3.0
+   */
+  getSetupRequirement?(ctx: PluginEligibilityContext): { messageKey: string } | null;
+
+  /**
+   * Additional Host-recognized activity CQ modifiers for onAutoCallCandidate.
+   * Requires an enabled operator utility with transmit control. Geographic
+   * modifiers and ordinary strategy eligibility cannot be overridden.
+   * @since 3.2.0
+   */
+  autoCallActivityTokens?: string[];
 
   /**
    * Safety gate for the operator command port.
