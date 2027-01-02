@@ -964,7 +964,8 @@
       "pending": "Needs setup",
       "active": "Active",
       "paused": "Paused",
-      "blocked": "Not in effect"
+      "limited": "Auto-call limited",
+      "unassigned": "No operator selected"
     },
     "pages": {
       "operator": "Operator"
@@ -992,11 +993,14 @@
       "operatorSettingsTitle": "Settings for {{callsign}}",
       "globalSettingsTitle": "Station-wide settings",
       "globalSettingsReadOnly": "This plugin also has station-wide settings that only an admin can change.",
-      "pendingAutoCall": "The plugin is on, but no calling conditions are set for this operator yet, so it won’t call automatically.",
-      "pendingSwitch": "The plugin is on, but “{{setting}}” is still off, so it has no effect yet.",
-      "blockedTargetQueue": "The current QSO workflow “{{strategy}}” picks who to call from its target queue, so this plugin’s auto-calls are not carried out. Switch back to the standard workflow to use it.",
-      "blockedManualInitiation": "The current QSO workflow “{{strategy}}” only allows QSOs started by hand, so this plugin won’t start calls.",
+      "setupRequired": "Check the required plugin settings.",
+      "blockedTargetQueue": "The “{{strategy}}” workflow uses a target queue and cannot run plugin auto-calls.",
+      "blockedManualInitiation": "The “{{strategy}}” workflow only allows manually initiated contacts.",
       "pendingNoOperator": "There is no operator yet. Add one under “QSO › Operators” for this plugin to work for."
+    },
+    "assistantPage": {
+      "description": "Discover stations, view contact details and track events and awards.",
+      "empty": "No QSO assistance plugins installed."
     },
     "automationPage": {
       "title": "Automation plugins",
@@ -1029,14 +1033,14 @@
       },
       "order": {
         "title": "Who is called first",
-        "description": "When several auto-call plugins want to call in the same slot, the higher priority calls first; ties follow message order. Adjust the priority in each plugin’s settings.",
+        "description": "When several auto-call plugins want to call in the same slot, the higher priority calls first; ties follow message order. Some plugins use a fixed priority.",
         "priority": "Priority {{value}}",
         "priorityUnknown": "No priority set"
       }
     },
     "otherPage": {
       "title": "Sync & integration plugins",
-      "description": "Send your QSOs to logbook services, or share data with other software. These plugins never control transmitting.",
+      "description": "Sync contacts or exchange data with other software and services.",
       "configureSync": "Configure sync",
       "empty": "No sync or integration plugins.",
       "groups": {
@@ -1353,6 +1357,7 @@
       "operator": "Operators",
       "frequency_presets": "Frequency presets",
       "data_sharing": "Data sharing",
+      "plugins_assistant": "QSO assistance",
       "plugins_automation": "Automation plugins",
       "plugins_other": "Sync & integrations",
       "plugins_market": "Plugin marketplace",
@@ -1376,6 +1381,7 @@
       "operator": "operator callsign grid frequency transmit slot QSO limit strategy PTT",
       "frequency_presets": "frequency preset band FT8 FT4 voice",
       "data_sharing": "PSKReporter report reception sharing logbook sync QRZ LoTW Club Log UDP",
+      "plugins_assistant": "QSO assistance highlights tags callsigns grids events awards alerts",
       "plugins_automation": "automation watch auto call CQ schedule filter strategy QSO mechanism",
       "plugins_other": "sync integration logbook QRZ LoTW Club Log WaveLog UDP broadcast WSJT-X plugin",
       "plugins_market": "plugin marketplace install update uninstall community download",

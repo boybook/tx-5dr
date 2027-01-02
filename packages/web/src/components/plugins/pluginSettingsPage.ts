@@ -1,17 +1,7 @@
 import type { PluginCapability, PluginStatus } from '@tx5dr/contracts';
 
-/**
- * Where a plugin's card lives in the settings dialog, and which group it joins there.
- *
- * Every rule reads only what the Host publishes about a plugin (type, Host-derived
- * capabilities, declared permissions, built-in flag), never a plugin name, so a
- * community plugin lands in the same place as a built-in one that does the same job.
- *
- * - Automation page: QSO workflows (strategy plugins), plugins that take part in
- *   automatic calling or automatic target selection, and plugins that control the radio.
- * - Other page: everything else (logbook sync, links to other software, ...).
- */
-export type PluginSettingsPage = 'plugins_automation' | 'plugins_other';
+// Settings placement is independent of the Host's automation and permission gates.
+export type PluginSettingsPage = 'plugins_assistant' | 'plugins_automation' | 'plugins_other';
 
 export type PluginAutomationGroup = 'strategy' | 'autocall' | 'selection' | 'radio' | 'community';
 export type PluginOtherGroup = 'logSync' | 'integration' | 'other';
@@ -28,8 +18,13 @@ export function isAutoCallPlugin(plugin: PluginStatus): boolean {
 }
 
 export function getPluginSettingsPage(plugin: PluginStatus): PluginSettingsPage {
-  if (plugin.type === 'strategy'
-    || isAutoCallPlugin(plugin)
+  if (plugin.type === 'strategy') return 'plugins_automation';
+  switch (plugin.settingsCategory) {
+    case 'assistant': return 'plugins_assistant';
+    case 'integration': return 'plugins_other';
+    case 'automation': return 'plugins_automation';
+  }
+  if (isAutoCallPlugin(plugin)
     || hasCapability(plugin, SELECTION_CAPABILITIES)
     || (plugin.permissions?.includes('radio:control') ?? false)) {
     return 'plugins_automation';

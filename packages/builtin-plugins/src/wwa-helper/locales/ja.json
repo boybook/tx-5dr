@@ -1,0 +1,11 @@
+{
+  "pluginName": "WWA ハイライト",
+  "pluginDescription": "呼出符号の末尾が WWA の局と、最近 CQ WWA を送信した局を強調表示します。UTC 0 時以降に交信した局をバンドとモードごとに示します。",
+  "autocallPriority": "自動呼び出しの優先度",
+  "autoCall": "WWA 局を自動で呼び出す",
+  "autoCallDesc": "待機中に CQ WWA と末尾が WWA の局の通常の CQ に応答します。他の指定 CQ と同じ UTC 日に同じバンドとモードで交信した局は除外します。運用者が立ち会う場合のみ有効にしてください。",
+  "rainbowSuffix": "WWA の虹色表示",
+  "rainbowSuffixDesc": "当日（UTC）に同じバンド、モードで未交信の局は、CQ の直後と呼出符号末尾の WWA を虹色で表示します。",
+  "showTag": "WWA タグを表示",
+  "showTagDesc": "デコード文の末尾に紫色の WWA タグを表示します。非表示でも UTC 日ごとの重複判定は続きます。"
+}

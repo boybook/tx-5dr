@@ -9,7 +9,7 @@ import enLocale from './locales/en.json' with { type: 'json' };
 import jaLocale from './locales/ja.json' with { type: 'json' };
 
 export const BUILTIN_AUTOCALL_IDLE_FREQUENCY_PLUGIN_NAME = 'autocall-idle-frequency';
-function shouldAutoSelectIdleFrequency(ctx: PluginContext): boolean {
+function shouldAutoSelectIdleFrequency(ctx: Pick<PluginContext, 'config'>): boolean {
   return ctx.config.autoSelectIdleFrequency === true;
 }
 
@@ -72,6 +72,9 @@ export const autocallIdleFrequencyPlugin = definePlugin({
       scope: 'operator',
     },
   },
+
+  getSetupRequirement: ctx => shouldAutoSelectIdleFrequency(ctx)
+    ? null : { messageKey: 'intro.pendingHint' },
 
   quickSettings: [
     { settingKey: 'autoSelectIdleFrequency' },

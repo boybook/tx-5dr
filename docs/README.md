@@ -23,6 +23,7 @@ operation guides belong in [tx-5dr-site](https://github.com/boybook/tx-5dr-site)
 ## Public extension contract
 
 - [Plugin API development guide](plugin-system.md)
+- [Open Host issues from the plugin review](development/plugin-review-followups.md)
 
 Public signatures and supported ABI remain defined by `@tx5dr/plugin-api`.
 The guide explains Host/plugin responsibilities; generated reference pages live

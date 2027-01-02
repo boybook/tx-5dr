@@ -6,5 +6,6 @@
   "intro.scene": "For use with auto-call plugins: just before an automatic call starts, it picks a quieter transmit audio frequency for the operator so you overlap other signals less.",
   "intro.limits": "It does not change the radio's RF frequency, only the FT8/FT4 audio offset, and it does nothing for calls you start yourself.",
   "intro.steps": "Turn on auto-selection. Adjust the range using the wand next to the operator frequency.",
-  "intro.relations": "Acts only when an auto-call plugin, such as a watch or scheduled plugin, starts a call.\nUnder a target-queue workflow such as Assisted Queue no automatic call happens, so it has no effect."
+  "intro.relations": "Acts only when an auto-call plugin, such as a watch or scheduled plugin, starts a call.\nUnder a target-queue workflow such as Assisted Queue no automatic call happens, so it has no effect.",
+  "intro.pendingHint": "Turn on automatic idle frequency selection."
 }

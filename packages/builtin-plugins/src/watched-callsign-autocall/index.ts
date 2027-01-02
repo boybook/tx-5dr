@@ -60,7 +60,7 @@ function hasActiveWatchEntries(value: unknown): boolean {
     && value.some((entry) => typeof entry === 'string' && entry.trim() !== '' && !entry.trim().startsWith('#'));
 }
 
-function isWatchedCallsignAutoCallEnabled(ctx: PluginContext): boolean {
+function isWatchedCallsignAutoCallEnabled(ctx: Pick<PluginContext, 'config'>): boolean {
   return hasActiveWatchEntries(ctx.config.watchList);
 }
 
@@ -221,6 +221,7 @@ export const watchedCallsignAutocallPlugin = definePlugin({
   ],
 
   isAutoCallEnabled: isWatchedCallsignAutoCallEnabled,
+  getSetupRequirement: ctx => isWatchedCallsignAutoCallEnabled(ctx) ? null : { messageKey: 'intro.pendingHint' },
 
   hooks: {
     onQSOComplete(record: QSORecord, ctx: PluginContext): void {

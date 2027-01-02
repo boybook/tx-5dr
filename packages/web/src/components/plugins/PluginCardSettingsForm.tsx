@@ -11,7 +11,6 @@ import {
   isPluginSettingVisible,
   normalizePluginSettingsForSave,
 } from '../../utils/pluginSettings';
-import { getPluginActivationSwitch } from './pluginUsageState';
 
 type SettingScope = 'operator' | 'global';
 
@@ -47,17 +46,10 @@ function withDefaults(plugin: PluginStatus, scope: SettingScope, settings: Recor
   return values;
 }
 
-/**
- * Splits a plugin's fields into the ones to set up first and the rest, using what the
- * plugin declares: its operator-scope `quickSettings` (the settings it considers worth a
- * quick control) plus its activation switch. A plugin that declares neither shows every
- * field at once.
- */
+/** Only explicit quick settings take precedence over the full form. */
 export function getEssentialSettingKeys(plugin: PluginStatus, scope: SettingScope): string[] {
   const editable = getScopeSettingEntries(plugin, scope).filter(([, descriptor]) => descriptor.type !== 'info');
   const keys = new Set<string>();
-  const activation = getPluginActivationSwitch(plugin);
-  if (activation?.scope === scope) keys.add(activation.key);
   if (scope === 'operator') {
     for (const entry of plugin.quickSettings ?? []) {
       if (editable.some(([key]) => key === entry.settingKey)) keys.add(entry.settingKey);

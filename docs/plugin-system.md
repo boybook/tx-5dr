@@ -241,10 +241,12 @@ Plugin；Host 只增加最小的通用能力。该能力必须具有中性语义
 | `version` | 插件版本 |
 | `minPluginApiVersion` | 所需内置 `@tx5dr/plugin-api` 版本，按 `^` 语义匹配；所有插件都应声明（未声明时 Host 不做兼容检查），Marketplace 插件必填 |
 | `type` | `strategy` 或 `utility` |
+| `settingsCategory` | 可选，按主要用途选择设置页（SDK 3.5.0） |
 | `instanceScope` | `operator`（默认）或 `global` |
 | `description` | 插件管理页中的简短说明或翻译 key |
 | `permissions` | 所需 capability 的最小集合 |
 | `settings` | Host 生成表单并持久化的设置定义 |
+| `getSetupRequirement` | 可选的 utility 插件必要配置检查（SDK 3.3.0） |
 | `quickActions` | 一次性操作按钮，触发 `hooks.onUserAction` |
 | `quickSettings` | 暴露到快捷区的 operator-scope setting |
 | `panels` | Host 渲染的声明式或 iframe 面板 |
@@ -457,6 +459,7 @@ export default definePlugin({
 | `onSlotStart` | 接收时隙开始与解析后的消息 |
 | `onSlotActivity` | 接收时隙、原始 frame 和解析消息 |
 | `onDecode` | 接收新解码消息 |
+| `onDecodeAnnotations` | 按发送呼号给操作员解码表添加短标签（SDK 3.2.0） |
 | `onFrequencyChange` | 接收频率或波段变化 |
 | `onQSOStart` | QSO 开始通知 |
 | `onQSOComplete` | 日志已经成功提交后的 QSO 完成通知 |
@@ -464,6 +467,78 @@ export default definePlugin({
 | `onTimer` | `ctx.timers` 的命名 timer 触发 |
 | `onUserAction` | quick action 或 Host 用户操作 |
 | `onConfigChange` | 持久设置变化 |
+
+### 解码行标签
+
+操作员级 utility 插件可以在 `onDecodeAnnotations(messages, scope)` 中返回
+`DecodeAnnotation[]`。第二个参数仅含 `operatorId`、`band` 和可选的 `mode`。
+历史回放会再次调用，仅允许同步只读计算。需要持久化的状态在 `onDecode`、`onQSOComplete`
+等事件中更新。例子给当前批次的指定发送者添加短标签。
+
+```ts
+onDecodeAnnotations(messages) {
+  return messages.some(({ message }) =>
+    'senderCallsign' in message && message.senderCallsign === 'K1ABC')
+    ? [{ callsign: 'K1ABC', label: 'DX' }] : [];
+}
+```
+
+#### 消息装饰（SDK 3.4.0）
+
+使用样式的插件应声明 `minPluginApiVersion: '3.4.0'`。沿用上面的标签简写时，
+无需改变原有代码。不要同时传入 `label` 和 `tags`。所有视觉属性均可省略。
+
+```ts
+import type { PluginHooks } from '@tx5dr/plugin-api';
+
+const hooks: PluginHooks = {
+  onDecodeAnnotations(messages) {
+    return messages.filter(row => row.message.type === 'cq').map(({ messageId }) => ({
+      messageId,
+      row: { backgroundColor: '#8B5CF620', accentColor: 'secondary' },
+      decorations: [
+        { target: 'sender', style: { color: 'rainbow', fontWeight: 'bold' } },
+        { target: 'grid', style: { color: { light: '#076449', dark: '#74ebbb' }, underline: true } },
+      ],
+      tags: [{
+        text: 'DX', variant: 'solid',
+        style: { backgroundColor: { type: 'linear-gradient', angle: 90, colors: ['#6D28D9', '#1554B0'] } },
+      }],
+    }));
+  },
+};
+```
+
+- `callsign` 匹配当前批次中该发送者的所有消息。`messageId` 精确匹配一条，
+  只在本次调用有效，不能保存复用。两种定位方式必须且只能选择一个。
+- `decorations[].target` 支持 `message`、`sender`、`target`、`grid`、`report`、
+  `cq`、`modifier`。Host 只装饰能在原文中定位的字段。使用 `messageId` 时也可传
+  `{ start: 6, end: 9 }`，指原始 `rawMessage` 中从 0 开始的 UTF-16 半开区间，
+  例如 `CQ 8A1WWA OI33` 的 WWA。越界、切断代理对或找不到的片段会被跳过。
+- `color` 和 `backgroundColor` 支持六位 HEX、主题色（foreground、muted、neutral、
+  primary、secondary、success、warning、danger）、rainbow 及线性渐变。背景可用八位
+  HEX 表示透明度。渐变接受 2 至 8 个 HEX 色标，角度 0 至 360 度，默认 90 度。
+  可用 `{ light, dark }` 分开指定。Web 按主题检查颜色和渐变采样的对比度，必要时回退。
+- `fontWeight` 支持 normal、medium、bold，`fontStyle` 支持 normal、italic，
+  `underline` 为布尔值。行可加 `accentColor`。片段和标签可加 `borderColor` 与
+  `radius`（none、small、full）。标签 `variant` 支持 solid、soft、outline。
+- 每插件每批取前 32 项，每项最多 8 个片段、2 个标签。Host 按 `priority` 降序
+  （−1000 至 1000，默认 0），再按插件名升序和声明顺序处理。局部样式覆盖行样式，
+  同一属性由优先项决定。每行最多 32 段和两个不同的插件标签，每个标签限 24 个字符。
+  `worked` 独立取首个显式值，省略沿用日志，false 取消划线，true 划线并弱化。
+- 原始帧和发射决策不携带样式。投影只发送到有权查看的操作员会话。已发历史行保留快照。
+  TX 和 replace-logbook 策略保留原有展示权。直呼、目标、排队、可靠性警告和已划线行
+  保留 Host 的正文提示，插件标签可共存。禁止注入 HTML、任意 CSS 或事件处理器。
+
+### 自动起呼
+
+SDK 3.2.0 的操作员 utility 可声明 `autoCallActivityTokens: ['POTA']`。
+只有声明 `operator:transmit-control`、提供 `onAutoCallCandidate` 且
+`isAutoCallEnabled` 为真的插件能接收其声明的活动 CQ。
+Host 仅接受已识别的活动标识，仍校验双方身份、解码可靠性、过滤、来源和仲裁。
+声明活动标识的插件提交的所有候选（包括普通 CQ）绑定到原插件实例。执行计划等待后及提交前，
+Host 重新检查实例、暂停状态、自动起呼开关和适用的活动标识。
+普通策略不会因此获得活动 CQ。地理定向、数字回呼和未知标识不受此声明影响。
 
 自动起呼优先使用 `onAutoCallCandidate()` 返回 proposal，让 Host 统一仲裁：
 
@@ -717,17 +792,21 @@ quickActions: [{ id: 'reset', label: 'reset' }],
 
 ### 7.1.1 设置页里的插件卡片
 
-设置弹窗把插件分到两个页面，每个插件显示为一张卡片：
+SDK 3.5.0 起，utility 插件可在定义顶层声明 `settingsCategory`，按主要用途选择一个设置入口。
 
-- **插件 › 自动化插件**：`type: 'strategy'` 的插件，以及任何会自己选台或操作电台的
-  插件。判断依据是 capability 带 `auto_call_*` 或 `candidate_*`，或者 permission 带
-  `radio:control`。
-- **插件 › 同步与联动**：其余插件，比如日志同步、与其他软件联动。
+| 声明 | 页面 | 适用场景 |
+|---|---|---|
+| `assistant` | 通联辅助 | 解码高亮、电台信息、活动与奖状追踪 |
+| `automation` | 自动化插件 | 守候、自动起呼、选台、设备操作 |
+| `integration` | 同步与联动 | 日志平台、外部软件与服务 |
 
-分类规则只看 Host 派生的 capability 与声明的 permission，不按插件名判断，所以社区插件
-会被自动归到正确的页面和分组。`candidate_filter` 与 `candidate_scoring` 由 Host 根据
-`onFilterCandidates` / `onScoreCandidates` hook 自动加上，插件不需要也不能自己声明。
-实现见 `packages/web/src/components/plugins/pluginSettingsPage.ts`。
+例如，提供可选自动起呼的活动高亮插件可声明 `settingsCategory: 'assistant'`，
+把高亮开关放进 `quickSettings`，其余设置显示在“更多选项”。
+通联策略始终位于“自动化插件 › 通联机制”。未声明分类的 utility 仍按原规则归类：
+具有自动起呼、选台能力或 `radio:control` 权限的插件进入自动化插件，其余进入同步与联动。
+
+分类只影响设置入口、搜索和卡片定位。权限、自动起呼状态、暂停和优先级均按实际能力处理。
+内置插件与社区插件使用相同规则，见 `packages/web/src/components/plugins/pluginSettingsPage.ts`。
 
 #### 介绍文案约定（`intro.*`）
 
@@ -759,38 +838,45 @@ global 值，缺省时用默认值）。数组用 `, ` 连接，对象把各字�
 
 #### 使用状态
 
-卡片和“通联机制”弹出面板对每个插件显示一个状态，按下面的顺序判断（实现见
-`pluginUsageState.ts`）：
+SDK 3.3.0 起，utility 插件可以在定义顶层实现同步函数
+`getSetupRequirement({ config })`。仅当必要设置缺失导致整个插件无法工作时，
+返回插件翻译键。可选功能关闭、正在等待目标或当前没有匹配的时段时返回 `null`。
+同时提供被动标注和自动起呼的插件，即使自动起呼关闭也能标注，无需声明此检查。
 
-1. 通联机制插件：分配给当前操作员时为“生效中”，否则为“未开启”。
-2. 被自动禁用或未开启：“未开启”。
-3. 当前操作员暂停了这个插件的自动运行：“已暂停”。
-4. 插件会控制发射（`operator:transmit-control` + `auto_call_control`），而当前通联
-   机制只允许手动发起（`strategyFeatures.manualInitiation`）：“不生效”。
-5. 插件提供自动呼叫（`auto_call_candidate` / `auto_call_execution`），而当前通联机制
-   使用目标队列（`strategyFeatures.targetQueue`）：“不生效”，因为 Host 不会派发这类呼叫。
-6. 控制发射的插件，Host 判断它对当前操作员没有启用自动呼叫（不在
-   `autoCallEnabledOperatorIds` 中）：“待设置”。
-7. 其他插件如果有**启用开关**且开关是关的：“待设置”。
-8. 其余情况：“生效中”。
+```ts
+getSetupRequirement({ config }) {
+  const list = config.watchList;
+  return Array.isArray(list) && list.some(item => typeof item === 'string' && item.trim())
+    ? null
+    : { messageKey: 'intro.pendingHint' };
+}
+```
 
-**启用开关**：插件主作用域（有 operator 设置时为 operator，否则为 global）中第一个
-可编辑、非隐藏的设置，如果是默认值为 `false` 的 `boolean`，并且没有其他设置在
-`visibleWhen` / `descriptionWhen` 中引用它，就被视为“打开才会工作”的开关。不希望被
-这样理解时，把它放在第二位或把默认值设为 `true`。非管理员看不到 global 设置值，此时
-按“生效中”显示。
+检查只读取当前实例合并后的设置副本，不访问设备、网络或存储。messageKey 必须是
+插件语言包中已声明的静态键，最多 128 个字符，可用字母、数字、下划线、连字符
+和点分隔的路径。请提供中英日翻译，说明下一步操作。键对客户端可见，禁止含凭据或设置值。
+未实现此接口的旧插件、异常结果和无效键均不产生配置提示。
+
+Host 在快照和增量事件的 `PluginStatus.setupRequirements` 中发布匹配实例的
+`messageKey`，操作员实例还带有 `operatorId`，全局实例省略该字段。非管理员只能收到全局提示和自己有权访问的操作员提示。
+卡片和快捷面板使用同一规则。通联机制按分配状态显示，utility 优先显示未开启、
+未选操作员或已暂停，再检查“待设置”。通联机制限制自动起呼时只提示“自动起呼受限”。
+其余情况显示“生效中”。该状态不保证外部服务在线，也不代表插件正在发射。
+
+`isAutoCallEnabled` 继续表达自动起呼资格。配置提示不会更改发射授权、
+候选仲裁或策略限制。插件仍须在运行时校验必要条件。
 
 #### 设置表单
 
-卡片展开后先显示必填部分：插件的启用开关和 `quickSettings` 引用的设置，其余设置收在
-“更多选项”中；两者都没有声明时全部直接显示。布尔开关修改后立即保存，其他字段通过卡片
-上的保存按钮一起保存。global 设置只有管理员能看到和修改。
+卡片展开后优先显示 `quickSettings` 引用的设置，其余设置收在“更多选项”中。
+没有快捷设置时直接显示全部可见字段。字段顺序和默认值不参与状态判断。
+布尔开关修改后立即保存，其他字段通过保存按钮提交。全局设置仅管理员可见和可改。
 
 #### 自动呼叫优先级（`autocallPriority`）
 
-两个或以上提供 `auto_call_candidate` 的插件同时开启时，自动化插件页会列出“同时命中时
+当前操作员有两个或以上启用自动起呼且未暂停的候选插件时，自动化插件页会列出“同时命中时
 先呼谁”。顺序取自各插件名为 `autocallPriority` 的 operator-scope `number` 设置，数值
-大的在前，未声明的排在最后，相同时按插件名。需要参与排序的插件请使用这个 key 并在
+大的在前，未声明的排在最后，相同时按插件名。固定优先级可用隐藏的同名数值设置声明，默认值应与提案一致。需要参与排序的插件请使用这个 key 并在
 `onAutoCallCandidate` 中把它作为返回的 `priority`。
 
 ### 7.2 KV 与文件
@@ -1247,7 +1333,7 @@ the hook slot or the decoded RX slot. The Host reconstructs it before use.
 Hybrid can deliver an additional confirmed batch before encoding. Do not
 cache earlier candidates for submission on a later slot.
 
-The FT8 contest composer and generated scaffold target API 3.1.0.
+The FT8 contest composer requires API 3.1.0 or later. The generated scaffold targets API 3.5.0.
 Rebuild bundled 2.x contest runtimes against the new SDK before deployment.
 The Host loader's legacy window cannot change a version check embedded in
 a previously distributed bundle.

@@ -21,6 +21,10 @@ const snapshot: PluginSystemSnapshot = {
       autoDisabled: true,
       errorCount: 0,
       lastError: 'station diagnostic',
+      setupRequirements: [
+        { operatorId: 'operator-1', messageKey: 'own' },
+        { operatorId: 'operator-2', messageKey: 'other' },
+      ],
       autoDisableInfo: {
         reason: 'load-failed', timestamp: 1, operation: 'onLoad', message: 'station diagnostic', errors: [],
       },
@@ -194,6 +198,7 @@ describe('pluginRoutes auth', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().plugins[0]).toMatchObject({ name: 'automation-demo', autoDisabled: true });
+    expect(response.json().plugins[0].setupRequirements).toEqual([{ operatorId: 'operator-1', messageKey: 'own' }]);
     expect(response.json().plugins[0]).not.toHaveProperty('autoDisableInfo');
     expect(response.json().plugins[0]).not.toHaveProperty('lastError');
     expect(response.json().loadFailures).toEqual([{
@@ -221,6 +226,7 @@ describe('pluginRoutes auth', () => {
     for (const status of [data.pluginSnapshot.plugins[0], data.plugins[0]]) {
       if (role === UserRole.ADMIN) expect(status.autoDisableInfo).toEqual(snapshot.plugins[0].autoDisableInfo);
       else {
+        expect(status.setupRequirements).toEqual([{ operatorId: 'operator-1', messageKey: 'own' }]);
         expect(status).not.toHaveProperty('autoDisableInfo');
         expect(status).not.toHaveProperty('lastError');
       }

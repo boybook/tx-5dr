@@ -30,7 +30,7 @@ import type {
   BootstrapStatus,
   FrequencyState,
 } from '@tx5dr/contracts';
-import { RadioConnectionStatus, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, TxFaultStatusSchema, UserRole } from '@tx5dr/contracts';
+import { FrameMessageSchema, RadioConnectionStatus, SLOT_PACKS_RESET_ON_CLEAR_FEATURE, TxFaultStatusSchema, UserRole } from '@tx5dr/contracts';
 import type { RadioService } from '../../services/radioService';
 import {
   getHandshakeOperatorIds,
@@ -94,6 +94,23 @@ function isValidSlotPackPayload(data: unknown): data is SlotPack {
   return isValidTimestampMs(slotPack.startMs)
     && isValidTimestampMs(slotPack.endMs)
     && slotPack.endMs >= slotPack.startMs;
+}
+
+/** Decode optional plugin visuals independently so bad styles never discard a reception. */
+function validateDecodeVisuals(pack: SlotPack): SlotPack {
+  if (!Array.isArray(pack.frames) || !pack.frames.some(f => f?.decodeStyle !== undefined || f?.decodeAnnotations !== undefined)) return pack;
+  const { decodeAnnotations, decodeStyle } = FrameMessageSchema.shape;
+  return {
+    ...pack,
+    frames: pack.frames.map(frame => {
+      if (frame.decodeStyle === undefined && frame.decodeAnnotations === undefined) return frame;
+      return {
+        ...frame,
+        decodeStyle: decodeStyle.safeParse(frame.decodeStyle).data,
+        decodeAnnotations: decodeAnnotations.safeParse(frame.decodeAnnotations).data,
+      };
+    }),
+  };
 }
 
 function getSplitStatePayload(capability: CapabilityState): { enabled: boolean; txFrequency: number | null; txFrequencyWritable: boolean } {
@@ -451,7 +468,7 @@ export function createRadioEventMap({
         });
         return;
       }
-      slotPacksDispatch({ type: 'slotPackUpdated', payload: data });
+      slotPacksDispatch({ type: 'slotPackUpdated', payload: validateDecodeVisuals(data) });
     },
     slotPacksReset: (data: unknown) => {
       const resetData = data as { phase?: 'start' | 'complete' } | undefined;

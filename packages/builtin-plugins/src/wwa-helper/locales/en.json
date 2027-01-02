@@ -1,0 +1,11 @@
+{
+  "pluginName": "WWA Highlights",
+  "pluginDescription": "Highlight stations with a WWA suffix or a recent CQ WWA. Mark stations worked on each band and mode since midnight UTC.",
+  "autocallPriority": "Autocall priority",
+  "autoCall": "Automatically call WWA stations",
+  "autoCallDesc": "While idle, answer CQ WWA or plain CQ from WWA-suffix stations. Skip other directed calls and stations worked today on this band and mode (UTC). Enable while attending the station.",
+  "rainbowSuffix": "Rainbow WWA",
+  "rainbowSuffixDesc": "Highlight WWA after CQ and at the end of callsigns until you work the station on this band and mode today (UTC).",
+  "showTag": "Show WWA tag",
+  "showTagDesc": "Show a purple WWA tag after decoded messages. Daily duplicate checks continue when hidden."
+}

@@ -4,6 +4,7 @@ import { Header, ListBox, SearchField } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import {
+  faBinoculars,
   faChevronRight,
   faCircleInfo,
   faClock,
@@ -37,6 +38,7 @@ export const SETTINGS_PAGE_ICONS: Record<SettingsTab, IconDefinition> = {
   operator: faUser,
   frequency_presets: faWaveSquare,
   data_sharing: faShareNodes,
+  plugins_assistant: faBinoculars,
   plugins_automation: faPuzzlePiece,
   plugins_other: faPlug,
   plugins_market: faStore,

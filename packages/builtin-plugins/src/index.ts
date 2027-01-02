@@ -63,6 +63,8 @@ import {
   watchedCallsignAutocallLocales,
 } from './watched-callsign-autocall/index.js';
 
+import { wwaHelperPlugin, wwaHelperLocales } from './wwa-helper/index.js';
+
 import {
   watchedNoveltyAutocallPlugin,
   watchedNoveltyAutocallLocales,
@@ -193,6 +195,11 @@ export const BUILTIN_PLUGINS: BuiltinPluginEntry[] = [
   {
     definition: watchedCallsignAutocallPlugin,
     locales: watchedCallsignAutocallLocales,
+    enabledByDefault: false,
+  },
+  {
+    definition: wwaHelperPlugin,
+    locales: wwaHelperLocales,
     enabledByDefault: false,
   },
   {

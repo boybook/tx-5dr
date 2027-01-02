@@ -335,6 +335,8 @@ export class WSConnection extends WSMessageHandler {
    * 设置为公开观察者（未认证但允许查看）
    */
   setPublicViewer(): void {
+    this.tokenId = null;
+    this.selectedOperatorId = null;
     this.authenticated = false;
     this.userRole = UserRole.VIEWER;
     this.authorizedOperatorIds = new Set();
@@ -502,6 +504,7 @@ export class WSServer extends WSMessageHandler {
     this.slotPackProjectionService = new OperatorScopedSlotPackProjectionService({
       callsignTracker: digitalRadioEngine.callsignTracker,
       logManager: digitalRadioEngine.operatorManager.getLogManager(),
+      pluginDispatcher: digitalRadioEngine.pluginManager.getHookDispatcher(),
     });
     this.setupEngineEventListeners();
     this.setupOpenWebRXEventListeners();
@@ -2344,9 +2347,10 @@ export class WSServer extends WSMessageHandler {
     for (const connection of this.getActiveConnections()) {
       if (!connection.isHandshakeCompleted() || !connection.hasMinRole(UserRole.OPERATOR)) continue;
       const includeDiagnostics = connection.hasMinRole(UserRole.ADMIN);
+      const canAccess = (id: string) => connection.hasOperatorAccess(id);
       connection.send(type, 'plugins' in data
-        ? projectPluginSnapshot(data, includeDiagnostics)
-        : { ...data, plugin: projectPluginStatus(data.plugin, includeDiagnostics) });
+        ? projectPluginSnapshot(data, includeDiagnostics, canAccess)
+        : { ...data, plugin: projectPluginStatus(data.plugin, includeDiagnostics, canAccess) });
     }
   }
 
@@ -2717,18 +2721,35 @@ export class WSServer extends WSMessageHandler {
   async broadcastSlotPackUpdated(slotPack: SlotPack): Promise<void> {
     const activeConnections = this.getActiveConnections().filter(conn => conn.isHandshakeCompleted());
 
-    // 为每个客户端分别生成定制化的SlotPack
+    // Share only within this broadcast and visibility scope.
+    const projections = new Map<string, Promise<SlotPack>>();
     const customizedPromises = activeConnections
       .filter((connection) => !connection.holdDuringSlotHistoryRestore(slotPack))
-      .map((connection) => this.sendLiveSlotPack(connection, slotPack));
+      .map((connection) => this.sendLiveSlotPack(connection, slotPack, projections));
 
     await Promise.all(customizedPromises);
     logger.debug(`sent customized slot pack to ${activeConnections.length} clients`);
   }
 
-  private async sendLiveSlotPack(connection: WSConnection, slotPack: SlotPack): Promise<void> {
+  private slotOperator(connection: WSConnection): string | null {
+    const id = connection.getSelectedOperatorId();
+    return id && !connection.isPublicViewer() && connection.isOperatorEnabled(id)
+      && connection.hasOperatorAccess(id) ? id : null;
+  }
+
+  private slotVisibility(connection: WSConnection): string {
+    return JSON.stringify([this.slotOperator(connection), connection.isPublicViewer(), connection.hasMinRole(UserRole.ADMIN)]);
+  }
+
+  private async sendLiveSlotPack(
+    connection: WSConnection, slotPack: SlotPack, projections?: Map<string, Promise<SlotPack>>,
+  ): Promise<void> {
     try {
-      const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
+      const key = this.slotVisibility(connection);
+      const pending = projections?.get(key) ?? this.customizeSlotPackForClient(connection, slotPack);
+      projections?.set(key, pending);
+      const customizedSlotPack = await pending;
+      if (key !== this.slotVisibility(connection)) return;
       connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
     } catch (error) {
       logger.error(`failed to customize SlotPack for connection ${connection.getId()}`, error);
@@ -2741,7 +2762,7 @@ export class WSServer extends WSMessageHandler {
    * 为特定客户端定制化SlotPack数据
    */
   private async customizeSlotPackForClient(connection: WSConnection, slotPack: SlotPack): Promise<SlotPack> {
-    const selectedOperatorId = connection.getSelectedOperatorId();
+    const selectedOperatorId = this.slotOperator(connection);
     // Temporary inspector. Keep bulky native evidence out of routine live
     // and history traffic without altering retained frames or plugin snapshots.
     const inspect = process.env.NODE_ENV === 'development'
@@ -2792,6 +2813,8 @@ export class WSServer extends WSMessageHandler {
 
   private redactPublicFrame(frame: FrameMessage): FrameMessage {
     const {
+      decodeAnnotations: _annotations,
+      decodeStyle: _style,
       logbookAnalysis: _logbookAnalysis,
       operatorId: _operatorId,
       ...publicFrame
@@ -2873,8 +2896,9 @@ export class WSServer extends WSMessageHandler {
           sliceStartedAt = performance.now();
         }
         if (!isCurrent()) return;
+        const visibility = this.slotVisibility(connection);
         const customizedSlotPack = await this.customizeSlotPackForClient(connection, slotPack);
-        if (!isCurrent()) return;
+        if (!isCurrent() || visibility !== this.slotVisibility(connection)) return;
         connection.send(WSMessageType.SLOT_PACK_UPDATED, customizedSlotPack);
       }
     } finally {
@@ -3560,6 +3584,7 @@ export class WSServer extends WSMessageHandler {
       if (connection.hasMinRole(UserRole.OPERATOR)) try {
         connection.send(WSMessageType.PLUGIN_LIST, projectPluginSnapshot(
           this.digitalRadioEngine.pluginManager.getSnapshot(), connection.hasMinRole(UserRole.ADMIN),
+          id => connection.hasOperatorAccess(id),
         ));
       } catch (error) {
         logger.error('failed to send plugin snapshot', error);

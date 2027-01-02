@@ -12,7 +12,7 @@ const DIRECTED_CQ_CONTINENT_TOKENS = new Set([
   'SA',
 ]);
 
-const UNSUPPORTED_ACTIVITY_TOKENS = new Set([
+const ACTIVITY_TOKENS = new Set([
   'BOTA',
   'COTA',
   'FD',
@@ -26,6 +26,7 @@ const UNSUPPORTED_ACTIVITY_TOKENS = new Set([
   'TEST',
   'VOTA',
   'WWFF',
+  'WWA',
 ]);
 
 export type AutoTargetEligibilityReason =
@@ -63,6 +64,12 @@ function getCqModifier(message: ParsedFT8Message['message']): string | undefined
     return undefined;
   }
   return normalizeModifier(message.flag);
+}
+
+export function activityToken(row: ParsedFT8Message): string | undefined {
+  if (row.message.type !== FT8MessageType.CQ) return undefined;
+  const token = getCqModifier(row.message);
+  return token && ACTIVITY_TOKENS.has(token) ? token : undefined;
 }
 
 function hasSharedContinent(left: readonly string[] | undefined, right: readonly string[] | undefined): boolean {
@@ -124,14 +131,6 @@ export function evaluateAutomaticTargetEligibility(
     };
   }
 
-  if (UNSUPPORTED_ACTIVITY_TOKENS.has(modifier)) {
-    return {
-      eligible: false,
-      reason: 'unsupported_activity_token',
-      modifier,
-    };
-  }
-
   const myIdentity = resolveIdentity(myCallsign);
   if (!myIdentity) {
     return {
@@ -149,6 +148,14 @@ export function evaluateAutomaticTargetEligibility(
     return {
       eligible: false,
       reason: 'missing_target_identity',
+      modifier,
+    };
+  }
+
+  if (ACTIVITY_TOKENS.has(modifier)) {
+    return {
+      eligible: false,
+      reason: 'unsupported_activity_token',
       modifier,
     };
   }

@@ -355,6 +355,7 @@ export function toPluginStatus(plugin: LoadedPlugin, instance?: PluginInstance):
   return {
     name: plugin.definition.name,
     type: plugin.definition.type,
+    settingsCategory: plugin.definition.settingsCategory,
     strategyFeatures: plugin.definition.strategyFeatures,
     instanceScope: plugin.definition.instanceScope ?? 'operator',
     version: plugin.definition.version,

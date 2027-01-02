@@ -24,7 +24,7 @@ function getAutocallPriority(ctx: PluginContext): number {
   return getAutocallPriorityBase(ctx, 80);
 }
 
-function isWatchedNoveltyAutoCallEnabled(ctx: PluginContext): boolean {
+function isWatchedNoveltyAutoCallEnabled(ctx: Pick<PluginContext, 'config'>): boolean {
   return ctx.config.watchNewDxcc === true
     || ctx.config.watchNewGrid === true
     || ctx.config.watchNewCallsign === true;
@@ -151,6 +151,7 @@ export const watchedNoveltyAutocallPlugin = definePlugin({
   ],
 
   isAutoCallEnabled: isWatchedNoveltyAutoCallEnabled,
+  getSetupRequirement: ctx => isWatchedNoveltyAutoCallEnabled(ctx) ? null : { messageKey: 'intro.pendingHint' },
 
   hooks: {
     onAutoCallCandidate(slotInfo: SlotInfo, messages: ParsedFT8Message[], ctx: PluginContext): AutoCallProposal | null {

@@ -13,6 +13,7 @@ export type SettingsTab =
   | 'operator'
   | 'frequency_presets'
   | 'data_sharing'
+  | 'plugins_assistant'
   | 'plugins_automation'
   | 'plugins_other'
   | 'plugins_market'
@@ -87,6 +88,7 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
   {
     id: 'plugins',
     pages: [
+      { id: 'plugins_assistant', usesFooterSave: false, visible: (p) => p.isOperator },
       { id: 'plugins_automation', usesFooterSave: false, visible: (p) => p.isOperator },
       { id: 'plugins_other', usesFooterSave: false, visible: (p) => p.isOperator },
       { id: 'plugins_market', usesFooterSave: false, visible: (p) => p.isAdmin },

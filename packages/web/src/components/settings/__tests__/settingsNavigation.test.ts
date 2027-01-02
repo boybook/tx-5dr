@@ -34,11 +34,20 @@ describe('settings navigation', () => {
     expect(resolveSettingsTab('plugins_market', operator)).toBe('operator');
   });
 
+  it('puts QSO assistance first without expanding viewer or marketplace access', () => {
+    const pages = (permissions: SettingsPermissions) =>
+      getVisibleSettingsGroups(permissions).find(group => group.id === 'plugins')?.pages;
+    const categories = ['plugins_assistant', 'plugins_automation', 'plugins_other'];
+    expect(pages(operator)).toEqual(categories);
+    expect(pages(admin)).toEqual([...categories, 'plugins_market', 'plugins_manage']);
+    expect(resolveSettingsTab('plugins_assistant', viewer)).toBe('display');
+  });
+
   it('hides groups that have no page the user may open', () => {
     const viewerGroups = getVisibleSettingsGroups(viewer).map((group) => group.id);
     expect(viewerGroups).toEqual(['interface', 'advanced']);
     expect(getVisibleSettingsGroups(viewer).find((group) => group.id === 'advanced')?.pages).toEqual(['about']);
-    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(21);
+    expect(getVisibleSettingsGroups(admin).flatMap((group) => group.pages)).toHaveLength(22);
   });
 
   it('separates decoding and time sync while preserving old links and permissions', () => {
@@ -53,7 +62,7 @@ describe('settings navigation', () => {
   });
 
   it('keeps the footer save bar off the pages that act at once', () => {
-    for (const tab of ['radio_profile', 'announcements', 'tokens', 'openwebrx', 'about', 'plugins_automation', 'plugins_other', 'plugins_market', 'plugins_manage'] as const) {
+    for (const tab of ['radio_profile', 'announcements', 'tokens', 'openwebrx', 'about', 'plugins_assistant', 'plugins_automation', 'plugins_other', 'plugins_market', 'plugins_manage'] as const) {
       expect(settingsPageUsesFooterSave(tab)).toBe(false);
     }
     expect(settingsPageUsesFooterSave('remote_access')).toBe(true);

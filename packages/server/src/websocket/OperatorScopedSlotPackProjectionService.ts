@@ -1,15 +1,20 @@
+import type { AnnotatableDecode } from '@tx5dr/plugin-api';
 import { FT8MessageParser, LogbookOperationError, getBandFromFrequency } from '@tx5dr/core';
 import type { FrameMessage, LogbookAnalysis, SlotPack } from '@tx5dr/contracts';
 import { ConfigManager } from '../config/config-manager.js';
 import type { LogManager } from '../log/LogManager.js';
 import type { CallsignContextTracker } from '../slot/CallsignContextTracker.js';
 import { createLogger } from '../utils/logger.js';
+import type { PluginHookDispatcher } from '../plugin/PluginHookDispatcher.js';
+
+type Sender = NonNullable<ReturnType<typeof FT8MessageParser.parseDecodedSender>>;
 
 const logger = createLogger('OperatorScopedSlotPackProjectionService');
 
 interface OperatorScopedSlotPackProjectionServiceDeps {
   callsignTracker: CallsignContextTracker;
   logManager: LogManager;
+  pluginDispatcher?: Pick<PluginHookDispatcher, 'dispatchDecodeAnnotations'>;
 }
 
 interface FrameAnalysisFailure {
@@ -49,58 +54,49 @@ export class OperatorScopedSlotPackProjectionService {
   async projectSlotPack(slotPack: SlotPack, operatorId: string | null): Promise<SlotPack> {
     const band = this.getSlotPackBand(slotPack);
     const failures: FrameAnalysisFailure[] = [];
-    const projectedFrames = operatorId
-      ? await Promise.all(slotPack.frames.map(async (frame) => this.projectFrame(frame, operatorId, band, failures)))
-      : slotPack.frames.map((frame) => this.cloneFrameWithoutAnalysis(frame));
-    if (operatorId && failures.length > 0) {
-      logFrameAnalysisFailures(slotPack.slotId, operatorId, failures);
+    const frames: FrameMessage[] = slotPack.frames.map(({
+      logbookAnalysis: _analysis, decodeAnnotations: _tags, decodeStyle: _style, ...frame
+    }) => frame);
+    const messages: AnnotatableDecode[] = [];
+    if (operatorId) {
+      await Promise.all(frames.map(async (frame, index) => {
+        if (frame.snr === -999 || frame.operatorId) return;
+        try {
+          const sender = FT8MessageParser.parseDecodedSender(frame.message);
+          if (!sender) return;
+          const message: AnnotatableDecode | undefined = this.deps.pluginDispatcher ? {
+            messageId: String(index), message: sender.parsed, rawMessage: frame.message,
+            snr: frame.snr, dt: frame.dt, df: frame.freq, reliability: frame.reliability,
+            slotId: slotPack.slotId, timestamp: slotPack.startMs,
+            isPartialDecode: FT8MessageParser.rawContainsUndecodedCallsign(frame.message),
+          } : undefined;
+          if (message) messages.push(message);
+          const analysis = await this.analyzeFrameForOperator(sender, operatorId, band);
+          if (analysis) frame.logbookAnalysis = analysis;
+          if (message) message.logbookAnalysis = analysis;
+        } catch (error) {
+          failures.push({ message: frame.message, error });
+        }
+      }));
+      if (failures.length) logFrameAnalysisFailures(slotPack.slotId, operatorId, failures);
+      if (this.deps.pluginDispatcher && messages.length) {
+        const annotations = await this.deps.pluginDispatcher.dispatchDecodeAnnotations(
+          operatorId, messages, band, slotPack.frequencyContext?.mode,
+        );
+        for (const [id, effects] of annotations) Object.assign(frames[Number(id)], effects);
+      }
     }
-
     return {
-      ...slotPack,
-      frames: projectedFrames,
-      stats: { ...slotPack.stats },
-      decodeHistory: slotPack.decodeHistory.map((entry) => ({ ...entry })),
+      ...slotPack, frames, stats: { ...slotPack.stats },
+      decodeHistory: slotPack.decodeHistory.map(entry => ({ ...entry })),
     };
   }
 
-  private async projectFrame(
-    frame: FrameMessage,
-    operatorId: string,
-    band: string,
-    failures: FrameAnalysisFailure[],
-  ): Promise<FrameMessage> {
-    const nextFrame = this.cloneFrameWithoutAnalysis(frame);
-
-    if (frame.snr === -999) {
-      return nextFrame;
-    }
-
-    try {
-      const analysis = await this.analyzeFrameForOperator(frame, operatorId, band);
-      if (analysis) {
-        nextFrame.logbookAnalysis = analysis;
-      }
-    } catch (error) {
-      failures.push({ message: frame.message, error });
-    }
-
-    return nextFrame;
-  }
-
-  private cloneFrameWithoutAnalysis(frame: FrameMessage): FrameMessage {
-    const { logbookAnalysis: _ignored, ...nextFrame } = frame;
-    return { ...nextFrame };
-  }
-
   private async analyzeFrameForOperator(
-    frame: FrameMessage,
+    sender: Sender,
     operatorId: string,
     band: string,
   ): Promise<LogbookAnalysis | undefined> {
-    const sender = FT8MessageParser.parseDecodedSender(frame.message);
-    if (!sender) return undefined;
-
     const { callsign } = sender;
     const grid = sender.grid || this.deps.callsignTracker.getGrid(callsign);
     const logBook = await this.deps.logManager.getOperatorLogBook(operatorId);

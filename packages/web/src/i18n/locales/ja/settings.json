@@ -964,7 +964,8 @@
       "pending": "要設定",
       "active": "動作中",
       "paused": "一時停止中",
-      "blocked": "無効"
+      "limited": "自動呼び出し制限中",
+      "unassigned": "オペレーター未選択"
     },
     "pages": {
       "operator": "オペレーター"
@@ -992,11 +993,14 @@
       "operatorSettingsTitle": "{{callsign}} の設定",
       "globalSettingsTitle": "局全体の設定",
       "globalSettingsReadOnly": "このプラグインには局全体の設定もあり、管理者のみ変更できます。",
-      "pendingAutoCall": "プラグインはオンですが、このオペレーターの呼び出し条件が未設定のため、まだ自動で呼び出しません。",
-      "pendingSwitch": "プラグインはオンですが、「{{setting}}」がオフのため、まだ効果がありません。",
-      "blockedTargetQueue": "現在の交信方式「{{strategy}}」はターゲットキューから呼び出し相手を決めるため、このプラグインの自動呼び出しは実行されません。標準の交信方式に戻すと有効になります。",
-      "blockedManualInitiation": "現在の交信方式「{{strategy}}」は手動での交信開始のみ許可しているため、このプラグインは自動で呼び出しません。",
+      "setupRequired": "プラグインの必須設定を確認してください。",
+      "blockedTargetQueue": "交信方式「{{strategy}}」はターゲットキューを使うため、プラグインから自動で呼び出せません。",
+      "blockedManualInitiation": "交信方式「{{strategy}}」では手動でのみ交信を開始できます。",
       "pendingNoOperator": "オペレーターがまだいません。「交信 › オペレーター」で追加すると、このプラグインが動作します。"
+    },
+    "assistantPage": {
+      "description": "気になる局や交信情報を確認し、イベントやアワードの進捗を追跡できます。",
+      "empty": "交信サポート用のプラグインはありません。"
     },
     "automationPage": {
       "title": "自動化プラグイン",
@@ -1029,14 +1033,14 @@
       },
       "order": {
         "title": "同時に該当したときの呼び出し順",
-        "description": "複数の自動呼び出しプラグインが同じスロットで呼び出そうとした場合、優先度の高いものが先です。同じ場合はメッセージ順です。優先度は各プラグインの設定で変更できます。",
+        "description": "複数の自動呼び出しプラグインが同じスロットで呼び出そうとした場合、優先度の高いものが先です。同じ場合はメッセージ順です。優先度が固定されているプラグインもあります。",
         "priority": "優先度 {{value}}",
         "priorityUnknown": "優先度未設定"
       }
     },
     "otherPage": {
       "title": "同期・連携プラグイン",
-      "description": "交信記録をログサービスへ同期したり、他のソフトとデータをやり取りしたりします。送信は制御しません。",
+      "description": "交信ログを同期したり、他のソフトウェアやサービスとデータを交換したりします。",
       "configureSync": "同期を設定",
       "empty": "同期・連携プラグインはありません。",
       "groups": {
@@ -1353,6 +1357,7 @@
       "operator": "オペレーター",
       "frequency_presets": "周波数プリセット",
       "data_sharing": "データ共有",
+      "plugins_assistant": "交信サポート",
       "plugins_automation": "自動化プラグイン",
       "plugins_other": "同期と連携",
       "plugins_market": "プラグインマーケット",
@@ -1376,6 +1381,7 @@
       "operator": "オペレーター コールサイン グリッド 周波数 送信 スロット 交信上限 ストラテジー PTT",
       "frequency_presets": "周波数 プリセット バンド FT8 FT4 音声",
       "data_sharing": "PSKReporter 報告 受信 共有 ログ 同期 QRZ LoTW Club Log UDP",
+      "plugins_assistant": "交信サポート ハイライト タグ コールサイン グリッド イベント アワード 通知",
       "plugins_automation": "自動化 待ち受け 自動呼び出し CQ スケジュール フィルター ストラテジー 交信方式",
       "plugins_other": "同期 連携 ログ同期 QRZ LoTW Club Log WaveLog UDP ブロードキャスト WSJT-X プラグイン",
       "plugins_market": "プラグイン マーケット インストール 更新 アンインストール コミュニティ ダウンロード",

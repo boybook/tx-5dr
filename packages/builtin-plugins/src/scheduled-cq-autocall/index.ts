@@ -349,6 +349,17 @@ export const scheduledCqAutocallPlugin = definePlugin({
   },
 
   isAutoCallEnabled: isScheduledCqAutoCallEnabled,
+  getSetupRequirement(ctx) {
+    if (!isScheduledCqAutoCallEnabled(ctx)) return { messageKey: 'intro.pendingHint' };
+    const { config } = ctx;
+    const hasTasks = (tasks: unknown) => getScheduleRows(tasks).some(row =>
+      row.enabled !== false && parseScheduleTime(row.time) && parseScheduleDays(row.days));
+    const ready = config.scheduledCqPerBandEnabled === true
+      ? Object.values(config.scheduledCqBandTasks ?? {}).some(hasTasks)
+        || Object.values(config.scheduledCqBandIntervalSettings ?? {}).some(entry => entry?.enabled === true)
+      : config.scheduledCqIntervalEnabled === true || hasTasks(config.scheduledCqTasks);
+    return ready ? null : { messageKey: 'intro.missingSchedule' };
+  },
 
   hooks: {
     onConfigChange(_changes, ctx) {

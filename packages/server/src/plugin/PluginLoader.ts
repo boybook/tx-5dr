@@ -61,6 +61,7 @@ export function validatePluginDefinition(def: AnyPluginDefinition): void {
     version: def.version,
     minPluginApiVersion: def.minPluginApiVersion,
     type: def.type,
+    settingsCategory: def.settingsCategory,
     strategyFeatures: def.strategyFeatures,
     instanceScope: def.instanceScope,
     description: def.description,
@@ -123,6 +124,17 @@ export function validatePluginDefinition(def: AnyPluginDefinition): void {
     }
   }
 
+  if (def.getSetupRequirement !== undefined
+      && (manifest.type !== 'utility' || typeof def.getSetupRequirement !== 'function')) {
+    throw new Error('getSetupRequirement must be a utility plugin function');
+  }
+  if (def.autoCallActivityTokens !== undefined && (
+    manifest.type !== 'utility' || !manifest.permissions?.includes('operator:transmit-control')
+    || typeof def.isAutoCallEnabled !== 'function' || typeof def.hooks?.onAutoCallCandidate !== 'function'
+    || !Array.isArray(def.autoCallActivityTokens) || def.autoCallActivityTokens.length > 32
+    || !def.autoCallActivityTokens.every(token => typeof token === 'string' && /^[A-Z]{2,4}$/.test(token))
+  )) throw new Error('Invalid autoCallActivityTokens declaration');
+
   validateSimulationScenarios(def);
 
   for (const quickSetting of manifest.quickSettings ?? []) {
@@ -180,6 +192,7 @@ export function validatePluginDefinition(def: AnyPluginDefinition): void {
       'onSlotStart',
       'onSlotActivity',
       'onDecode',
+      'onDecodeAnnotations',
       'onFrequencyChange',
       'onQSOStart',
       'onQSOComplete',
@@ -251,6 +264,7 @@ export function canonicalizePluginDefinition(def: AnyPluginDefinition): AnyPlugi
     version: def.version,
     minPluginApiVersion: def.minPluginApiVersion,
     type: def.type,
+    settingsCategory: def.settingsCategory,
     strategyFeatures: def.strategyFeatures,
     instanceScope: def.instanceScope,
     description: def.description,
@@ -272,7 +286,9 @@ export function canonicalizePluginDefinition(def: AnyPluginDefinition): AnyPlugi
     onUnload: def.onUnload,
     hooks: def.hooks ? { ...def.hooks } : undefined,
     isTransmitControlEnabled: def.isTransmitControlEnabled,
+    getSetupRequirement: def.getSetupRequirement,
     isAutoCallEnabled: def.isAutoCallEnabled,
+    autoCallActivityTokens: def.autoCallActivityTokens?.slice(),
     simulationScenarios: def.simulationScenarios
       ? structuredClone(def.simulationScenarios)
       : undefined,

@@ -50,6 +50,8 @@ export function createSlotPackFrameProjector(options: ProjectionOptions) {
         }),
         ...(location.state && { state: location.state }),
         ...(location.stateConfidence && { stateConfidence: location.stateConfidence }),
+        ...(frame.decodeStyle && { decodeStyle: frame.decodeStyle }),
+        ...(frame.decodeAnnotations && { decodeAnnotations: frame.decodeAnnotations }),
         ...(frame.logbookAnalysis && { logbookAnalysis: frame.logbookAnalysis }),
       });
     }

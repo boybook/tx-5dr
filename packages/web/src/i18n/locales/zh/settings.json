@@ -964,7 +964,8 @@
       "pending": "待设置",
       "active": "生效中",
       "paused": "已暂停",
-      "blocked": "不生效"
+      "limited": "自动起呼受限",
+      "unassigned": "未选操作员"
     },
     "pages": {
       "operator": "操作员"
@@ -992,11 +993,14 @@
       "operatorSettingsTitle": "{{callsign}} 的设置",
       "globalSettingsTitle": "全站设置",
       "globalSettingsReadOnly": "这个插件还有全站设置，仅管理员可以修改。",
-      "pendingAutoCall": "插件已开启，但还没有为这个操作员设置要呼叫的条件，暂时不会自动呼叫。",
-      "pendingSwitch": "插件已开启，但“{{setting}}”还没打开，暂时不会起作用。",
-      "blockedTargetQueue": "当前通联机制“{{strategy}}”由目标队列决定呼叫对象，这个插件的自动呼叫不会执行。换回标准通联机制后即可生效。",
-      "blockedManualInitiation": "当前通联机制“{{strategy}}”只允许手动发起通联，这个插件不会自动起呼。",
+      "setupRequired": "请检查插件的必要设置。",
+      "blockedTargetQueue": "当前通联机制“{{strategy}}”使用目标队列，无法通过插件自动起呼。",
+      "blockedManualInitiation": "当前通联机制“{{strategy}}”只允许手动发起通联。",
       "pendingNoOperator": "还没有操作员。先在“通联 › 操作员”中添加一个，这个插件才会为它工作。"
+    },
+    "assistantPage": {
+      "description": "发现感兴趣的电台，了解通联信息，追踪活动与奖状进度。",
+      "empty": "暂无通联辅助插件。"
     },
     "automationPage": {
       "title": "自动化插件",
@@ -1029,14 +1033,14 @@
       },
       "order": {
         "title": "同时命中时先呼谁",
-        "description": "多个自动呼叫插件在同一时隙都想呼叫时，优先级高的先呼；相同时按消息顺序决定。可在各插件的设置中调整优先级。",
+        "description": "多个自动呼叫插件在同一时隙都想呼叫时，优先级高的先呼；相同时按消息顺序决定。部分插件的优先级固定。",
         "priority": "优先级 {{value}}",
         "priorityUnknown": "未设置优先级"
       }
     },
     "otherPage": {
       "title": "同步与联动插件",
-      "description": "把通联记录同步到日志平台，或与其他软件交换数据。这些插件不会控制发射。",
+      "description": "同步通联日志，或与其他软件和服务交换数据。",
       "configureSync": "配置同步",
       "empty": "没有同步与联动插件。",
       "groups": {
@@ -1353,6 +1357,7 @@
       "operator": "操作员",
       "frequency_presets": "频率预设",
       "data_sharing": "数据共享",
+      "plugins_assistant": "通联辅助",
       "plugins_automation": "自动化插件",
       "plugins_other": "同步与联动",
       "plugins_market": "插件市场",
@@ -1376,6 +1381,7 @@
       "operator": "操作员 呼号 网格 频率 发射 时隙 通联上限 策略 PTT",
       "frequency_presets": "频率 预设 波段 FT8 FT4 语音",
       "data_sharing": "PSKReporter 上报 接收 共享 日志 同步 QRZ LoTW Club Log UDP",
+      "plugins_assistant": "通联辅助 高亮 标记 呼号 网格 活动 奖状 提醒",
       "plugins_automation": "自动化 守候 自动起呼 呼叫 CQ 定时 过滤 选台 策略 通联机制",
       "plugins_other": "同步 联动 日志同步 QRZ LoTW Club Log WaveLog UDP 广播 WSJT-X 插件",
       "plugins_market": "插件 市场 安装 更新 卸载 社区 下载",

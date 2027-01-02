@@ -4,7 +4,6 @@ import { Chip } from '@heroui/react';
 import type { PluginStatus } from '@tx5dr/contracts';
 import { resolvePluginLabel, resolvePluginName } from '../../utils/pluginLocales';
 import { PluginAutoDisableDetails } from './PluginAutoDisableDetails';
-import { resolvePluginIntro } from './pluginIntro';
 import type { PluginUsage, PluginUsageState } from './pluginUsageState';
 
 export const PLUGIN_USAGE_CHIP_COLOR: Record<PluginUsageState, 'default' | 'warning' | 'success' | 'accent' | 'danger'> = {
@@ -12,21 +11,18 @@ export const PLUGIN_USAGE_CHIP_COLOR: Record<PluginUsageState, 'default' | 'warn
   pending: 'warning',
   active: 'success',
   paused: 'accent',
-  blocked: 'danger',
+  limited: 'warning',
+  unassigned: 'default',
 };
 
-/** The sentence that explains a pending or blocked status, or null when there is none. */
+/** The sentence that explains a setup requirement or limitation, or null when there is none. */
 export function usePluginUsageExplanation(plugin: PluginStatus, usage: PluginUsage, strategyName?: string): string | null {
   const { t } = useTranslation('settings');
   const strategy = strategyName ? resolvePluginName(strategyName, strategyName) : '';
   switch (usage.reason) {
-    case 'auto-call-not-armed':
-      return resolvePluginIntro(plugin.name).pendingHint ?? t('plugins.cards.pendingAutoCall');
-    case 'switch-off': {
-      const descriptor = usage.settingKey ? plugin.settings?.[usage.settingKey] : undefined;
-      return resolvePluginIntro(plugin.name).pendingHint ?? t('plugins.cards.pendingSwitch', {
-        setting: descriptor ? resolvePluginLabel(descriptor.label, plugin.name) : usage.settingKey,
-      });
+    case 'setup-required': {
+      const text = resolvePluginLabel(usage.messageKey, plugin.name);
+      return text && text !== usage.messageKey ? text : t('plugins.cards.setupRequired');
     }
     case 'no-operator':
       return t('plugins.cards.pendingNoOperator');

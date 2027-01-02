@@ -4636,6 +4636,56 @@ describe('PluginManager standard-qso late re-decision', () => {
     await pluginManager.shutdown();
   });
 
+  it.each(['CQ WWA VE9WWA FN43', 'CQ VE9WWA FN43'])('rechecks activity eligibility after planning %s', async message => {
+    const { operator, pluginManager } = await createRuntimeHarness({
+      startOperator: false, myCallsign: 'BG4IAJ', myGrid: 'OM96',
+      pluginConfigs: { 'activity-race': { enabled: true, settings: {} } },
+      preparePlugins: dir => writeUserPlugin(dir, 'activity-race', `
+        let armed = true;
+        export default {
+          apiVersion: 2, name: 'activity-race', version: '1.0.0', type: 'utility',
+          permissions: ['operator:transmit-control'], autoCallActivityTokens: ['WWA'],
+          isAutoCallEnabled: () => armed,
+          hooks: {
+            onAutoCallCandidate: () => ({ callsign: 'VE9WWA' }),
+            async onConfigureAutoCallExecution(_, plan) { armed = false; return plan; },
+          },
+        };
+      `),
+    });
+    const dispatcher = pluginManager.getHookDispatcher();
+    const planning = vi.spyOn(dispatcher, 'dispatchAutoCallExecutionPlan');
+    await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), createSlotPack(createSlotInfo(15_000), [
+      { message, snr: -9, freq: 1200 },
+    ]));
+    expect(planning).toHaveBeenCalledOnce();
+    expect(operator.isTransmitting).toBe(false);
+    expect(pluginManager.getOperatorRuntimeStatus(operator.config.id).context?.targetCallsign).toBeUndefined();
+    await pluginManager.shutdown();
+  });
+
+  it.each([true, false])('gates recognized activity CQ by enabled controller (%s)', async enabled => {
+    const { operator, pluginManager } = await createRuntimeHarness({
+      startOperator: false, myCallsign: 'BG4IAJ', myGrid: 'OM96', hasWorkedCallsign: true,
+      pluginConfigs: { 'activity-test': { enabled: true, settings: {} } },
+      preparePlugins: dir => writeUserPlugin(dir, 'activity-test', `
+        export default {
+          apiVersion: 2, name: 'activity-test', version: '1.0.0', type: 'utility',
+          permissions: ['operator:transmit-control'], autoCallActivityTokens: ['WWA', 'EU'],
+          isAutoCallEnabled: () => ${enabled},
+          hooks: { onAutoCallCandidate: (_, rows) => ({ callsign: rows[0]?.message.senderCallsign }) },
+        };
+      `),
+    });
+    await (pluginManager as any).handleSlotStart(createSlotInfo(30_000), createSlotPack(createSlotInfo(15_000), [
+      { message: 'CQ EU JA1AAA PM95', snr: -2, freq: 1300 },
+      { message: 'CQ WWA VE9WWA FN43', snr: -9, freq: 1200 },
+    ]));
+    expect(pluginManager.getOperatorRuntimeStatus(operator.config.id).context?.targetCallsign)
+      .toBe(enabled ? 'VE9WWA' : undefined);
+    await pluginManager.shutdown();
+  });
+
   it('rejects autocall proposals with an undecoded placeholder callsign', async () => {
     const { operator, pluginManager, dataDir } = await createRuntimeHarness({
       startOperator: false,

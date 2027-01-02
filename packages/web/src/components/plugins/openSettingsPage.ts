@@ -1,5 +1,7 @@
+import type { PluginSettingsPage } from './pluginSettingsPage';
+
 /** Settings dialog pages that plugin UI links to. */
-export type PluginSettingsDialogTab = 'plugins_automation' | 'plugins_other' | 'plugins_market';
+export type PluginSettingsDialogTab = PluginSettingsPage | 'plugins_market';
 
 /**
  * Opens the settings dialog on a page, optionally focused on one plugin's card.

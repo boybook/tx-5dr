@@ -25,8 +25,7 @@ interface PluginAutomationPageProps {
 const UTILITY_GROUPS: Array<Exclude<PluginAutomationGroup, 'strategy' | 'community'>> = ['autocall', 'selection', 'radio'];
 
 /**
- * Settings › Plugins › Automation: QSO workflows and every plugin that calls, picks
- * targets or controls the radio on its own. Each capability is a plugin the user turns on.
+ * Settings › Plugins › Automation: QSO workflows and utilities primarily used for automation.
  */
 export const PluginAutomationPage: React.FC<PluginAutomationPageProps> = ({ focusPluginName, onOpenMarket }) => {
   const { t } = useTranslation('settings');
@@ -50,7 +49,7 @@ export const PluginAutomationPage: React.FC<PluginAutomationPageProps> = ({ focu
 
       {UTILITY_GROUPS.map((group) => {
         const groupPlugins = byGroup(group);
-        if (groupPlugins.length === 0) return null;
+        if (groupPlugins.length === 0) return group === 'autocall' ? <AutoCallOrder key={group} data={data} /> : null;
         return (
           <PluginCardGroup
             key={group}
@@ -60,7 +59,7 @@ export const PluginAutomationPage: React.FC<PluginAutomationPageProps> = ({ focu
             {groupPlugins.map((plugin) => (
               <PluginIntroCard key={plugin.name} plugin={plugin} data={data} focused={highlighted === plugin.name} />
             ))}
-            {group === 'autocall' && <AutoCallOrder data={data} plugins={plugins} />}
+            {group === 'autocall' && <AutoCallOrder data={data} />}
           </PluginCardGroup>
         );
       })}
@@ -152,9 +151,9 @@ const StrategySection: React.FC<{ data: PluginPageData; strategies: PluginStatus
 };
 
 /** "Who is called first" when two or more auto-call candidate plugins are enabled. */
-const AutoCallOrder: React.FC<{ data: PluginPageData; plugins: PluginStatus[] }> = ({ data, plugins }) => {
+const AutoCallOrder: React.FC<{ data: PluginPageData }> = ({ data }) => {
   const { t } = useTranslation('settings');
-  const order = getAutoCallPriorityOrder(plugins, data.operatorSettingsByPlugin ?? {});
+  const order = getAutoCallPriorityOrder(data.plugins, data.operatorId, data.operatorSettingsByPlugin ?? {});
   if (order.length < 2) return null;
   return (
     <Card className="gap-2 rounded-2xl border border-separator bg-surface-secondary p-4 shadow-none">

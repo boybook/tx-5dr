@@ -1,4 +1,6 @@
 import type {
+  DecodeBadge,
+  DecodeFrameStyle,
   StrategyMessagePresentationBadge,
   StrategyMessagePresentationClass,
   StrategyMessagePresentationProjection,
@@ -19,14 +21,18 @@ export interface FrameRowLogbookPresentation {
   worked: boolean;
   isSpecialMessage: boolean;
   highlight?: { label: string; color: string };
+  annotations?: DecodeBadge[];
+  effects?: DecodeFrameStyle;
 }
 
 export interface FrameRowBadgePresentation extends StrategyMessagePresentationBadge {
   color?: string;
   strategyLabel?: boolean;
+  custom?: DecodeBadge;
 }
 
 export interface FrameRowPresentation {
+  effects?: DecodeFrameStyle;
   source: 'none' | 'logbook' | 'strategy' | 'cq';
   badges: FrameRowBadgePresentation[];
   color?: string;
@@ -168,17 +174,24 @@ function strategyBadges(
 
 function logbookPresentation(input: FrameRowLogbookPresentation): FrameRowPresentation {
   const highlight = input.enabled ? input.highlight : undefined;
+  const tags = input.enabled ? input.annotations ?? [] : [];
+  const worked = input.enabled && (input.effects?.worked ?? tags.find(tag => tag.worked !== undefined)?.worked ?? input.worked);
+  const badges: FrameRowBadgePresentation[] = tags.map(tag => ({
+    label: tag.label, tone: tag.tone ?? 'neutral', custom: tag.style || tag.variant ? tag : undefined,
+  }));
+  if (highlight && input.isSpecialMessage) {
+    badges.unshift({ label: highlight.label, tone: 'neutral', color: highlight.color });
+  }
   return {
-    source: highlight || input.worked ? 'logbook' : 'none',
-    badges: highlight && input.isSpecialMessage
-      ? [{ label: highlight.label, tone: 'neutral', color: highlight.color }]
-      : [],
+    effects: input.enabled ? input.effects : undefined,
+    source: highlight || worked || badges.length ? 'logbook' : 'none',
+    badges,
     color: highlight?.color,
     background: Boolean(highlight && input.isSpecialMessage),
     accent: Boolean(highlight),
     highlightedHover: Boolean(highlight && input.isSpecialMessage),
-    textDecoration: input.enabled && input.worked ? 'line-through' : undefined,
-    opacity: input.enabled && input.worked ? 'muted' : undefined,
+    textDecoration: worked ? 'line-through' : undefined,
+    opacity: worked ? 'muted' : undefined,
   };
 }
 
@@ -187,7 +200,7 @@ function resolveBaseFrameRowPresentation(input: {
   strategy?: StrategyMessagePresentationProjection;
   logbook: FrameRowLogbookPresentation;
 }): FrameRowPresentation {
-  const fallback = logbookPresentation(input.logbook);
+  const fallback = logbookPresentation(input.facts.isTx ? { ...input.logbook, enabled: false } : input.logbook);
   const projection = input.strategy;
   if (!projection || !projectionApplies(input.facts, projection)) {
     return projection?.mode === 'replace-logbook'

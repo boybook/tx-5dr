@@ -24,7 +24,7 @@ import {
   type StrategyTransmission,
 } from '@tx5dr/plugin-api';
 import { chooseAutoCall, canAcquire, candidateKey } from './AutoCallCandidates.js';
-import { evaluateAutomaticTargetEligibility } from './AutoTargetEligibility.js';
+import { activityToken, evaluateAutomaticTargetEligibility } from './AutoTargetEligibility.js';
 import type { ConfirmedCandidates, DecisionOrchestratorDeps, OperatorDecisionState } from './types.js';
 import { createLogger } from '../utils/logger.js';
 import { LogManager } from '../log/LogManager.js';
@@ -163,11 +163,12 @@ export class DecisionOrchestrator {
       if (this.canAutoCall(operatorId)) {
         automaticTargetMessages = await this.getScoredAutomaticTargetMessages(
           operatorId,
-          actionableMessages,
+          actionableMessages, true,
         );
         if (!this.isCommandCurrent(token, signal)) return;
 
         await this.runAutoCall(operatorId, slotInfo, automaticTargetMessages, token, signal);
+        automaticTargetMessages = automaticTargetMessages.filter(row => !activityToken(row));
       }
 
       if (!operator.isTransmitting || !this.isCommandCurrent(token, signal)) return;
@@ -395,7 +396,7 @@ export class DecisionOrchestrator {
         operatorId, actionableMessages, slotInfo, slotPack, token, signal, confirmed?.isOpen,
       )) return true;
       if (!standby || !confirmed?.isOpen() || !this.isCommandCurrent(token, signal)) return false;
-      const candidates = await this.getScoredAutomaticTargetMessages(operatorId, actionableMessages);
+      const candidates = await this.getScoredAutomaticTargetMessages(operatorId, actionableMessages, true);
       await this.runAutoCall(operatorId, standby, candidates, token, signal, confirmed.isOpen);
       return operator.isTransmitting;
     }
@@ -742,8 +743,9 @@ export class DecisionOrchestrator {
   private async getFilteredAutomaticTargetMessages(
     operatorId: string,
     messages: ParsedFT8Message[],
+    includeActivities = false,
   ): Promise<ParsedFT8Message[]> {
-    const automaticTargetMessages = this.filterAutomaticTargetMessages(operatorId, messages.filter(canAcquire));
+    const automaticTargetMessages = this.filterAutomaticTargetMessages(operatorId, messages.filter(canAcquire), includeActivities);
     const filteredMessages = await this.deps.dispatcher.dispatchFilterCandidates(
       operatorId,
       automaticTargetMessages,
@@ -755,8 +757,9 @@ export class DecisionOrchestrator {
   private async getScoredAutomaticTargetMessages(
     operatorId: string,
     messages: ParsedFT8Message[],
+    includeActivities = false,
   ): Promise<ScoredCandidate[]> {
-    const filteredMessages = await this.getFilteredAutomaticTargetMessages(operatorId, messages);
+    const filteredMessages = await this.getFilteredAutomaticTargetMessages(operatorId, messages, includeActivities);
     const scored = await this.deps.dispatcher.dispatchScoreCandidates(
       operatorId,
       filteredMessages.map((message) => ({ ...message, score: 0 })),
@@ -769,16 +772,22 @@ export class DecisionOrchestrator {
   private filterAutomaticTargetMessages(
     operatorId: string,
     messages: ParsedFT8Message[],
+    includeActivities = false,
   ): ParsedFT8Message[] {
     const operator = this.deps.getOperatorById(operatorId);
     if (!operator) return [];
 
+    let activities: Set<string> | undefined;
     return messages.filter((message) => {
       // 部分解码消息不可作为自动目标候选
       if (message.isPartialDecode) {
         return false;
       }
       const decision = evaluateAutomaticTargetEligibility(operator.config.myCallsign, message);
+      if (includeActivities && decision.reason === 'unsupported_activity_token' && decision.modifier) {
+        activities ??= this.deps.dispatcher.activeActivityTokens(operatorId);
+        return activities.has(decision.modifier);
+      }
       if (decision.eligible) {
         return true;
       }
@@ -1434,7 +1443,7 @@ export class DecisionOrchestrator {
     const { source, pluginName, callsign } = winner;
     const rx = this.buildSourceSlotInfoFromParsedMessage(source);
     const sourceCurrent = () => {
-      if (!current()) return false;
+      if (!current() || winner.activityCurrent?.(source) === false) return false;
       if (!this.deps.getSourcePack) return true;
       const pack = this.deps.getSourcePack(source.slotId);
       return pack?.endMs === slotInfo.startMs && pack.frames.some(frame => canAcquire(frame)

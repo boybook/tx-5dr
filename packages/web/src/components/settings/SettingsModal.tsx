@@ -44,6 +44,9 @@ import { useMacTitlebarTopInset } from '../../hooks/useMacTitlebarInset';
 
 const logger = createLogger('SettingsModal');
 
+const PluginAssistantPage = React.lazy(() =>
+  import('../plugins/PluginAssistantPage').then((m) => ({ default: m.PluginAssistantPage })),
+);
 const PluginAutomationPage = React.lazy(() =>
   import('../plugins/PluginAutomationPage').then((m) => ({ default: m.PluginAutomationPage })),
 );
@@ -267,6 +270,12 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
               />
             </SettingsSection>
           </DataSharingSettings>
+        );
+      case 'plugins_assistant':
+        return (
+          <React.Suspense fallback={pluginPageFallback}>
+            <PluginAssistantPage focusPluginName={focusPluginName} />
+          </React.Suspense>
         );
       case 'plugins_automation':
         return (

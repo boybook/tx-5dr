@@ -1,0 +1,11 @@
+{
+  "pluginName": "WWA 高亮",
+  "pluginDescription": "高亮呼号以 WWA 结尾或近期发送过 CQ WWA 的电台。按波段和模式标记当天已通联的电台，每天 UTC 零点重置。",
+  "autocallPriority": "自动起呼优先级",
+  "autoCall": "自动起呼 WWA",
+  "autoCallDesc": "空闲时回应 CQ WWA 或 WWA 后缀电台的普通 CQ。跳过其他定向 CQ 和同一 UTC 日在当前波段、模式已通联的电台。请在值守时开启。",
+  "rainbowSuffix": "彩虹色 WWA",
+  "rainbowSuffixDesc": "当天在当前波段和模式尚未通联时，用彩虹色显示 CQ 后的 WWA 和呼号末尾的 WWA。",
+  "showTag": "显示 WWA 标签",
+  "showTagDesc": "在解码消息末尾显示紫色 WWA 标签。关闭后仍按 UTC 每日判重。"
+}

@@ -81,9 +81,7 @@ export function usePluginPageData() {
 
   const getUsage = useCallback((plugin: PluginStatus): PluginUsage => getPluginUsageState(plugin, operatorId, {
     strategyFeatures: strategy?.strategyFeatures,
-    operatorSettings: operatorSettingsByPlugin?.[plugin.name] ?? (operatorSettingsByPlugin ? {} : undefined),
-    globalSettings: isAdmin ? globalSettings[plugin.name] : undefined,
-  }), [globalSettings, isAdmin, operatorId, operatorSettingsByPlugin, strategy?.strategyFeatures]);
+  }), [operatorId, strategy?.strategyFeatures]);
 
   const applyOperatorSettings = useCallback((pluginName: string, settings: Record<string, unknown>) => {
     setOperatorSettings((previous) => previous.operatorId === operatorId

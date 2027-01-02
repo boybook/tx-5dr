@@ -1,6 +1,8 @@
-import type { ParsedFT8Message, PluginAutoDisableInfo, PluginErrorRecord } from '@tx5dr/contracts';
+import { projectDecodeAnnotations, type Projection } from './decode-presentation.js';
+import { DecodeAnnotationSchema, type ParsedFT8Message, type PluginAutoDisableInfo, type PluginErrorRecord } from '@tx5dr/contracts';
 import { isUndecodedCallsignPlaceholder } from '@tx5dr/core';
 import type {
+  AnnotatableDecode,
   AutoCallExecutionPlan,
   AutoCallExecutionRequest,
   AutoCallProposal,
@@ -9,6 +11,7 @@ import type {
   ScoredCandidate,
 } from '@tx5dr/plugin-api';
 import type { PluginInstance } from './types.js';
+import { activityToken } from './AutoTargetEligibility.js';
 import { projectCandidates } from './AutoCallCandidates.js';
 import { PluginErrorTracker } from './PluginErrorTracker.js';
 import { createLogger } from '../utils/logger.js';
@@ -31,6 +34,9 @@ function isExpectedInvocationCancellation(error: unknown): boolean {
 type HookFn<K extends keyof PluginHooks> = NonNullable<PluginHooks[K]>;
 
 export interface AutoCallProposalResult {
+  permitted?: readonly string[];
+  /** Re-check the originating activity controller after asynchronous execution planning. */
+  activityCurrent?: (source: ParsedFT8Message) => boolean;
   pluginName: string;
   proposal: AutoCallProposal;
 }
@@ -56,7 +62,65 @@ export class PluginHookDispatcher {
     this.errorTracker = new PluginErrorTracker(onAutoDisable, onError);
   }
 
+  async dispatchDecodeAnnotations(
+    operatorId: string,
+    batch: AnnotatableDecode[],
+    band: string,
+    mode?: string,
+  ): Promise<Map<string, Projection>> {
+    const observers = this.getActiveInstances(operatorId).filter(i => i.plugin.definition.hooks?.onDecodeAnnotations);
+    if (!observers.length) return new Map();
+    const batches = await Promise.all(observers.map(async instance => {
+      const { name, type, hooks } = instance.plugin.definition;
+      const hook = hooks?.onDecodeAnnotations;
+      if (!hook || type !== 'utility' || instance.scope.kind !== 'operator'
+          || instance.scope.operatorId !== operatorId || this.errorTracker.isDisabled(instance)) return [];
+      try {
+        const output = await this.invocationGuard.invokeData(
+          instance, 'onDecodeAnnotations', 'structured',
+          () => {
+            const result: unknown = hook(snapshotPluginData(batch, 'structured'), { operatorId, band, mode });
+            if (!Array.isArray(result)) {
+              // Ignore async results even from untyped plugins. Never stall history replay.
+              if (result instanceof Promise) void result.catch(() => {});
+              return [];
+            }
+            return result.slice(0, 32).flatMap(item => {
+              const parsed = DecodeAnnotationSchema.safeParse({ ...item, pluginName: name });
+              return parsed.success ? [parsed.data] : [];
+            });
+          },
+          { timeoutMs: DECISION_HOOK_TIMEOUT_MS, allowedContextRoots: new Set() },
+        );
+        this.errorTracker.resetErrors(instance, 'onDecodeAnnotations');
+        return output;
+      } catch (error) {
+        if (!isExpectedInvocationCancellation(error)) {
+          this.errorTracker.recordError(instance, 'onDecodeAnnotations', error);
+        }
+        return [];
+      }
+    }));
+    return projectDecodeAnnotations(batch, batches.flat());
+  }
+
   // ===== Pipeline hook: onFilterCandidates =====
+
+  private activityTokens(instance: PluginInstance): readonly string[] {
+    const def = instance.plugin.definition;
+    if (!def.autoCallActivityTokens?.length || this.errorTracker.isDisabled(instance)) return [];
+    try {
+      const config = snapshotPluginData(instance.rawCtx.config, 'structured');
+      return def.isAutoCallEnabled?.({ config }) === true ? def.autoCallActivityTokens : [];
+    } catch (error) {
+      this.errorTracker.recordError(instance, 'isAutoCallEnabled', error);
+      return [];
+    }
+  }
+
+  activeActivityTokens(operatorId: string): Set<string> {
+    return new Set(this.getActiveInstances(operatorId).flatMap(instance => this.activityTokens(instance)));
+  }
 
   async dispatchAutoCallCandidates(
     operatorId: string,
@@ -77,6 +141,15 @@ export class PluginHookDispatcher {
       }
 
       try {
+        const generation = instance.generation;
+        const permitted = this.activityTokens(instance);
+        const activityController = Boolean(instance.plugin.definition.autoCallActivityTokens?.length);
+        if (activityController && !permitted.length) continue;
+        const visible = messages.filter(row => {
+          const token = activityToken(row);
+          return !token || permitted.includes(token);
+        });
+        if (!visible.length) continue;
         const ctx = getCtx(instance);
         const proposal = await this.invocationGuard.invokeData(
           instance,
@@ -84,7 +157,7 @@ export class PluginHookDispatcher {
           'structured',
           () => hook(
             snapshotPluginData(slotInfo, 'structured'),
-            snapshotPluginData(messages, 'structured'),
+            snapshotPluginData(visible, 'structured'),
             ctx as never,
           ),
           { timeoutMs: DECISION_HOOK_TIMEOUT_MS },
@@ -104,6 +177,13 @@ export class PluginHookDispatcher {
         }
 
         proposals.push({
+          permitted,
+          activityCurrent: activityController ? source => {
+            if (instance.generation !== generation || !this.getActiveInstances(operatorId).includes(instance)) return false;
+            const tokens = this.activityTokens(instance);
+            const token = activityToken(source);
+            return token ? tokens.includes(token) : tokens.length > 0;
+          } : undefined,
           pluginName: instance.plugin.definition.name,
           proposal: {
             ...proposal,

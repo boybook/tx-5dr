@@ -447,7 +447,7 @@ export async function pluginRoutes(fastify: FastifyInstance): Promise<void> {
       return;
     }
     return reply.send(projectPluginSnapshot(engine.pluginManager.getSnapshot(),
-      AuthManager.hasMinRole(user.role, UserRole.ADMIN)));
+      AuthManager.hasMinRole(user.role, UserRole.ADMIN), id => userHasOperatorAccess(user, id)));
   });
 
   fastify.get('/market/catalog', async (req, reply) => {
@@ -739,7 +739,7 @@ export async function pluginRoutes(fastify: FastifyInstance): Promise<void> {
       }
 
       const pluginSnapshot = projectPluginSnapshot(engine.pluginManager.getSnapshot(),
-        AuthManager.hasMinRole(user.role, UserRole.ADMIN));
+        AuthManager.hasMinRole(user.role, UserRole.ADMIN), id => userHasOperatorAccess(user, id));
       const runtimeState = engine.pluginManager.getOperatorRuntimeStatus(operatorId);
       const operatorSettings = Object.fromEntries(
         pluginSnapshot.plugins.map((plugin) => [

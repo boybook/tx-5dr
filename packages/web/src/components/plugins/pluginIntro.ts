@@ -9,7 +9,6 @@ import { resolvePluginLabelWithValues } from '../../utils/pluginLocales';
  * - `intro.limits`: what it will not do (shown as "不会…").
  * - `intro.steps`: how to use it, one step per line.
  * - `intro.relations`: how it relates to other plugins or the QSO workflow, one per line.
- * - `intro.pendingHint`: why it does nothing yet, shown while its status is "needs setup".
  * - `intro.activeSummary`: a live fact shown while it is active; `{{settingKey}}`
  *   placeholders are filled with the plugin's current setting values.
  */
@@ -18,7 +17,6 @@ export interface PluginIntro {
   limits?: string;
   steps: string[];
   relations: string[];
-  pendingHint?: string;
 }
 
 function resolveIntroText(pluginName: string, key: string, values?: Record<string, unknown>): string | undefined {
@@ -37,7 +35,6 @@ export function resolvePluginIntro(pluginName: string): PluginIntro {
     limits: resolveIntroText(pluginName, 'intro.limits'),
     steps: lines(resolveIntroText(pluginName, 'intro.steps')),
     relations: lines(resolveIntroText(pluginName, 'intro.relations')),
-    pendingHint: resolveIntroText(pluginName, 'intro.pendingHint'),
   };
 }
 

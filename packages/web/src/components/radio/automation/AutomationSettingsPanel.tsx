@@ -530,7 +530,6 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
           : t('automation.pausePlugin', 'Pause');
         const usage = plugin.type === 'strategy' ? null : getPluginUsageState(plugin, operatorId, {
           strategyFeatures,
-          operatorSettings: savedSettingsMap[plugin.name] ?? {},
         });
         return (
         <section key={plugin.name} className="space-y-1.5">
@@ -566,7 +565,7 @@ export const AutomationSettingsPanel: React.FC<AutomationSettingsPanelProps> = (
               {t('automation.pluginPausedHint', 'Automation is paused for this operator.')}
             </div>
           )}
-          {usage && (usage.state === 'pending' || usage.state === 'blocked') && (
+          {usage && (
             <AutomationUsageHint plugin={plugin} usage={usage} strategyName={currentStrategy} />
           )}
 
@@ -974,12 +973,7 @@ const AutomationUsageHint: React.FC<{
   const explanation = usePluginUsageExplanation(plugin, usage, strategyName);
   if (!explanation) return null;
   return (
-    <div className={`rounded-xl px-3 py-2 text-[11px] leading-4 ${
-      usage.state === 'blocked'
-        ? 'bg-danger-soft/70 text-danger-soft-foreground'
-        : 'bg-warning-soft/70 text-warning-soft-foreground'
-    }`}
-    >
+    <div className="rounded-xl bg-warning-soft/70 px-3 py-2 text-[11px] leading-4 text-warning-soft-foreground">
       {explanation}
     </div>
   );

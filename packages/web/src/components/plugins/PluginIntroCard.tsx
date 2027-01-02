@@ -82,7 +82,7 @@ export const PluginIntroCard: React.FC<PluginIntroCardProps> = ({ plugin, data, 
   // Admins can always open the panel, since turning the plugin off lives there.
   const canConfigure = plugin.enabled && !plugin.autoDisabled && (hasOperatorSettings || hasGlobalSettings || isAdmin);
   const canPause = Boolean(operatorId) && isTransmitControlPlugin(plugin) && plugin.instanceScope !== 'global'
-    && plugin.enabled && usage.state !== 'blocked' && usage.state !== 'off';
+    && plugin.enabled && usage.state !== 'off';
   const savedOperatorSettings = data.operatorSettingsByPlugin?.[plugin.name];
   const savedGlobalSettings = data.globalSettings[plugin.name];
 
@@ -207,7 +207,7 @@ export const PluginIntroCard: React.FC<PluginIntroCardProps> = ({ plugin, data, 
         )}
 
         {explanation && (
-          <Alert status={usage.state === 'pending' ? 'warning' : 'danger'} className="py-2">
+          <Alert status="warning" className="py-2">
             <Alert.Indicator />
             {/* The indicator is 24px tall and the alert aligns to the top: pad the 16px line to centre it. */}
             <Alert.Content className="py-1">

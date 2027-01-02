@@ -1,3 +1,5 @@
+import { DecodeText } from './DecodeText';
+import { accentPaint, resolvePaint, slotPaint, tagPaint, type Theme } from './decodePaint';
 import React, { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from 'react';
 import {
   Chip,
@@ -38,7 +40,7 @@ function readScrollPosition(scroller: HTMLDivElement) {
   return { top, remaining };
 }
 
-/** Chip colour for a badge tone: primary maps to accent; secondary has no own token. */
+/** Chip colour for a badge tone: primary maps to accent; secondary uses custom violet utilities. */
 function resolveBadgeChipColor(tone: BadgeTone): 'default' | 'accent' | 'success' | 'warning' | 'danger' {
   switch (tone) {
     case 'primary': return 'accent';
@@ -52,6 +54,8 @@ function resolveBadgeChipColor(tone: BadgeTone): 'default' | 'accent' | 'success
 
 export interface FrameDisplayMessage {
   reliability?: FrameMessage['reliability'];
+  decodeAnnotations?: FrameMessage['decodeAnnotations'];
+  decodeStyle?: FrameMessage['decodeStyle'];
   debugObservationId?: string;
   decodeSource?: string;
   utc: string;
@@ -367,6 +371,7 @@ interface MessageRowProps {
   queueCallsignOrder: Readonly<Record<string, number>>;
   strategyName?: string;
   strategyMessagePresentation?: StrategyMessagePresentationProjection;
+  theme: Theme;
   cycleBackgrounds: FrameTableCycleBackgrounds['light'];
   highlightSettings: DisplayNotificationSettings;
   isZh: boolean;
@@ -379,7 +384,7 @@ interface MessageRowProps {
 const MessageRow = React.memo<MessageRowProps>(({
   message, group, isFirstInGroup, isLastInGroup, gridCols, isNarrow, myCallsigns, targetCallsigns,
   showLogbookAnalysisVisuals, showAutoCallImpact, enableCallsignPopover, queueCallsignOrder, strategyName, strategyMessagePresentation,
-  cycleBackgrounds, highlightSettings, isZh, highlightTypeLabels,
+  theme, cycleBackgrounds, highlightSettings, isZh, highlightTypeLabels,
   onDoubleClick, onMouseEnter, onMouseLeave,
 }) => {
   const emphasisCallsigns = useMemo(
@@ -409,6 +414,8 @@ const MessageRow = React.memo<MessageRowProps>(({
         worked: message.db !== 'TX' && message.logbookAnalysis?.isNewCallsign === false,
         isSpecialMessage: isSpecialMessageType(message.message),
         highlight: type ? { label: highlightTypeLabels[type], color: highlightSettings.highlights[type].color } : undefined,
+        annotations: message.decodeAnnotations,
+        effects: message.decodeStyle,
       },
       cqColor: isCq && highlightSettings.highlights.cq.enabled ? highlightSettings.highlights.cq.color : undefined,
     });
@@ -420,6 +427,13 @@ const MessageRow = React.memo<MessageRowProps>(({
     [message, queueCallsignOrder],
   );
 
+  // Keep Host attention cues legible. Badges occupy their own reserved space.
+  const protectedRow = hasMyCallsign || isTarget || queuedOrder !== undefined || isWorkedCallsign
+    || (message.reliability && message.reliability.status !== 'normal')
+    || (presentation.source === 'strategy' && presentation.background);
+  const effects = protectedRow ? undefined : presentation.effects;
+  const row = effects?.row;
+  const tint = group.cycle === 'even' ? cycleBackgrounds.even : cycleBackgrounds.odd;
   // Hover style
   const hoverStyle = useMemo(() => {
     if (message.db === 'TX') return {};
@@ -439,6 +453,13 @@ const MessageRow = React.memo<MessageRowProps>(({
     const opacity = group.cycle === 'even' ? 0.15 : 0.2;
     return { backgroundColor: hexToRgba(presentation.color, opacity) } as React.CSSProperties;
   }, [presentation.background, presentation.color, group.cycle, message.db]);
+
+  const base = useMemo(() => {
+    if (!row && !effects?.spans?.length) return undefined;
+    const slot = slotPaint(theme, tint);
+    return presentationStyle.backgroundColor ? slotPaint(theme, presentationStyle.backgroundColor, slot) : slot;
+  }, [row, effects?.spans, theme, tint, presentationStyle]);
+  const paint = useMemo(() => row ? resolvePaint(row, theme, base) : undefined, [row, theme, base]);
 
   const rightBorderColor = message.db !== 'TX' && presentation.accent ? presentation.color : undefined;
 
@@ -484,6 +505,14 @@ const MessageRow = React.memo<MessageRowProps>(({
     const label = badge.strategyLabel && strategyName
       ? resolvePluginLabel(badge.label, strategyName)
       : badge.label;
+    if (badge.custom) {
+      const { box, ink } = tagPaint(badge.custom, theme);
+      return (
+        <Chip key={`${label}:${index}`} size="sm" className="h-4 font-medium" style={box}>
+          <Chip.Label className={ink ? 'decode-gradient' : undefined} style={ink}>{label}</Chip.Label>
+        </Chip>
+      );
+    }
     if (badge.color) {
       const badgeColors = getBadgeColors(badge.color, true);
       return (
@@ -506,11 +535,19 @@ const MessageRow = React.memo<MessageRowProps>(({
       );
     }
     return (
-      <Chip key={`${badge.label}:${index}`} size="sm" variant="soft" color={resolveBadgeChipColor(badge.tone)} className="h-4 font-medium">
+      <Chip
+        key={`${badge.label}:${index}`}
+        size="sm"
+        variant="soft"
+        color={resolveBadgeChipColor(badge.tone)}
+        className={badge.tone === 'secondary'
+          ? 'h-4 font-medium bg-violet-700 text-white dark:bg-violet-300 dark:text-violet-950'
+          : 'h-4 font-medium'}
+      >
         <Chip.Label>{label}</Chip.Label>
       </Chip>
     );
-  }), [presentation.badges, strategyName]);
+  }), [presentation.badges, strategyName, theme]);
 
   return (
     <div
@@ -526,11 +563,17 @@ const MessageRow = React.memo<MessageRowProps>(({
         ...(message.db === 'TX' ? { backgroundColor: 'var(--ft8-tx-row-bg)' } : {}),
         ...hoverStyle,
         ...presentationStyle,
+        ...paint?.box,
+        ...(paint && { '--hover-bg': paint.box.background } as React.CSSProperties),
       }}
       onDoubleClick={onDoubleClick ? () => onDoubleClick(message, group) : undefined}
       onMouseEnter={onMouseEnter ? () => onMouseEnter(message.freq) : undefined}
       onMouseLeave={onMouseLeave}
     >
+      {row?.accentColor && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-0.5"
+          style={{ background: accentPaint(row.accentColor, theme) }} />
+      )}
       {queuedOrder !== undefined && (
         <div
           aria-hidden="true"
@@ -580,7 +623,9 @@ const MessageRow = React.memo<MessageRowProps>(({
             className={`min-w-0 max-w-full whitespace-normal break-words ${hasMyCallsign ? 'font-semibold' : ''} ${message.db !== 'TX' && hasMyCallsign ? 'text-danger' : ''} ${isWorkedCallsign ? 'line-through' : ''} ${presentation.opacity === 'muted' || isWorkedCallsign ? 'opacity-70' : ''}`}
             style={textHighlightColor ? { color: textHighlightColor } : undefined}
           >
-            {message.message}
+            {effects && (effects.spans?.length || paint?.ink)
+              ? <DecodeText text={message.message} effects={effects} theme={theme} bg={paint?.bg ?? base} />
+              : message.message}
           </span>
           {message.db !== 'TX' && message.reliability && message.reliability.status !== 'normal' && (
             <DecodeReliabilityMark key={message.debugObservationId ?? message.message} row={message} value={message.reliability} showAutoCallImpact={showAutoCallImpact} />
@@ -1014,6 +1059,7 @@ export const FramesTable: React.FC<FramesTableProps> = React.memo(({ groups, cla
                           queueCallsignOrder={queueCallsignOrder}
                           strategyName={strategyName}
                           strategyMessagePresentation={strategyMessagePresentation}
+                          theme={activeTheme}
                           cycleBackgrounds={cycleBackgrounds}
                           highlightSettings={settings}
                           isZh={isZh}

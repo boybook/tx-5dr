@@ -30,5 +30,6 @@
   "intro.limits": "It changes the frequency of the whole radio, which affects every operator on this station. Times use this computer's local time.",
   "intro.steps": "Enable the plugin.\nTurn on \"Enable automatic switching\" and choose schedule or rotation.\nEnter time windows and frequencies (MHz), or rotation frequencies and an interval; turn on auto-tune after switching if needed.",
   "intro.relations": "Its settings are set by an administrator.\nAfter a switch, watch and auto-call plugins carry on on the new frequency.",
-  "intro.pendingHint": "Enabled, but \"Enable automatic switching\" is off, so it will not change frequency yet."
+  "intro.pendingHint": "Enabled, but \"Enable automatic switching\" is off, so it will not change frequency yet.",
+  "intro.missingSchedule": "Add a valid schedule or rotation frequency for the selected mode."
 }

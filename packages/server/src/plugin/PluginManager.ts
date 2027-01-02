@@ -1,3 +1,4 @@
+import { PluginSetupRequirementSchema } from '@tx5dr/contracts';
 import type {
   DigitalRadioEngineEvents,
   PluginLogEntry,
@@ -2769,23 +2770,52 @@ export class PluginManager {
   }
 
   getPluginStatuses(): PluginStatus[] {
-    const result: PluginStatus[] = [];
-    for (const [name, plugin] of this.loadedPlugins) {
-      const representativeInstance = this.getRepresentativeInstance(name);
-      const assignedOperatorIds = plugin.definition.type === 'strategy'
-        ? this.getAssignedOperatorIds(name)
-        : [];
-      result.push({
-        ...toPluginStatus(plugin, representativeInstance),
-        enabled: plugin.definition.type === 'utility'
-          ? (representativeInstance?.enabled ?? this.resolveUtilityEnabled(name, plugin))
-          : assignedOperatorIds.length > 0,
-        assignedOperatorIds: plugin.definition.type === 'strategy' ? assignedOperatorIds : undefined,
-        autoCallEnabledOperatorIds: this.getAutoCallEnabledOperatorIds(name),
-        pausedOperatorIds: this.getPausedOperatorIds(name),
-      });
+    return Array.from(this.loadedPlugins.values(), plugin => this.buildPluginStatus(plugin));
+  }
+
+  private buildPluginStatus(plugin: LoadedPlugin): PluginStatus {
+    const { name, type } = plugin.definition;
+    const instance = this.getRepresentativeInstance(name);
+    const assignedOperatorIds = type === 'strategy' ? this.getAssignedOperatorIds(name) : undefined;
+    return {
+      ...toPluginStatus(plugin, instance),
+      enabled: assignedOperatorIds ? assignedOperatorIds.length > 0
+        : (instance?.enabled ?? this.resolveUtilityEnabled(name, plugin)),
+      assignedOperatorIds,
+      setupRequirements: this.getSetupRequirements(plugin),
+      autoCallEnabledOperatorIds: this.getAutoCallEnabledOperatorIds(name),
+      pausedOperatorIds: this.getPausedOperatorIds(name),
+    };
+  }
+
+  private getSetupRequirements(plugin: LoadedPlugin): PluginStatus['setupRequirements'] {
+    const { name, getSetupRequirement } = plugin.definition;
+    if (!getSetupRequirement) return;
+    const instances = plugin.definition.instanceScope === 'global'
+      ? [this.globalInstances.get(name)]
+      : Array.from(this.instances.values(), entries => entries.get(name));
+    const hints: NonNullable<PluginStatus['setupRequirements']> = [];
+    for (const instance of instances) {
+      if (!instance?.enabled || instance.autoDisabled) continue;
+      try {
+        const config = snapshotPluginData(instance.rawCtx.config, 'structured');
+        const hint = getSetupRequirement({ config });
+        if (hint === null) continue;
+        if (hint instanceof Promise) {
+          void hint.catch(() => {});
+          continue;
+        }
+        const parsed = PluginSetupRequirementSchema.safeParse(hint);
+        if (!parsed.success) continue;
+        const { messageKey } = parsed.data;
+        if (!Object.values(plugin.locales ?? {}).some(locale => Object.prototype.hasOwnProperty.call(locale, messageKey))) continue;
+        hints.push(instance.scope.kind === 'operator' ? { operatorId: instance.scope.operatorId, messageKey } : { messageKey });
+      } catch {
+        // Invalid advisory checks must not break status delivery or disable a running plugin.
+        logger.debug('Plugin setup check failed', { pluginName: name });
+      }
     }
-    return result;
+    return hints.length ? hints : undefined;
   }
 
   async reloadPlugins(): Promise<void> {
@@ -3608,21 +3638,9 @@ export class PluginManager {
   private broadcastStatusChanged(pluginName: string): void {
     const plugin = this.loadedPlugins.get(pluginName);
     if (!plugin) return;
-    const representativeInstance = this.getRepresentativeInstance(pluginName);
-    const status = {
-      ...toPluginStatus(plugin, representativeInstance),
-      enabled: plugin.definition.type === 'utility'
-        ? (representativeInstance?.enabled ?? this.resolveUtilityEnabled(pluginName, plugin))
-        : this.getAssignedOperatorIds(pluginName).length > 0,
-      assignedOperatorIds: plugin.definition.type === 'strategy'
-        ? this.getAssignedOperatorIds(pluginName)
-        : undefined,
-      autoCallEnabledOperatorIds: this.getAutoCallEnabledOperatorIds(pluginName),
-      pausedOperatorIds: this.getPausedOperatorIds(pluginName),
-    };
     this.deps.eventEmitter.emit('pluginStatusChanged', {
       generation: this.systemState.generation,
-      plugin: status,
+      plugin: this.buildPluginStatus(plugin),
     });
   }
 

@@ -413,6 +413,13 @@ textarea.font-mono,
   background-color: var(--hover-bg) !important;
 }
 
+@media (forced-colors: active) {
+  .ft8-row .decode-gradient {
+    background-image: none !important;
+    color: CanvasText !important;
+  }
+}
+
 /* 应用根容器的背景色适配 */
 .App {
   background-color: inherit;

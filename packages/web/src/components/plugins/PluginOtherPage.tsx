@@ -26,7 +26,7 @@ interface PluginOtherPageProps {
 }
 
 /**
- * Settings › Plugins › Other: plugins that never transmit on their own, such as logbook
+ * Settings › Plugins › Other: plugins primarily used for logbook
  * sync and links to other software. Same cards as the automation page.
  */
 export const PluginOtherPage: React.FC<PluginOtherPageProps> = ({ focusPluginName }) => {

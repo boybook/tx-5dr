@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { PluginStatus } from '@tx5dr/contracts';
 import {
   getAutoCallPriorityOrder,
-  getPluginActivationSwitch,
   getPluginUsageState,
 } from '../pluginUsageState';
 import {
@@ -60,74 +59,33 @@ describe('getPluginUsageState', () => {
     expect(getPluginUsageState(strategy, 'op-2').state).toBe('off');
   });
 
-  it('follows the Host-published armed state of auto-call plugins', () => {
-    expect(getPluginUsageState(watchPlugin(), 'op-1')).toEqual({ state: 'active', reason: 'running' });
-    expect(getPluginUsageState(watchPlugin(), 'op-2')).toEqual({ state: 'pending', reason: 'auto-call-not-armed' });
-    expect(getPluginUsageState(watchPlugin({ autoCallEnabledOperatorIds: undefined }), 'op-1').state).toBe('pending');
-    // With no operator yet, a per-operator plugin has no one to work for.
-    expect(getPluginUsageState(watchPlugin(), null)).toEqual({ state: 'pending', reason: 'no-operator' });
+  it('keeps passive functionality active with optional calling off, even under restricted strategies', () => {
+    const passive = watchPlugin({ autoCallEnabledOperatorIds: undefined });
+    for (const strategyFeatures of [undefined, { targetQueue: 1 as const }, { manualInitiation: 1 as const }]) {
+      expect(getPluginUsageState(passive, 'op-1', { strategyFeatures })).toEqual({ state: 'active', reason: 'running' });
+    }
+    expect(getPluginUsageState(switchPlugin(), 'op-1').state).toBe('active');
+    expect(getPluginUsageState(watchPlugin(), null).state).toBe('unassigned');
   });
 
-  it('puts paused before the strategy and armed checks', () => {
-    const paused = watchPlugin({ pausedOperatorIds: ['op-1'], autoCallEnabledOperatorIds: undefined });
-    expect(getPluginUsageState(paused, 'op-1', { strategyFeatures: { targetQueue: 1 } }))
-      .toEqual({ state: 'paused', reason: 'paused' });
+  it('honors explicit hints only for their own operator or global scope', () => {
+    const hint = { messageKey: 'intro.pendingHint' };
+    const watch = watchPlugin({ setupRequirements: [{ ...hint, operatorId: 'op-2' }] });
+    expect(getPluginUsageState(watch, 'op-1').state).toBe('active');
+    expect(getPluginUsageState(watch, 'op-2')).toEqual({ state: 'pending', reason: 'setup-required', ...hint });
+    expect(getPluginUsageState(plugin({ instanceScope: 'global', setupRequirements: [hint] }), null).state).toBe('pending');
+    expect(getPluginUsageState({ ...watch, pausedOperatorIds: ['op-2'] }, 'op-2').state).toBe('paused');
+    expect(getPluginUsageState({ ...watch, enabled: false }, 'op-2').state).toBe('off');
   });
 
-  it('blocks candidate and execution plugins under a target-queue workflow', () => {
+  it('reports only the affected automatic calling capability', () => {
     const context = { strategyFeatures: { targetQueue: 1 as const } };
-    expect(getPluginUsageState(watchPlugin(), 'op-1', context)).toEqual({ state: 'blocked', reason: 'target-queue-strategy' });
-    expect(getPluginUsageState(switchPlugin(), 'op-1', { ...context, operatorSettings: { autoSelect: true } }).state)
-      .toBe('blocked');
-    // A transmit-control plugin that only starts the operator's own automation is not a candidate source.
+    expect(getPluginUsageState(watchPlugin(), 'op-1', context).state).toBe('limited');
+    expect(getPluginUsageState(switchPlugin(), 'op-1', context).state).toBe('limited');
     const scheduler = watchPlugin({ capabilities: ['auto_call_control'] });
     expect(getPluginUsageState(scheduler, 'op-1', context).state).toBe('active');
-  });
-
-  it('blocks transmit-control plugins under a manual-initiation workflow', () => {
-    const scheduler = watchPlugin({ capabilities: ['auto_call_control'] });
     expect(getPluginUsageState(scheduler, 'op-1', { strategyFeatures: { manualInitiation: 1 } }))
-      .toEqual({ state: 'blocked', reason: 'manual-initiation-strategy' });
-  });
-
-  it('reports a plugin with its activation switch off as pending', () => {
-    expect(getPluginUsageState(switchPlugin(), 'op-1', { operatorSettings: {} }))
-      .toEqual({ state: 'pending', reason: 'switch-off', settingKey: 'autoSelect' });
-    expect(getPluginUsageState(switchPlugin(), 'op-1', { operatorSettings: { autoSelect: true } }).state).toBe('active');
-  });
-
-  it('treats unknown setting values as active', () => {
-    expect(getPluginUsageState(switchPlugin(), 'op-1').state).toBe('active');
-    const globalSwitch = plugin({
-      instanceScope: 'global',
-      settings: { enabled: { type: 'boolean', default: false, label: 'enabled', scope: 'global' } },
-    });
-    expect(getPluginUsageState(globalSwitch, null).state).toBe('active');
-    expect(getPluginUsageState(globalSwitch, null, { globalSettings: {} }).state).toBe('pending');
-  });
-});
-
-describe('getPluginActivationSwitch', () => {
-  it('ignores a boolean that reveals other fields', () => {
-    const modeToggle = plugin({
-      settings: {
-        perBand: { type: 'boolean', default: false, label: 'perBand', scope: 'operator' },
-        rules: { type: 'string[]', default: [], label: 'rules', scope: 'operator', visibleWhen: { setting: 'perBand', notEquals: true } },
-      },
-    });
-    expect(getPluginActivationSwitch(modeToggle)).toBeNull();
-  });
-
-  it('needs the first editable setting to be a boolean defaulting to false', () => {
-    const threshold = plugin({
-      settings: {
-        overview: { type: 'info', default: '', label: 'overview', scope: 'global' },
-        minSnr: { type: 'number', default: -15, label: 'minSnr', scope: 'global' },
-        prioritize: { type: 'boolean', default: false, label: 'prioritize', scope: 'global' },
-      },
-    });
-    expect(getPluginActivationSwitch(threshold)).toBeNull();
-    expect(getPluginActivationSwitch(switchPlugin())?.key).toBe('autoSelect');
+      .toEqual({ state: 'limited', reason: 'manual-initiation-strategy' });
   });
 });
 
@@ -137,11 +95,17 @@ describe('getAutoCallPriorityOrder', () => {
       watchPlugin({ name: 'grid' }),
       watchPlugin({ name: 'callsign' }),
       watchPlugin({ name: 'off', enabled: false }),
-      plugin({ name: 'opaque', capabilities: ['auto_call_candidate'] }),
+      watchPlugin({ name: 'passive', autoCallEnabledOperatorIds: ['op-2'] }),
+      watchPlugin({ name: 'paused', pausedOperatorIds: ['op-1'] }),
+      watchPlugin({ name: 'fixed', settings: {
+        autocallPriority: { type: 'number', label: 'priority', default: 95, hidden: true, scope: 'operator' },
+      } }),
+      watchPlugin({ name: 'opaque', settings: {} }),
       switchPlugin(),
-    ], { grid: { autocallPriority: 90 } });
+    ], 'op-1', { grid: { autocallPriority: 90 }, fixed: { autocallPriority: 1 } });
     expect(order.map((entry) => [entry.plugin.name, entry.priority])).toEqual([
       ['callsign', 100],
+      ['fixed', 95],
       ['grid', 90],
       ['opaque', null],
     ]);
@@ -149,6 +113,17 @@ describe('getAutoCallPriorityOrder', () => {
 });
 
 describe('plugin settings page', () => {
+  it('uses declared utility placement independently from active calling and pause controls', () => {
+    const helper = watchPlugin({ settingsCategory: 'assistant', isBuiltIn: false });
+    expect(getPluginSettingsPage(helper)).toBe('plugins_assistant');
+    expect(getPluginSettingsPage({ ...helper, isBuiltIn: true })).toBe('plugins_assistant');
+    expect(getPluginSettingsPage({ ...helper, type: 'strategy' })).toBe('plugins_automation');
+    expect(getPluginSettingsPage({ ...helper, settingsCategory: 'integration' })).toBe('plugins_other');
+    expect(getPluginSettingsPage(plugin({ settingsCategory: 'automation' }))).toBe('plugins_automation');
+    expect(getAutoCallPriorityOrder([helper], 'op-1', {})).toHaveLength(1);
+    expect(getPluginUsageState({ ...helper, pausedOperatorIds: ['op-1'] }, 'op-1').state).toBe('paused');
+  });
+
   it('places plugins by type, capabilities and permissions', () => {
     expect(getPluginSettingsPage(plugin({ type: 'strategy' }))).toBe('plugins_automation');
     expect(getPluginSettingsPage(watchPlugin())).toBe('plugins_automation');

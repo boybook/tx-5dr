@@ -1,3 +1,4 @@
+import { activityToken } from './AutoTargetEligibility.js';
 import type { ParsedFT8Message, SlotInfo } from '@tx5dr/contracts';
 import type { ScoredCandidate } from '@tx5dr/plugin-api';
 import { isUndecodedCallsignPlaceholder } from '@tx5dr/core';
@@ -38,19 +39,21 @@ export function chooseAutoCall(
   candidates: ScoredCandidate[], proposals: AutoCallProposalResult[], slot: SlotInfo, snrFirst: boolean,
 ) {
   const topScore = Math.max(...candidates.map(c => c.score));
-  return proposals.flatMap(({ proposal, pluginName }) => {
+  return proposals.flatMap(({ proposal, pluginName, permitted, activityCurrent }) => {
     const callsign = proposal.callsign.trim().toUpperCase();
     if (!callsign || isUndecodedCallsignPlaceholder(callsign)) return [];
     const last = proposal.lastMessage;
     const index = candidates.findIndex(m => {
       if (!canAcquire(m) || m.isPartialDecode || !('senderCallsign' in m.message)
           || m.message.senderCallsign?.toUpperCase() !== callsign) return false;
+      const token = activityToken(m);
+      if (token && !permitted?.includes(token)) return false;
       if (!last) return true;
       return (last.slotInfo?.id === m.slotId || last.slotInfo?.id === slot.id)
         && m.rawMessage === last.message?.message && m.df === last.message.freq && m.dt === last.message.dt;
     });
     const source = candidates[index];
     if (!source || (snrFirst && source.score < topScore)) return [];
-    return [{ pluginName, callsign, source, index, priority: Number.isFinite(proposal.priority) ? proposal.priority! : 0 }];
+    return [{ pluginName, callsign, source, index, activityCurrent, priority: Number.isFinite(proposal.priority) ? proposal.priority! : 0 }];
   }).sort((a, b) => b.priority - a.priority || a.index - b.index || a.pluginName.localeCompare(b.pluginName))[0];
 }

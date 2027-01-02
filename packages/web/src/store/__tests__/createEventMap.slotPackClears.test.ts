@@ -51,3 +51,18 @@ describe('slot history clears', () => {
     expect(clears()).toBe(1);
   });
 });
+
+it('drops invalid optional visuals independently at the real slotPackUpdated boundary', () => {
+  const { events, slotPacksDispatch } = createEvents();
+  const frame = { message: 'CQ K1ABC FN42', freq: 1450, dt: 0, snr: -8 };
+  const tags = [{ callsign: 'K1ABC', label: 'DX' }];
+  const style = { worked: false };
+  events.slotPackUpdated({ startMs: 1000, endMs: 16000, frames: [
+    { ...frame, decodeAnnotations: tags, decodeStyle: { row: { color: 'unknownTone' } } },
+    { ...frame, decodeAnnotations: [{ ...tags[0], style: { color: 'url(x)' } }], decodeStyle: style },
+    frame,
+  ] });
+  expect(slotPacksDispatch.mock.calls[0][0].payload.frames).toEqual([
+    { ...frame, decodeAnnotations: tags }, { ...frame, decodeStyle: style }, frame,
+  ]);
+});

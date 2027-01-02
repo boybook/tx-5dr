@@ -453,6 +453,50 @@ describe('PluginManager runtime logs', () => {
     await pluginManager.shutdown();
   });
 
+  it('projects only declared setup keys, updates them on save and isolates faulty plugins', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tx5dr-setup-'));
+    tempDirs.push(dir);
+    await writeUserPlugin(dir, 'setup-test', `
+      export default {
+        apiVersion: 2, name: 'setup-test', version: '1.0.0', type: 'utility', settingsCategory: 'assistant',
+        settings: { action: { type: 'string', default: 'missing', label: 'action', scope: 'operator' } },
+        getSetupRequirement({ config }) {
+          if (config.action === 'error') throw Error('private');
+          if (config.action === 'ready') return null;
+          return { messageKey: config.action };
+        },
+      };
+    `);
+    const locales = join(dir, 'plugins/setup-test/locales');
+    await mkdir(locales);
+    await writeFile(join(locales, 'en.json'), '{"missing":"Select an action."}');
+    const events = new EventEmitter<DigitalRadioEngineEvents>();
+    const operator = createOperator(events);
+    const manager = createPluginManager(dir, events, operator);
+    manager.loadConfig({
+      configs: { 'setup-test': { enabled: true, settings: {} }, 'qso-udp-broadcast': { enabled: false, settings: {} } },
+      operatorStrategies: { [operator.config.id]: 'standard-qso' },
+      operatorSettings: { [operator.config.id]: { 'setup-test': { action: 'missing' } } },
+    });
+    await manager.start();
+    try {
+      expect(manager.getSnapshot().plugins.find(p => p.name === 'setup-test')?.settingsCategory).toBe('assistant');
+      const current = () => manager.getSnapshot().plugins.find(p => p.name === 'setup-test')?.setupRequirements;
+      const expected = [{ operatorId: operator.config.id, messageKey: 'missing' }];
+      expect(current()).toEqual(expected);
+      const changed = vi.fn();
+      events.on('pluginStatusChanged', changed);
+      for (const action of ['ready', 'error', 'secret', 'missing']) {
+        manager.setOperatorPluginSettings(operator.config.id, 'setup-test', { action });
+        expect(current()).toEqual(action === 'missing' ? expected : undefined);
+        expect(changed.mock.lastCall?.[0].plugin.settingsCategory).toBe('assistant');
+        expect(changed.mock.lastCall?.[0].plugin.setupRequirements).toEqual(current());
+      }
+    } finally {
+      await manager.shutdown();
+    }
+  });
+
   it('does not expose generic operator-command integrations as auto-call controllers', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'tx5dr-plugin-runtime-log-'));
     tempDirs.push(dataDir);

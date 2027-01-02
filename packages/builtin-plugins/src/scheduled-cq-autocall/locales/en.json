@@ -27,5 +27,6 @@
   "intro.limits": "Starts CQ only while the operator is fully idle and never interrupts a contact. Times use this computer's local time.",
   "intro.steps": "Enable the plugin.\nTurn on \"Enable scheduled CQ\".\nAdd fixed-time tasks, or turn on interval CQ and set the minutes; settings can also differ per band.",
   "intro.relations": "Once CQ starts, the operator's QSO workflow takes over, for example Standard QSO's \"Resume CQ after QSO\".\nCan run together with watch plugins: watch while idle, call CQ when a time is due.",
-  "intro.pendingHint": "Enabled, but \"Enable scheduled CQ\" is off, so it will not start CQ yet."
+  "intro.pendingHint": "Enabled, but \"Enable scheduled CQ\" is off, so it will not start CQ yet.",
+  "intro.missingSchedule": "Add a valid scheduled CQ or enable interval calling."
 }

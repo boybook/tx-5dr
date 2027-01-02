@@ -60,7 +60,7 @@ function hasActiveGridWatchEntries(value: unknown): boolean {
     && value.some((entry) => typeof entry === 'string' && entry.trim() !== '' && !entry.trim().startsWith('#'));
 }
 
-function isWatchedGridAutoCallEnabled(ctx: PluginContext): boolean {
+function isWatchedGridAutoCallEnabled(ctx: Pick<PluginContext, 'config'>): boolean {
   return hasActiveGridWatchEntries(ctx.config.gridWatchList);
 }
 
@@ -190,6 +190,7 @@ export const watchedGridAutocallPlugin = definePlugin({
   ],
 
   isAutoCallEnabled: isWatchedGridAutoCallEnabled,
+  getSetupRequirement: ctx => isWatchedGridAutoCallEnabled(ctx) ? null : { messageKey: 'intro.pendingHint' },
 
   hooks: {
     onQSOComplete(record: QSORecord, ctx: PluginContext): void {

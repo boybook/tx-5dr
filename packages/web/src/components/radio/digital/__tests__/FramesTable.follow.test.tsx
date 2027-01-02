@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { WSSlotPackUpdatedMessageSchema } from '@tx5dr/contracts';
+import { createSlotPackFrameProjector } from '../slotPackFrameProjection';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FramesTable, formatGroupHeaderLabel, type FrameGroup } from '../FramesTable';
@@ -89,6 +91,7 @@ it('couples CQ tag/row and updates text color independently, including novelty, 
   const table = mountTable();
   const messages = group(15_000, ['CQ JA1AAA PM95', 'CQ DX K1ABC FN42', 'JA1AAA K1ABC -10', 'CQ BG5DRB PM95', 'W1AAA K2ABC -05', 'BG5DRB K1CCC -12']);
   messages.messages[0].logbookAnalysis = { isNewDxccEntity: true };
+  messages.messages[1].decodeAnnotations = [{ callsign: 'K1ABC', label: 'DX' }];
   messages.messages[2].logbookAnalysis = { isNewGrid: true };
   messages.messages[3].db = 'TX';
   messages.messages[4].logbookAnalysis = { isNewCallsign: true };
@@ -106,6 +109,7 @@ it('couples CQ tag/row and updates text color independently, including novelty, 
   settings.highlights.cq = { enabled: true, color: '#3b82f6' };
   act(() => saveDisplayNotificationSettings(settings));
   expect(query()).toHaveLength(2);
+  expect(row('CQ DX K1ABC FN42').getAttribute('data-presentation-badges')).toBe('CQ,DX');
   expect(row('CQ DX K1ABC FN42').style.backgroundColor).toBe('rgba(59, 130, 246, 0.15)');
   expect(message('CQ DX K1ABC FN42').style.color).toBe('');
   settings.textHighlights.cq = { enabled: true, color: '#eab308' };
@@ -128,6 +132,7 @@ it('couples CQ tag/row and updates text color independently, including novelty, 
   settings.highlights.newPrefix.enabled = false;
   act(() => saveDisplayNotificationSettings(settings));
   expect(query()).toHaveLength(0);
+  expect(row('CQ DX K1ABC FN42').getAttribute('data-presentation-badges')).toBe('DX');
   expect(row('CQ JA1AAA PM95').style.backgroundColor).toBe('');
   expect(row('CQ JA1AAA PM95').getAttribute('data-presentation-badges')).toBe('');
   expect(message('CQ JA1AAA PM95').style.color).toBe('rgb(236, 72, 153)');
@@ -244,4 +249,30 @@ describe('FramesTable automatic following', () => {
     advance(200);
     expect(table.writeTop).not.toHaveBeenCalled();
   });
+});
+
+it('renders wire annotations and applies only explicit worked overrides', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  const table = mountTable();
+  const project = createSlotPackFrameProjector({
+    slotMs: 15000, filterRules: [], dxccBlockEnabled: false, blockedDxccEntityCodes: [],
+  });
+  const { data } = WSSlotPackUpdatedMessageSchema.parse({
+    type: 'slotPackUpdated', timestamp: '2027-01-01T00:00:00Z',
+    data: {
+      slotId: 's', startMs: 15000, endMs: 30000,
+      frames: [false, true, undefined].map((worked, i) => ({
+        message: 'CQ JA' + i + 'AAA PM95', dt: 0, freq: 1200, snr: -10,
+        logbookAnalysis: { isNewCallsign: i === 1 },
+        decodeAnnotations: [{ callsign: 'JA' + i + 'AAA', label: 'DX', worked }],
+      })),
+    },
+  });
+  table.update(project([data]));
+  expect(within(table.scroller).getAllByText('DX')).toHaveLength(3);
+  for (const [i, frame] of data.frames.entries()) {
+    const row = within(table.scroller).getByText(frame.message);
+    expect(row.classList.contains('line-through')).toBe(i !== 0);
+    expect(row.classList.contains('opacity-70')).toBe(i !== 0);
+  }
 });

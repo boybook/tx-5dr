@@ -358,6 +358,15 @@ export const scheduledBandSwitcherPlugin = definePlugin({
   version: '1.1.0',
   type: 'utility',
   instanceScope: 'global',
+  getSetupRequirement({ config }) {
+    if (config.bandSwitchEnabled !== true) return { messageKey: 'intro.pendingHint' };
+    const ready = config.bandSwitchMode === 'rotation'
+      ? getRotationFrequencies(config.rotationFrequenciesMhz).length > 0
+      : getScheduleEntries(config.bandScheduleEntries).some(row => row.enabled !== false
+        && parseScheduleDays(row.days) && parseScheduleTime(row.startTime)
+        && parseScheduleTime(row.endTime) && normalizeFrequencyMhzToHz(row.frequencyMhz));
+    return ready ? null : { messageKey: 'intro.missingSchedule' };
+  },
   permissions: ['radio:read', 'radio:control', 'radio:tuner-control'],
   description: 'Switch the station radio frequency from a global schedule or rotation list',
 

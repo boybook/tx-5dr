@@ -368,6 +368,7 @@ describe('WSServer security filtering', () => {
     server.getActiveConnections = () => [admin, operator, viewer, pending].map((entry) => entry.connection);
     const plugin = {
       name: 'diagnostic-plugin', autoDisabled: true, lastError: 'private diagnostic',
+      setupRequirements: [{ operatorId: 'op-1', messageKey: 'own' }, { operatorId: 'op-2', messageKey: 'other' }],
       autoDisableInfo: { reason: 'load-failed', timestamp: 1, operation: 'onLoad', message: 'private diagnostic', errors: [] },
     };
     server.broadcastPluginStatus(WSMessageType.PLUGIN_LIST, { generation: 1, plugins: [plugin] });
@@ -378,6 +379,9 @@ describe('WSServer security filtering', () => {
     expect(JSON.stringify(operator.sent)).not.toContain('private diagnostic');
     expect(JSON.stringify(operator.sent)).not.toContain('autoDisableInfo');
     expect(operator.sent).toHaveLength(2);
+    for (const { data } of operator.sent) {
+      expect((data.plugin ?? data.plugins[0]).setupRequirements).toEqual([plugin.setupRequirements[0]]);
+    }
     expect(viewer.sent).toHaveLength(0);
     expect(pending.sent).toHaveLength(0);
   });
@@ -643,6 +647,8 @@ describe('WSServer security filtering', () => {
 
   it('filters partial echoes of the selected operator but keeps messages addressed to it', async () => {
     const { connection } = createTestConnection('conn-echo');
+    connection.setAdminBypass();
+    connection.completeHandshake(['op-a']);
     connection.setSelectedOperatorId('op-a');
     const server = Object.create(WSServer.prototype) as any;
     server.digitalRadioEngine = {
@@ -658,6 +664,29 @@ describe('WSServer security filtering', () => {
     ];
     const result = await server.customizeSlotPackForClient(connection, pack);
     expect(result.frames).toEqual(pack.frames.slice(1));
+  });
+
+  it('shares one live projection but checks access again for each recipient', async () => {
+    const server = Object.create(WSServer.prototype) as any;
+    const a = createTestConnection('a');
+    const b = createTestConnection('b');
+    const clients = [a.connection, b.connection];
+    for (const conn of clients) {
+      conn.setAuthenticated(UserRole.OPERATOR, ['op'], 'test');
+      conn.completeHandshake(['op']);
+      conn.setSelectedOperatorId('op');
+    }
+    server.getActiveConnections = () => clients;
+    server.customizeSlotPackForClient = vi.fn(async () => createSlotPack(1));
+    const sending = server.broadcastSlotPackUpdated(createSlotPack(1));
+    b.connection.setAuthenticated(UserRole.OPERATOR, [], 'revoked');
+    await sending;
+    expect(server.customizeSlotPackForClient).toHaveBeenCalledTimes(1);
+    expect(a.sent).toHaveLength(1);
+    expect(b.sent).toHaveLength(0);
+    expect(server.slotOperator(b.connection)).toBeNull();
+    a.connection.setPublicViewer();
+    expect(a.connection.getSelectedOperatorId()).toBeNull();
   });
 
   it('redacts operator identity from public slot packs and tx logs', async () => {
@@ -681,6 +710,8 @@ describe('WSServer security filtering', () => {
           message: 'CQ BG5AAA PM00',
           operatorId: 'op-a',
           logbookAnalysis: { callsign: 'BG5AAA' },
+          decodeAnnotations: [{ callsign: 'BG5AAA', label: 'private' }],
+          decodeStyle: { worked: true },
         },
       ],
       stats: {},
@@ -690,6 +721,8 @@ describe('WSServer security filtering', () => {
     const customized = await (server as any).customizeSlotPackForClient(connection, slotPack);
     expect(customized.frames[0].operatorId).toBeUndefined();
     expect(customized.frames[0].logbookAnalysis).toBeUndefined();
+    expect(customized.frames[0].decodeAnnotations).toBeUndefined();
+    expect(customized.frames[0].decodeStyle).toBeUndefined();
 
     server.getActiveConnections = vi.fn(() => [connection]);
     (server as any).broadcastTransmissionLog({
