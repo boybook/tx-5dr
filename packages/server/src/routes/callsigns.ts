@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { callsignAiRoutes } from './callsignAi.js';
 import { DigitalRadioEngine } from '../DigitalRadioEngine.js';
 
 /**
@@ -6,6 +7,7 @@ import { DigitalRadioEngine } from '../DigitalRadioEngine.js';
  * GET /api/callsigns/:callsign/tracking — returns tracked data (grid, SNR history, etc.)
  */
 export async function callsignRoutes(fastify: FastifyInstance): Promise<void> {
+  await fastify.register(callsignAiRoutes);
   const engine = DigitalRadioEngine.getInstance();
 
   fastify.get<{ Params: { callsign: string } }>('/:callsign/tracking', async (request, reply) => {

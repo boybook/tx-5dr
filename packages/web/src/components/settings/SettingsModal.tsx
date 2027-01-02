@@ -22,6 +22,7 @@ import { TokenManagement } from '../auth/TokenManagement';
 import { StationInfoSettings } from './StationInfoSettings';
 import { AnnouncementSettings } from './AnnouncementSettings';
 import { OpenWebRXSettings } from './OpenWebRXSettings';
+import { CallsignAiSettings } from './CallsignAiSettings';
 import { ShortcutSettings } from './ShortcutSettings';
 import { AboutPage } from '../../pages/AboutPage';
 import { SettingsRow, SettingsSection } from './SettingsLayout';
@@ -313,6 +314,8 @@ export function SettingsModal({ isOpen, onClose, request }: SettingsModalProps) 
         return <RigctldBridgeSettings />;
       case 'openwebrx':
         return <OpenWebRXSettings />;
+      case 'callsign_ai':
+        return <CallsignAiSettings />;
       case 'decode':
         return <DecodeSettings />;
       case 'time_sync':

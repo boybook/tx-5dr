@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { Popover, Separator, Spinner } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
-import { api, calculateGridPath, getCallsignInfo, resolveGridLocation, type GridLocation } from '@tx5dr/core';
+import { api, calculateGridPath, getCallsignInfo, resolveGridLocation, verifyCallsign, type GridLocation } from '@tx5dr/core';
 import { FlagDisplay } from '../../common/FlagDisplay';
 import { QrzCallsignLink } from '../../common/QrzCallsignLink';
 import { useCurrentOperatorId, useOperators, useStationInfo } from '../../../store/radioStore';
@@ -191,6 +191,46 @@ function SnrSparkline({ values, timestamps }: { values: number[]; timestamps: st
   );
 }
 
+function CallsignAiCheck({ callsign }: { callsign: string }) {
+  const { t } = useTranslation('common');
+  type Result = Awaited<ReturnType<typeof api.checkCallsignAi>>['result'];
+  const [provider, setProvider] = useState('');
+  const [status, setStatus] = useState<Result | 'loading' | 'access' | 'idle'>('idle');
+
+  async function check() {
+    setStatus('loading');
+    try {
+      if (!provider) {
+        const info = await api.getCallsignAiProvider();
+        if (info.builtin) {
+          const response = await api.checkCallsignAi(callsign, null);
+          setStatus(response.result);
+          return;
+        }
+        setProvider(info.provider ?? '');
+        setStatus(info.provider ? 'idle' : 'disabled');
+        return;
+      }
+      const response = await api.checkCallsignAi(callsign, provider);
+      if (response.result === 'disabled') setProvider('');
+      setStatus(response.result);
+    } catch {
+      setStatus(provider ? 'failed' : 'access');
+    }
+  }
+
+  return (
+    <div className="mt-1 text-xs break-words">
+      {provider && <div>{t('callsignPopover.ai.disclosure', { provider, callsign })}</div>}
+      <button type="button" className="text-accent underline disabled:opacity-60"
+        onClick={check} disabled={status === 'loading'}>
+        {provider ? t('callsignPopover.ai.send') : t('callsignPopover.ai.open')}
+      </button>
+      <div role="status">{status !== 'idle' && t(`callsignPopover.ai.${status}`)}</div>
+    </div>
+  );
+}
+
 // ─── Popover Content ────────────────────────────────────────────────────────
 
 function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, countryEn, countryCode, flag, directGrid, directGridLocation, state, stateConfidence, loading }: {
@@ -244,6 +284,7 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
   const countryName = isZh
     ? (countryZh || countryEn || country)
     : (countryEn || country);
+  const callsignVerification = useMemo(() => verifyCallsign(callsign), [callsign]);
 
   const snrValues = tracking.snrHistory.map(h => h.snr);
   const snrTimestamps = tracking.snrHistory.map(h => {
@@ -280,6 +321,15 @@ function PopoverBody({ callsign, tracking, logbookAnalysis, country, countryZh, 
           </span>
         )}
       </div>
+
+      <div className="mt-1 text-[11px]" role="status" aria-label={t('callsignPopover.verification.label')}>
+        <span className={callsignVerification.status === 'format-invalid' ? 'text-danger' : callsignVerification.status === 'prefix-known' ? 'text-success' : 'text-warning'}>
+          {t(`callsignPopover.verification.${callsignVerification.status}`)}
+        </span>
+        <span className="ml-1 text-muted/60">{t('callsignPopover.verification.localOnly')}</span>
+      </div>
+
+      {/^[a-zA-Z0-9/]{1,24}$/.test(callsign) && <CallsignAiCheck key={callsign} callsign={callsign} />}
 
       {/* Grid + DXCC + Distance/Bearing */}
       <div className="flex items-center justify-between mt-1.5 text-xs text-muted">

@@ -76,6 +76,12 @@ they write standard `.cpuprofile` and `.heapprofile` files on process exit for
 inspection in developer tools. They do not reproduce Clinic's HTML reports or
 Bubbleprof's async graph.
 
+## Built-in callsign classifier
+
+The server loads a static JSON export of the trained classifier. Only the offline exporter needs Python. To refresh the weights from a trusted training artifact, run `python -B scripts/models/callsign/export.py` with joblib, NumPy and scikit-learn installed. Keep the source model and its form definitions together in `scripts/models/callsign/`. The export records the source SHA-256 and stores little-endian float32 tables for the supported input alphabet. TypeScript copies the JSON and esbuild bundles it into the server.
+
+The server validates the base form, then scores the entire decorated callsign with the binary character bigrams and trigrams used during training. The decision boundary is 0.5 probability of the plausible class. Registry lookups are outside the classifier. Saved provider settings take precedence over legacy environment variables, which take precedence over the disabled built-in default.
+
 ## Runtime app staging and isolated dependency audit
 
 Every product that ships the server — Desktop App (Tauri), Linux deb/rpm,

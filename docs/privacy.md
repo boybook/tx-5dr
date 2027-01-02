@@ -1,5 +1,7 @@
 # Privacy and diagnostic data
 
+Callsign checks are off by default. When enabled, the built-in classifier processes individual callsigns on the TX-5DR server, offline. It estimates structural plausibility. For a local model service or an HTTPS API, the callsign details panel asks an administrator to confirm the destination before the server sends the selected callsign and a fixed instruction. Changing the destination invalidates the pending confirmation. The settings API reports whether a key is configured and keeps the key on the server.
+
 TX-5DR's anonymous runtime statistics and manual diagnostic uploads are separate features.
 
 Anonymous runtime statistics contain the application version, release channel, runtime type, operating-system family, CPU architecture, process lifecycle, uptime, and connection count. They do not contain callsigns, QSO records, frequencies, audio, host or user names, local paths, or log contents. Existing installations send no statistics until an administrator acknowledges the notice, and the setting can be disabled later.

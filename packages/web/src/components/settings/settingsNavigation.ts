@@ -24,6 +24,7 @@ export type SettingsTab =
   | 'realtime_audio'
   | 'rigctld'
   | 'openwebrx'
+  | 'callsign_ai'
   | 'decode'
   | 'time_sync'
   | 'diagnostics'
@@ -113,6 +114,7 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
     pages: [
       { id: 'rigctld', usesFooterSave: true, visible: (p) => p.canRigctld },
       { id: 'openwebrx', usesFooterSave: false, visible: (p) => p.isAdmin },
+      { id: 'callsign_ai', usesFooterSave: false, visible: (p) => p.isAdmin },
     ],
   },
   {

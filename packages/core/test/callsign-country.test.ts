@@ -1,7 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractPrefix, getCallsignInfo, parseFT8LocationInfo, resolveDXCCEntity } from '../src/callsign/callsign.js';
+import { extractPrefix, getCallsignInfo, parseFT8LocationInfo, resolveDXCCEntity, verifyCallsign } from '../src/callsign/callsign.js';
 import { withChinaSeriesSupplement } from '../src/callsign/cty-runtime.js';
+
+test('离线呼号核验区分格式、已知前缀和未知前缀', () => {
+  const known = verifyCallsign('BG5DRB');
+  assert.equal(known.status, 'prefix-known');
+  assert.equal(known.isFormatValid, true);
+  assert.equal(known.dataSource, 'local');
+
+  const portable = verifyCallsign('BG5DRB/QRP');
+  assert.equal(portable.status, 'prefix-known');
+  assert.equal(portable.normalizedCallsign, 'BG5DRB/QRP');
+
+  const prefixed = verifyCallsign('VK2/BG5DRB');
+  assert.equal(prefixed.status, 'prefix-known');
+  assert.equal(prefixed.normalizedCallsign, 'VK2/BG5DRB');
+
+  const unknown = verifyCallsign('QQ9QQQ');
+  assert.equal(unknown.status, 'prefix-unknown');
+  assert.equal(unknown.isFormatValid, true);
+
+  const invalid = verifyCallsign('NOT-A-CALLSIGN');
+  assert.equal(invalid.status, 'format-invalid');
+  assert.equal(invalid.hasKnownPrefix, false);
+
+  for (const malformed of ['BG5DRB/', 'BG5DRB/FOO/BAR', 'BG5DRB/UNKNOWN']) {
+    assert.equal(verifyCallsign(malformed).status, 'format-invalid', malformed);
+  }
+});
 
 test('日本呼号基础国家解析', () => {
   const a = getCallsignInfo('JF1TPR');
