@@ -525,6 +525,8 @@ export const TxFaultStatusSchema = z.object({
   signals: z.array(TxFaultSignalSchema),
   /** Faults (including the current one) detected in the recent window. */
   recentOccurrences: z.number().int().nonnegative(),
+  /** Current server-side permission to acknowledge the hold, separate from historical signals. */
+  acknowledgementReady: z.boolean().optional(),
   /** Name of the TX audio device that disappeared, when known. */
   audioDeviceName: z.string().nullable(),
 });

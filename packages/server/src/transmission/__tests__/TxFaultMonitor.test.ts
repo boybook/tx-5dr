@@ -111,6 +111,7 @@ describe('TxFaultMonitor', () => {
       signals: ['radio-connection-lost'],
       recentOccurrences: 1,
       audioDeviceName: null,
+      acknowledgementReady: false,
     });
     expect(h.coordinator.setTransmitHold).toHaveBeenCalledWith('unacknowledged transmit fault');
     expect(h.stopTransmitAutomation).not.toHaveBeenCalled();
@@ -192,6 +193,36 @@ describe('TxFaultMonitor', () => {
     expect(h.coordinator.setTransmitHold).toHaveBeenLastCalledWith(null);
     expect(h.monitor.getStatus()).toMatchObject({ active: false, signals: [], recentOccurrences: 1 });
     expect(h.monitor.acknowledge()).toBe(false);
+  });
+
+  it('reports current acknowledgement readiness independently of retained CAT history', () => {
+    const h = createHarness();
+    h.setPhase('active');
+    h.monitor.reportAudioDeviceLost(output);
+    h.monitor.reportRadioConnectionLost();
+    h.setPhase('idle');
+    expect(h.monitor.getStatus().acknowledgementReady).toBe(false);
+    h.monitor.reportRadioConnectionRestored();
+    expect(h.changes.at(-1)).toMatchObject({
+      active: true, acknowledgementReady: true, signals: ['audio-output-lost', 'radio-connection-lost'],
+    });
+    expect(h.coordinator.setTransmitHold).not.toHaveBeenCalledWith(null);
+
+    // A second loss of the same kind must still publish the live state change.
+    h.monitor.reportRadioConnectionLost();
+    expect(h.changes.at(-1)).toMatchObject({ active: true, acknowledgementReady: false });
+    expect(() => h.monitor.acknowledge()).toThrow();
+    h.monitor.reportRadioConnectionRestored();
+    h.setPhase('unknown');
+    expect(h.changes.at(-1)).toMatchObject({ active: true, acknowledgementReady: false });
+    expect(() => h.monitor.acknowledge()).toThrow();
+    h.setPhase('idle');
+    expect(h.changes.at(-1)).toMatchObject({ active: true, acknowledgementReady: true });
+    h.setPhase('active');
+    expect(h.changes.at(-1)).toMatchObject({ active: true, acknowledgementReady: false });
+    expect(() => h.monitor.acknowledge()).toThrow();
+    h.setPhase('idle');
+    expect(h.monitor.acknowledge()).toBe(true);
   });
 
   it('counts repeated faults within the recent window', () => {
