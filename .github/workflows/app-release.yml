@@ -2,7 +2,20 @@ name: Build and Release Desktop App
 
 on:
   workflow_call:
+    secrets:
+      APPLE_APP_SPECIFIC_PASSWORD: { required: false }
+      APPLE_CERTIFICATE_BASE64: { required: false }
+      APPLE_CERTIFICATE_PASSWORD: { required: false }
+      APPLE_ID: { required: false }
+      APPLE_TEAM_ID: { required: false }
+      CLUBLOG_API_KEY: { required: false }
+      TAURI_SIGNING_PRIVATE_KEY: { required: false }
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: { required: false }
+      TAURI_UPDATER_PUBKEY: { required: false }
     inputs:
+      macos_arm64:
+        type: string
+        default: xcode-27
       version:
         type: string
         default: ''
@@ -50,7 +63,7 @@ jobs:
             arch: arm64
             artifact_name: tx-5dr-linux-arm64
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'xcode-27' && inputs.macos_arm64 || matrix.os }}
     timeout-minutes: 60
 
     steps:
@@ -75,6 +88,7 @@ jobs:
           key: ${{ matrix.os }}
 
       - name: Setup Python (for native modules)
+        if: runner.environment != 'self-hosted'
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -160,7 +174,8 @@ jobs:
           set -euo pipefail
           XCODE=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -n1 || true)
           if [ -n "${XCODE}" ]; then
-            sudo xcode-select -s "${XCODE}/Contents/Developer"
+            export DEVELOPER_DIR="${XCODE}/Contents/Developer"
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           fi
           ACTOOL_MAJOR=$(xcrun actool --version | plutil -extract com\\.apple\\.actool\\.version.short-bundle-version raw - | cut -d. -f1)
           echo "Using $(xcode-select -p), actool ${ACTOOL_MAJOR}"
@@ -201,16 +216,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "$MACOS_CERTIFICATE" | base64 --decode > certificate.p12
-          security create-keychain -p actions temp.keychain
-          security default-keychain -s temp.keychain
-          security unlock-keychain -p actions temp.keychain
-          security import certificate.p12 -k temp.keychain -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign -T /usr/bin/productbuild
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions temp.keychain
-          security set-keychain-settings -t 3600 -u temp.keychain
-          rm -f certificate.p12
-
-          CERT_IDENTITY=$(security find-identity -v -p codesigning temp.keychain | grep "Developer ID Application" | head -1 | grep -o '"[^"]*"' | tr -d '"')
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXXXX")
+          keychain="$dir/signing.keychain-db"
+          echo "TX5DR_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          password=$(openssl rand -hex 32)
+          trap 'rm -f "$dir/cert.p12"' EXIT
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$dir/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$dir/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+          security set-keychain-settings -t 3600 -u "$keychain"
+          search=()
+          while IFS= read -r item; do search+=("$item"); done < <(security list-keychains -d user | sed 's/^ *"//;s/"$//')
+          security list-keychains -d user -s "$keychain" "${search[@]}"
+          CERT_IDENTITY=$(security find-identity -v -p codesigning "$keychain" | grep "Developer ID Application" | head -1 | grep -o '"[^"]*"' | tr -d '"')
           if [ -z "$CERT_IDENTITY" ]; then
             echo "Developer ID Application certificate not found in temp.keychain" >&2
             exit 1
@@ -534,3 +555,9 @@ jobs:
           path: release-artifacts/*
           retention-days: 30
           overwrite: true
+
+      - name: Remove temporary signing keychain
+        if: always() && matrix.platform == 'darwin' && !inputs.verify_only
+        shell: bash
+        run: |
+          if [[ -f "${TX5DR_KEYCHAIN:-}" ]]; then security delete-keychain "$TX5DR_KEYCHAIN"; fi

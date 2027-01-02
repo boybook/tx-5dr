@@ -1,6 +1,10 @@
 name: Build Docker candidate
 on:
   workflow_call:
+    secrets:
+      CLUBLOG_API_KEY: { required: false }
+      DOCKER_HUB_TOKEN: { required: false }
+      DOCKER_HUB_USERNAME: { required: false }
     inputs:
       version:
         type: string

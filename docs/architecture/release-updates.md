@@ -30,6 +30,18 @@ Releases for existing consumers. Rolling tags/asset names identify update
 endpoints, not immutable source evidence. They must not be removed as test
 artifacts while referenced by clients or manifests.
 
+Scheduled nightly recovery is scoped to the current main SHA and the original
+coordinator run. The completion workflow requests a job rerun only for an
+unacquired runner confirmed by GitHub annotations or a failed publication
+after all product gates passed. GitHub reruns that job and its dependents.
+Successful product jobs and their artifacts stay in the original run.
+The next schedule checks failed publications before consulting the build tag,
+so a draft or a partially promoted channel can resume with the same bytes.
+The read-only plan selects a run. Only a separate job with Actions write
+permission may request a retry after rechecking the run, attempt and main.
+After three total attempts, recovery stops for review. A new main SHA supersedes
+the candidate. Formal release recovery remains an explicit operation.
+
 Versioned manifests contain product, channel, version, source SHA, asset size,
 hash, installation metadata and release notes. Missing `schema_version` selects
 the explicit legacy decoder. Consumers validate the requested product/channel;
@@ -117,3 +129,37 @@ APK replacement is independent of Runtime channel selection and preserves the
 package/signature/data identity with increasing `versionCode`. Docker stable
 publication controls `stable` and `latest`; development consumers use `nightly`.
 Existing users keep their selected channel until they explicitly change it.
+
+### Optional mainland nightly transfer
+
+A scheduled or manually published main nightly in boybook/tx-5dr with TX5DR_PUBLISHER_CN=true
+uses the draft → transfer → publish path. Hosted jobs own the release,
+manifests, channel promotion and Docker aliases. The transfer job runs
+a preinstalled module without checkout and checks each staged asset by ID, size and SHA256.
+The host downloads the draft into a temporary directory mounted read-only. The hosted publisher verifies the original
+artifacts again and compares the sorted transfer plan digest before
+promotion. Failed stages reuse the nightly retry policy. Formal tags,
+verification-only runs and disabled transfers use the hosted publisher directly.
+
+The oss-upload environment allows main only. CN_OSS_ACCESS_KEY_ID and
+CN_OSS_ACCESS_KEY_SECRET must be separate credentials restricted to
+nightly build objects under app, server and android-runtime. Never fall
+back to the coordinator credentials. Check authenticated draft access
+and OSS readback before enabling. Existing repository secrets remain
+accessible to trusted workflow authors.
+
+Copy scripts/publisher-cn contents plus scripts/release-{http,transfer}.mjs
+into a dedicated host directory and run bash prepare.sh. Rebuild after
+transfer changes. A user LaunchAgent periodically runs bash serve.sh.
+It uses the host gh installation to request one JIT registration when a
+nightly transfer queues. Only the JIT configuration crosses stdin.
+Each container drops capabilities before starting the runner, mounts only the read-only
+draft directory and expires after one job or timeout. Labels select jobs
+but cannot authorize them. Keep fork approval enabled and review workflow
+changes. The network filter blocks direct private IP traffic and permits
+outbound HTTPS, including addresses synthesized by the host proxy.
+
+With TX5DR_MACOS_ARM64=true, scheduled and manually published main nightly Activity and ARM64 builds
+use a run-specific label. The host passes a single JIT registration over
+localhost SSH to the standard tx5drci account running start-mac.sh.
+Each job gets a fresh runner directory. The account and its home persist.

@@ -1,0 +1,13 @@
+services:
+  publisher:
+    build: .
+    image: tx5dr-publisher:2.339.1
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2
+    init: true
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: 1

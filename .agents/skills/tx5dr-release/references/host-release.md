@@ -8,7 +8,7 @@ to the repository root. Inspect their current contents before executing commands
 | Event | Coordinator behavior |
 | --- | --- |
 | PR targeting main, push to main or develop | Source verification; the Linux Server package is also built when packaging inputs changed; no publication |
-| Daily schedule | Build and publish nightly when the current main SHA has no `build-<nightly version>` tag yet; otherwise nothing runs. The tag appears when the GitHub Release leaves draft, so a publication that failed after that point is resumed by manual dispatch, not by the next schedule |
+| Daily schedule | Check for failed scheduled publication of the same main SHA before checking the build tag. Resume the original run when eligible, otherwise build only an unpublished SHA. |
 | Push of `vX.Y.Z` | Validate tag/version/source, build all Host products, publish stable |
 | Manual `release.yml` | Existing `ref`, builds every product, `publish=false` by default; publication still requires a valid formal tag or the current main SHA |
 
@@ -93,6 +93,12 @@ Check these public surfaces for the selected channel:
   Tag names alone do not establish the image's internal channel or source SHA.
 
 ## Recovery
+
+For scheduled nightly failures, inspect the original run and the
+`Recover scheduled nightly` workflow. An unacquired runner or failed publish
+can trigger up to two job retries on the same main SHA. The schedule checks
+for interrupted publication even if the build tag exists. After exhaustion,
+inspect the original artifacts and failure before any further retry.
 
 For a formal run with source verification and every required product job already
 successful, `.github/workflows/retry-release-publication.yml` accepts the original

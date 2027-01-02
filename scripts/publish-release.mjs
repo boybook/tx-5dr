@@ -1,3 +1,4 @@
+import { distribute, validateTransfer } from './release-transfer.mjs';
 import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { resolveHostVersion } from './host-version.mjs';
 import { validateReleaseVersion } from './resolve-release-identity.mjs';
-import { readReleaseResource } from './release-http.mjs';
+import { readReleaseResource, uploadOss } from './release-http.mjs';
 import { assertPluginMarketIndexAvailable, DEFAULT_PLUGIN_MARKET_INDEX_URL } from './plugin-market-gate.mjs';
 
 async function sha256(stream) {
@@ -18,7 +19,10 @@ const repo = process.env.GITHUB_REPOSITORY;
 const sha = process.env.SOURCE_SHA;
 const tagInput = process.env.RELEASE_VERSION || '';
 const channel = tagInput ? 'release' : 'nightly';
-for (const name of ['OSS_ACCESS_KEY_ID', 'OSS_ACCESS_KEY_SECRET', 'OSS_BUCKET', 'OSS_ENDPOINT', 'OSS_BASE_URL', 'GH_TOKEN', 'SOURCE_SHA', 'GITHUB_REPOSITORY']) {
+const draft = process.env.RELEASE_PHASE === 'draft';
+const domestic = draft || Boolean(process.env.TRANSFER_DIGEST);
+const credentials = draft ? [] : ['OSS_ACCESS_KEY_ID', 'OSS_ACCESS_KEY_SECRET', 'OSS_BUCKET', 'OSS_ENDPOINT'];
+for (const name of [...credentials, 'OSS_BASE_URL', 'GH_TOKEN', 'SOURCE_SHA', 'GITHUB_REPOSITORY']) {
   if (!process.env[name]) throw new Error(`Missing publication configuration: ${name}`);
 }
 if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Full source SHA required');
@@ -42,15 +46,12 @@ const tag = tagInput || `build-${version}`;
 const base = process.env.OSS_BASE_URL.replace(/\/+$/, '');
 const bucket = process.env.OSS_BUCKET;
 const region = process.env.OSS_REGION || /oss-([a-z0-9-]+)\.aliyuncs\.com/.exec(process.env.OSS_ENDPOINT)?.[1];
-if (!region) throw new Error('Missing OSS region');
+if (!draft && !region) throw new Error('Missing OSS region');
 const staging = path.resolve('release-staging');
 await fs.mkdir(staging, { recursive: true });
 const config = path.join(process.env.RUNNER_TEMP || staging, 'tx5dr-oss.conf');
-await fs.writeFile(config, `[Credentials]\nlanguage=EN\nregion=${region}\nendpoint=${process.env.OSS_ENDPOINT}\naccessKeyID=${process.env.OSS_ACCESS_KEY_ID}\naccessKeySecret=${process.env.OSS_ACCESS_KEY_SECRET}\n`, { mode: 0o600 });
-// ossutil prints transfer progress for as long as an upload runs. Captured,
-// a slow upload overflowed the output buffer (spawnSync ENOBUFS) and killed
-// the publication; nothing reads it, so it goes straight to the job log.
-const oss = (...args) => { execFileSync('ossutil', [...args, '-c', config], { stdio: ['ignore', 'inherit', 'inherit'] }); };
+if (!draft) await fs.writeFile(config, `[Credentials]\nlanguage=EN\nregion=${region}\nendpoint=${process.env.OSS_ENDPOINT}\naccessKeyID=${process.env.OSS_ACCESS_KEY_ID}\naccessKeySecret=${process.env.OSS_ACCESS_KEY_SECRET}\n`, { mode: 0o600 });
+const oss = (...args) => uploadOss([...args, '-c', config]);
 async function files(directory) {
   const result = [];
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -156,6 +157,7 @@ for (const file of uploadFiles) {
 }
 // Resolve the draft through the release CLI before its tag is published.
 const githubRelease = JSON.parse(run('gh', ['release', 'view', tag, '--repo', repo, '--json', 'assets']));
+const transfer = { version, assets: [] };
 for (const file of uploadFiles) {
   const asset = githubRelease.assets.find(item => item.name === path.basename(file));
   const expectedHash = await sha256(createReadStream(file));
@@ -167,24 +169,26 @@ for (const file of uploadFiles) {
     run('gh', ['release', 'download', tag, '--repo', repo, '--pattern', path.basename(file), '--dir', verifyDir, '--clobber']);
     if (await sha256(createReadStream(path.join(verifyDir, path.basename(file)))) !== expectedHash) throw new Error(`GitHub asset verification failed: ${file}`);
   }
-}
-for (const [product, manifest] of Object.entries(products)) {
-  const localFiles = product === 'docker' ? [] : await files(path.join(staging, product));
-  for (const file of localFiles) {
-    const name = path.basename(file);
-    const asset = manifest.assets.find(item => item.name === name) ?? { name, sha256: await sha256(createReadStream(file)) };
-    const object = `tx-5dr/${product}/builds/${version}/${asset.name}`;
-    const objectUrl = `${base}/${object.split('/').map(encodeURIComponent).join('/')}`;
-    // A previously uploaded object's content is checked before any write.
-    const remote = await readReleaseResource(objectUrl);
-    if (remote.status === 200) {
-      if (remote.sha256 !== asset.sha256) throw new Error(`Immutable OSS conflict: ${object}`);
-    } else if (remote.status === 404) oss('cp', path.join(staging, product, asset.name), `oss://${bucket}/${object}`);
-    else throw new Error(`OSS preflight HTTP ${remote.status}`);
-    const verify = await readReleaseResource(objectUrl);
-    if (verify.status !== 200 || verify.sha256 !== asset.sha256) throw new Error(`CDN verification failed: ${object}`);
+  if (path.dirname(file) !== staging) {
+    transfer.assets.push({ product: path.basename(path.dirname(file)), name: asset.name,
+      id: domestic ? new URL(asset.apiUrl).pathname.split('/').pop() : undefined, hash: expectedHash, size: asset.size });
   }
-  oss('cp', path.join(staging, `${product}-manifest.json`), `oss://${bucket}/tx-5dr/${product}/builds/${version}/latest.json`, '--force');
+}
+if (domestic) {
+  validateTransfer(transfer);
+  transfer.assets.sort((a, b) => a.name.localeCompare(b.name));
+  const json = JSON.stringify(transfer);
+  const digest = crypto.createHash('sha256').update(json).digest('hex');
+  if (draft) {
+    await fs.appendFile(process.env.GITHUB_OUTPUT, `transfer=${json}\ndigest=${digest}\n`);
+    process.exit(0);
+  }
+  if (process.env.TRANSFER_DIGEST !== digest) throw new Error('Transferred draft changed');
+} else {
+  await distribute(transfer, base, bucket, config, asset => path.join(staging, asset.product, asset.name));
+}
+for (const product of Object.keys(products)) {
+  await oss('cp', path.join(staging, `${product}-manifest.json`), `oss://${bucket}/tx-5dr/${product}/builds/${version}/latest.json`, '--force');
 }
 // Re-check the remote identity immediately before any user-visible channel promotion.
 if (channel === 'nightly') {
@@ -201,8 +205,8 @@ if (channel === 'nightly') {
 run('gh', ['release', 'edit', tag, '--repo', repo, '--draft=false', ...(channel === 'release' ? ['--latest'] : ['--prerelease', '--latest=false'])]);
 for (const [product, manifest] of Object.entries(products)) {
   const local = path.join(staging, `${product}-manifest.json`);
-  oss('cp', local, `oss://${bucket}/tx-5dr/${product}/${channel}/latest.json`, '--force');
-  if (product === 'server') oss('cp', path.join(staging, 'server', 'install-online.sh'), `oss://${bucket}/tx-5dr/server/${channel}/install-online.sh`, '--force');
+  await oss('cp', local, `oss://${bucket}/tx-5dr/${product}/${channel}/latest.json`, '--force');
+  if (product === 'server') await oss('cp', path.join(staging, 'server', 'install-online.sh'), `oss://${bucket}/tx-5dr/server/${channel}/install-online.sh`, '--force');
   if (channel === 'nightly') {
     const rolling = `nightly-${product}`;
     let found = true;
@@ -214,20 +218,23 @@ for (const [product, manifest] of Object.entries(products)) {
     const legacyAssets = product === 'docker' ? [] : (await files(path.join(staging, product))).filter(file => path.basename(file) !== 'latest.json');
     run('gh', ['release', 'upload', rolling, legacy, ...legacyAssets, '--repo', repo, '--clobber']);
     if (product === 'app' || product === 'server') {
-      for (const file of [...legacyAssets, legacy]) oss('cp', file, `oss://${bucket}/tx-5dr/${product}/${rolling}/${path.basename(file)}`, '--force');
+      for (const file of [...legacyAssets, legacy]) {
+        const source = domestic && file !== legacy ? `oss://${bucket}/tx-5dr/${product}/builds/${version}/${path.basename(file)}` : file;
+        await oss('cp', source, `oss://${bucket}/tx-5dr/${product}/${rolling}/${path.basename(file)}`, '--force');
+      }
     }
     if (product === 'server') {
-      oss('cp', local, `oss://${bucket}/tx-5dr/server/latest.json`, '--force');
-      oss('cp', path.join(staging, 'server', 'install-online.sh'), `oss://${bucket}/tx-5dr/server/latest/install-online.sh`, '--force');
+      await oss('cp', local, `oss://${bucket}/tx-5dr/server/latest.json`, '--force');
+      await oss('cp', path.join(staging, 'server', 'install-online.sh'), `oss://${bucket}/tx-5dr/server/latest/install-online.sh`, '--force');
     }
-    if (product === 'docker') oss('cp', local, `oss://${bucket}/tx-5dr/docker/latest.json`, '--force');
+    if (product === 'docker') await oss('cp', local, `oss://${bucket}/tx-5dr/docker/latest.json`, '--force');
   }
   if (product === 'docker') {
     const aliases = channel === 'release' ? ['stable', 'latest', version] : ['nightly'];
     run('docker', ['buildx', 'imagetools', 'create', ...aliases.flatMap(alias => ['--tag', `${manifest.docker_image}:${alias}`]), `${manifest.docker_image}@${manifest.docker_digest}`]);
   }
 }
-oss('cp', path.join(staging, 'catalog.json'), `oss://${bucket}/tx-5dr/${channel}/catalog.json`, '--force');
+await oss('cp', path.join(staging, 'catalog.json'), `oss://${bucket}/tx-5dr/${channel}/catalog.json`, '--force');
 for (const product of Object.keys(products)) {
   const response = await readReleaseResource(`${base}/tx-5dr/${product}/${channel}/latest.json`, 'json');
   if (response.status !== 200 || response.value.commit !== sha) throw new Error(`Live channel verification failed: ${product}`);

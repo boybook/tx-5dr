@@ -29,7 +29,7 @@ jobs:
           node scripts/verify-publication-retry.mjs >> "$GITHUB_OUTPUT"
           node --test scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs
           mkdir "$RUNNER_TEMP/publication-tools"
-          cp --parents scripts/publish-release.mjs scripts/release-http.mjs scripts/plugin-market-gate.mjs packages/plugin-api/src/version-policy.ts "$RUNNER_TEMP/publication-tools/"
+          cp --parents scripts/publish-release.mjs scripts/release-transfer.mjs scripts/release-http.mjs scripts/plugin-market-gate.mjs packages/plugin-api/src/version-policy.ts "$RUNNER_TEMP/publication-tools/"
       - name: Check out immutable product source
         uses: actions/checkout@v4
         with:

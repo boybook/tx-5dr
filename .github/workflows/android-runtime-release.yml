@@ -24,14 +24,6 @@ jobs:
     # linux-arm64 products share one baseline (Debian 12, checked below).
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 60
-    env:
-      OSS_ACCESS_KEY_ID: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
-      OSS_ACCESS_KEY_SECRET: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
-      OSS_BUCKET: ${{ secrets.OSS_BUCKET }}
-      OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
-      OSS_BASE_URL: ${{ secrets.OSS_BASE_URL }}
-      OSS_REGION: ${{ secrets.OSS_REGION }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

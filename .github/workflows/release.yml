@@ -27,8 +27,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   plan:
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     runs-on: ubuntu-24.04
     outputs:
+      macos_arm64: ${{ steps.route.outputs.mac || 'xcode-27' }}
+      domestic: ${{ steps.route.outputs.domestic }}
+      retry_run: ${{ steps.recovery.outputs.run }}
+      retry_attempt: ${{ steps.recovery.outputs.attempt }}
       sha: ${{ steps.identity.outputs.sha }}
       version: ${{ steps.identity.outputs.version }}
       verify: ${{ steps.identity.outputs.verify }}
@@ -38,18 +46,57 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ github.event_name == 'schedule' && github.sha || inputs.ref || github.ref }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - id: recovery
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/recover-nightly.mjs
       - id: identity
+        if: steps.recovery.outputs.handled != 'true'
+        shell: bash
         env:
           REQUEST_REF: ${{ inputs.ref || github.ref }}
           PUBLISH_REQUEST: ${{ inputs.publish }}
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/resolve-release-identity.mjs | tee -a "$GITHUB_OUTPUT"
+      - id: route
+        if: >-
+          github.repository == 'boybook/tx-5dr' && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+          steps.identity.outputs.publish == 'true' && steps.identity.outputs.version == '' &&
+          steps.identity.outputs.sha == github.sha
+        run: |
+          if [[ "${{ vars.TX5DR_MACOS_ARM64 == 'true' }}" == true ]]; then
+            echo "mac=tx5dr-mac-$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+          fi
+          echo "domestic=${{ vars.TX5DR_PUBLISHER_CN == 'true' }}" >> "$GITHUB_OUTPUT"
+  recovery:
+    needs: plan
+    if: github.event_name == 'schedule' && needs.plan.outputs.retry_run != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Resume original publication
+        env:
+          ORIGINAL_RUN: ${{ needs.plan.outputs.retry_run }}
+          ORIGINAL_ATTEMPT: ${{ needs.plan.outputs.retry_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/recover-nightly.mjs
   verify:
     needs: plan
     if: needs.plan.outputs.verify == 'true'
@@ -77,11 +124,11 @@ jobs:
         run: yarn test --concurrency=1 --filter='!@tx5dr/server'
       - name: Test native server directly
         run: yarn workspace @tx5dr/server test
-      - run: node --test scripts/tests/activity-policy.test.mjs scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/plugin-market-gate.test.mjs scripts/tests/app-packaging-audit.test.mjs scripts/tests/windows-installer-hooks.test.mjs scripts/tests/check-macos-minimum-version.test.mjs scripts/tests/check-linux-glibc.test.mjs scripts/tests/linux-desktop-packages.test.mjs scripts/tests/runtime-links.test.mjs
+      - run: node --test scripts/tests/release-transfer.test.mjs scripts/tests/activity-policy.test.mjs scripts/tests/release-policy.test.mjs scripts/tests/release-http.test.mjs scripts/tests/publication-retry.test.mjs scripts/tests/recover-nightly.test.mjs scripts/tests/plugin-market-gate.test.mjs scripts/tests/app-packaging-audit.test.mjs scripts/tests/windows-installer-hooks.test.mjs scripts/tests/check-macos-minimum-version.test.mjs scripts/tests/check-linux-glibc.test.mjs scripts/tests/linux-desktop-packages.test.mjs scripts/tests/runtime-links.test.mjs
   activity:
     needs: plan
     if: needs.plan.outputs.verify == 'true'
-    runs-on: xcode-27
+    runs-on: ${{ needs.plan.outputs.macos_arm64 }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -98,10 +145,20 @@ jobs:
     if: needs.plan.outputs.build == 'true'
     uses: ./.github/workflows/app-release.yml
     with:
+      macos_arm64: ${{ needs.plan.outputs.macos_arm64 }}
       version: ${{ needs.plan.outputs.version }}
       source_ref: ${{ needs.plan.outputs.sha }}
       verify_only: ${{ needs.plan.outputs.publish != 'true' }}
-    secrets: inherit
+    secrets:
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ needs.plan.outputs.publish == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+      APPLE_CERTIFICATE_BASE64: ${{ needs.plan.outputs.publish == 'true' && secrets.APPLE_CERTIFICATE_BASE64 || '' }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ needs.plan.outputs.publish == 'true' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+      APPLE_ID: ${{ needs.plan.outputs.publish == 'true' && secrets.APPLE_ID || '' }}
+      APPLE_TEAM_ID: ${{ needs.plan.outputs.publish == 'true' && secrets.APPLE_TEAM_ID || '' }}
+      CLUBLOG_API_KEY: ${{ needs.plan.outputs.publish == 'true' && secrets.CLUBLOG_API_KEY || '' }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ needs.plan.outputs.publish == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.plan.outputs.publish == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      TAURI_UPDATER_PUBKEY: ${{ needs.plan.outputs.publish == 'true' && secrets.TAURI_UPDATER_PUBKEY || '' }}
   server:
     needs: [plan, verify]
     if: needs.plan.outputs.build == 'true' || needs.plan.outputs.smoke == 'true'
@@ -110,7 +167,9 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       source_ref: ${{ needs.plan.outputs.sha }}
       verify_only: ${{ needs.plan.outputs.publish != 'true' }}
-    secrets: inherit
+    secrets:
+      CLUBLOG_API_KEY: ${{ needs.plan.outputs.publish == 'true' && secrets.CLUBLOG_API_KEY || '' }}
+      OSS_BASE_URL: ${{ needs.plan.outputs.publish == 'true' && secrets.OSS_BASE_URL || '' }}
   android:
     needs: [plan, verify]
     if: needs.plan.outputs.build == 'true'
@@ -119,7 +178,6 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       source_ref: ${{ needs.plan.outputs.sha }}
       verify_only: ${{ needs.plan.outputs.publish != 'true' }}
-    secrets: inherit
   docker:
     needs: [plan, verify]
     if: needs.plan.outputs.build == 'true'
@@ -128,17 +186,20 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       source_ref: ${{ needs.plan.outputs.sha }}
       verify_only: ${{ needs.plan.outputs.publish != 'true' }}
-    secrets: inherit
-  publish:
+    secrets:
+      CLUBLOG_API_KEY: ${{ needs.plan.outputs.publish == 'true' && secrets.CLUBLOG_API_KEY || '' }}
+      DOCKER_HUB_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.DOCKER_HUB_TOKEN || '' }}
+      DOCKER_HUB_USERNAME: ${{ needs.plan.outputs.publish == 'true' && secrets.DOCKER_HUB_USERNAME || '' }}
+  draft:
     needs: [plan, verify, app, server, android, docker]
-    if: needs.plan.outputs.publish == 'true'
+    if: needs.plan.outputs.domestic == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    concurrency:
-      group: tx5dr-channel-publish
-      cancel-in-progress: false
-    steps:
+    outputs:
+      transfer: ${{ steps.release.outputs.transfer }}
+      digest: ${{ steps.release.outputs.digest }}
+    steps: &publication
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.plan.outputs.sha }}
@@ -150,20 +211,58 @@ jobs:
         with:
           path: release-inputs
           pattern: tx*
-      - run: bash scripts/install-ossutil.sh
+      - if: github.job == 'publish'
+        run: bash scripts/install-ossutil.sh
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
           password: ${{ secrets.DOCKER_HUB_TOKEN }}
-      - name: Verify and publish all products
+      - id: release
+        name: Verify release assets
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
           SOURCE_SHA: ${{ needs.plan.outputs.sha }}
-          OSS_ACCESS_KEY_ID: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
-          OSS_ACCESS_KEY_SECRET: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
-          OSS_BUCKET: ${{ secrets.OSS_BUCKET }}
-          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          RELEASE_PHASE: ${{ github.job }}
+          OSS_ACCESS_KEY_ID: ${{ github.job == 'publish' && secrets.ALIYUN_ACCESS_KEY_ID || '' }}
+          OSS_ACCESS_KEY_SECRET: ${{ github.job == 'publish' && secrets.ALIYUN_ACCESS_KEY_SECRET || '' }}
+          OSS_BUCKET: ${{ github.job == 'publish' && secrets.OSS_BUCKET || '' }}
+          OSS_ENDPOINT: ${{ github.job == 'publish' && secrets.OSS_ENDPOINT || '' }}
           OSS_BASE_URL: ${{ secrets.OSS_BASE_URL }}
         run: node scripts/publish-release.mjs
+  transfer:
+    needs: draft
+    if: needs.draft.outputs.transfer != ''
+    environment: oss-upload
+    permissions:
+      contents: read
+    runs-on: tx5dr-cn-${{ github.run_id }}
+    timeout-minutes: 60
+    steps:
+      - name: Transfer verified assets
+        env:
+          TRANSFER: ${{ needs.draft.outputs.transfer }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.CN_OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.CN_OSS_ACCESS_KEY_SECRET }}
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_BUCKET: ${{ secrets.OSS_BUCKET }}
+          OSS_BASE_URL: ${{ secrets.OSS_BASE_URL }}
+        run: node --input-type=module -e "import {runPublisher} from '/opt/publisher/release-transfer.mjs'; await runPublisher(process.env)"
+  publish:
+    needs: [plan, verify, app, server, android, docker, draft, transfer]
+    if: >-
+      !cancelled() && !failure() && needs.plan.outputs.publish == 'true' &&
+      needs.verify.result == 'success' && needs.app.result == 'success' &&
+      needs.server.result == 'success' && needs.android.result == 'success' && needs.docker.result == 'success' &&
+      (needs.draft.result == 'skipped' ||
+      (needs.transfer.result == 'success' && needs.draft.outputs.digest != ''))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: tx5dr-channel-publish
+      cancel-in-progress: false
+    env:
+      TRANSFER_DIGEST: ${{ needs.draft.outputs.digest }}
+    steps: *publication

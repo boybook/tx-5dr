@@ -2,6 +2,9 @@ name: Build and Release Linux Server
 
 on:
   workflow_call:
+    secrets:
+      CLUBLOG_API_KEY: { required: false }
+      OSS_BASE_URL: { required: false }
     inputs:
       version:
         type: string
