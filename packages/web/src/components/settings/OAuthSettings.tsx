@@ -55,7 +55,11 @@ function canKeepSecret(draft: OAuthProviderDraft): boolean {
   return draft.savedClient?.issuer === draft.issuer.trim() && draft.savedClient.clientId === draft.clientId.trim();
 }
 
-export const OAuthSettings: React.FC = () => {
+interface OAuthSettingsProps {
+  onProvidersChange?: (providers: OAuthProviderAdmin[]) => void;
+}
+
+export const OAuthSettings: React.FC<OAuthSettingsProps> = ({ onProvidersChange }) => {
   const { t } = useTranslation('settings');
   const [drafts, setDrafts] = useState<OAuthProviderDraft[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +77,7 @@ export const OAuthSettings: React.FC = () => {
       ]);
       setLoadFailed(false);
       setDrafts(response.providers.map(toDraft));
+      onProvidersChange?.(response.providers);
       setAllowedOrigins(remoteAccess.allowedOrigins.flatMap(value => normalizeRemoteAccessOrigin(value) ?? []));
     } catch (error) {
       setLoadFailed(true);
@@ -85,7 +90,7 @@ export const OAuthSettings: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [onProvidersChange, t]);
 
   useEffect(() => {
     void loadConfig();
@@ -165,6 +170,7 @@ export const OAuthSettings: React.FC = () => {
       };
       const response = await api.updateOAuthConfig(request);
       setDrafts(response.providers.map(toDraft));
+      onProvidersChange?.(response.providers);
       addToast({
         title: t('oauthPage.saved'),
         color: 'success',
@@ -181,7 +187,7 @@ export const OAuthSettings: React.FC = () => {
     } finally {
       setSaving(false);
     }
-  }, [drafts, t]);
+  }, [drafts, onProvidersChange, t]);
 
   if (loading) {
     return (

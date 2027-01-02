@@ -45,7 +45,7 @@ export function AuthLoginForm({
     let cancelled = false;
     api.getOAuthProviders()
       .then((response) => {
-        if (!cancelled) setOAuthProviders(response.providers);
+        if (!cancelled) setOAuthProviders(Array.isArray(response?.providers) ? response.providers : []);
       })
       .catch(() => { /* provider list is optional; password/token login still works */ });
     return () => { cancelled = true; };
