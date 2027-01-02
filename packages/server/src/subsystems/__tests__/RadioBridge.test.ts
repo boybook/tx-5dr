@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'eventemitter3';
 import { RadioConnectionStatus } from '@tx5dr/contracts';
 import { RadioBridge } from '../RadioBridge.js';
+import { TxFaultMonitor } from '../../transmission/TxFaultMonitor.js';
 import { RadioError, RadioErrorCode, RadioErrorSeverity } from '../../utils/errors/RadioError.js';
 import { ConfigManager } from '../../config/config-manager.js';
 
@@ -21,6 +22,7 @@ function createRadioManagerStub() {
     getCoreCapabilityDiagnostics: vi.fn().mockReturnValue({}),
     getMeterCapabilities: vi.fn().mockReturnValue(undefined),
     getConnectionStatus: vi.fn().mockReturnValue(RadioConnectionStatus.CONNECTED),
+    getConnectionGeneration: vi.fn().mockReturnValue(1),
     isConnected: vi.fn().mockReturnValue(true),
     setFrequency: vi.fn(),
   });
@@ -30,6 +32,132 @@ describe('RadioBridge', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+
+  function createRecoveryHarness() {
+    const radioManager = createRadioManagerStub();
+    const engineEmitter = new EventEmitter();
+    const statusChanged = vi.fn();
+    engineEmitter.on('radioStatusChanged', statusChanged);
+    const operatorManager = { beginRadioRecovery: vi.fn(), confirmRadioRecovery: vi.fn(), cancelRadioRecovery: vi.fn(), stopAllOperators: vi.fn() };
+    const lifecycle = { getIsRunning: vi.fn(() => false), getEngineState: vi.fn(() => 'idle'), start: vi.fn(), sendRadioDisconnected: vi.fn() };
+    let phase = 'active';
+    const coordinator = Object.assign(new EventEmitter(), {
+      retryUnknownStop: vi.fn().mockResolvedValue(null), getSnapshot: () => ({ phase }), setTransmitHold: vi.fn(),
+    });
+    const txFaultMonitor = new TxFaultMonitor({ coordinator: coordinator as any, stopTransmitAutomation: vi.fn(), canReleaseAudioHold: () => false });
+    const lost = vi.spyOn(txFaultMonitor, 'reportRadioConnectionLost');
+    const restored = vi.spyOn(txFaultMonitor, 'reportRadioConnectionRestored');
+    const setPhase = (next: string) => { phase = next; coordinator.emit('phaseChanged', { phase }); };
+    txFaultMonitor.reportRadioConnectionLost();
+    setPhase('idle');
+    lost.mockClear();
+    const bridge = new RadioBridge({ engineEmitter: engineEmitter as any, radioManager: radioManager as any,
+      frequencyManager: {} as any, slotPackManager: {} as any, operatorManager: operatorManager as any,
+      getTransmissionPipeline: () => ({ getIsPTTActive: () => false } as any),
+      physicalTxCoordinator: coordinator as any, txFaultMonitor,
+      getEngineLifecycle: () => lifecycle as any, getEngineMode: () => 'digital' });
+    bridge.setupListeners();
+    return { radioManager, engineEmitter, statusChanged, operatorManager, coordinator, txFaultMonitor, lost, restored, setPhase,
+      dispose: () => { bridge.teardownListeners(); txFaultMonitor.dispose(); } };
+  }
+
+  it('keeps the transmit hold when a delayed connected callback is superseded by a newer loss', async () => {
+    const h = createRecoveryHarness();
+    let resolveInfo!: (value: { manufacturer: string; model: string }) => void;
+    h.radioManager.getRadioInfo.mockImplementationOnce(() => new Promise(resolve => { resolveInfo = resolve; }));
+    try {
+      h.radioManager.emit('connected');
+      await vi.waitFor(() => expect(resolveInfo).toBeDefined());
+      h.radioManager.isConnected.mockReturnValue(false);
+      h.radioManager.getConnectionStatus.mockReturnValue(RadioConnectionStatus.RECONNECTING);
+      h.radioManager.emit('reconnecting', 1, 5, 2000);
+      await vi.waitFor(() => expect(h.lost).toHaveBeenCalledTimes(1));
+      resolveInfo({ manufacturer: 'Mock', model: 'Offline fixture' });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(h.restored).not.toHaveBeenCalled();
+      expect(h.txFaultMonitor.getStatus().active).toBe(true);
+      expect(h.coordinator.setTransmitHold).not.toHaveBeenCalledWith(null);
+      expect(h.statusChanged).not.toHaveBeenCalledWith(expect.objectContaining({ connected: true }));
+      expect(h.operatorManager.confirmRadioRecovery).not.toHaveBeenCalled();
+    } finally { h.dispose(); }
+  });
+
+  it('allows only the newest connected callback to publish recovery', async () => {
+    const h = createRecoveryHarness();
+    let resolveOld!: (value: { manufacturer: string; model: string }) => void;
+    h.radioManager.getRadioInfo.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
+    try {
+      h.radioManager.emit('connected');
+      await vi.waitFor(() => expect(resolveOld).toBeDefined());
+      h.radioManager.getConnectionGeneration.mockReturnValue(2);
+      h.radioManager.emit('connected');
+      await vi.waitFor(() => expect(h.restored).toHaveBeenCalledTimes(1));
+      resolveOld({ manufacturer: 'Mock', model: 'Obsolete' });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(h.restored).toHaveBeenCalledTimes(1);
+      expect(h.statusChanged).toHaveBeenCalledTimes(1);
+      expect(h.txFaultMonitor.getStatus()).toMatchObject({ active: false, recovered: true });
+    } finally { h.dispose(); }
+  });
+
+  it.each(['profile', 'generation', 'teardown'])('discards delayed recovery when %s changes without a new connected event', async change => {
+    const h = createRecoveryHarness();
+    let resolveTuner!: (value: { supported: boolean; hasSwitch: boolean; hasManualTune: boolean }) => void;
+    h.radioManager.getTunerCapabilities.mockImplementationOnce(() => new Promise(resolve => { resolveTuner = resolve; }));
+    try {
+      h.radioManager.emit('connected');
+      await vi.waitFor(() => expect(resolveTuner).toBeDefined());
+      if (change === 'profile') h.engineEmitter.emit('profileChanged');
+      else if (change === 'generation') h.radioManager.getConnectionGeneration.mockReturnValue(2);
+      else h.dispose();
+      resolveTuner({ supported: false, hasSwitch: false, hasManualTune: false });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(h.restored).not.toHaveBeenCalled();
+      expect(h.txFaultMonitor.getStatus().active).toBe(true);
+      expect(h.coordinator.setTransmitHold).not.toHaveBeenCalledWith(null);
+      expect(h.statusChanged).not.toHaveBeenCalledWith(expect.objectContaining({ connected: true }));
+    } finally { h.dispose(); }
+  });
+
+  it('does not publish or retry recovery from a lease retry superseded by a newer loss', async () => {
+    vi.useFakeTimers();
+    const h = createRecoveryHarness();
+    let resolveRetry!: (value: null) => void;
+    h.setPhase('unknown');
+    h.coordinator.retryUnknownStop.mockResolvedValueOnce(null).mockImplementationOnce(() => new Promise(resolve => { resolveRetry = resolve; }));
+    try {
+      h.radioManager.emit('connected');
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(resolveRetry).toBeDefined();
+      h.radioManager.isConnected.mockReturnValue(false);
+      h.radioManager.emit('reconnecting', 1, 5, 2000);
+      await vi.advanceTimersByTimeAsync(0);
+      resolveRetry(null);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(h.restored).not.toHaveBeenCalled();
+      expect(h.coordinator.retryUnknownStop).toHaveBeenCalledTimes(2);
+      expect(h.txFaultMonitor.getStatus().active).toBe(true);
+      expect(h.coordinator.setTransmitHold).not.toHaveBeenCalledWith(null);
+    } finally { h.dispose(); }
+  });
+
+  it('rechecks physical release state after asynchronous radio information reads', async () => {
+    const h = createRecoveryHarness();
+    let resolveInfo!: (value: { manufacturer: string; model: string }) => void;
+    h.radioManager.getRadioInfo.mockImplementationOnce(() => new Promise(resolve => { resolveInfo = resolve; }));
+    try {
+      h.radioManager.emit('connected');
+      await vi.waitFor(() => expect(resolveInfo).toBeDefined());
+      h.setPhase('unknown');
+      resolveInfo({ manufacturer: 'Mock', model: 'Offline fixture' });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(h.restored).not.toHaveBeenCalled();
+      expect(h.txFaultMonitor.getStatus().active).toBe(true);
+      expect(h.coordinator.setTransmitHold).not.toHaveBeenCalledWith(null);
+    } finally { h.dispose(); }
   });
 
   it('holds Hamlib recovery while physical TX is uncertain and resumes once a retried release succeeds', async () => {
