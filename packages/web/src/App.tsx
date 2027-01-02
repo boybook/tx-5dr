@@ -1,4 +1,5 @@
-import { lazy, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
+import { Spinner } from '@heroui/react';
 import './App.css';
 import { LeftLayout } from './layout/LeftLayout';
 import { RightLayout } from './layout/RightLayout';
@@ -31,6 +32,8 @@ import { ObservabilityConsentBanner } from './components/app/ObservabilityConsen
 import { useLanguage } from './hooks/useLanguage';
 import { shouldShowServerStatusPage } from './store/radio/connectionView';
 import { useTranslation } from 'react-i18next';
+import i18n from './i18n';
+import { addToast } from './utils/toast';
 import { RttyProvider } from './hooks/useRtty';
 import { faBook, faImages, faPaperPlane, faSatelliteDish, faTerminal } from '@fortawesome/free-solid-svg-icons';
 
@@ -144,16 +147,36 @@ function AppContent() {
  * 认证门户：根据认证状态决定显示登录页还是主界面
  */
 function AuthGate() {
-  const { state, requiresLogin } = useAuth();
+  const { state, dispatch, requiresLogin } = useAuth();
 
-  // 初始化中 — 显示空白（避免闪烁）
+  useEffect(() => {
+    if (!state.oauthError || state.role === null) return;
+    addToast({
+      title: i18n.t(`auth:oauth.errors.${state.oauthError}`, {
+        defaultValue: i18n.t('auth:oauth.errors.generic'),
+      }),
+      color: 'danger',
+      timeout: 5000,
+    });
+    dispatch({ type: 'CLEAR_OAUTH_ERROR' });
+  }, [dispatch, state.oauthError, state.role]);
+
+  // 初始化中 — 显示加载态，避免白屏
   if (!state.initialized || !state.sessionResolved) {
-    return null;
+    return (
+      <div className="app-viewport-min-height flex w-full items-center justify-center bg-background">
+        <Spinner size="lg" />
+      </div>
+    );
   }
 
   // 需要登录（认证启用 + 不允许公开查看 + 未认证）
   if (requiresLogin) {
-    return <LoginPage />;
+    return (
+      <AppErrorBoundary>
+        <LoginPage />
+      </AppErrorBoundary>
+    );
   }
 
   // 已认证或公开观察者模式 — 显示主界面

@@ -584,6 +584,45 @@ describe('OAuth auth routes', () => {
     expect(enabled.headers['set-cookie']).toBeTruthy();
   });
 
+  it('lets an admin release one account from a revoked token for binding to another token', async () => {
+    const options = { role: UserRole.OPERATOR, operatorIds: [], maxOperators: 0, allowSelfLoginCredential: true };
+    const original = await authManager.createToken({ ...options, label: 'Original' }, null);
+    const replacement = await authManager.createToken({ ...options, label: 'Replacement' }, null);
+    const selected = { providerId: 'oidc', issuer: TEST_OIDC_PROVIDER.issuer, subject: 'oidc-user-1' };
+    const other = { ...selected, subject: 'oidc-user-2' };
+    await authManager.linkOAuthIdentity(original.id, selected);
+    await authManager.linkOAuthIdentity(original.id, other);
+    const [, retained] = authManager.getOAuthLinks(original.id);
+    await authManager.revokeToken(original.id);
+
+    const jwt = await loginWithToken(replacement.token);
+    async function bindToReplacement(code: string) {
+      const start = await fastify.inject({
+        method: 'POST',
+        url: '/api/auth/oauth/oidc/bind',
+        headers: { host: '127.0.0.1:8076', authorization: `Bearer ${jwt}` },
+        payload: { origin: 'http://127.0.0.1:8076' },
+      });
+      expect(start.statusCode).toBe(200);
+      const state = new URL(start.json().url).searchParams.get('state')!;
+      const result = await callback(state, cookieValue(start, 'tx5dr_oauth_state'), code);
+      return callbackHash(result).get('oauth_bind');
+    }
+
+    expect(await bindToReplacement('before-unlink')).toBe('already_bound');
+    const response = await fastify.inject({
+      method: 'DELETE',
+      url: `/api/auth/tokens/${encodeURIComponent(original.id)}/oauth-links/oidc`,
+      headers: { authorization: `Bearer ${adminJwt}` },
+      payload: { issuer: selected.issuer, subject: selected.subject },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().oauthLinks).toEqual([retained]);
+    expect(await bindToReplacement('after-unlink')).toBe('success');
+    expect(authManager.getOAuthLinks(replacement.id)).toMatchObject([selected]);
+    expect(authManager.getTokenById(original.id)).toMatchObject({ revoked: true, oauthIdentities: [retained] });
+  });
+
   it('lets an administrator remove one exact OAuth identity binding', async () => {
     const alice = await authManager.createToken({
       label: 'Alice',
